@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::J2000_EPOCH;
+use omegaflow::archivar::ephemeris::state_ssb_multi;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::motion::{
     BodyEphemeris, body_barycenter_position, parse_ephemeris_binary,
 };
+use omegaflow::bsp_reader::spk::SpkFile;
 
 const CDN_BASE: &str = "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov";
 const HORIZONS_API: &str = "https://ssd.jpl.nasa.gov/api/horizons.api";
@@ -125,12 +127,26 @@ fn check_halley_calibration() {
 }
 
 fn check(name: &str, command: &str, args: &[String]) {
-    let Some(eph) = load_ephemeris(name, args) else {
-        eprintln!("{name}: ephemeris_{name}.bin absent or carries no CF-86 contract");
-        return;
+    let kernel = match arg_value(args, "--kernel") {
+        Some(path) => match SpkFile::open(&path) {
+            Ok(spk) => Some(spk),
+            Err(e) => {
+                eprintln!("{name}: kernel {path} reads not: {e}");
+                return;
+            }
+        },
+        None => None,
     };
+    let target: Option<i32> = command.parse().ok();
     let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
-    map.insert(name.to_string(), eph);
+    if kernel.is_none() {
+        let Some(eph) = load_ephemeris(name, args) else {
+            eprintln!("{name}: ephemeris_{name}.bin absent or carries no CF-86 contract");
+            return;
+        };
+        map.insert(name.to_string(), eph);
+    }
+    let source = if kernel.is_some() { "kernel" } else { "Chebyshev" };
 
     let start_jd: f64 = arg_value(args, "--window-start")
         .and_then(|v| v.parse().ok())
@@ -153,7 +169,14 @@ fn check(name: &str, command: &str, args: &[String]) {
     let mut ang: Vec<f64> = Vec::with_capacity(horizons.len());
     for (jd, hp) in &horizons {
         let tdb = (*jd - J2000_EPOCH) * 86400.0;
-        let Some(sp) = body_barycenter_position(name, tdb, &map) else {
+        let position = match (&kernel, target) {
+            (Some(spk), Some(id)) => {
+                state_ssb_multi(std::slice::from_ref(spk), id, tdb)
+                    .map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0])
+            }
+            _ => body_barycenter_position(name, tdb, &map),
+        };
+        let Some(sp) = position else {
             uncovered += 1;
             continue;
         };
@@ -186,7 +209,7 @@ fn check(name: &str, command: &str, args: &[String]) {
     let ang_mean = ang.iter().sum::<f64>() / ang.len() as f64;
     let ang_max = ang.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     println!(
-        "{name}: {} epochs (JD {:.1}..{:.1}, {} d step), {} uncovered — residual |Chebyshev − Horizons|: {:.3}..{:.3} m (median {:.3}, mean {:.3}, RMS {:.3}); angle {:.4}″ mean, {:.4}″ max",
+        "{name}: {} epochs (JD {:.1}..{:.1}, {} d step), {} uncovered — residual |{source} − Horizons|: {:.3}..{:.3} m (median {:.3}, mean {:.3}, RMS {:.3}); angle {:.4}″ mean, {:.4}″ max",
         n, start_jd, stop_jd, step_days, uncovered, min, max, median, mean, rms, ang_mean, ang_max
     );
 }
