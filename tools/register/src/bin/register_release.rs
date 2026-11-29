@@ -276,25 +276,34 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
     };
     let mut out = String::new();
     let mut blocks = 0usize;
-    let mut in_block = false;
+    let mut excluded = 0usize;
+    let mut current: Vec<String> = Vec::new();
+    let flush = |current: &mut Vec<String>, out: &mut String, blocks: &mut usize, excluded: &mut usize| {
+        if current.is_empty() {
+            return;
+        }
+        let is_copy = current.iter().any(|l| l == "format ephemeris_eph2");
+        let has_residual = current.iter().any(|l| l.starts_with("residual "));
+        if is_copy || has_residual {
+            out.push_str(&current.join("\n"));
+            out.push_str("\n\n");
+            *blocks += 1;
+        } else {
+            *excluded += 1;
+        }
+        current.clear();
+    };
     for line in text.lines() {
         if line.starts_with('#') {
             continue;
         }
         if line.trim().is_empty() {
-            if in_block {
-                out.push('\n');
-                in_block = false;
-            }
+            flush(&mut current, &mut out, &mut blocks, &mut excluded);
             continue;
         }
-        if !in_block {
-            blocks += 1;
-            in_block = true;
-        }
-        out.push_str(line);
-        out.push('\n');
+        current.push(line.to_string());
     }
+    flush(&mut current, &mut out, &mut blocks, &mut excluded);
     let target = if publish {
         if std::env::var_os("OMEGAFLOW_REGISTER_RELEASE").is_none() {
             eprintln!(
@@ -320,7 +329,7 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
         std::process::exit(2);
     }
     println!(
-        "register_release: ephemerides — {blocks} blocks, {} bytes -> {}",
+        "register_release: ephemerides — {blocks} blocks, {excluded} without copy or residual left out, {} bytes -> {}",
         out.len(),
         target.display()
     );
