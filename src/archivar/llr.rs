@@ -673,7 +673,6 @@ mod tests {
         assert_eq!(points[0].return_rate, None);
         assert_eq!(points[0].bin_rms_ps, Some(371.6));
     }
-    use super::*;
 
     const SAMPLE: &str = "h1 CRD  2 2023  4  5 21\n\
 h2       APOL 7045 95  1  4       ILRS\n\
