@@ -401,7 +401,7 @@ mod tests {
     fn chain_sums_verbatim_slices() {
         let slices = [constant_slice(399, 3, 2.0), constant_slice(3, 0, 1.0)];
         let position = chain_position(&slices, 399, 5.0).expect("chain resolves");
-        assert_eq!(position, [2.0, 0.0, 0.0]);
+        assert_eq!(position, [3.0, 0.0, 0.0]);
     }
 
     #[test]
