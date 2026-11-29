@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::J2000_EPOCH;
 use omegaflow::archivar::ephemeris::state_ssb_multi;
+use omegaflow::archivar::ephemeris_slice::{chain_position, read_container};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::motion::{
     BodyEphemeris, body_barycenter_position, parse_ephemeris_binary,
@@ -138,15 +139,31 @@ fn check(name: &str, command: &str, args: &[String]) {
         None => None,
     };
     let target: Option<i32> = command.parse().ok();
+    let container = match arg_value(args, "--eph2") {
+        Some(path) => match read_container(&path) {
+            Ok(slices) => Some(slices),
+            Err(e) => {
+                eprintln!("{name}: container {path} reads not: {e}");
+                return;
+            }
+        },
+        None => None,
+    };
     let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
-    if kernel.is_none() {
+    if kernel.is_none() && container.is_none() {
         let Some(eph) = load_ephemeris(name, args) else {
             eprintln!("{name}: ephemeris_{name}.bin absent or carries no CF-86 contract");
             return;
         };
         map.insert(name.to_string(), eph);
     }
-    let source = if kernel.is_some() { "kernel" } else { "Chebyshev" };
+    let source = if kernel.is_some() {
+        "kernel"
+    } else if container.is_some() {
+        "EPH2"
+    } else {
+        "Chebyshev"
+    };
 
     let start_jd: f64 = arg_value(args, "--window-start")
         .and_then(|v| v.parse().ok())
@@ -169,10 +186,13 @@ fn check(name: &str, command: &str, args: &[String]) {
     let mut ang: Vec<f64> = Vec::with_capacity(horizons.len());
     for (jd, hp) in &horizons {
         let tdb = (*jd - J2000_EPOCH) * 86400.0;
-        let position = match (&kernel, target) {
-            (Some(spk), Some(id)) => {
+        let position = match (&kernel, &container, target) {
+            (Some(spk), _, Some(id)) => {
                 state_ssb_multi(std::slice::from_ref(spk), id, tdb)
                     .map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0])
+            }
+            (None, Some(slices), Some(id)) => {
+                chain_position(slices, id, tdb).map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0])
             }
             _ => body_barycenter_position(name, tdb, &map),
         };
