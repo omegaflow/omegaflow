@@ -8,10 +8,20 @@ on:
   workflow_dispatch:
     inputs:
       kernel:
-        description: SPK kernel URL
+        description: SPK kernel URL (a .bsp or a .tar.gz that carries one)
         required: true
         type: string
         default: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp'
+      tag:
+        description: release tag for the assets
+        required: true
+        type: string
+        default: 'ssd.jpl.nasa.gov-de'
+      prefix:
+        description: asset prefix, e.g. ephemeris_de440
+        required: true
+        type: string
+        default: 'ephemeris_de440'
 
 permissions:
   contents: write
@@ -28,7 +38,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Fetch the kernel
-        run: curl -sSfL --retry 3 -o de.bsp "${{ inputs.kernel }}"
+        run: |
+          case "${{ inputs.kernel }}" in
+            *.tar.gz|*.tgz)
+              curl -sSfL --retry 3 -o kernel.tar.gz "${{ inputs.kernel }}"
+              tar xzf kernel.tar.gz
+              KERNEL=$(tar tzf kernel.tar.gz | grep '\.bsp$' | head -1)
+              ;;
+            *)
+              curl -sSfL --retry 3 -o kernel.bsp "${{ inputs.kernel }}"
+              KERNEL=kernel.bsp
+              ;;
+          esac
+          echo "KERNEL=$KERNEL" >> "$GITHUB_ENV"
       - name: Copy the chains and upload
         run: |
           for pair in \
@@ -38,8 +60,8 @@ jobs:
             name="${pair%%:*}"
             target="${pair##*:}"
             cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
-              --kernel de.bsp --target "$target" \
-              --out "ephemeris_de440_${name}.eph2" \
+              --kernel "$KERNEL" --target "$target" \
+              --out "${{ inputs.prefix }}_${name}.eph2" \
               --window-start 2451545.0 --window-years 30 \
-              --upload --tag ssd.jpl.nasa.gov-de
+              --upload --tag "${{ inputs.tag }}"
           done
