@@ -88,6 +88,7 @@ pub mod emodnet_hfr;
 pub mod emtf;
 pub mod eop;
 pub mod ephemeris;
+pub mod ephemeris_slice;
 pub mod euvi;
 pub mod euvs;
 pub mod eve;

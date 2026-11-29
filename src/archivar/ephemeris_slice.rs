@@ -1,0 +1,284 @@
+
+use std::fs;
+use std::io::{Read, Write};
+
+use crate::archivar::bsp_reader::daf::DafFile;
+use crate::archivar::motion::chebyshev_eval_slice;
+
+pub const MAGIC: &[u8; 4] = b"EPH2";
+pub const VERSION: u32 = 2;
+
+#[derive(Clone)]
+pub struct Slice {
+    pub target: i32,
+    pub center: i32,
+    pub data_type: i32,
+    pub start_et: f64,
+    pub end_et: f64,
+    pub words: Vec<f64>,
+    pub degree: usize,
+    pub axes: usize,
+}
+
+impl Slice {
+    pub fn record_len(&self) -> usize {
+        2 + self.axes * (self.degree + 1)
+    }
+
+    pub fn covers(&self, et: f64) -> bool {
+        self.start_et <= et && et <= self.end_et
+    }
+
+    pub fn state(&self, et: f64) -> Option<[f64; 3]> {
+        let record = self.record_len();
+        if record == 0 {
+            return None;
+        }
+        let count = self.words.len() / record;
+        for index in 0..count {
+            let base = index * record;
+            let mid = self.words[base];
+            let radius = self.words[base + 1];
+            if (et - mid).abs() > radius {
+                continue;
+            }
+            let tau = (et - mid) / radius;
+            let width = self.degree + 1;
+            let mut out = [0.0; 3];
+            for axis in 0..3 {
+                let from = base + 2 + axis * width;
+                out[axis] = chebyshev_eval_slice(&self.words[from..from + width], tau);
+            }
+            return Some(out);
+        }
+        None
+    }
+
+    pub fn same_as(&self, other: &Slice) -> bool {
+        self.target == other.target
+            && self.center == other.center
+            && self.data_type == other.data_type
+            && self.start_et == other.start_et
+            && self.end_et == other.end_et
+            && self.degree == other.degree
+            && self.axes == other.axes
+            && self.words == other.words
+    }
+}
+
+pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_et: f64) -> Option<(usize, usize)> {
+    for width in 1..=48usize {
+        let record = 2 + axes * width;
+        if size < record {
+            continue;
+        }
+        let count = size / record;
+        if count == 0 {
+            continue;
+        }
+        let mid0 = words[0];
+        let radius0 = words[1];
+        if !(radius0 > 0.0) {
+            continue;
+        }
+        if (mid0 - radius0 - start_et).abs() > 1.0 {
+            continue;
+        }
+        let base = (count - 1) * record;
+        let mid_last = words[base];
+        let radius_last = words[base + 1];
+        if !(radius_last > 0.0) || mid_last <= mid0 {
+            continue;
+        }
+        if (mid_last + radius_last - end_et).abs() > radius_last {
+            continue;
+        }
+        return Some((record, width - 1));
+    }
+    None
+}
+
+pub fn slice_kernel(kernel: &str) -> std::io::Result<(Vec<Slice>, usize)> {
+    let bytes = fs::read(kernel)?;
+    let daf = DafFile::from_data(bytes).map_err(|e| std::io::Error::other(format!("{e:?}")))?;
+    let spk = crate::archivar::bsp_reader::spk::SpkFile::open(kernel)
+        .map_err(|e| std::io::Error::other(format!("{e:?}")))?;
+    let mut slices = Vec::new();
+    let mut unsupported = 0usize;
+    for seg in spk.segments() {
+        if !matches!(seg.data_type, 2 | 3) {
+            unsupported += 1;
+            continue;
+        }
+        let words = match daf.read_doubles(seg.start_addr, seg.end_addr) {
+            Ok(w) => w,
+            Err(_) => continue,
+        };
+        let size = (seg.end_addr - seg.start_addr + 1) as usize;
+        let axes = if seg.data_type == 2 { 3 } else { 6 };
+        let Some((_record, degree)) = find_record(&words, size, axes, seg.start_et, seg.end_et) else {
+            continue;
+        };
+        slices.push(Slice {
+            target: seg.target,
+            center: seg.center,
+            data_type: seg.data_type,
+            start_et: seg.start_et,
+            end_et: seg.end_et,
+            words,
+            degree,
+            axes,
+        });
+    }
+    Ok((slices, unsupported))
+}
+
+pub fn chain_pairs(slices: &[Slice], target: i32, et: f64) -> Vec<(i32, i32)> {
+    let mut pairs = Vec::new();
+    let mut cur = target;
+    for _ in 0..32 {
+        if cur == 0 {
+            break;
+        }
+        let Some(slice) = slices.iter().find(|s| s.target == cur && s.covers(et)) else {
+            break;
+        };
+        pairs.push((slice.target, slice.center));
+        cur = slice.center;
+    }
+    pairs
+}
+
+pub fn chain_position(slices: &[Slice], target: i32, et: f64) -> Option<[f64; 3]> {
+    let mut cur = target;
+    let mut total = [0.0_f64; 3];
+    let mut reached = false;
+    for _ in 0..32 {
+        if cur == 0 {
+            reached = true;
+            break;
+        }
+        let slice = slices.iter().find(|s| s.target == cur && s.covers(et))?;
+        let state = slice.state(et)?;
+        for axis in 0..3 {
+            total[axis] += state[axis];
+        }
+        cur = slice.center;
+    }
+    if reached { Some(total) } else { None }
+}
+
+pub fn write_container(path: &str, slices: &[Slice]) -> std::io::Result<()> {
+    let mut out = Vec::new();
+    out.extend_from_slice(MAGIC);
+    out.extend_from_slice(&VERSION.to_le_bytes());
+    out.extend_from_slice(&(slices.len() as u32).to_le_bytes());
+    for slice in slices {
+        out.extend_from_slice(&slice.target.to_le_bytes());
+        out.extend_from_slice(&slice.center.to_le_bytes());
+        out.extend_from_slice(&slice.data_type.to_le_bytes());
+        out.extend_from_slice(&slice.start_et.to_le_bytes());
+        out.extend_from_slice(&slice.end_et.to_le_bytes());
+        out.extend_from_slice(&(slice.degree as u32).to_le_bytes());
+        out.extend_from_slice(&(slice.axes as u32).to_le_bytes());
+        out.extend_from_slice(&(slice.words.len() as u32).to_le_bytes());
+        for word in &slice.words {
+            out.extend_from_slice(&word.to_le_bytes());
+        }
+    }
+    let mut file = fs::File::create(path)?;
+    file.write_all(&out)
+}
+
+pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
+    let mut file = fs::File::open(path)?;
+    let mut data = Vec::new();
+    file.read_to_end(&mut data)?;
+    if data.len() < 12 || &data[0..4] != MAGIC {
+        return Err(std::io::Error::other("not an EPH2 container"));
+    }
+    let version = u32::from_le_bytes(data[4..8].try_into().map_err(|_| std::io::Error::other("version"))?);
+    if version != VERSION {
+        return Err(std::io::Error::other("unknown EPH2 version"));
+    }
+    let count = u32::from_le_bytes(data[8..12].try_into().map_err(|_| std::io::Error::other("count"))?) as usize;
+    let mut at = 12usize;
+    let mut slices = Vec::with_capacity(count);
+    for _ in 0..count {
+        let need = 40usize;
+        if at + need > data.len() {
+            return Err(std::io::Error::other("truncated segment head"));
+        }
+        let target = i32::from_le_bytes(data[at..at + 4].try_into().map_err(|_| std::io::Error::other("target"))?);
+        let center = i32::from_le_bytes(data[at + 4..at + 8].try_into().map_err(|_| std::io::Error::other("center"))?);
+        let data_type = i32::from_le_bytes(data[at + 8..at + 12].try_into().map_err(|_| std::io::Error::other("type"))?);
+        let start_et = f64::from_le_bytes(data[at + 12..at + 20].try_into().map_err(|_| std::io::Error::other("start"))?);
+        let end_et = f64::from_le_bytes(data[at + 20..at + 28].try_into().map_err(|_| std::io::Error::other("end"))?);
+        let degree = u32::from_le_bytes(data[at + 28..at + 32].try_into().map_err(|_| std::io::Error::other("degree"))?) as usize;
+        let axes = u32::from_le_bytes(data[at + 32..at + 36].try_into().map_err(|_| std::io::Error::other("axes"))?) as usize;
+        let words = u32::from_le_bytes(data[at + 36..at + 40].try_into().map_err(|_| std::io::Error::other("words"))?) as usize;
+        at += need;
+        if at + words * 8 > data.len() {
+            return Err(std::io::Error::other("truncated segment words"));
+        }
+        let mut values = Vec::with_capacity(words);
+        for i in 0..words {
+            let from = at + i * 8;
+            values.push(f64::from_le_bytes(data[from..from + 8].try_into().map_err(|_| std::io::Error::other("word"))?));
+        }
+        at += words * 8;
+        slices.push(Slice {
+            target,
+            center,
+            data_type,
+            start_et,
+            end_et,
+            words: values,
+            degree,
+            axes,
+        });
+    }
+    Ok(slices)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn constant_slice(target: i32, center: i32, value: f64) -> Slice {
+        Slice {
+            target,
+            center,
+            data_type: 2,
+            start_et: 0.0,
+            end_et: 10.0,
+            words: vec![5.0, 5.0, value, 0.0, 0.0],
+            degree: 0,
+            axes: 3,
+        }
+    }
+
+    #[test]
+    fn chain_sums_verbatim_slices() {
+        let slices = [constant_slice(399, 3, 2.0), constant_slice(3, 0, 1.0)];
+        let position = chain_position(&slices, 399, 5.0).expect("chain resolves");
+        assert_eq!(position, [2.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn container_round_trips_words() {
+        let slices = [constant_slice(399, 3, 2.0), constant_slice(3, 0, 1.0)];
+        let path = std::env::temp_dir().join(format!(
+            "omegaflow-eph2-{}-{}.bin",
+            std::process::id(),
+            "test"
+        ));
+        let path = path.to_string_lossy().to_string();
+        write_container(&path, &slices).expect("write");
+        let read = read_container(&path).expect("read");
+        let _ = fs::remove_file(&path);
+        assert_eq!(read.len(), 2);
+        assert!(read[0].same_as(&slices[0]));
+        assert!(read[1].same_as(&slices[1]));
+    }
+}
