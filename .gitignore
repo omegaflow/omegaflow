@@ -49,6 +49,7 @@ fam_state_SOD_2024.txt
 # REGISTER_CLASSES-Eintrag im selben Commit). Alle Register liegen flach in phi/.
 phi/*
 !phi/measurements.φ
+!phi/ephemerides.φ
 !phi/classes.txt
 !phi/documents.φ
 !phi/instruments.φ

@@ -1,4 +1,5 @@
 # generated from bindend/orte.md — do not edit
 phi/measurements.φ
 phi/instruments.φ
+phi/ephemerides.φ
 phi/documents.φ

@@ -264,14 +264,96 @@ fn expand_artifacts(text: &str) -> String {
     out
 }
 
+
+fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
+    let src = work_root().join("phi/ephemerides.tsv");
+    let text = match std::fs::read_to_string(&src) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("register_release: read {}: {e}", src.display());
+            std::process::exit(2);
+        }
+    };
+    let mut out = String::new();
+    let mut blocks = 0usize;
+    let mut in_block = false;
+    for line in text.lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        if line.trim().is_empty() {
+            if in_block {
+                out.push('\n');
+                in_block = false;
+            }
+            continue;
+        }
+        if !in_block {
+            blocks += 1;
+            in_block = true;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    let target = if publish {
+        if std::env::var_os("OMEGAFLOW_REGISTER_RELEASE").is_none() {
+            eprintln!(
+                "register_release: --publish needs OMEGAFLOW_REGISTER_RELEASE — the register is written by the release step alone"
+            );
+            std::process::exit(2);
+        }
+        code_root().join("phi/ephemerides.\u{03c6}")
+    } else {
+        match explicit {
+            Some(p) => p,
+            None => work_root().join("build/ephemerides.\u{03c6}"),
+        }
+    };
+    if let Some(dir) = target.parent()
+        && let Err(e) = std::fs::create_dir_all(dir)
+    {
+        eprintln!("register_release: mkdir {}: {e}", dir.display());
+        std::process::exit(2);
+    }
+    if let Err(e) = std::fs::write(&target, &out) {
+        eprintln!("register_release: write {}: {e}", target.display());
+        std::process::exit(2);
+    }
+    println!(
+        "register_release: ephemerides — {blocks} blocks, {} bytes -> {}",
+        out.len(),
+        target.display()
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let publish = args.iter().any(|a| a == "--publish");
     let check = args.iter().any(|a| a == "--check");
+    let register = match args.iter().position(|a| a == "--register") {
+        Some(i) => match args.get(i + 1) {
+            Some(v) => v.clone(),
+            None => {
+                eprintln!("register_release: --register needs a name");
+                std::process::exit(2);
+            }
+        },
+        None => String::from("measurements"),
+    };
+    let skip: Vec<usize> = match args.iter().position(|a| a == "--register") {
+        Some(i) => vec![i, i + 1],
+        None => Vec::new(),
+    };
     let explicit: Option<PathBuf> = args
         .iter()
-        .find(|a| !a.starts_with("--"))
-        .map(PathBuf::from);
+        .enumerate()
+        .find(|(i, a)| !a.starts_with("--") && !skip.contains(i))
+        .map(|(_, a)| PathBuf::from(a));
+
+    if register == "ephemerides" {
+        publish_ephemerides(publish, explicit);
+        return;
+    }
 
     let work = work_root().join("phi/measurements.tsv");
     let text = match std::fs::read_to_string(&work) {
