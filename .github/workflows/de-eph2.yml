@@ -22,6 +22,11 @@ on:
         required: true
         type: string
         default: 'ephemeris_de440'
+      bodies:
+        description: space-separated name:target pairs
+        required: true
+        type: string
+        default: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars:4 jupiter:5 saturn:6 uranus:7 neptune:8'
 
 permissions:
   contents: write
@@ -53,10 +58,7 @@ jobs:
           echo "KERNEL=$KERNEL" >> "$GITHUB_ENV"
       - name: Copy the chains and upload
         run: |
-          for pair in \
-            sun:10 moon:301 \
-            mercury:199 venus:299 earth:399 mars:4 \
-            jupiter:5 saturn:6 uranus:7 neptune:8; do
+          for pair in ${{ inputs.bodies }}; do
             name="${pair%%:*}"
             target="${pair##*:}"
             cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
