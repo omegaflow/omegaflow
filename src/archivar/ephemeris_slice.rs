@@ -22,6 +22,11 @@ pub struct Slice {
 
 impl Slice {
     pub fn record_len(&self) -> usize {
+        if self.data_type == 20 {
+            if let Some(rsize) = type20_rsize(&self.words) {
+                return rsize;
+            }
+        }
         2 + self.axes * (self.degree + 1)
     }
 
@@ -30,6 +35,9 @@ impl Slice {
     }
 
     pub fn state(&self, et: f64) -> Option<[f64; 3]> {
+        if self.data_type == 20 {
+            return type20_state(&self.words, et);
+        }
         let record = self.record_len();
         if record == 0 {
             return None;
@@ -64,6 +72,95 @@ impl Slice {
             && self.axes == other.axes
             && self.words == other.words
     }
+}
+
+
+fn type20_rsize(words: &[f64]) -> Option<usize> {
+    let len = words.len();
+    if len < 7 {
+        return None;
+    }
+    let rsize = words[len - 2];
+    if !(rsize.is_finite() && rsize >= 6.0) {
+        return None;
+    }
+    Some(rsize as usize)
+}
+
+fn type20_count(words: &[f64]) -> Option<usize> {
+    let len = words.len();
+    if len < 7 {
+        return None;
+    }
+    let count = words[len - 1];
+    if !(count.is_finite() && count >= 1.0) {
+        return None;
+    }
+    Some(count as usize)
+}
+
+fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
+    let len = words.len();
+    if len < 7 {
+        return None;
+    }
+    let dscale = words[len - 7];
+    let tscale = words[len - 6];
+    let initjd = words[len - 5];
+    let initfr = words[len - 4];
+    let intlen = words[len - 3];
+    let rsize = type20_rsize(words)?;
+    let count = type20_count(words)?;
+    if dscale <= 0.0 || tscale <= 0.0 || intlen <= 0.0 {
+        return None;
+    }
+    let epoch0 = (initjd + initfr - crate::archivar::ephemeris::J2000_EPOCH) * 86_400.0;
+    let record_len = intlen * 86_400.0;
+    let idx = ((et - epoch0) / record_len).floor().clamp(0.0, (count - 1) as f64) as usize;
+    let start = idx * rsize;
+    if start + rsize > len - 7 {
+        return None;
+    }
+    let rec = &words[start..start + rsize];
+    let mid = epoch0 + (idx as f64 + 0.5) * record_len;
+    let radius = record_len / 2.0;
+    let s = (et - mid) / radius;
+    let n = rsize / 3 - 1;
+    let mut ts = vec![0.0_f64; n + 1];
+    let mut tz = vec![0.0_f64; n + 1];
+    ts[0] = 1.0;
+    tz[0] = 1.0;
+    if n >= 1 {
+        ts[1] = s;
+    }
+    for k in 2..=n {
+        ts[k] = 2.0 * s * ts[k - 1] - ts[k - 2];
+    }
+    for k in 2..=n {
+        tz[k] = -tz[k - 2];
+    }
+    let vel_scale = dscale / tscale;
+    let pos_scale = dscale;
+    let mut pos = [0.0; 3];
+    for axis in 0..3 {
+        let block = axis * rsize / 3;
+        let coef = &rec[block..block + n];
+        let mid_pos = rec[block + n];
+        let mut integral = 0.0_f64;
+        for (j, &c) in coef.iter().enumerate() {
+            let term = match j {
+                0 => ts[1],
+                1 => (s * s) / 2.0,
+                _ => {
+                    0.5 * ((ts[j + 1] - tz[j + 1]) / (j as f64 + 1.0)
+                        - (ts[j - 1] - tz[j - 1]) / (j as f64 - 1.0))
+                }
+            };
+            integral += c * term;
+        }
+        pos[axis] = mid_pos * pos_scale + radius * integral * vel_scale;
+    }
+    Some(pos)
 }
 
 pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_et: f64) -> Option<(usize, usize)> {
@@ -121,14 +218,39 @@ pub fn slice_kernel(kernel: &str) -> std::io::Result<(Vec<Slice>, usize)> {
     let mut slices = Vec::new();
     let mut unsupported = 0usize;
     for seg in spk.segments() {
-        if !matches!(seg.data_type, 2 | 3) {
-            unsupported += 1;
-            continue;
-        }
         let words = match daf.read_doubles(seg.start_addr, seg.end_addr) {
             Ok(w) => w,
             Err(_) => continue,
         };
+        if seg.data_type == 20 {
+            let Some(rsize) = type20_rsize(&words) else {
+                unsupported += 1;
+                continue;
+            };
+            let Some(count) = type20_count(&words) else {
+                unsupported += 1;
+                continue;
+            };
+            if words.len() < 7 + rsize * count || rsize < 6 || !(rsize - 3).is_multiple_of(3) {
+                unsupported += 1;
+                continue;
+            }
+            slices.push(Slice {
+                target: seg.target,
+                center: seg.center,
+                data_type: 20,
+                start_et: seg.start_et,
+                end_et: seg.end_et,
+                words,
+                degree: rsize / 3 - 2,
+                axes: 3,
+            });
+            continue;
+        }
+        if !matches!(seg.data_type, 2 | 3) {
+            unsupported += 1;
+            continue;
+        }
         let size = (seg.end_addr - seg.start_addr + 1) as usize;
         let axes = if seg.data_type == 2 { 3 } else { 6 };
         let Some((_record, degree)) = find_record(&words, size, axes, seg.start_et, seg.end_et) else {
