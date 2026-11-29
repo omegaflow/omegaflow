@@ -113,10 +113,10 @@ fn main() {
     };
 
     let mut used = 0usize;
-    let mut results: Vec<(String, Vec<f64>)> = loaded
+    let mut results: Vec<(String, Vec<f64>, Vec<f64>)> = loaded
         .iter()
         .filter(|(n, _)| n != ref_name)
-        .map(|(n, _)| (n.clone(), Vec::new()))
+        .map(|(n, _)| (n.clone(), Vec::new(), Vec::new()))
         .collect();
 
     for point in &points {
@@ -155,11 +155,14 @@ fn main() {
                 moon[1] - earth[1],
                 moon[2] - earth[2],
             ];
-            let delta_km = (geo[0] - geo_ref[0]) * unit[0]
-                + (geo[1] - geo_ref[1]) * unit[1]
-                + (geo[2] - geo_ref[2]) * unit[2];
+            let dx = geo[0] - geo_ref[0];
+            let dy = geo[1] - geo_ref[1];
+            let dz = geo[2] - geo_ref[2];
+            let delta_km = dx * unit[0] + dy * unit[1] + dz * unit[2];
             let delta_s = 2.0 * delta_km * 1000.0 / C_LIGHT;
+            let magnitude_s = 2.0 * (dx * dx + dy * dy + dz * dz).sqrt() * 1000.0 / C_LIGHT;
             results[index].1.push(delta_s * 1e12);
+            results[index].2.push(magnitude_s * 1e12);
         }
     }
 
@@ -171,23 +174,23 @@ fn main() {
     println!(
         "llr_family_delta — reference {ref_name}, {used} normal points, difference along the line of sight"
     );
-    println!("family            n     median_ps      rms_ps      max_ps      max_mm");
-    for (name, values) in &mut results {
-        if values.is_empty() {
-            println!("{name:<16} {used:>6}            —           —           —           —");
+    println!("family            n    proj_ps    mag_ps    max_ps      max_mm");
+    for (name, projected, magnitudes) in &mut results {
+        if projected.is_empty() {
+            println!("{name:<16} {used:>6}          —         —         —           —");
             continue;
         }
-        let mut copy = values.clone();
-        let med = median(&mut copy);
-        let rms = (values.iter().map(|v| v * v).sum::<f64>() / values.len() as f64).sqrt();
-        let max = values.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-        let max_abs = values.iter().cloned().fold(0.0_f64, |a, b| a.max(b.abs()));
+        let mut copy = projected.clone();
+        let med_proj = median(&mut copy);
+        let mut mag_copy = magnitudes.clone();
+        let med_mag = median(&mut mag_copy);
+        let max_abs = magnitudes.iter().cloned().fold(0.0_f64, |a, b| a.max(b));
         println!(
-            "{name:<16} {:>6} {:>13.1} {:>12.1} {:>12.1} {:>12.3}",
-            values.len(),
-            med,
-            rms,
-            max,
+            "{name:<16} {:>6} {:>10.1} {:>9.1} {:>9.1} {:>11.3}",
+            projected.len(),
+            med_proj,
+            med_mag,
+            max_abs,
             max_abs * 1e-12 * C_LIGHT / 2.0 * 1000.0
         );
     }
