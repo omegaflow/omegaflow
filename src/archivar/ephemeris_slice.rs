@@ -163,6 +163,35 @@ fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
     Some(pos)
 }
 
+pub fn record_from_trailer(words: &[f64], axes: usize) -> Option<usize> {
+    let len = words.len();
+    if len < 4 {
+        return None;
+    }
+    let intlen = words[len - 3];
+    let rsize = words[len - 2];
+    let count = words[len - 1];
+    if !(intlen > 0.0) {
+        return None;
+    }
+    if !(rsize.is_finite() && count.is_finite()) || rsize.fract() != 0.0 || count.fract() != 0.0 {
+        return None;
+    }
+    if !(2.0..=64.0).contains(&rsize) || count < 1.0 {
+        return None;
+    }
+    let record = rsize as usize;
+    let n = count as usize;
+    if !(record - 2).is_multiple_of(axes) {
+        return None;
+    }
+    let covered = record.checked_mul(n)?.checked_add(4)?;
+    if covered > len || len - covered >= record {
+        return None;
+    }
+    Some((record - 2) / axes - 1)
+}
+
 pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_et: f64) -> Option<(usize, usize)> {
     for width in 1..=48usize {
         let record = 2 + axes * width;
@@ -182,7 +211,7 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
             continue;
         }
         if count == 1 {
-            if (mid0 + radius0 - end_et).abs() <= 1.0 {
+            if mid0 - radius0 <= start_et + 1.0 && mid0 + radius0 >= end_et - 1.0 {
                 return Some((record, width - 1));
             }
             continue;
@@ -255,8 +284,12 @@ pub fn slice_kernel(kernel: &str) -> std::io::Result<(Vec<Slice>, usize)> {
         }
         let size = (seg.end_addr - seg.start_addr + 1) as usize;
         let axes = if seg.data_type == 2 { 3 } else { 6 };
-        let Some((_record, degree)) = find_record(&words, size, axes, seg.start_et, seg.end_et) else {
-            continue;
+        let degree = match record_from_trailer(&words, axes) {
+            Some(degree) => degree,
+            None => match find_record(&words, size, axes, seg.start_et, seg.end_et) {
+                Some((_record, degree)) => degree,
+                None => continue,
+            },
         };
         slices.push(Slice {
             target: seg.target,
@@ -402,6 +435,30 @@ mod tests {
         let slices = [constant_slice(399, 3, 2.0), constant_slice(3, 0, 1.0)];
         let position = chain_position(&slices, 399, 5.0).expect("chain resolves");
         assert_eq!(position, [3.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn the_trailer_names_the_record_and_the_count() {
+        let mut words = vec![0.0; 12];
+        words[9] = 30.0;
+        words[10] = 8.0;
+        words[11] = 1.0;
+        assert_eq!(record_from_trailer(&words, 3), Some(1));
+    }
+
+    #[test]
+    fn a_fractional_trailer_is_not_a_trailer() {
+        let mut words = vec![0.0; 12];
+        words[9] = 1.0;
+        words[10] = 0.5;
+        words[11] = 1.0;
+        assert_eq!(record_from_trailer(&words, 3), None);
+    }
+
+    #[test]
+    fn a_single_record_may_cover_more_than_the_segment() {
+        let words = [10.0, 20.0, 0.0, 0.0, 0.0, 0.0];
+        assert_eq!(find_record(&words, words.len(), 3, 0.0, 5.0), Some((5, 0)));
     }
 
     #[test]

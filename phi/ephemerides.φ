@@ -119,6 +119,126 @@ terms PD-USGov https://ssd.jpl.nasa.gov/
 distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440_neptune.eph2
 
 body sun 10
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 185c111f33ae9b54a9aba809a63628ac88c49f88075c04a5cabcdaa75fd651f3
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_sun.eph2
+
+body moon 301
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 5d1d9550d17016e0bbf9cea8f84b441a8cd0bab64bf7ca658538843c12a9b0f4
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_moon.eph2
+
+body mercury 199
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 2086064ad2f3ac961ca3d445839a9aa285502c182df2cf537dfb5bb748796e6d
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_mercury.eph2
+
+body venus 299
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 7be5db0f5f1a53e5c9bdf80cc4012c1449206e16d1900de61e200bf54aeaedf6
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_venus.eph2
+
+body earth 399
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 9d344496adc380ff25adca0d63bb3fadd87c7a3d364233006d803b195ab3c041
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_earth.eph2
+
+body mars_bary 4
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 23f52e717974864ad4ce7f2eb91dac32ca8411af352be7d237bc435cdaebaaf0
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_mars.eph2
+
+body jupiter_bary 5
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 9411bae8cc8fcd661540037a6255008727000f12304d5f71dd5d15d1efcc7f08
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_jupiter.eph2
+
+body saturn_bary 6
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 37b9aa083e543bbd4ce202a0e9e9f4bf0ff538f38223a4cc3d0ce2adfb380974
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_saturn.eph2
+
+body uranus_bary 7
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 c0f6f9644a8e045f56fecb891913994ff7d162f6c4d515a8349d6646ddf69a90
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_uranus.eph2
+
+body neptune_bary 8
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_eph2
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 f8aee0e053d966ba78e973d81f9b0d8cc5c2bfd4c8595dbcc79c3d1db46441c2
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+distribution https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442_neptune.eph2
+
+body sun 10
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_eph2
@@ -357,4 +477,124 @@ sha256 55aa49d883187fb9b184fa6e0b976e6020ac3096680001e4cd7292459fa45982
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 distribution https://github.com/omegaflow/sources/releases/download/ftp.iaaras.ru/ephemeris_epm_neptune.eph2
+
+body sun 10
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 e09b2c56b0d7c30d8c781747da16533837d43e6b9a419fda4d6c6dd231f3e9f4
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_sun.eph2
+
+body moon 301
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 208bb21ab8c1f4784e2366ded9074f48482753db5f5f2e867f942e54a31f9f9f
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_moon.eph2
+
+body mercury 199
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 849f21935cd687a00aee194b0883864bd2d95beb848fe560927a07b8fcaa31e0
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_mercury.eph2
+
+body venus 299
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 35f8999ad081bda0bb4c054e17498fccd6b3112336cfa2e3db615602f546781f
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_venus.eph2
+
+body earth 399
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 7afcc337feabbb7f6c1c2240b880842edee340c2e3e112f80b2ceab083dfc167
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_earth.eph2
+
+body mars_bary 4
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 5621afb378dfd51de1c936e61e62fae54a31bfdffb18cb32e9195fac986e2087
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_mars.eph2
+
+body jupiter_bary 5
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 14c485e32102a0fefc810ece63d50278ebb95479c258f892ffdd87dedbf7c2ff
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_jupiter.eph2
+
+body saturn_bary 6
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 fe3c1ef2b32f0686ef20a9309ed4063522b317892bca37eff0f90bf4472968a7
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_saturn.eph2
+
+body uranus_bary 7
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 a72fb5274bf6a51a8832e9b6dadf882eb53f7873a31c1ff19cf3c88d429cbfb1
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_uranus.eph2
+
+body neptune_bary 8
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_eph2
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-eph2.yml
+sha256 b70d32c76e8c5368756f15f9eb237399b8a80124be33ad1084c0fa5b63c5cfc2
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+distribution https://github.com/omegaflow/sources/releases/download/github.com/ephemeris_petrel19_neptune.eph2
 
