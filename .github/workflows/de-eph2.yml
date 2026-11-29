@@ -1,0 +1,45 @@
+name: de-eph2
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel:
+        description: SPK kernel URL
+        required: true
+        type: string
+        default: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp'
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+  RUSTFLAGS: -D warnings
+
+jobs:
+  slice:
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch the kernel
+        run: curl -sSfL --retry 3 -o de.bsp "${{ inputs.kernel }}"
+      - name: Copy the chains and upload
+        run: |
+          for pair in \
+            sun:10 moon:301 \
+            mercury:199 venus:299 earth:399 mars:499 \
+            jupiter:599 saturn:699 uranus:799 neptune:899; do
+            name="${pair%%:*}"
+            target="${pair##*:}"
+            cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
+              --kernel de.bsp --target "$target" \
+              --out "ephemeris_de440_${name}.eph2" \
+              --window-start 2451545.0 --window-years 30 \
+              --upload --tag ssd.jpl.nasa.gov-de
+          done
