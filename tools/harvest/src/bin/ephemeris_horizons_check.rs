@@ -184,6 +184,7 @@ fn check(name: &str, command: &str, args: &[String]) {
     let mut uncovered = 0usize;
     let mut res: Vec<f64> = Vec::with_capacity(horizons.len());
     let mut ang: Vec<f64> = Vec::with_capacity(horizons.len());
+    let mut diffs: Vec<[f64; 3]> = Vec::with_capacity(horizons.len());
     for (jd, hp) in &horizons {
         let tdb = (*jd - J2000_EPOCH) * 86400.0;
         let position = match (&kernel, &container, target) {
@@ -206,6 +207,7 @@ fn check(name: &str, command: &str, args: &[String]) {
         let dist = (dx * dx + dy * dy + dz * dz).sqrt();
         let r = (hp[0] * hp[0] + hp[1] * hp[1] + hp[2] * hp[2]).sqrt();
         res.push(dist);
+        diffs.push([dx, dy, dz]);
         if r > 0.0 {
             ang.push(dist / r * 180.0 / std::f64::consts::PI * 3600.0);
         }
@@ -231,6 +233,32 @@ fn check(name: &str, command: &str, args: &[String]) {
     println!(
         "{name}: {} epochs (JD {:.1}..{:.1}, {} d step), {} uncovered — residual |{source} − Horizons|: {:.3}..{:.3} m (median {:.3}, mean {:.3}, RMS {:.3}); angle {:.4}″ mean, {:.4}″ max",
         n, start_jd, stop_jd, step_days, uncovered, min, max, median, mean, rms, ang_mean, ang_max
+    );
+    let offset = [
+        diffs.iter().map(|d| d[0]).sum::<f64>() / n as f64,
+        diffs.iter().map(|d| d[1]).sum::<f64>() / n as f64,
+        diffs.iter().map(|d| d[2]).sum::<f64>() / n as f64,
+    ];
+    let offset_len = (offset[0] * offset[0] + offset[1] * offset[1] + offset[2] * offset[2]).sqrt();
+    let mut after: Vec<f64> = diffs
+        .iter()
+        .map(|d| {
+            let dx = d[0] - offset[0];
+            let dy = d[1] - offset[1];
+            let dz = d[2] - offset[2];
+            (dx * dx + dy * dy + dz * dz).sqrt()
+        })
+        .collect();
+    after.sort_by(|a, b| a.total_cmp(b));
+    println!(
+        "{name}: mean offset ({:+.3}, {:+.3}, {:+.3}) m, |offset| {:.3} m; after offset {:.3}..{:.3} m (median {:.3})",
+        offset[0],
+        offset[1],
+        offset[2],
+        offset_len,
+        after[0],
+        after[after.len() - 1],
+        after[after.len() / 2]
     );
 }
 

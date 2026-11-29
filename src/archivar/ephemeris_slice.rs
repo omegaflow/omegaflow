@@ -202,7 +202,9 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
         if !(radius_last > 0.0) || mid_last <= mid1 {
             continue;
         }
-        if (mid_last + radius_last - end_et).abs() > radius_last {
+        let ends_at_end = (mid_last + radius_last - end_et).abs() <= 1.0;
+        let begins_at_end = (mid_last - radius_last - end_et).abs() <= 1.0;
+        if !ends_at_end && !begins_at_end {
             continue;
         }
         return Some((record, width - 1));
@@ -400,6 +402,16 @@ mod tests {
         let slices = [constant_slice(399, 3, 2.0), constant_slice(3, 0, 1.0)];
         let position = chain_position(&slices, 399, 5.0).expect("chain resolves");
         assert_eq!(position, [2.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn record_found_when_a_spare_record_begins_at_the_segment_end() {
+        let words = [
+            10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            30.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            50.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        ];
+        assert_eq!(find_record(&words, words.len(), 3, 0.0, 40.0), Some((8, 1)));
     }
 
     #[test]
