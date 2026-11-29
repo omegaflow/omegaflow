@@ -283,8 +283,7 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
             return;
         }
         let is_copy = current.iter().any(|l| l == "format ephemeris_eph2");
-        let has_residual = current.iter().any(|l| l.starts_with("residual "));
-        if is_copy || has_residual {
+        if is_copy {
             out.push_str(&current.join("\n"));
             out.push_str("\n\n");
             *blocks += 1;
@@ -329,7 +328,7 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
         std::process::exit(2);
     }
     println!(
-        "register_release: ephemerides — {blocks} blocks, {excluded} without copy or residual left out, {} bytes -> {}",
+        "register_release: ephemerides — {blocks} copies, {excluded} without a copy left out, {} bytes -> {}",
         out.len(),
         target.display()
     );
