@@ -210,6 +210,7 @@ pub fn parse_crd(bytes: &[u8]) -> Option<Vec<NormalPoint>> {
     let mut session: Option<(i64, i64, i64)> = None;
     let mut station = 0u32;
     let mut reflector = REFLECTOR_UNKNOWN;
+    let mut version = 0i32;
     let mut last_epoch: Option<f64> = None;
 
     for raw in text.lines() {
@@ -225,7 +226,10 @@ pub fn parse_crd(bytes: &[u8]) -> Option<Vec<NormalPoint>> {
                     return None;
                 }
                 match toks.get(2).and_then(|t| t.parse::<i32>().ok()) {
-                    Some(1) | Some(2) => saw_header = true,
+                    Some(v @ (1 | 2)) => {
+                        version = v;
+                        saw_header = true;
+                    }
                     _ => return None,
                 }
             }
@@ -251,12 +255,27 @@ pub fn parse_crd(bytes: &[u8]) -> Option<Vec<NormalPoint>> {
                 let sec_of_day = toks.get(1).and_then(|t| meas_f64(t));
                 let time_of_flight = toks.get(2).and_then(|t| meas_f64(t));
                 let bin_rms_ps = toks.get(7).and_then(|t| meas_f64(t));
-                let return_rate = toks.get(11).and_then(|t| meas_f64(t));
-                let signal_to_noise = toks.get(13).and_then(|t| meas_f64(t));
-                let np_window_length_ns = toks.get(5).and_then(|t| meas_f64(t));
+                let np_window_length_ns = toks
+                    .get(5)
+                    .and_then(|t| meas_f64(t))
+                    .map(|seconds| seconds * 1e9);
                 let num_ranges = toks.get(6).and_then(|t| meas_u32(t));
                 let epoch_event = toks.get(4).and_then(|t| meas_i32(t));
                 let detector_channel = toks.get(12).and_then(|t| meas_i32(t));
+                let lunar = reflector != REFLECTOR_UNKNOWN;
+                let (return_rate, signal_to_noise) = if version == 1 {
+                    let twelfth = toks.get(11).and_then(|t| meas_f64(t));
+                    if lunar {
+                        (None, twelfth)
+                    } else {
+                        (twelfth, None)
+                    }
+                } else {
+                    (
+                        toks.get(11).and_then(|t| meas_f64(t)),
+                        toks.get(13).and_then(|t| meas_f64(t)),
+                    )
+                };
 
                 let mut flags = 0u32;
                 let epoch_utc = match (session, sec_of_day) {
@@ -641,6 +660,19 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    const V2: &[u8] = b"h1 CRD 2 2026 2 4 17\nh2 APOL 7045 95 1 4 ILRS\nh3 apollo15 103 103 na 0 1 3\nh4 1 2025 11 1 6 27 19 2025 11 1 6 33 59 0 0 0 0 1 0 2 0\n11 23580.0000000 2.4724492076630 std3 2 400.0 179 371.6 na na na na 0 7.0\n";
+
+    #[test]
+    fn crdv2_reads_window_snr_and_return_rate() {
+        let points = parse_crd(V2).expect("CRDv2 parses");
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].np_window_length_ns, Some(400.0e9));
+        assert_eq!(points[0].signal_to_noise, Some(7.0));
+        assert_eq!(points[0].return_rate, None);
+        assert_eq!(points[0].bin_rms_ps, Some(371.6));
+    }
     use super::*;
 
     const SAMPLE: &str = "h1 CRD  2 2023  4  5 21\n\
