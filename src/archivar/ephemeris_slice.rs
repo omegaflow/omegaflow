@@ -90,10 +90,19 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
             }
             continue;
         }
+        let mid1 = words[record];
+        let radius1 = words[record + 1];
+        if !(radius1 > 0.0) || mid1 <= mid0 {
+            continue;
+        }
+        let expected = radius0 + radius1;
+        if (mid1 - mid0 - expected).abs() > 0.01 * expected {
+            continue;
+        }
         let base = (count - 1) * record;
         let mid_last = words[base];
         let radius_last = words[base + 1];
-        if !(radius_last > 0.0) || mid_last <= mid0 {
+        if !(radius_last > 0.0) || mid_last <= mid1 {
             continue;
         }
         if (mid_last + radius_last - end_et).abs() > radius_last {
