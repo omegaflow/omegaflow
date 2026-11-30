@@ -1649,35 +1649,23 @@ pub fn is_coord_key(key: &str) -> bool {
         || kl.contains("dej2000")
 }
 
-pub fn draft_field_line(key: &str, force: &str, unit: &str, tau: f64) -> Option<String> {
-    let fid = force_id_of(force)?;
-    let kid = kernel_id_for_force(fid)?;
-    let kernel = kernel_name_of(kid)?;
+pub fn draft_field_line(key: &str, _force: &str, unit: &str, interval: f64) -> Option<String> {
+    if !interval.is_finite() {
+        return None;
+    }
     Some(format!(
-        "field {} {} {} {} {} {} 0.0 0.0\n",
-        key, key, kernel, force, unit, tau
+        "field {} {} {} {}\n",
+        key, key, unit, interval
     ))
 }
 
-fn kernel_name_of(id: u8) -> Option<&'static str> {
-    match id {
-        0 => Some("inverse-square"),
-        1 => Some("gaussian-inverse-square"),
-        3 => Some("erfc"),
-        4 => Some("exponential-decay"),
-        5 => Some("patch-levy"),
-        6 => Some("inverse-linear"),
-        _ => None,
+fn hapi_field_line(key: &str, _force: &str, unit: &str, interval: f64) -> Option<String> {
+    if !interval.is_finite() {
+        return None;
     }
-}
-
-fn hapi_field_line(key: &str, force: &str, unit: &str, tau: f64) -> Option<String> {
-    let fid = force_id_of(force)?;
-    let kid = kernel_id_for_force(fid)?;
-    let kernel = kernel_name_of(kid)?;
     Some(format!(
-        "field {} {} {} {} {} {} 0.0 0.0\n",
-        key, key, kernel, force, unit, tau
+        "field {} {} {} {}\n",
+        key, key, unit, interval
     ))
 }
 

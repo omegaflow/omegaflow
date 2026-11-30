@@ -438,7 +438,9 @@ pub fn build_netcdf_channels(
                                 medium: body_medium,
                                 body_radius,
                                 receiver_aperture: receiver_aperture
-                                    .for_channel(fc.channel_ref, fc.aperture),
+                                    .for_channel(field_physics(&fc.key).1, fc.aperture),
+                                channel_ref: field_physics(&fc.key).1,
+                                advection: src.advection(),
                             },
                             AnchorEnvelope {
                                 vmax: anchor_vmax,
@@ -596,7 +598,9 @@ pub fn build_netcdf4_channels(
                                 medium: body_medium,
                                 body_radius,
                                 receiver_aperture: receiver_aperture
-                                    .for_channel(fc.channel_ref, fc.aperture),
+                                    .for_channel(field_physics(&fc.key).1, fc.aperture),
+                                channel_ref: field_physics(&fc.key).1,
+                                advection: src.advection(),
                             },
                             AnchorEnvelope {
                                 vmax: anchor_vmax,
@@ -974,7 +978,9 @@ pub fn build_opendap_channels(
                                 medium: body_medium,
                                 body_radius,
                                 receiver_aperture: receiver_aperture
-                                    .for_channel(fc.channel_ref, fc.aperture),
+                                    .for_channel(field_physics(&fc.key).1, fc.aperture),
+                                channel_ref: field_physics(&fc.key).1,
+                                advection: src.advection(),
                             },
                             AnchorEnvelope {
                                 vmax: anchor_vmax,
@@ -1397,6 +1403,9 @@ pub fn anchor(
     channel: &Channel,
     sensor: &FieldConfig,
     source_ttl: f64,
+    kernel: Option<u8>,
+    channel_ref: Option<u8>,
+    advection: f64,
     source_idx: Option<u32>,
     frame: Option<&Frame>,
     mut origin_state: Option<&mut OriginState>,
@@ -1497,8 +1506,11 @@ pub fn anchor(
     }
     let body_eph = motion.anchor_body().and_then(|name| eph.get(name));
     let body_medium = body_eph.and_then(|e| e.medium.as_ref());
-    let channel_ref = sensor.channel_ref?;
-    let extent = medium_reach(channel_ref, sensor.tau, body_medium, sensor.advection)?;
+    let kernel_id = kernel.map(|k| k as f64).unwrap_or(SLOT_ABSENT);
+    let extent = match channel_ref {
+        Some(channel_ref) => medium_reach(channel_ref, sensor.tau, body_medium, advection)?,
+        None => SLOT_ABSENT,
+    };
     if !extent.is_finite() {
         return None;
     }
@@ -1511,10 +1523,12 @@ pub fn anchor(
         ttl: source_ttl,
         extent,
         tau: sensor.tau,
-        kernel_id: sensor.kernel as f64,
-        channel_ref: Some(channel_ref as f64),
-        absorption: absorption_for_force(channel_ref, sensor.absorption),
-        advection: sensor.advection,
+        kernel_id,
+        channel_ref: channel_ref.map(|c| c as f64),
+        absorption: channel_ref
+            .map(|c| absorption_for_force(c, SLOT_ABSENT))
+            .unwrap_or(SLOT_ABSENT),
+        advection,
         anchor_vmax,
         anchor_amax,
         anchor_p0,
@@ -1541,9 +1555,6 @@ pub fn anchor(
 
 pub fn body_channels(name: &str, props: &BodyProperties, now: f64) -> Vec<(Channel, FieldConfig)> {
     let mut out = Vec::new();
-    let Some(gravity) = force_id_of("gravity") else {
-        return out;
-    };
     if let Some(gm) = props.gm {
         out.push((
             Channel {
@@ -1560,12 +1571,8 @@ pub fn body_channels(name: &str, props: &BodyProperties, now: f64) -> Vec<(Chann
                 key: format!("{}.mass", name),
                 name: format!("{}.mass", name),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(gravity),
                 tau: f64::INFINITY,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: absorption_for_force(gravity, 0.0),
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -1595,12 +1602,8 @@ pub fn body_channels(name: &str, props: &BodyProperties, now: f64) -> Vec<(Chann
                 key: format!("{}.omega_g", name),
                 name: format!("{}.omega_g", name),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(gravity),
                 tau,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: absorption_for_force(gravity, 0.0),
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,

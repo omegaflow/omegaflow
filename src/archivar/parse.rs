@@ -3,11 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::*;
 use crate::force::{QuantityKind, quantity_kind_id, quantity_kind_of};
 use crate::mathematikerin::channel::{
-    ChannelDescriptor, ChannelRegistry, Conserved, ConstraintRegistry, CouplingRegistry,
-    CouplingSpec, FluxKind, Interaction, Medium, PdeRegime, PdeType, QuantityRole,
-    QuasiNeutralConstraint, TransportOp, channel_ref_of_descriptor, conserved_for_quantity,
-    conserved_name, coupling_spec_from_line, descriptor_from_axes, interaction_of,
-    quasi_neutral_constraint_from_line, unit_token,
+    ChannelDescriptor, ChannelRegistry, ConstraintRegistry, CouplingRegistry, CouplingSpec,
+    QuasiNeutralConstraint, coupling_spec_from_line, quasi_neutral_constraint_from_line,
+    unit_token,
 };
 
 fn split_directive(line: &str) -> Vec<&str> {
@@ -204,7 +202,6 @@ fn definition_ids(content: &str) -> std::collections::HashMap<String, String> {
 
 pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
     let mut sources = Vec::new();
-    let mut unmodelled: usize = 0;
 
     let mut cur_ttl: u64 = 0;
     let mut cur_url = String::new();
@@ -862,32 +859,16 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     }
                 }
             }
-            "field" | "first" | "last" | "lastrow" | "quantity"
+            "first" | "last" | "lastrow" | "quantity"
                 if parts.len() == 5 || parts.len() == 4 =>
             {
                 let definition = cur_definition_id.clone();
                 let model_key = format!("{definition}\t{}", parts[1]);
-                let (kernel_s, force_s, aperture_s, model_freq, model_tau) =
-                    if let Some(v) = field_model_definition().get(&model_key) {
-                        *v
-                    } else if let Some((k, f)) = field_model().get(parts[1]).copied() {
-                        (k, f, None, None, None)
-                    } else if let Some((k, f)) = field_model().get(parts[2]).copied() {
-                        (k, f, None, None, None)
-                    } else {
-                        unmodelled += 1;
-                        continue;
+                let (aperture_s, model_freq, model_tau) =
+                    match field_model_definition().get(&model_key) {
+                        Some((_, _, aperture, freq, tau)) => (*aperture, *freq, *tau),
+                        None => (None, None, None),
                     };
-                let Some(kernel) = kernel_id_of(kernel_s) else {
-                    continue;
-                };
-                let channel_ref = match force_id_of(force_s) {
-                    Some(f) => Some(f),
-                    None => match quantity_kind_of(force_s) {
-                        Some(_) => None,
-                        None => continue,
-                    },
-                };
                 let (tau, tau_src) = match model_tau {
                     Some(tau) if tau.is_finite() && tau >= 0.0 => {
                         (tau, crate::archivar::types::TauSource::Measured)
@@ -905,12 +886,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel,
-                    channel_ref,
                     tau,
                     tau_src,
-                    absorption: SLOT_ABSENT,
-                    advection: SLOT_ABSENT,
                     unit: parts[3].to_string(),
                     freq: model_freq.unwrap_or(crate::spectral::SPECTRAL_NO_BAND),
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -961,7 +938,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 }
             }
             "first" if parts.len() >= 7 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -973,12 +950,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -988,7 +961,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 cur_extracts.push(Extract::First(fc, filter));
             }
             "last" if parts.len() >= 7 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -1000,12 +973,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1023,12 +992,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                         parts[1].to_string()
                     },
                     band_id: None,
-                    kernel: 0,
-                    channel_ref: Some(0),
                     tau: 0.0,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: 0.0,
-                    advection: 0.0,
                     unit: String::new(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1037,7 +1002,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 }));
             }
             "lastrow" if parts.len() >= 7 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -1045,12 +1010,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1071,7 +1032,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 cur_extracts.push(Extract::LastLine(parts[1].to_string()));
             }
             "objlast" if parts.len() >= 7 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -1079,12 +1040,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1146,7 +1103,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 });
             }
             "path" if parts.len() >= 9 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -1154,12 +1111,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1169,7 +1122,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 cur_extracts.push(Extract::Path(fc));
             }
             "deep" if parts.len() >= 9 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -1177,12 +1130,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1192,7 +1141,7 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 cur_extracts.push(Extract::Deep(fc));
             }
             "regex" if parts.len() >= 9 => {
-                let (k, f, tau, absorption, advection) = match parse_field_config(&parts) {
+                let (_, _, tau, _, _) = match parse_field_config(&parts) {
                     Some(v) => v,
                     None => continue,
                 };
@@ -1200,12 +1149,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     key: parts[1].to_string(),
                     name: parts[2].to_string(),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: f,
                     tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1338,148 +1283,63 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     parts[0]
                 );
             }
-            "field" if parts.len() == 6 => {
-                let f = match force_id_of(parts[2]) {
-                    Some(f) => f,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("unknown force \"{}\": {}", parts[2], line),
-                        );
-                        continue;
-                    }
-                };
-                report_physics_mismatch(f, parts[3], parts[1], &cur_url);
-                let tau: f64 = match parts[4].parse() {
-                    Ok(v) if v > 0.0 => v,
-                    _ => continue,
-                };
-                let k = match kernel_id_of(parts[5]) {
-                    Some(k) => k,
-                    None => match kernel_id_for_force(f) {
-                        Some(k) => k,
-                        None => continue,
-                    },
-                };
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[1].to_string(),
-                    band_id: None,
-                    kernel: k,
-                    channel_ref: Some(f),
-                    tau,
-                    tau_src: TauSource::Pending,
-                    absorption: 0.0,
-                    advection: 0.0,
-                    unit: parts[3].to_string(),
-                    freq: crate::spectral::SPECTRAL_NO_BAND,
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: None,
-                    aperture: Aperture::None,
-                };
-                if let Some(ext) = cur_extracts.last_mut() {
-                    let fields: Option<&mut Vec<FieldConfig>> = match ext {
-                        Extract::Map { fields, .. } => Some(fields),
-                        Extract::CelestialMap { fields, .. } => Some(fields),
-                        Extract::Rows { fields, .. } => Some(fields),
-                        Extract::Flatten { fields, .. } => Some(fields),
-                        Extract::CmrPolygon { fields, .. } => Some(fields),
-                        Extract::CelestialPolygon { fields, .. } => Some(fields),
-                        Extract::KeplerMap { fields, .. } => Some(fields),
-                        Extract::EpnCore { fields, .. } => Some(fields),
-                        Extract::ProfileMap { .. } => {
-                            eprintln!(
-                                "field refused at {}: 5/6-token field inside a profile block is an orphan — the 9-token form carries the pressure arm",
-                                parts[1]
-                            );
-                            continue;
-                        }
-                        _ => None,
-                    };
-                    if let Some(flds) = fields {
-                        flds.push(fc);
-                    } else {
-                        cur_extracts.push(Extract::Field(fc.clone()));
-                    }
-                } else {
-                    cur_extracts.push(Extract::Field(fc.clone()));
-                }
-            }
-            "field" if parts.len() == 5 => {
-                let legacy = force_id_of(parts[2]).is_some();
-                let canonical = !legacy && force_id_of(parts[3]).is_some();
-                if !legacy && !canonical {
+            "field" => {
+                if !(4..=5).contains(&parts.len()) {
                     report_anomaly(
                         "Invalid Syntax",
                         &cur_url,
-                        &format!("unknown force \"{}\": {}", parts[2], line),
+                        &format!("field arity {}: {}", parts.len(), line),
                     );
                     continue;
                 }
-                let (key, name, kernel_token, force_token, unit_token) = if canonical {
-                    (parts[1], parts[2], Some(parts[2]), parts[3], parts[4])
-                } else {
-                    (parts[1], parts[1], None, parts[2], parts[3])
+                if parts.len() == 5
+                    && parts[4] != "null"
+                    && parts[4]
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|v| v.is_finite())
+                        .is_none()
+                {
+                    report_anomaly(
+                        "Invalid Syntax",
+                        &cur_url,
+                        &format!("field interval \"{}\" unmeasurable: {}", parts[4], line),
+                    );
+                    continue;
+                }
+                let definition = cur_definition_id.clone();
+                let model_key = format!("{definition}\t{}", parts[1]);
+                let (aperture_s, model_freq, model_tau) =
+                    match field_model_definition().get(&model_key) {
+                        Some((_, _, aperture, freq, tau)) => (*aperture, *freq, *tau),
+                        None => (None, None, None),
+                    };
+                let (tau, tau_src) = match model_tau {
+                    Some(tau) if tau.is_finite() && tau >= 0.0 => {
+                        (tau, TauSource::Measured)
+                    }
+                    _ => (0.0, TauSource::Pending),
                 };
-                let f = match force_id_of(force_token) {
-                    Some(f) => f,
-                    None => continue,
-                };
-                report_physics_mismatch(f, unit_token, key, &cur_url);
-                let tau: f64 = f64::default();
-                let fc = FieldConfig {
-                    key: key.to_string(),
-                    name: name.to_string(),
-                    band_id: None,
-                    kernel: match kernel_token {
-                        Some(token) => match kernel_id_of(token) {
-                            Some(k) => k,
-                            None => continue,
-                        },
-                        None => match kernel_id_for_force(f) {
-                            Some(k) => k,
-                            None => continue,
-                        },
+                let aperture = match aperture_s {
+                    Some(class) => match Aperture::of_class(class) {
+                        Some(a) => a,
+                        None => continue,
                     },
-                    channel_ref: Some(f),
+                    None => Aperture::None,
+                };
+                let fc = FieldConfig {
+                    key: parts[1].to_string(),
+                    name: parts[2].to_string(),
+                    band_id: None,
                     tau,
-                    tau_src: TauSource::Pending,
-                    absorption: 0.0,
-                    advection: 0.0,
-                    unit: unit_token.to_string(),
-                    freq: crate::spectral::SPECTRAL_NO_BAND,
+                    tau_src,
+                    unit: parts[3].to_string(),
+                    freq: model_freq.unwrap_or(crate::spectral::SPECTRAL_NO_BAND),
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
                     fold: None,
-                    aperture: Aperture::None,
+                    aperture,
                 };
-                if let Some(ext) = cur_extracts.last_mut() {
-                    let fields: Option<&mut Vec<FieldConfig>> = match ext {
-                        Extract::Map { fields, .. } => Some(fields),
-                        Extract::CelestialMap { fields, .. } => Some(fields),
-                        Extract::Rows { fields, .. } => Some(fields),
-                        Extract::Flatten { fields, .. } => Some(fields),
-                        Extract::CmrPolygon { fields, .. } => Some(fields),
-                        Extract::CelestialPolygon { fields, .. } => Some(fields),
-                        Extract::KeplerMap { fields, .. } => Some(fields),
-                        Extract::EpnCore { fields, .. } => Some(fields),
-                        Extract::ProfileMap { .. } => {
-                            eprintln!(
-                                "field refused at {}: 5/6-token field inside a profile block is an orphan — the 9-token form carries the pressure arm",
-                                parts[1]
-                            );
-                            continue;
-                        }
-                        _ => None,
-                    };
-                    if let Some(flds) = fields {
-                        flds.push(fc);
-                    } else {
-                        cur_extracts.push(Extract::Field(fc.clone()));
-                    }
-                } else {
-                    cur_extracts.push(Extract::Field(fc.clone()));
-                }
+                push_field(&mut cur_extracts, fc);
             }
             "channel" if parts.len() >= 3 => {
                 let unit = match unit_token(parts[2]) {
@@ -1552,23 +1412,31 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     }
                 }
             }
-            "field" if parts.len() == 3 => {
-                eprintln!(
-                    "field refused at {}: 3-token field carries no tau (τ-Gate)",
-                    parts[1]
-                );
-            }
             "field_in" if parts.len() >= 3 => {
                 eprintln!(
-                    "field_in refused at {}: legacy directive — the --gold port migrates field_in to field (τ-Gate)",
+                    "field_in refused at {}: legacy directive — the --gold port migrates field_in to field",
                     parts[1]
                 );
             }
-            "quantity" if parts.len() >= 9 => {
-                let k = match kernel_id_of(parts[3]) {
-                    Some(k) => k,
-                    None => continue,
+            "quantity" if parts.len() == 3 => {
+                let fc = FieldConfig {
+                    key: parts[1].to_string(),
+                    name: parts[1].to_string(),
+                    band_id: None,
+                    tau: 0.0,
+                    tau_src: TauSource::Pending,
+                    unit: parts[2].to_string(),
+                    freq: crate::spectral::SPECTRAL_NO_BAND,
+                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
+                    fold: None,
+                    aperture: Aperture::None,
                 };
+                push_field(&mut cur_extracts, fc);
+            }
+            "quantity" if parts.len() >= 9 => {
+                if kernel_id_of(parts[3]).is_none() {
+                    continue;
+                }
                 let kind = match quantity_kind_of(parts[4]) {
                     Some(k) => k,
                     None => {
@@ -1598,14 +1466,9 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     Ok(v) => v,
                     Err(_) => f64::default(),
                 };
-                let absorption: f64 = match parts[7].parse() {
-                    Ok(v) => v,
-                    Err(_) => continue,
-                };
-                let advection: f64 = match parts[8].parse() {
-                    Ok(v) => v,
-                    Err(_) => continue,
-                };
+                if parts[7].parse::<f64>().is_err() || parts[8].parse::<f64>().is_err() {
+                    continue;
+                }
                 let mut freq = crate::spectral::SPECTRAL_NO_BAND;
                 let mut bin_width = crate::spectral::SPECTRAL_NO_BAND;
                 let mut band_declared = false;
@@ -1700,12 +1563,8 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     } else {
                         None
                     },
-                    kernel: k,
-                    channel_ref: None,
                     tau,
                     tau_src: TauSource::Measured,
-                    absorption,
-                    advection,
                     unit: parts[5].to_string(),
                     freq,
                     bin_width,
@@ -1735,489 +1594,6 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 } else {
                     cur_extracts.push(Extract::Field(fc.clone()));
                 }
-            }
-            "field"
-                if parts.len() >= 12
-                    && QuantityRole::parse(parts[3]).is_some()
-                    && Conserved::parse(parts[4]).is_some() =>
-            {
-                let (i, declared_regime) = match PdeRegime::parse(parts[9]) {
-                    Some(r) => (10, Some(r)),
-                    None => (9, None),
-                };
-                if parts.len() < i + 3 {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!(
-                            "field {} carries no kernel/unit/tau after the boundary (a regime token shifts the kernel by one)",
-                            parts[1]
-                        ),
-                    );
-                    continue;
-                }
-                let k = match kernel_id_of(parts[i]) {
-                    Some(k) => k,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} carries \"{}\" where a kernel (or a regime token) is expected",
-                                parts[1], parts[i]
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let unit = match unit_token(parts[i + 1]) {
-                    Some(u) => u,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} carries an unknown unit \"{}\": {}",
-                                parts[1],
-                                parts[i + 1],
-                                line
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let tau: f64 = match parts[i + 2].parse() {
-                    Ok(v) => v,
-                    Err(_) => f64::default(),
-                };
-                let absorption: f64 = match parts.get(i + 3) {
-                    Some(s) => match s.parse() {
-                        Ok(v) => v,
-                        Err(_) => continue,
-                    },
-                    None => SLOT_ABSENT,
-                };
-                let advection: f64 = match parts.get(i + 4) {
-                    Some(s) => match s.parse() {
-                        Ok(v) => v,
-                        Err(_) => continue,
-                    },
-                    None => SLOT_ABSENT,
-                };
-                let desc = match descriptor_from_axes(
-                    parts[3], parts[4], parts[5], parts[6], parts[7], parts[8], unit,
-                ) {
-                    Ok(d) => d,
-                    Err(reason) => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("field {}: {}", parts[1], reason),
-                        );
-                        continue;
-                    }
-                };
-                if let Some(declared) = declared_regime
-                    && declared != desc.regime
-                {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!(
-                            "field {} declares regime {} but the descriptor carries {} — a contradiction, not a default",
-                            parts[1],
-                            declared.name(),
-                            desc.regime.name()
-                        ),
-                    );
-                    continue;
-                }
-                let f = match channel_ref_of_descriptor(&desc) {
-                    Some(f) => f,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} descriptor ({}/{}/{}/{}/{}/{}) matches no channel — unresolved",
-                                parts[1],
-                                parts[3],
-                                parts[4],
-                                parts[5],
-                                parts[6],
-                                parts[7],
-                                parts[8]
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[2].to_string(),
-                    band_id: None,
-                    kernel: k,
-                    channel_ref: Some(f),
-                    tau,
-                    tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
-                    unit: parts[i + 1].to_string(),
-                    freq: crate::spectral::SPECTRAL_NO_BAND,
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: None,
-                    aperture: Aperture::None,
-                };
-                push_field(&mut cur_extracts, fc);
-            }
-            "field"
-                if parts.len() >= 10
-                    && TransportOp::parse(parts[3]).is_some()
-                    && PdeType::parse(parts[4]).is_some()
-                    && Medium::parse(parts[5]).is_some() =>
-            {
-                let op = match TransportOp::parse(parts[3]) {
-                    Some(op) => op,
-                    None => continue,
-                };
-                let conserved = match op {
-                    TransportOp::Flux(FluxKind::Fick) => "mass",
-                    TransportOp::Flux(FluxKind::Fourier) => "energy",
-                    TransportOp::Flux(FluxKind::Ohm) => "charge",
-                    TransportOp::Flux(FluxKind::NewtonViscous) => "momentum",
-                    TransportOp::Creep => "momentum",
-                    TransportOp::Advective
-                    | TransportOp::Wave
-                    | TransportOp::Maxwell
-                    | TransportOp::Poisson => match conserved_for_quantity(parts[2]) {
-                        Some(c) => conserved_name(c),
-                        None => {
-                            report_anomaly(
-                                "Invalid Syntax",
-                                &cur_url,
-                                &format!(
-                                    "field {}: quantity \"{}\" resolves to no conserved quantity for operator \"{}\" — pending, never a default",
-                                    parts[1], parts[2], parts[3]
-                                ),
-                            );
-                            continue;
-                        }
-                    },
-                };
-                let (role, role_idx, declared_interaction) = match interaction_or_role(&parts, 6) {
-                    Ok(resolved) => resolved,
-                    Err(reason) => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("field {}: {}", parts[1], reason),
-                        );
-                        continue;
-                    }
-                };
-                let unit_idx = role_idx + 1;
-                let tau_idx = role_idx + 2;
-                if parts.len() < tau_idx + 2 {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!(
-                            "field {} carries no unit/tau/kernel after the role",
-                            parts[1]
-                        ),
-                    );
-                    continue;
-                }
-                let k = match kernel_id_of(parts[parts.len() - 1]) {
-                    Some(k) => k,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} carries \"{}\" where a kernel is expected",
-                                parts[1],
-                                parts[parts.len() - 1]
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let unit = match unit_token(parts[unit_idx]) {
-                    Some(u) => u,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} carries an unknown unit \"{}\": {}",
-                                parts[1], parts[unit_idx], line
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let tau: f64 = match parts[tau_idx].parse() {
-                    Ok(v) => v,
-                    Err(_) => f64::default(),
-                };
-                let tail = &parts[tau_idx + 1..];
-                let (absorption, advection) = match tail.len() {
-                    1 => (0.0, 0.0),
-                    2 => match tail[0].parse() {
-                        Ok(v) => (v, 0.0),
-                        Err(_) => continue,
-                    },
-                    3 => match (tail[0].parse(), tail[1].parse()) {
-                        (Ok(a), Ok(b)) => (a, b),
-                        _ => continue,
-                    },
-                    _ => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} carries {} trailing tokens after tau where [abs] [adv] <kernel> is expected",
-                                parts[1],
-                                tail.len()
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let desc = match descriptor_from_axes(
-                    role, conserved, parts[3], parts[4], parts[5], "none", unit,
-                ) {
-                    Ok(d) => d,
-                    Err(reason) => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("field {}: {}", parts[1], reason),
-                        );
-                        continue;
-                    }
-                };
-                let f = match channel_ref_of_descriptor(&desc) {
-                    Some(f) => f,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} descriptor ({}/{}/{}/{}/{}/{}) matches no channel — unresolved",
-                                parts[1], role, conserved, parts[3], parts[4], parts[5], unit
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                if let Some(declared) = declared_interaction {
-                    let derived = interaction_of(f);
-                    if derived != Some(declared) {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} declares interaction {} but the mechanism derives {} — the interaction is derived over the mechanisms FK, never declared",
-                                parts[1],
-                                declared.name(),
-                                derived.map(|d| d.name()).unwrap_or("none")
-                            ),
-                        );
-                        continue;
-                    }
-                }
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[2].to_string(),
-                    band_id: None,
-                    kernel: k,
-                    channel_ref: Some(f),
-                    tau,
-                    tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption,
-                    advection,
-                    unit: parts[unit_idx].to_string(),
-                    freq: crate::spectral::SPECTRAL_NO_BAND,
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: None,
-                    aperture: Aperture::None,
-                };
-                push_field(&mut cur_extracts, fc);
-            }
-            "field" if parts.len() >= 7 => {
-                if parts.len() >= 10 && parts[9] == "where" {
-                    eprintln!(
-                        "where refused at {}: the row filter lives on first/last, not on field",
-                        parts[1]
-                    );
-                    continue;
-                }
-                let k = match kernel_id_of(parts[3]) {
-                    Some(k) => k,
-                    None => continue,
-                };
-                let f = match force_id_of(parts[4]) {
-                    Some(f) => f,
-                    None => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("unknown force \"{}\": {}", parts[4], line),
-                        );
-                        continue;
-                    }
-                };
-                report_physics_mismatch(f, parts[5], parts[1], &cur_url);
-                let tau: f64 = match parts[6].parse() {
-                    Ok(v) => v,
-                    Err(_) => f64::default(),
-                };
-                let tau_src = match parts.get(7).copied() {
-                    Some("measured") => TauSource::Measured,
-                    Some("derived") => TauSource::Derived,
-                    Some("pending") => TauSource::Pending,
-                    _ => TauSource::Pending,
-                };
-                let (abs_index, adv_index, extras_start) = match parts.get(7).copied() {
-                    Some("measured" | "derived" | "pending") => (8, 9, 10),
-                    _ => (7, 8, 9),
-                };
-                let absorption: f64 = match parts.get(abs_index).map(|s| s.parse()) {
-                    Some(Ok(v)) => v,
-                    Some(Err(_)) => continue,
-                    None => SLOT_ABSENT,
-                };
-                let advection: f64 = match parts.get(adv_index).map(|s| s.parse()) {
-                    Some(Ok(v)) => v,
-                    Some(Err(_)) => continue,
-                    None => SLOT_ABSENT,
-                };
-                let mut freq = crate::spectral::SPECTRAL_NO_BAND;
-                let mut bin_width = crate::spectral::SPECTRAL_NO_BAND;
-                if let Some(idx) = parts.iter().position(|p| p.starts_with("norm:")) {
-                    let tok = parts[idx].strip_prefix("norm:").unwrap_or("");
-                    match crate::archivar::gfc::Norm::parse(tok) {
-                        Some(n) if Some(n) == cur_norm => {}
-                        Some(_) => {
-                            report_anomaly(
-                                "Invalid Syntax",
-                                &cur_url,
-                                &format!(
-                                    "field {}: norm token contradicts the source head — never silently agreed",
-                                    parts[1]
-                                ),
-                            );
-                            continue;
-                        }
-                        None => {
-                            report_anomaly(
-                                "Invalid Syntax",
-                                &cur_url,
-                                &format!("field {}: unknown norm token \"{}\"", parts[1], tok),
-                            );
-                            continue;
-                        }
-                    }
-                }
-                let aperture_idx = parts.iter().position(|p| p.starts_with("aperture:"));
-                let declared_aperture = match aperture_idx {
-                    Some(i) => {
-                        match Aperture::of_class(parts[i].strip_prefix("aperture:").unwrap_or("")) {
-                            Some(a) => Some(a),
-                            None => {
-                                report_anomaly(
-                                    "Invalid Syntax",
-                                    &cur_url,
-                                    &format!("unknown aperture class \"{}\": {}", parts[i], line),
-                                );
-                                continue;
-                            }
-                        }
-                    }
-                    None => None,
-                };
-                let block_has_z = matches!(
-                    cur_extracts.last(),
-                    Some(Extract::CelestialMap { z_key, .. }) if !z_key.is_empty()
-                );
-                let aperture_mandatory = block_has_z && f == 0;
-                let aperture = match (declared_aperture, aperture_mandatory) {
-                    (Some(a), _) => a,
-                    (None, false) => Aperture::None,
-                    (None, true) => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!(
-                                "field {} carries no aperture token in a z-block (mandatory)",
-                                parts[1]
-                            ),
-                        );
-                        continue;
-                    }
-                };
-                let extras: Vec<f64> = parts
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| *i >= extras_start && Some(*i) != aperture_idx)
-                    .filter_map(|(_, s)| s.parse::<f64>().ok())
-                    .filter(|v| v.is_finite() && *v > 0.0)
-                    .collect();
-                if let Some(v) = extras.first() {
-                    freq = *v;
-                }
-                if let Some(v) = extras.get(1) {
-                    bin_width = *v;
-                }
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[2].to_string(),
-                    band_id: None,
-                    kernel: k,
-                    channel_ref: Some(f),
-
-                    tau,
-                    tau_src,
-                    absorption,
-                    advection,
-                    unit: parts[5].to_string(),
-                    freq,
-                    bin_width,
-                    fold: None,
-                    aperture,
-                };
-                if let Some(Extract::Map { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::CelestialMap { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::Rows { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::Flatten { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::CmrPolygon { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::CelestialPolygon { fields, .. }) =
-                    cur_extracts.last_mut()
-                {
-                    fields.push(fc);
-                } else if let Some(Extract::KeplerMap { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::ProfileMap { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else if let Some(Extract::EpnCore { fields, .. }) = cur_extracts.last_mut() {
-                    fields.push(fc);
-                } else {
-                    cur_extracts.push(Extract::Field(fc.clone()));
-                }
-            }
-            "field" => {
-                report_anomaly(
-                    "Invalid Syntax",
-                    &cur_url,
-                    &format!("field arity {}: {}", parts.len(), line),
-                );
             }
             "lat" | "lat_key" if parts.len() >= 2 => match cur_extracts.last_mut() {
                 Some(Extract::Map { lat_key, .. })
@@ -2483,45 +1859,31 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                         continue;
                     }
                 };
-                let (k, f, tau, unit) = if parts.len() == 8 {
-                    let k = match kernel_id_of(parts[4]) {
-                        Some(k) => k,
-                        None => continue,
-                    };
-                    let f = match force_id_of(parts[5]) {
-                        Some(f) => f,
-                        None => continue,
-                    };
+                let (tau, unit) = if parts.len() == 8 {
+                    if kernel_id_of(parts[4]).is_none() || force_id_of(parts[5]).is_none() {
+                        continue;
+                    }
                     let tau: f64 = match parts[7].parse() {
                         Ok(v) if v > 0.0 => v,
                         _ => continue,
                     };
-                    (k, f, tau, parts[6].to_string())
+                    (tau, parts[6].to_string())
                 } else {
-                    let f = match force_id_of(parts[4]) {
-                        Some(f) => f,
-                        None => continue,
-                    };
+                    if force_id_of(parts[4]).is_none() {
+                        continue;
+                    }
                     let tau: f64 = match parts[6].parse() {
                         Ok(v) if v > 0.0 => v,
                         _ => continue,
                     };
-                    let k = match kernel_id_for_force(f) {
-                        Some(k) => k,
-                        None => continue,
-                    };
-                    (k, f, tau, parts[5].to_string())
+                    (tau, parts[5].to_string())
                 };
                 let fc = FieldConfig {
                     key: parts[2].to_string(),
                     name: format!("fold_{}_{}_{}", parts[1], parts[2], parts[3]),
                     band_id: None,
-                    kernel: k,
-                    channel_ref: Some(f),
                     tau,
                     tau_src: TauSource::Pending,
-                    absorption: 0.0,
-                    advection: 0.0,
                     unit,
                     freq: crate::spectral::SPECTRAL_NO_BAND,
                     bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -2844,11 +2206,6 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
         }
     }
     flush!();
-    if unmodelled > 0 {
-        eprintln!(
-            "field model: {unmodelled} field line(s) skipped — key and name stand in no row of field_model.tsv, so the archive reads nothing for them"
-        );
-    }
     sources
 }
 
@@ -3349,37 +2706,6 @@ fn parse_wavelength_range_m(token: &str) -> Option<(f64, f64)> {
     }
 }
 
-fn interaction_or_role<'a>(
-    parts: &[&'a str],
-    idx: usize,
-) -> Result<(&'a str, usize, Option<Interaction>), String> {
-    if QuantityRole::parse(parts[idx]).is_some() {
-        return Ok((parts[idx], idx, None));
-    }
-    let interaction = match Interaction::parse(parts[idx]) {
-        Some(i) => i,
-        None => {
-            return Err(format!(
-                "carries \"{}\" where an interaction (gravity/em) or a role is expected",
-                parts[idx]
-            ));
-        }
-    };
-    match parts.get(idx + 1) {
-        Some(role) if QuantityRole::parse(role).is_some() => {
-            Ok((*role, idx + 1, Some(interaction)))
-        }
-        Some(other) => Err(format!(
-            "carries \"{}\" where a role (primary/derived/geometry/source-parameter) is expected after the interaction token",
-            other
-        )),
-        None => Err(format!(
-            "carries interaction \"{}\" with no role after it",
-            parts[idx]
-        )),
-    }
-}
-
 struct SourceBlockBuilder {
     url: Option<String>,
     terms: Option<String>,
@@ -3741,7 +3067,29 @@ pub fn parse_source_blocks(content: &str) -> Result<Vec<SourceBlock>, String> {
                 builder.datum = datum;
                 builder.time_scale = time_scale;
             }
-            "field" | "first" | "last" | "lastrow" | "quantity" if parts.len() >= 5 => {
+            "field" | "quantity" | "first" | "last" | "lastrow" if parts.len() >= 4 => {
+                if matches!(head, "field" | "quantity") {
+                    if parts.len() > 5 && !parts[4].contains('=') {
+                        return Err(format!(
+                            "line {line_no}: {head} carries a trailing token \"{}\" where an interval or key=value is expected",
+                            parts[4]
+                        ));
+                    }
+                    if parts.len() >= 5
+                        && !parts[4].contains('=')
+                        && parts[4] != "null"
+                        && parts[4]
+                            .parse::<f64>()
+                            .ok()
+                            .filter(|v| v.is_finite())
+                            .is_none()
+                    {
+                        return Err(format!(
+                            "line {line_no}: {head} interval \"{}\" unmeasurable",
+                            parts[4]
+                        ));
+                    }
+                }
                 let extract = match head {
                     "first" => SourceExtract::First,
                     "last" => SourceExtract::Last,
@@ -3758,7 +3106,13 @@ pub fn parse_source_blocks(content: &str) -> Result<Vec<SourceBlock>, String> {
                 let mut alt_min_offset = None;
                 let mut alt_max_offset = None;
                 let mut where_clause = None;
+                let mut has_attrs = false;
                 let mut idx = 4usize;
+                if matches!(head, "field" | "quantity")
+                    && parts.get(4).is_some_and(|t| !t.contains('='))
+                {
+                    idx = 5;
+                }
                 while idx < parts.len() {
                     if parts[idx] == "where" {
                         where_clause = Some(parts[idx + 1..].join(" "));
@@ -3770,6 +3124,7 @@ pub fn parse_source_blocks(content: &str) -> Result<Vec<SourceBlock>, String> {
                             "line {line_no}: {head} token {token} carries no key=value"
                         ));
                     };
+                    has_attrs = true;
                     if value.is_empty() {
                         return Err(format!("line {line_no}: {head} attribute {key} is empty"));
                     }
@@ -3796,13 +3151,19 @@ pub fn parse_source_blocks(content: &str) -> Result<Vec<SourceBlock>, String> {
                     }
                     idx += 1;
                 }
-                if source_column.is_some() == source_key.is_some() {
+                if has_attrs {
+                    if source_column.is_some() == source_key.is_some() {
+                        return Err(format!(
+                            "line {line_no}: exactly one of source_column/source_key required"
+                        ));
+                    }
+                    alt_offset
+                        .ok_or_else(|| format!("line {line_no}: alt_offset absent"))?;
+                } else if !matches!(head, "field" | "quantity") {
                     return Err(format!(
-                        "line {line_no}: exactly one of source_column/source_key required"
+                        "line {line_no}: {head} needs source_column/source_key and alt_offset"
                     ));
                 }
-                let alt_offset =
-                    alt_offset.ok_or_else(|| format!("line {line_no}: alt_offset absent"))?;
                 if alt_min_offset.is_some() != alt_max_offset.is_some() {
                     return Err(format!(
                         "line {line_no}: layer needs both alt_min_offset and alt_max_offset"
@@ -3939,7 +3300,9 @@ pub fn validate_source_blocks(blocks: &[SourceBlock]) -> Result<(), Vec<String>>
             {
                 errors.push(at(format!("field {} has an empty source_key", field.key)));
             }
-            if !field.alt_offset.is_finite() {
+            if let Some(offset) = field.alt_offset
+                && !offset.is_finite()
+            {
                 errors.push(at(format!(
                     "field {} has a non-finite alt_offset",
                     field.key
@@ -4036,10 +3399,9 @@ mod tests {
     }
 
     #[test]
-    fn field_ten_token_reads_tau_src() {
-        let content = "url https://example.org/x\nttl 60\nat sun\nfield v v inverse-square em W/m2 60 measured 0.0 0.0\n";
+    fn field_carries_key_name_unit_and_interval() {
+        let content = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s 60\n";
         let s = load_sources_from(content);
-        assert_eq!(s.len(), 1);
         let field = s[0]
             .extracts
             .iter()
@@ -4047,28 +3409,51 @@ mod tests {
                 Extract::Field(f) => Some(f),
                 _ => None,
             })
-            .expect("one field");
-        assert_eq!(field.tau_src, TauSource::Measured);
-        assert_eq!(field.tau, 60.0);
+            .expect("the spec field line is admitted");
+        assert_eq!(field.key, "v");
+        assert_eq!(field.name, "wind_speed");
+        assert_eq!(field.unit, "m/s");
+
+        let four = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s\n";
+        assert!(
+            load_sources_from(four)[0]
+                .extracts
+                .iter()
+                .any(|e| matches!(e, Extract::Field(_))),
+            "an absent interval is admitted as absent"
+        );
+
+        let unmeasurable = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s often\n";
+        assert!(
+            load_sources_from(unmeasurable)[0]
+                .extracts
+                .iter()
+                .all(|e| !matches!(e, Extract::Field(_))),
+            "a non-numeric interval is Invalid Syntax, never a default"
+        );
     }
 
     #[test]
-    fn field_nine_token_is_legacy_pending() {
-        let content = "url https://example.org/x\nttl 60\nat sun\nfield v v inverse-square em W/m2 60 0.0 0.0\n";
+    fn an_eight_token_field_is_refused_without_extract_or_observation() {
+        let _gate = crate::archivar::tests::ANOMALY_TEST_GATE.lock();
+        ANOMALY_COLLECT.with(|c| c.set(true));
+        let _ = take_anomalies();
+        let content =
+            "url https://example.org/x\nttl 60\nat sun\nfield x y inverse-square em m/s 60 0.0 0.0\n";
         let s = load_sources_from(content);
+        let anomalies = take_anomalies();
+        ANOMALY_COLLECT.with(|c| c.set(false));
         assert_eq!(s.len(), 1);
-        let field = s[0]
-            .extracts
-            .iter()
-            .find_map(|e| match e {
-                Extract::Field(f) => Some(f),
-                _ => None,
-            })
-            .expect("one field");
-        assert_eq!(
-            field.tau_src,
-            TauSource::Pending,
-            "the 9-token form is migration input; it must not claim a measured tau"
+        assert!(
+            s[0].extracts
+                .iter()
+                .all(|e| !matches!(e, Extract::Field(_))),
+            "the 8-token legacy line yields no extract and no observation"
+        );
+        assert!(
+            anomalies.iter().any(|a| a.category == "Invalid Syntax"
+                && a.details.contains("field arity")),
+            "the refused line is reported as Invalid Syntax"
         );
     }
 
@@ -4202,314 +3587,6 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         );
     }
 
-    #[test]
-    fn a_descriptor_field_line_resolves_to_its_registered_channel() {
-        let content = "url https://example.com/x\nttl 600\nat sun\nfield probe probe primary energy flux-fourier parabolic fluid none exponential-decay K 60.0 0.0 0.0\n";
-        let sources = parse_sources(content);
-        assert_eq!(sources.len(), 1);
-        let field = sources[0]
-            .extracts
-            .iter()
-            .find_map(|e| match e {
-                Extract::Field(fc) => Some(fc),
-                _ => None,
-            })
-            .expect("the descriptor field is admitted");
-        assert_eq!(
-            field.channel_ref,
-            Some(7),
-            "Fourier/energy/fluid resolves to thermal"
-        );
-        assert_eq!(field.unit, "K");
-    }
-
-    #[test]
-    fn the_cmonoc_descriptor_fields_resolve_to_the_momentum_channel() {
-        let fields_of = |content: &str| -> Vec<(Option<u8>, String)> {
-            parse_sources(content)
-                .first()
-                .map(|s| {
-                    s.extracts
-                        .iter()
-                        .filter_map(|e| match e {
-                            Extract::Field(fc) => Some((fc.channel_ref, fc.unit.clone())),
-                            _ => None,
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        let head = "url https://example.com/x\nttl 600\nat earth\n";
-        let campaign = format!(
-            "{head}field cmonoc_campaign_velocity cmonoc_campaign_velocity_mm_yr primary momentum creep elliptic elastic-solid none gaussian-inverse-square mm/yr 31536000 0.0 0.0\n"
-        );
-        let continuous = format!(
-            "{head}field cmonoc_continuous_velocity cmonoc_continuous_velocity_mm_yr primary momentum creep elliptic elastic-solid none gaussian-inverse-square mm/yr 31536000 0.0 0.0\n"
-        );
-        assert_eq!(
-            fields_of(&campaign),
-            vec![(Some(9), "mm/yr".to_string())],
-            "the campaign line runs as a descriptor field on the momentum channel"
-        );
-        assert_eq!(
-            fields_of(&continuous),
-            vec![(Some(9), "mm/yr".to_string())],
-            "the continuous line runs as a descriptor field on the momentum channel"
-        );
-
-        let seismic = format!(
-            "{head}field probe probe primary energy wave hyperbolic elastic-solid none gaussian-inverse-square Pa 60 0.0 0.0\n"
-        );
-        assert_eq!(
-            fields_of(&seismic),
-            vec![(Some(1), "Pa".to_string())],
-            "seismic-body keeps channel 1 untouched"
-        );
-        let advective = format!("{head}field probe probe patch-levy advective m/s 60 0.0 0.0\n");
-        let adv_desc = descriptor_from_axes(
-            "primary",
-            "mass",
-            "advective",
-            "advective",
-            "fluid",
-            "none",
-            "kg/(m^2 s)",
-        )
-        .expect("the advective axes build");
-        assert_eq!(
-            channel_ref_of_descriptor(&adv_desc),
-            Some(4),
-            "the advective descriptor alone resolves to channel 4"
-        );
-        assert_eq!(
-            fields_of(&advective),
-            vec![(Some(4), "m/s".to_string())],
-            "the flat advective line keeps channel 4 untouched"
-        );
-    }
-
-    #[test]
-    fn a_descriptor_field_line_without_a_registered_channel_is_refused() {
-        let content = "url https://example.com/x\nttl 600\nat sun\nfield probe probe primary momentum flux-newton-viscous mixed fluid none patch-levy m/s 60.0 0.0 0.0\n";
-        let sources = parse_sources(content);
-        assert_eq!(sources.len(), 1);
-        assert!(
-            sources[0]
-                .extracts
-                .iter()
-                .all(|e| !matches!(e, Extract::Field(_))),
-            "no registered channel → the field is refused, never a default"
-        );
-    }
-
-    #[test]
-    fn p10_2a_target_grammar_parses() {
-        let content = "url https://example.com/x\nttl 600\nat sun\nfield bz_gsm bz maxwell elliptic vacuum em primary V/m 60.0 inverse-square\n";
-        let sources = parse_sources(content);
-        assert_eq!(sources.len(), 1);
-        let field = sources[0]
-            .extracts
-            .iter()
-            .find_map(|e| match e {
-                Extract::Field(fc) => Some(fc),
-                _ => None,
-            })
-            .expect("the P10.2a target line is admitted");
-        assert_eq!(field.kernel, 0, "inverse-square is kernel 0");
-        assert_eq!(
-            field.channel_ref,
-            Some(6),
-            "maxwell/elliptic/vacuum resolves to electric"
-        );
-        assert_eq!(field.unit, "V/m");
-
-        let invalid = "url https://example.com/x\nttl 600\nat sun\nfield bz_gsm bz bogus elliptic vacuum em primary V/m 60.0 inverse-square\n";
-        let skipped = parse_sources(invalid);
-        assert!(
-            skipped[0]
-                .extracts
-                .iter()
-                .all(|e| !matches!(e, Extract::Field(_))),
-            "an unknown operator is skipped, never defaulted"
-        );
-
-        let unresolved = "url https://example.com/x\nttl 600\nat sun\nfield x xyzzy maxwell elliptic vacuum em primary V/m 60.0 inverse-square\n";
-        let pending = parse_sources(unresolved);
-        assert!(
-            pending[0]
-                .extracts
-                .iter()
-                .all(|e| !matches!(e, Extract::Field(_))),
-            "a quantity that resolves to no conserved quantity is pending, never defaulted"
-        );
-    }
-
-    #[test]
-    fn a_force_descriptor_separates_the_quantity_name_from_the_channel_key() {
-        let content = "url https://example.com/g.bin\nttl 604800\nat earth\n\
-                       field gravity agrav_gravity_ms2 primary mass poisson elliptic vacuum none inverse-square m/s2 604800 0.0 0.0\n";
-        let field = parse_sources(content)[0]
-            .extracts
-            .iter()
-            .find_map(|e| match e {
-                Extract::Field(fc) => Some(fc.clone()),
-                _ => None,
-            })
-            .expect("the gravity descriptor is admitted");
-        assert_eq!(
-            field.key, "gravity",
-            "the channel key stays the register key"
-        );
-        assert_eq!(
-            field.name, "agrav_gravity_ms2",
-            "the physical quantity name is not collapsed into the channel key"
-        );
-        assert_eq!(field.channel_ref, Some(2), "Poisson/mass/vacuum is gravity");
-        assert_eq!(field.unit, "m/s2", "the measured unit stays untouched");
-        assert_eq!(field.kernel, 0);
-    }
-
-    #[test]
-    fn the_descriptor_conserved_token_is_not_derived_from_the_quantity_name() {
-        let content = "url https://example.com/g.bin\nttl 604800\nat earth\n\
-                       field gravityz temperature primary mass poisson elliptic vacuum none inverse-square m/s2 60 0.0 0.0\n";
-        let field = parse_sources(content)[0]
-            .extracts
-            .iter()
-            .find_map(|e| match e {
-                Extract::Field(fc) => Some(fc.clone()),
-                _ => None,
-            })
-            .expect("an explicit conserved token carries the line");
-        assert_eq!(
-            field.channel_ref,
-            Some(2),
-            "temperature would resolve to energy in the name arm; the explicit mass token wins"
-        );
-    }
-
-    #[test]
-    fn the_seven_gravity_fields_keep_their_keys_names_and_units() {
-        let content = "url https://example.com/g.bin\nttl 604800\nat earth\n\
-                       field gravity agrav_gravity_ms2 primary mass poisson elliptic vacuum none inverse-square m/s2 604800 0.0 0.0\n\
-                       field igets_gravity_nm_s2 igets_gravity_nm_s2 primary mass poisson elliptic vacuum none inverse-square nm/s2 86400 0.0 0.0\n\
-                       field gx lpf_drs_dg_x_ms2 primary mass poisson elliptic vacuum none inverse-square m/s2 604800 0.0 0.0\n\
-                       field gy lpf_drs_dg_y_ms2 primary mass poisson elliptic vacuum none inverse-square m/s2 604800 0.0 0.0\n\
-                       field gz lpf_drs_dg_z_ms2 primary mass poisson elliptic vacuum none inverse-square m/s2 604800 0.0 0.0\n\
-                       field ACCELERATION viking_grav_acceleration_mm_s2 primary mass poisson elliptic vacuum none inverse-square mm/s2 604800 0.0 0.0\n\
-                       field gw250207_115645 gw250207_115645 primary mass poisson elliptic vacuum none inverse-square 1 31536000 0.0 0.0\n";
-        let fields: Vec<FieldConfig> = parse_sources(content)[0]
-            .extracts
-            .iter()
-            .filter_map(|e| match e {
-                Extract::Field(fc) => Some(fc.clone()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(fields.len(), 7);
-        let got: Vec<(&str, &str, &str)> = fields
-            .iter()
-            .map(|fc| (fc.key.as_str(), fc.name.as_str(), fc.unit.as_str()))
-            .collect();
-        assert_eq!(
-            got,
-            vec![
-                ("gravity", "agrav_gravity_ms2", "m/s2"),
-                ("igets_gravity_nm_s2", "igets_gravity_nm_s2", "nm/s2"),
-                ("gx", "lpf_drs_dg_x_ms2", "m/s2"),
-                ("gy", "lpf_drs_dg_y_ms2", "m/s2"),
-                ("gz", "lpf_drs_dg_z_ms2", "m/s2"),
-                ("ACCELERATION", "viking_grav_acceleration_mm_s2", "mm/s2"),
-                ("gw250207_115645", "gw250207_115645", "1"),
-            ]
-        );
-        assert!(fields.iter().all(|fc| fc.channel_ref == Some(2)));
-    }
-
-    #[test]
-    fn the_two_wave_fields_stay_two_descriptor_fields() {
-        let content = "url https://example.com/geofon.bin\nttl 60\nat earth\n\
-                       field fdsn_waveform_bhz_ms fdsn_waveform_bhz_ms primary energy wave hyperbolic elastic-solid free-surface erfc m/s 60.0 0.0 0.0\n\
-                       url https://example.com/earthscope.bin\nttl 60\nat earth\n\
-                       field fdsn_waveform_bhz_ms fdsn_waveform_bhz_ms primary energy wave hyperbolic elastic-solid free-surface erfc m/s 60.0 0.0 0.0\n";
-        let sources = parse_sources(content);
-        let fields: Vec<FieldConfig> = sources
-            .iter()
-            .flat_map(|s| s.extracts.iter())
-            .filter_map(|e| match e {
-                Extract::Field(fc) => Some(fc.clone()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            fields.len(),
-            2,
-            "neither wave field is folded into the other"
-        );
-        assert!(fields.iter().all(|fc| {
-            fc.key == "fdsn_waveform_bhz_ms"
-                && fc.name == "fdsn_waveform_bhz_ms"
-                && fc.unit == "m/s"
-                && fc.channel_ref == Some(5)
-        }));
-    }
-
-    #[test]
-    fn p10_2a_interaction_absent_form_parses() {
-        let content = "url https://example.com/x\nttl 600\nat sun\nfield bz_gsm bz maxwell elliptic vacuum primary V/m 60.0 inverse-square\n";
-        let sources = parse_sources(content);
-        assert_eq!(sources.len(), 1);
-        let field = sources[0]
-            .extracts
-            .iter()
-            .find_map(|e| match e {
-                Extract::Field(fc) => Some(fc),
-                _ => None,
-            })
-            .expect("the optional interaction may be absent — the line is admitted, never silently dropped");
-        assert_eq!(
-            field.channel_ref,
-            Some(6),
-            "the interaction-absent form resolves to the same channel as the interaction-present form"
-        );
-        assert_eq!(field.unit, "V/m");
-    }
-
-    #[test]
-    fn p10_2a_bogus_interaction_refused() {
-        let content = "url https://example.com/x\nttl 600\nat sun\nfield bz_gsm bz maxwell elliptic vacuum bogus primary V/m 60.0 inverse-square\n";
-        let sources = parse_sources(content);
-        assert!(
-            sources[0]
-                .extracts
-                .iter()
-                .all(|e| !matches!(e, Extract::Field(_))),
-            "a token that is neither an interaction (gravity/em) nor a role is refused, never defaulted"
-        );
-    }
-
-    #[test]
-    fn p10_2a_declared_interaction_must_match_the_derived_one() {
-        let contradiction = "url https://example.com/x\nttl 600\nat sun\nfield bz_gsm bz maxwell elliptic vacuum gravity primary V/m 60.0 inverse-square\n";
-        let refused = parse_sources(contradiction);
-        assert!(
-            refused[0]
-                .extracts
-                .iter()
-                .all(|e| !matches!(e, Extract::Field(_))),
-            "a declared interaction contradicting the mechanism is refused, never smoothed"
-        );
-
-        let matching = "url https://example.com/x\nttl 600\nat sun\nfield bz_gsm bz maxwell elliptic vacuum em primary V/m 60.0 inverse-square\n";
-        let flows = parse_sources(matching);
-        assert!(
-            flows[0]
-                .extracts
-                .iter()
-                .any(|e| matches!(e, Extract::Field(_))),
-            "the derived interaction as a declared token is admitted"
-        );
-    }
 
     #[test]
     fn volume_frame_body_declared_and_refused_when_absent() {
@@ -4857,7 +3934,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let field_of = |content: &str| -> Option<u8> {
             parse_sources(content).first().and_then(|s| {
                 s.extracts.iter().find_map(|e| match e {
-                    Extract::Field(fc) => fc.channel_ref,
+                    Extract::Field(fc) => fc.model_binding().1,
                     _ => None,
                 })
             })
@@ -4885,85 +3962,6 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
     }
 
     #[test]
-    fn a_last_selector_migrates_a_geometry_value_out_of_the_force_taxonomy() {
-        let last_of = |content: &str| -> Option<FieldConfig> {
-            parse_sources(content).first().and_then(|s| {
-                s.extracts.iter().find_map(|e| match e {
-                    Extract::Last(fc, _) => Some(fc.clone()),
-                    _ => None,
-                })
-            })
-        };
-        let geometry = "url https://example.com/g.bin\nttl 604800\n\
-                        last items.value river_stage inverse-square geometry m 900.0 0.0 0.0\n";
-        let fc = last_of(geometry).expect("a last selector with a geometry kind flows");
-        assert_eq!(
-            fc.channel_ref, None,
-            "a geometry value leaves Σω through the last arm, like the quantity arm"
-        );
-        assert_eq!(fc.unit, "m", "the geometry unit stays free");
-
-        let source_parameter = "url https://example.com/g.bin\nttl 604800\n\
-                                last mass planet_mass inverse-square source-parameter M_earth 60 0.0 0.0\n";
-        assert_eq!(
-            last_of(source_parameter).and_then(|f| f.channel_ref),
-            None,
-            "a source parameter leaves Σω through the last arm"
-        );
-
-        let still_a_force = "url https://example.com/g.bin\nttl 604800\n\
-                             last data.v tide_height inverse-square gravity m 3600 0.0 0.0\n";
-        assert_eq!(
-            last_of(still_a_force).and_then(|f| f.channel_ref),
-            Some(2),
-            "a force token in the same slot keeps its channel"
-        );
-    }
-
-    #[test]
-    fn the_field_regime_token_is_resolved_or_refused_never_defaulted() {
-        let force_of = |content: &str| -> Option<u8> {
-            parse_sources(content).first().and_then(|s| {
-                s.extracts.iter().find_map(|e| match e {
-                    Extract::Field(fc) => fc.channel_ref,
-                    _ => None,
-                })
-            })
-        };
-        let bare = "url https://example.com/f.bin\nttl 604800\n\
-                    field fkey fname primary energy maxwell mixed vacuum none inverse-square V/m 60 0.0 0.0\n";
-        assert_eq!(
-            force_of(bare),
-            Some(0),
-            "the regime is derived from the axes when no token is declared"
-        );
-
-        let declared = "url https://example.com/f.bin\nttl 604800\n\
-                        field fkey fname primary energy maxwell mixed vacuum none radiating inverse-square V/m 60 0.0 0.0\n";
-        assert_eq!(
-            force_of(declared),
-            Some(0),
-            "a declared regime that matches the descriptor resolves"
-        );
-
-        let contradicted = "url https://example.com/f.bin\nttl 604800\n\
-                            field fkey fname primary energy maxwell mixed vacuum none quasi-static inverse-square V/m 60 0.0 0.0\n";
-        assert_eq!(
-            force_of(contradicted),
-            None,
-            "a declared regime contradicting the descriptor is refused, never defaulted"
-        );
-
-        let electric = "url https://example.com/f.bin\nttl 604800\n\
-                        field fkey fname primary energy maxwell elliptic vacuum none quasi-static inverse-square V/m 60 0.0 0.0\n";
-        assert_eq!(
-            force_of(electric),
-            Some(6),
-            "the quasi-static regime selects the electric channel"
-        );
-    }
-
-    #[test]
     fn derived_magnetic_index_is_a_quantity_not_a_force_field() {
         let field_of = |content: &str| -> Option<FieldConfig> {
             parse_sources(content).first().and_then(|s| {
@@ -4976,7 +3974,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let q = "url https://example.com/q.bin\nttl 604800\n\
                  quantity qkey qname inverse-square index nt 60 0.0 0.0\n";
         let fc = field_of(q).expect("a magnetic index quantity in nT flows as a quantity");
-        assert_eq!(fc.channel_ref, None, "a derived index stays outside Σω");
+        assert_eq!(fc.model_binding().1, None, "a derived index stays outside Σω");
     }
 
     #[test]
@@ -4992,7 +3990,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let geometry = "url https://example.com/q.bin\nttl 604800\n\
                         quantity tide_ft tide_ft inverse-square geometry ft 3600 0.0 0.0\n";
         let fc = field_of(geometry).expect("a geometry quantity flows");
-        assert_eq!(fc.channel_ref, None);
+        assert_eq!(fc.model_binding().1, None);
         assert_eq!(
             fc.unit, "ft",
             "the geometry unit is free (length, angle, mass …)"
@@ -5001,7 +3999,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let source_parameter = "url https://example.com/q.bin\nttl 604800\n\
                                 quantity planet_mass planet_mass inverse-square source-parameter M_earth 60 0.0 0.0\n";
         assert_eq!(
-            field_of(source_parameter).and_then(|f| f.channel_ref),
+            field_of(source_parameter).and_then(|f| f.model_binding().1),
             None,
             "a source parameter flows as a quantity, never a field"
         );
@@ -5097,31 +4095,6 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let d = &sources[0].channels[0];
         assert_eq!(d.unit, "kg/(m^2 s)");
         assert_eq!(d.alias.as_deref(), Some("de2_neutral_wind"));
-    }
-
-    #[test]
-    fn a_descriptor_unit_with_a_space_stays_one_token() {
-        let content = "url https://example.com/x\nttl 3600\n\
-                       field flux_q flux_q primary mass advective advective fluid none gaussian-inverse-square kg/(m^2 s) 3600 0.0 0.0\n";
-        let sources = parse_sources(content);
-        let fc = sources
-            .first()
-            .and_then(|s| {
-                s.extracts.iter().find_map(|e| match e {
-                    Extract::Field(fc) => Some(fc.clone()),
-                    _ => None,
-                })
-            })
-            .expect("the descriptor field with a spaced unit flows");
-        assert_eq!(fc.unit, "kg/(m^2 s)");
-        assert_eq!(fc.tau, 3600.0, "the unit does not swallow tau");
-        assert_eq!(fc.absorption, 0.0);
-        assert_eq!(fc.advection, 0.0);
-        assert_eq!(
-            fc.channel_ref,
-            Some(4),
-            "mass/fluid/advective stays index 4"
-        );
     }
 
     #[test]
@@ -5361,8 +4334,8 @@ field WTMP water_temp C source_column=14 alt_offset=-0.6\n";
         let blocks = parse_source_blocks(content).expect("source block parses");
         assert_eq!(blocks.len(), 1);
         assert_eq!(blocks[0].fields.len(), 2);
-        assert_eq!(blocks[0].fields[0].alt_offset, 4.0);
-        assert_eq!(blocks[0].fields[1].alt_offset, -0.6);
+        assert_eq!(blocks[0].fields[0].alt_offset, Some(4.0));
+        assert_eq!(blocks[0].fields[1].alt_offset, Some(-0.6));
 
         let missing_offset = content.replace(" alt_offset=4.0", "");
         assert!(parse_source_blocks(&missing_offset).is_err());

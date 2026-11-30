@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{Aperture, FieldConfig };
 use crate::lsk::days_from_civil;
 
 pub const MAGIC: [u8; 4] = *b"BPAG";
@@ -217,24 +217,14 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("electric") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     COLUMNS
         .iter()
         .map(|(_, name, unit)| FieldConfig {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: (*unit).to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -360,10 +350,6 @@ Date/Time       	Eugene, OR	Spokane, WA\n\
         assert_eq!(fields.len(), CHANNELS);
         assert_eq!(fields[0].name, "bpa_gic_eugene_or_a");
         assert_eq!(fields[0].unit, "A");
-        assert_eq!(
-            fields[0].channel_ref,
-            Some(force_id_of("electric").unwrap())
-        );
         assert_eq!(fields[10].name, "bpa_gic_moses_lake_wa_a");
         assert_eq!(
             component_name(COMP_MOSES_LAKE_WA),

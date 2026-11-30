@@ -1,5 +1,5 @@
 use crate::archivar::json::{JsonVal, jnum, jstr, parse_json};
-use crate::archivar::{FieldConfig, LeapSeconds, force_id_of, kernel_id_for_force};
+use crate::archivar::{FieldConfig, LeapSeconds };
 
 pub const FINK_RA: u32 = 0;
 pub const FINK_DEC: u32 = 1;
@@ -86,12 +86,6 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("em") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     let mut out = Vec::with_capacity(COLUMNS.len());
     for (comp, name, _, unit) in COLUMNS {
         if component_name(*comp).is_none() {
@@ -101,12 +95,8 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: (*unit).to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,

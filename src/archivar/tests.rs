@@ -3,7 +3,7 @@ use super::*;
 type PresenceSample = (f64, f64, f64, f64, f64, f64, f64, f64, f64, f64);
 type EventTuple<'a> = (f64, f64, f64, f64, Option<f64>, Option<&'a str>);
 
-static ANOMALY_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static ANOMALY_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[test]
 fn beat_source_precedence_is_total() {
@@ -102,12 +102,8 @@ fn field_fixture(name: &str, tau: f64) -> FieldConfig {
         key: name.into(),
         name: name.into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -151,12 +147,8 @@ fn pds3_label_column_joins_the_field_line_by_source_key() {
         key: "BX PSSO".into(),
         name: "pds3_mischa_bx_pso".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau: 604800.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: "nT".into(),
         freq: 0.0,
         bin_width: 0.0,
@@ -1714,12 +1706,8 @@ fn test_celestial_map_redshift_distance() {
                 key: "discoverymag".into(),
                 name: "tns_transient_flux".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 3600.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -1832,12 +1820,8 @@ fn test_extract_csv_zip_end_to_end() {
                 key: "discoverymag".into(),
                 name: "tns_transient_flux".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 3600.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2046,8 +2030,6 @@ field flux_detection_total euclid_detection_flux inverse-square em uJy 604800 0.
             assert_eq!(fields[0].key, "flux_detection_total");
             assert_eq!(fields[0].name, "euclid_detection_flux");
             assert_eq!(fields[0].unit, "uJy");
-            assert_eq!(fields[0].channel_ref, Some(0));
-            assert_eq!(fields[0].kernel, 0);
         }
         _ => panic!("expected CelestialMap extract"),
     }
@@ -2166,12 +2148,8 @@ fn test_extract_cmap_dist_scale_kpc() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2277,12 +2255,8 @@ fn test_extract_cmap_epoch_mjd_converts_to_tdb() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2383,12 +2357,8 @@ fn test_extract_cmap_dist_without_scale_is_absent() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2486,12 +2456,8 @@ fn test_extract_cmap_rv_without_scale_is_absent() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2597,12 +2563,8 @@ fn test_extract_cmap_pm_radvel_plx() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2740,12 +2702,8 @@ fn test_extract_cmap_no_distance_skipped() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2840,12 +2798,8 @@ fn test_extract_cmap_null_dist_skipped() {
                 key: "H".into(),
                 name: "comet_h_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -3145,12 +3099,8 @@ fn test_extract_cmap_csv_dist_scale_mpc() {
                 key: "HIflux".into(),
                 name: "alfalfa_hi_flux".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 604800.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -4775,12 +4725,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
         key: "em".into(),
         name: "em".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -4800,6 +4746,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4821,6 +4769,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4842,6 +4792,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: Some(0.5),
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4853,7 +4805,6 @@ fn test_load_gate_clips_records_outside_enclosure() {
         "a record beyond the receiver aperture is refused even inside the source reach"
     );
     let no_law = FieldConfig {
-        channel_ref: Some(255),
         ..fc.clone()
     };
     assert!(
@@ -4867,6 +4818,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(255),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4888,6 +4841,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4922,6 +4877,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4943,6 +4900,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4954,8 +4913,6 @@ fn test_load_gate_clips_records_outside_enclosure() {
         "a record beyond the jump snap stays raw"
     );
     let thermal = FieldConfig {
-        kernel: 3,
-        channel_ref: Some(7),
         ..fc.clone()
     };
     let earth_medium =
@@ -4971,6 +4928,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: Some(&earth_medium),
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(7),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -4992,6 +4951,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: Some(&earth_medium),
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(7),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 1.0,
@@ -5013,6 +4974,8 @@ fn test_load_gate_clips_records_outside_enclosure() {
                 medium: None,
                 body_radius: None,
                 receiver_aperture: None,
+                channel_ref: Some(0),
+                advection: SLOT_ABSENT,
             },
             AnchorEnvelope {
                 vmax: 0.0,
@@ -5080,12 +5043,8 @@ fn test_wind_waves_loader_respects_load_gate() {
         key: "wind_waves_rad1".into(),
         name: "wind_waves_rad1".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 1075.0e3,
         bin_width: 3.0e3,
@@ -5113,6 +5072,8 @@ fn test_wind_waves_loader_respects_load_gate() {
                         medium: None,
                         body_radius: Some(body_radius),
                         receiver_aperture: None,
+                        channel_ref: Some(0),
+                        advection: SLOT_ABSENT,
                     },
                     AnchorEnvelope {
                         vmax: anchor_vmax,
@@ -5534,12 +5495,8 @@ fn test_erddap_argo_map_extract() {
                 key: "4".into(),
                 name: "argo_temp_c".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -6268,12 +6225,8 @@ fn test_anchor_body_agnostic() {
             key: "v".into(),
             name: "v".into(),
             band_id: None,
-            kernel: 1,
-            channel_ref: Some(0),
             tau: 0.0,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: String::new(),
             freq: 0.0,
             bin_width: 0.0,
@@ -6336,12 +6289,8 @@ fn test_anchor_body_agnostic() {
         key: "v".into(),
         name: "v".into(),
         band_id: None,
-        kernel: 1,
-        channel_ref: Some(0),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -6399,6 +6348,9 @@ fn test_anchor_body_agnostic() {
         &channel,
         &sensor,
         3600.0,
+        Some(1),
+        Some(0),
+        SLOT_ABSENT,
         Some(0),
         Some(&src.frame()),
         Some(&mut origin_state),
@@ -6497,12 +6449,8 @@ fn test_anchor_applies_declared_unit() {
         key: "bz".into(),
         name: "imf".into(),
         band_id: None,
-        kernel: 1,
-        channel_ref: Some(0),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: "nT".into(),
         freq: 0.0,
         bin_width: 0.0,
@@ -6560,6 +6508,9 @@ fn test_anchor_applies_declared_unit() {
         &channel,
         &sensor,
         3600.0,
+        Some(1),
+        Some(0),
+        SLOT_ABSENT,
         Some(0),
         Some(&src.frame()),
         Some(&mut origin_state),
@@ -6597,12 +6548,36 @@ fn pending_tau_source_does_not_anchor() {
     let eph = HashMap::new();
 
     assert!(
-        super::anchor(&channel, &sensor, 3600.0, None, None, None, &eph).is_some(),
+        super::anchor(
+            &channel,
+            &sensor,
+            3600.0,
+            Some(0),
+            Some(0),
+            SLOT_ABSENT,
+            None,
+            None,
+            None,
+            &eph,
+        )
+        .is_some(),
         "measured tau must still anchor"
     );
     sensor.tau_src = crate::archivar::types::TauSource::Pending;
     assert!(
-        super::anchor(&channel, &sensor, 3600.0, None, None, None, &eph).is_none(),
+        super::anchor(
+            &channel,
+            &sensor,
+            3600.0,
+            Some(0),
+            Some(0),
+            SLOT_ABSENT,
+            None,
+            None,
+            None,
+            &eph,
+        )
+        .is_none(),
         "pending tau must not anchor an oscillator"
     );
 }
@@ -7114,19 +7089,15 @@ fn test_fetch_dispatch_gate_admits_em_source() {
         key: "flux".into(),
         name: "flux".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
         fold: None,
         aperture: super::Aperture::None,
     };
-    let reach = super::dispatch_reach(&[fc], 60.0).expect("em carries a propagation law");
+    let reach = super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).expect("em carries a propagation law");
     assert_eq!(reach, C_LIGHT * 60.0 * 64.0);
     let presences: Vec<PresenceSample> =
         vec![(8.0e8, 0.0, 0.0, 0.0, 1.0e12, 0.0, 0.0, 0.0, 0.0, 0.0)];
@@ -7156,12 +7127,8 @@ fn test_fetch_dispatch_gate_thermal_without_body_medium_is_absent() {
         key: "temp".into(),
         name: "temp".into(),
         band_id: None,
-        kernel: 3,
-        channel_ref: Some(7),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -7169,7 +7136,7 @@ fn test_fetch_dispatch_gate_thermal_without_body_medium_is_absent() {
         aperture: super::Aperture::None,
     };
     assert!(
-        super::dispatch_reach(&[fc], 60.0).is_none(),
+        super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).is_none(),
         "a thermal field without a body medium carries no flat earth carrier"
     );
 }
@@ -7417,12 +7384,8 @@ fn test_fetch_dispatch_gate_forceless_field_refused() {
         key: "x".into(),
         name: "x".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(9),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -7430,15 +7393,14 @@ fn test_fetch_dispatch_gate_forceless_field_refused() {
         aperture: super::Aperture::None,
     };
     assert!(
-        super::dispatch_reach(&[fc], 60.0).is_none(),
+        super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).is_none(),
         "a force without a propagation law is refused, never 0.0"
     );
 }
 
 #[test]
 fn test_extract_fields_reads_profile_map() {
-    let mut fc = field_fixture("temp", 60.0);
-    fc.channel_ref = Some(5);
+    let fc = field_fixture("temp", 60.0);
     let ext = Extract::ProfileMap {
         arr_path: ".".into(),
         lat_key: "lat".into(),
@@ -7452,7 +7414,7 @@ fn test_extract_fields_reads_profile_map() {
     assert_eq!(fields.len(), 1);
     assert_eq!(fields[0].key, "temp");
     assert!(
-        super::dispatch_reach(&fields, 60.0).is_none(),
+        super::dispatch_reach(&fields, 60.0, SLOT_ABSENT).is_none(),
         "a profile field without a body medium carries no flat earth carrier"
     );
 }
@@ -7471,10 +7433,9 @@ fn test_extract_fields_reads_geojson_events() {
     let fields = super::extract_fields(&ext);
     assert_eq!(fields.len(), 2);
     assert_eq!(fields[0].name, "seismic_magnitude_mw");
-    assert_eq!(fields[0].channel_ref, Some(1));
     assert_eq!(fields[1].name, "seismic_depth_km");
     assert!(
-        super::dispatch_reach(&fields, 60.0).is_none(),
+        super::dispatch_reach(&fields, 60.0, SLOT_ABSENT).is_none(),
         "a geojson seismic field without a body medium carries no flat earth carrier"
     );
     let single = Extract::GeojsonEvents {
@@ -7503,15 +7464,11 @@ fn test_extract_fields_reads_quakeml_events() {
     let fields = super::extract_fields(&ext);
     assert_eq!(fields.len(), 2);
     assert_eq!(fields[0].name, "usgs_mt_m0_nm");
-    assert_eq!(fields[0].kernel, 1);
-    assert_eq!(fields[0].channel_ref, Some(1));
     assert_eq!(fields[0].unit, "N m");
     assert_eq!(fields[1].name, "usgs_mt_mww");
-    assert_eq!(fields[1].kernel, 3);
-    assert_eq!(fields[1].channel_ref, Some(5));
     assert_eq!(fields[1].unit, "Mw");
     assert!(
-        super::dispatch_reach(&fields, 60.0).is_none(),
+        super::dispatch_reach(&fields, 60.0, SLOT_ABSENT).is_none(),
         "a quakeml seismic field without a body medium carries no flat earth carrier"
     );
     let single = Extract::QuakeMlEvents {
@@ -7568,8 +7525,6 @@ fn test_quakeml_events_emit_m0_and_mww_at_epicenter_epoch() {
             assert_eq!(m0.name, "usgs_mt_m0_nm");
             assert_eq!(m0.value, 5.39e20);
             assert_eq!(fc0.unit, "N m");
-            assert_eq!(fc0.kernel, 1);
-            assert_eq!(fc0.channel_ref, Some(1));
             assert!((m0.z - 10.0).abs() < 1e-9);
             let expected = lsk.unix_to_tdb(1675646254.342).unwrap();
             assert!((m0.epoch - expected).abs() < 1e-6);
@@ -7591,8 +7546,6 @@ fn test_quakeml_events_emit_m0_and_mww_at_epicenter_epoch() {
             assert_eq!(mww.name, "usgs_mt_mww");
             assert!((mww.value - 7.8).abs() < 1e-9);
             assert_eq!(fc1.unit, "Mw");
-            assert_eq!(fc1.kernel, 3);
-            assert_eq!(fc1.channel_ref, Some(5));
             assert!((mww.epoch - expected).abs() < 1e-6);
         }
         _ => panic!("extract variant unexpected"),
@@ -7663,8 +7616,6 @@ fn test_arpansa_uv_xml_emits_station_channels() {
             assert_eq!(v[0].0.value, 1.3);
             assert_eq!(v[1].0.name, "Alice Springs");
             assert_eq!(v[1].0.value, 7.8);
-            assert_eq!(v[0].1.channel_ref, Some(0));
-            assert_eq!(v[0].1.kernel, 0);
             assert_eq!(v[0].1.unit, "UVI");
             assert!(matches!(
                 &v[0].0.position,
@@ -7766,16 +7717,12 @@ fn test_extract_igra_zip_emits_level_measurements() {
                 .find(|(c, _)| c.name == "igra_air_pressure_hpa")
                 .expect("pressure channel");
             assert_eq!(press.0.value, 1035.74);
-            assert_eq!(press.1.channel_ref, Some(7));
-            assert_eq!(press.1.kernel, 5);
             assert_eq!(press.1.unit, "hPa");
             let temp = v
                 .iter()
                 .find(|(c, _)| c.name == "igra_air_temp_c")
                 .expect("temperature channel");
             assert_eq!(temp.0.value, -25.4);
-            assert_eq!(temp.1.channel_ref, Some(5));
-            assert_eq!(temp.1.kernel, 4);
             assert_eq!(temp.1.unit, "C");
             if let super::Position::Surface { lat, lon, alt, .. } = &press.0.position {
                 assert!((lat - 71.2889).abs() < 1e-9);
@@ -7889,8 +7836,6 @@ fn test_extract_fugin_cube_emits_state_vector_channels() {
                 .iter()
                 .find(|(c, _)| (c.value - 3900.0).abs() < 1e-9)
                 .expect("center channel");
-            assert_eq!(center.1.channel_ref, Some(0));
-            assert_eq!(center.1.kernel, 0);
             assert_eq!(center.1.unit, "K m/s");
             assert_eq!(center.0.name, "fugin_moment0");
             let (ra_exp, dec_exp) = crate::mathematikerin::healpix::galactic_to_icrs(
@@ -7920,19 +7865,15 @@ fn test_fetch_dispatch_gate_advective_uses_field_advection() {
         key: "wind".into(),
         name: "wind".into(),
         band_id: None,
-        kernel: 5,
-        channel_ref: Some(4),
         tau: 60.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 400000.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
         fold: None,
         aperture: super::Aperture::None,
     };
-    let reach = super::dispatch_reach(&[fc], 60.0).expect("advective carries a propagation law");
+    let reach = super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).expect("advective carries a propagation law");
     assert_eq!(reach, 400000.0 * 60.0 * 64.0);
 }
 
@@ -8525,12 +8466,8 @@ fn test_query_admits_surface_sample_within_window() {
         key: "TEMP".into(),
         name: "argo_dac_temp_c".into(),
         band_id: None,
-        kernel: 3,
-        channel_ref: Some(7),
         tau: 604800.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: "C".into(),
         freq: 0.0,
         bin_width: 0.0,
@@ -8547,6 +8484,9 @@ fn test_query_admits_surface_sample_within_window() {
         &channel,
         &sensor,
         604800.0,
+        Some(3),
+        Some(7),
+        SLOT_ABSENT,
         Some(157),
         Some(&frame),
         None,
@@ -8768,7 +8708,6 @@ field 4 co2_ppm_weekly gaussian-inverse-square diffusion ppm 3600.0 0.0 0.0
             assert_eq!(v[0].0.name, "magnetosphere_dst_nt");
             let has_real = v.iter().any(|(c, _)| c.value.abs() < 1000.0);
             assert!(has_real, "dst must carry at least one real nT value");
-            assert_eq!(v[0].1.channel_ref, Some(0), "dst is em (force 0)");
         }
         other => {
             let _ = other;
@@ -8783,7 +8722,6 @@ field 4 co2_ppm_weekly gaussian-inverse-square diffusion ppm 3600.0 0.0 0.0
                 "co2 series must not be empty (extract produced 0 channels)"
             );
             assert_eq!(v[0].0.name, "co2_ppm_weekly");
-            assert_eq!(v[0].1.channel_ref, Some(6), "co2 is diffusion (force 6)");
             let mauna = v.iter().any(|(c, _)| (300.0..600.0).contains(&c.value));
             assert!(mauna, "co2 must carry at least one in-gate ppm value");
             let epochs: Vec<f64> = v.iter().map(|(c, _)| c.epoch).collect();
@@ -8830,7 +8768,6 @@ field 3 qbo_30hpa_ms patch-levy advective m/s 2592000.0 0.0 0.0
         super::ExtractResult::Measurements(v) => {
             assert!(!v.is_empty(), "qbo series must not be empty");
             assert_eq!(v[0].0.name, "qbo_30hpa_ms");
-            assert_eq!(v[0].1.channel_ref, Some(7), "qbo is advective (force 7)");
             let in_gate = v.iter().any(|(c, _)| (-300.0..300.0).contains(&c.value));
             assert!(in_gate, "qbo must carry in-gate m/s values");
             let first = v.first().unwrap().0.epoch;
@@ -8875,7 +8812,6 @@ field 1 oulu_neutron_corr_for_eff inverse-square em cpm 3600.0 0.0 0.0
         super::ExtractResult::Measurements(v) => {
             assert!(!v.is_empty(), "oulu series must not be empty");
             assert_eq!(v[0].0.name, "oulu_neutron_corr_for_eff");
-            assert_eq!(v[0].1.channel_ref, Some(0), "oulu is em (force 0)");
             let plausible = v.iter().all(|(c, _)| c.value > 1.0 && c.value < 500.0);
             assert!(plausible, "oulu neutron values must be plausible %");
         }
@@ -8915,11 +8851,6 @@ field 4 d20_thermocline_depth_m erfc gravity m 86400.0 0.0 0.0
         super::ExtractResult::Measurements(v) => {
             assert!(!v.is_empty(), "d20 series must not be empty");
             assert_eq!(v[0].0.name, "d20_thermocline_depth_m");
-            assert_eq!(
-                v[0].1.channel_ref,
-                Some(1),
-                "d20 depth is a gravity-anchored length (force 1)"
-            );
             let plausible = v.iter().all(|(c, _)| c.value > 0.0 && c.value < 500.0);
             assert!(plausible, "d20 depths must be plausible m");
         }
@@ -9046,12 +8977,8 @@ fn test_diagnose_no_samples() {
                 key: "properties.mag".into(),
                 name: "mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -9215,12 +9142,8 @@ fn test_ci_body_verdict() {
         key: "m0".into(),
         name: "gcmt_scalar_moment_nm".into(),
         band_id: None,
-        kernel: 1,
-        channel_ref: Some(1),
         tau: 6.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: "N·m".into(),
         freq: 0.0,
         bin_width: 0.0,
@@ -9404,12 +9327,8 @@ fn test_map_single_object_alt_scale_epoch_default() {
                 key: "velocity".into(),
                 name: "velocity".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 1.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -9521,12 +9440,8 @@ fn test_map_vel_unit_and_tau_key_override() {
                 key: "v".into(),
                 name: "flow_value".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 7.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -9646,8 +9561,6 @@ fn test_parse_spectral_block() {
             assert_eq!(fc.name, "spectral_irradiance_W_m2_Hz");
             assert_eq!(fc.unit, "W/m2/Hz");
             assert!((fc.tau - 2628000.0).abs() < 1e-9);
-            assert_eq!(fc.channel_ref, Some(0));
-            assert_eq!(fc.kernel as u32, 0);
         }
         other => {
             let _ = other;
@@ -9678,8 +9591,6 @@ fn test_parse_sky1_cdn_asset_block() {
             super::Extract::Field(fc) => {
                 assert_eq!(fc.name, name);
                 assert_eq!(fc.unit, unit);
-                assert_eq!(fc.channel_ref, Some(0));
-                assert_eq!(fc.kernel as u32, 0);
                 assert!((fc.tau - 31536000.0).abs() < 1e-9);
             }
             other => {
@@ -9804,12 +9715,8 @@ fn test_fold_directive_parse_and_extract() {
                     key: "nh".into(),
                     name: "fold_mean_nh_sh".into(),
                     band_id: None,
-                    kernel: 0,
-                    channel_ref: Some(3),
                     tau: 100.0,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: 0.0,
-                    advection: 0.0,
                     unit: "ppm".into(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -9820,12 +9727,8 @@ fn test_fold_directive_parse_and_extract() {
                     key: "nh".into(),
                     name: "fold_diff_nh_sh".into(),
                     band_id: None,
-                    kernel: 0,
-                    channel_ref: Some(3),
                     tau: 100.0,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: 0.0,
-                    advection: 0.0,
                     unit: "ppm".into(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -9961,12 +9864,8 @@ fn test_keplermap_elements_to_icrs() {
                 key: "H".into(),
                 name: "abs_mag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 100.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -10305,12 +10204,8 @@ fn test_field_in_nested_port_and_flatten_generic() {
                 key: "v".into(),
                 name: "v".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 10.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -10420,12 +10315,8 @@ fn test_flux_from_mag_manifests() {
                 key: "mag".into(),
                 name: "cat_vmag".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 100.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: "mag".into(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -10524,12 +10415,8 @@ fn test_map_lat_sign_lon_sign() {
                 key: "1".into(),
                 name: "fireball_energy_e10j".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 3600.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: "e10j".into(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -10654,12 +10541,8 @@ fn test_mag_type_gating() {
                 key: "mag".into(),
                 name: "quake_moment".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(1),
                 tau: 6.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: "Mw".into(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -11549,7 +11432,6 @@ fn iss_lis_register_field_matches_component_name() {
         panic!("the iss_lis block carries a field line");
     };
     assert_eq!(fc.name, "iss_lis_flash_radiance_uj_sr_m2_um");
-    assert_eq!(fc.channel_ref, Some(0));
 }
 
 #[test]
@@ -11631,10 +11513,9 @@ fn gosat_tanso3_register_field_matches_component_name() {
             "gosat_tanso3_radiance_wide_band3_w_m2_sr_um",
         ]
     );
-    let Some(Extract::Field(fc)) = src.extracts.first() else {
+    let Some(Extract::Field(_fc)) = src.extracts.first() else {
         panic!("the gosat_tanso3 block carries a field line");
     };
-    assert_eq!(fc.channel_ref, Some(0));
 }
 
 #[test]
@@ -11799,7 +11680,6 @@ fn trmm_lis_register_field_matches_component_name() {
         panic!("the trmm_lis block carries a field line");
     };
     assert_eq!(fc.name, "trmm_lis_flash_radiance_uj_sr_m2_um");
-    assert_eq!(fc.channel_ref, Some(0));
 }
 
 #[test]
@@ -11872,7 +11752,6 @@ fn glm_l2_register_field_matches_component_name() {
         panic!("the glm_l2 block carries a field line");
     };
     assert_eq!(fc.name, "glm_l2_flash_radiant_energy_j");
-    assert_eq!(fc.channel_ref, Some(0));
 }
 
 #[test]
@@ -11886,7 +11765,6 @@ fn glm_l1b_register_field_matches_component_name() {
         panic!("the glm_l1b block carries a field line");
     };
     assert_eq!(fc.name, "glm_l1b_flash_radiant_energy_j");
-    assert_eq!(fc.channel_ref, Some(0));
 }
 
 #[test]
@@ -12204,8 +12082,6 @@ fn galileo_odr_register_field_matches_component_name() {
     let Some(Extract::Field(fc)) = src.extracts.first() else {
         panic!("the galileo_odr block carries a field line");
     };
-    assert_eq!(fc.channel_ref, Some(0));
-    assert_eq!(fc.kernel, 0);
     assert_eq!(fc.unit, "count");
 }
 
@@ -12334,12 +12210,8 @@ fn fits_format_extracts_last_row() {
         key: "FLUX".into(),
         name: "flux".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau: 604800.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -12462,12 +12334,8 @@ fn tar_gz_yaml_format_extracts_member_last_row() {
         key: "KBR1B.range_rate".into(),
         name: "gracefo_kbr_range_rate".into(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(5),
         tau: 86400.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: "m/s".into(),
         freq: 0.0,
         bin_width: 0.0,
@@ -13604,7 +13472,6 @@ field 16 pm25_daily_ug_m3 gaussian-inverse-square diffusion ug/m3 86400.0 0.0 0.
         ExtractResult::Measurements(channels) => {
             assert_eq!(channels.len(), 2);
             for (c, fc) in &channels {
-                assert_eq!(fc.channel_ref, Some(3));
                 assert_eq!(fc.tau, 86400.0);
                 match &c.position {
                     super::Position::Surface { lat, lon, alt, .. } => {
@@ -13726,7 +13593,6 @@ fn test_epa_aqs_source_registered() {
             assert_eq!(epoch_cols, &vec!["11".to_string()]);
             assert_eq!(fields.len(), 1);
             assert_eq!(fields[0].key, "16");
-            assert_eq!(fields[0].channel_ref, Some(3));
             assert_eq!(fields[0].tau, 86400.0);
         }
         _ => panic!("expected Rows extract"),
@@ -13751,7 +13617,6 @@ field \"Arithmetic Mean\" pm25_daily_ug_m3 gaussian-inverse-square diffusion µg
         Extract::Rows { fields, .. } => {
             assert_eq!(fields.len(), 1);
             assert_eq!(fields[0].key, "Arithmetic Mean");
-            assert_eq!(fields[0].channel_ref, Some(3));
             assert_eq!(fields[0].tau, 86400.0);
         }
         _ => panic!("expected Rows extract"),

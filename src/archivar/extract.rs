@@ -1840,19 +1840,13 @@ pub fn edf_emit_channels_with_electrodes(
     let Some(header) = crate::archivar::edf::parse_edf(bytes) else {
         return Vec::new();
     };
-    let Some(kernel) = kernel_id_of("gaussian-inverse-square") else {
-        return Vec::new();
-    };
     let mut out = Vec::new();
     for (idx, signal) in header.signals.iter().enumerate() {
-        let Some((force_name, unit, scale, offset)) = edf_force_unit(&signal.unit) else {
+        let Some((_, unit, scale, offset)) = edf_force_unit(&signal.unit) else {
             eprintln!(
                 "edf: signal '{}' unit '{}' maps to no force — skipped",
                 signal.label, signal.unit
             );
-            continue;
-        };
-        let Some(channel_ref) = force_id_of(force_name) else {
             continue;
         };
         let samples = crate::archivar::edf::signal_samples(bytes, &header, idx);
@@ -1868,12 +1862,8 @@ pub fn edf_emit_channels_with_electrodes(
             key: name.clone(),
             name: name.clone(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: unit.to_string(),
             freq: crate::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -1947,8 +1937,6 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
         Extract::GeojsonEvents {
             outputs,
             tau,
-            absorption,
-            advection,
             ..
         } => {
             if outputs.len() < 2 {
@@ -1959,12 +1947,8 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
                     key: outputs[0].clone(),
                     name: outputs[0].clone(),
                     band_id: None,
-                    kernel: 0,
-                    channel_ref: Some(1),
                     tau: *tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: *absorption,
-                    advection: *advection,
                     unit: "Mw".to_string(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -1975,12 +1959,8 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
                     key: outputs[1].clone(),
                     name: outputs[1].clone(),
                     band_id: None,
-                    kernel: 0,
-                    channel_ref: Some(1),
                     tau: *tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: *absorption,
-                    advection: *advection,
                     unit: String::new(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -1989,12 +1969,7 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
                 },
             ]
         }
-        Extract::QuakeMlEvents {
-            outputs,
-            tau,
-            absorption,
-            advection,
-        } => {
+        Extract::QuakeMlEvents { outputs, tau, .. } => {
             if outputs.len() < 2 {
                 return Vec::new();
             }
@@ -2003,12 +1978,8 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
                     key: outputs[0].clone(),
                     name: outputs[0].clone(),
                     band_id: None,
-                    kernel: 1,
-                    channel_ref: Some(1),
                     tau: *tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: *absorption,
-                    advection: *advection,
                     unit: "N m".to_string(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -2019,12 +1990,8 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
                     key: outputs[1].clone(),
                     name: outputs[1].clone(),
                     band_id: None,
-                    kernel: 3,
-                    channel_ref: Some(5),
                     tau: *tau,
                     tau_src: crate::archivar::types::TauSource::Measured,
-                    absorption: *absorption,
-                    advection: *advection,
                     unit: "Mw".to_string(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -2412,12 +2379,8 @@ pub fn universal_auto_detect(j: &JsonVal) -> Vec<Extract> {
                 key: "val".into(),
                 name: "val".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2430,12 +2393,8 @@ pub fn universal_auto_detect(j: &JsonVal) -> Vec<Extract> {
                 key: "extent".into(),
                 name: "extent".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2448,12 +2407,8 @@ pub fn universal_auto_detect(j: &JsonVal) -> Vec<Extract> {
                 key: "tau".into(),
                 name: "tau".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2490,12 +2445,8 @@ pub fn universal_auto_detect(j: &JsonVal) -> Vec<Extract> {
                 key: "val".into(),
                 name: "val".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -2508,12 +2459,8 @@ pub fn universal_auto_detect(j: &JsonVal) -> Vec<Extract> {
                 key: "extent".into(),
                 name: "extent".into(),
                 band_id: None,
-                kernel: 0,
-                channel_ref: Some(0),
                 tau: 0.0,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: String::new(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -5193,12 +5140,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             key: "uv_index".to_string(),
             name: "uv_index".to_string(),
             band_id: None,
-            kernel: 0,
-            channel_ref: Some(0),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: "UVI".to_string(),
             freq: 0.0,
             bin_width: 0.0,
@@ -5240,18 +5183,14 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
         else {
             return ExtractResult::Measurements(vec![]);
         };
-        let fcfg = |name: &str, kernel: u8, channel_ref: u8, unit: &str| -> Option<FieldConfig> {
+        let fcfg = |name: &str, unit: &str| -> Option<FieldConfig> {
             let tau = field_tau(src, name, &text)?;
             Some(FieldConfig {
                 key: name.to_string(),
                 name: name.to_string(),
                 band_id: None,
-                kernel,
-                channel_ref: Some(channel_ref),
                 tau,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: unit.to_string(),
                 freq: 0.0,
                 bin_width: 0.0,
@@ -5274,13 +5213,13 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                 let emitted: [(Option<f64>, Option<FieldConfig>); 6] = [
                     (
                         lvl.press_pa.map(|p| p / 100.0),
-                        fcfg("igra_air_pressure_hpa", 5, 7, "hPa"),
+                        fcfg("igra_air_pressure_hpa", "hPa"),
                     ),
-                    (lvl.temp_c, fcfg("igra_air_temp_c", 4, 5, "C")),
-                    (lvl.wspd_ms, fcfg("igra_wind_speed_ms", 5, 7, "m/s")),
-                    (lvl.wdir_deg, fcfg("igra_wind_direction_deg", 5, 7, "deg")),
-                    (lvl.rh_pct, fcfg("igra_relative_humidity_pct", 1, 6, "%")),
-                    (lvl.dpdp_c, fcfg("igra_dewpoint_c", 4, 5, "C")),
+                    (lvl.temp_c, fcfg("igra_air_temp_c", "C")),
+                    (lvl.wspd_ms, fcfg("igra_wind_speed_ms", "m/s")),
+                    (lvl.wdir_deg, fcfg("igra_wind_direction_deg", "deg")),
+                    (lvl.rh_pct, fcfg("igra_relative_humidity_pct", "%")),
+                    (lvl.dpdp_c, fcfg("igra_dewpoint_c", "C")),
                 ];
                 for (value, fc) in emitted {
                     if let (Some(v), Some(fc)) = (value, fc) {
@@ -5318,12 +5257,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             key: "fugin_moment0".to_string(),
             name: "fugin_moment0".to_string(),
             band_id: None,
-            kernel: 0,
-            channel_ref: Some(0),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: "K m/s".to_string(),
             freq: 0.0,
             bin_width: 0.0,
@@ -7300,9 +7235,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                 min_mag,
                 outputs,
                 tau,
-                absorption,
-                advection,
                 mag_type_key,
+                ..
             } => {
                 if outputs.len() >= 2
                     && let Some(ref j) = parsed_json
@@ -7367,12 +7301,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                                         key: outputs[0].clone(),
                                         name: outputs[0].clone(),
                                         band_id: None,
-                                        kernel: 0,
-                                        channel_ref: Some(1),
                                         tau: *tau,
                                         tau_src: crate::archivar::types::TauSource::Measured,
-                                        absorption: *absorption,
-                                        advection: *advection,
                                         unit: "Mw".to_string(),
                                         freq: 0.0,
                                         bin_width: 0.0,
@@ -7400,12 +7330,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                                         key: outputs[1].clone(),
                                         name: outputs[1].clone(),
                                         band_id: None,
-                                        kernel: 0,
-                                        channel_ref: Some(1),
                                         tau: *tau,
                                         tau_src: crate::archivar::types::TauSource::Measured,
-                                        absorption: *absorption,
-                                        advection: *advection,
                                         unit: String::new(),
                                         freq: 0.0,
                                         bin_width: 0.0,
@@ -7421,8 +7347,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             Extract::QuakeMlEvents {
                 outputs,
                 tau,
-                absorption,
-                advection,
+                ..
             } => {
                 if outputs.len() >= 2 {
                     for ev in crate::archivar::quakeml::parse_quakeml(body) {
@@ -7451,12 +7376,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                                     key: outputs[0].clone(),
                                     name: outputs[0].clone(),
                                     band_id: None,
-                                    kernel: 1,
-                                    channel_ref: Some(1),
                                     tau: *tau,
                                     tau_src: crate::archivar::types::TauSource::Measured,
-                                    absorption: *absorption,
-                                    advection: *advection,
                                     unit: "N m".to_string(),
                                     freq: 0.0,
                                     bin_width: 0.0,
@@ -7485,12 +7406,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                                     key: outputs[1].clone(),
                                     name: outputs[1].clone(),
                                     band_id: None,
-                                    kernel: 3,
-                                    channel_ref: Some(5),
                                     tau: *tau,
                                     tau_src: crate::archivar::types::TauSource::Measured,
-                                    absorption: *absorption,
-                                    advection: *advection,
                                     unit: "Mw".to_string(),
                                     freq: 0.0,
                                     bin_width: 0.0,
@@ -8835,14 +8752,6 @@ mod fixed_width_series_tests {
         assert_eq!(fields.len(), 4);
         assert_eq!(fields[0].name, "gras_2c_gate_0000");
         assert_eq!(fields[3].name, "gras_2c_gate_0003");
-        assert_eq!(
-            fields[0].channel_ref,
-            Some(crate::force::force_id_of("em").unwrap())
-        );
-        assert_eq!(
-            fields[0].kernel,
-            crate::archivar::kernel_id_of("inverse-square").unwrap()
-        );
         assert_eq!(fields[0].unit, gras_2c::GATE_UNIT);
         assert_eq!(fields[0].tau, 604800.0);
         assert_eq!(fields[0].freq, spectral::SPECTRAL_NO_BAND);
@@ -9070,10 +8979,6 @@ mod edf_arm_tests {
         let channels = edf_emit_channels(&bytes, &position, 100.0, 60.0, EDF_CHANNEL_CAP);
         assert_eq!(channels.len(), 3);
         let (ch, fc) = &channels[2];
-        assert_eq!(
-            fc.channel_ref,
-            Some(crate::force::force_id_of("electric").unwrap())
-        );
         assert_eq!(fc.unit, "V");
         assert_eq!(ch.station_code.as_deref(), Some("EEG Fpz-Cz"));
         assert_eq!(ch.z, 0.0);
@@ -9162,12 +9067,8 @@ mod blinkverse_frb_tests {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel: 0,
-            channel_ref: Some(0),
             tau: 604800.0,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: "deg".to_string(),
             freq: 0.0,
             bin_width: 0.0,

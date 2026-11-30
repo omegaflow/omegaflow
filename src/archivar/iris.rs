@@ -10,12 +10,6 @@ pub fn component_name(comp: u32) -> String {
 }
 
 pub fn declared_fields(names: &[String], tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = crate::force::force_id_of("em") else {
-        return Vec::new();
-    };
-    let Some(kernel) = crate::force::kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     names
         .iter()
         .enumerate()
@@ -25,12 +19,8 @@ pub fn declared_fields(names: &[String], tau: f64) -> Vec<FieldConfig> {
                 key: name.clone(),
                 name,
                 band_id: None,
-                kernel,
-                channel_ref: Some(channel_ref),
                 tau,
                 tau_src: crate::archivar::types::TauSource::Measured,
-                absorption: 0.0,
-                advection: 0.0,
                 unit: UNIT.to_string(),
                 freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
                 bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,

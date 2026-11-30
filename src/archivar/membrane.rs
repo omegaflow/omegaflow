@@ -466,13 +466,14 @@ pub fn enclosure_rho(vmax: f64, amax: f64, dt: f64, pad: f64) -> f64 {
     vmax * dt + 0.5 * amax * dt * dt + pad
 }
 
-pub fn dispatch_reach(fields: &[FieldConfig], src_ttl: f64) -> Option<f64> {
+pub fn dispatch_reach(fields: &[FieldConfig], src_ttl: f64, advection: f64) -> Option<f64> {
     let mut reach: Option<f64> = None;
     for fc in fields {
-        if let Some(rr) = fc.channel_ref.and_then(|channel_ref| {
+        let (_, channel) = field_physics(&fc.key);
+        if let Some(rr) = channel.and_then(|channel_ref| {
             signal_reach(
                 channel_ref as f64,
-                fc.advection,
+                advection,
                 src_ttl * 64.0,
                 fc.freq,
                 fc.bin_width,

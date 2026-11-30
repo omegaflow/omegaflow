@@ -632,6 +632,8 @@ pub struct EnclosureField<'a> {
     pub medium: Option<&'a crate::media::MediumParams>,
     pub body_radius: Option<f64>,
     pub receiver_aperture: Option<f64>,
+    pub channel_ref: Option<u8>,
+    pub advection: f64,
 }
 
 pub struct AnchorEnvelope {
@@ -653,6 +655,7 @@ pub fn record_in_enclosure(
     let medium = field.medium;
     let body_radius = field.body_radius;
     let receiver_aperture = field.receiver_aperture;
+    let advection = field.advection;
     let anchor_vmax = env.vmax;
     let anchor_amax = env.amax;
     let pad = env.pad;
@@ -664,14 +667,14 @@ pub fn record_in_enclosure(
     if age > effective_ttl * 64.0 {
         return false;
     }
-    let Some(channel_ref) = fc.channel_ref else {
+    let Some(channel_ref) = field.channel_ref else {
         return true;
     };
     if crate::mathematikerin::channel::descriptor_for_channel_ref(channel_ref).is_none() {
         return true;
     }
-    let Some(front) = medium_reach(channel_ref, age, medium, fc.advection)
-        .or_else(|| signal_reach(channel_ref as f64, fc.advection, age, fc.freq, fc.bin_width))
+    let Some(front) = medium_reach(channel_ref, age, medium, advection)
+        .or_else(|| signal_reach(channel_ref as f64, advection, age, fc.freq, fc.bin_width))
     else {
         return false;
     };
@@ -702,12 +705,8 @@ pub fn catalog_sample_in_enclosure(
         key: sample.name.clone(),
         name: sample.name.clone(),
         band_id: None,
-        kernel: sample.kernel_id as u8,
-        channel_ref: sample.channel_ref.map(|c| c as u8),
         tau: sample.tau,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: sample.absorption,
-        advection: sample.advection,
         unit: String::new(),
         freq: sample.freq,
         bin_width: sample.bin_width,
@@ -724,6 +723,8 @@ pub fn catalog_sample_in_enclosure(
             medium: None,
             body_radius: None,
             receiver_aperture: None,
+            channel_ref: sample.channel_ref.map(|c| c as u8),
+            advection: sample.advection,
         },
         AnchorEnvelope {
             vmax: sample.anchor_vmax,
@@ -745,12 +746,8 @@ pub fn body_in_enclosure(
         key: String::new(),
         name: String::new(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(2),
         tau: f64::INFINITY,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -767,6 +764,8 @@ pub fn body_in_enclosure(
             medium: None,
             body_radius: Some(props.radius_m),
             receiver_aperture: None,
+            channel_ref: force_id_of("gravity"),
+            advection: SLOT_ABSENT,
         },
         AnchorEnvelope {
             vmax: 0.0,

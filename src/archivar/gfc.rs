@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{Aperture, FieldConfig };
 
 pub const MAGIC: [u8; 3] = [0xCF, 0x86, 0x09];
 pub const FRAME_HEADER: usize = 19;
@@ -64,12 +64,6 @@ pub fn channel_of(functional: u32, sine: bool) -> Option<u32> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("gravity") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     let mut out = Vec::with_capacity(CHANNELS.len());
     for c in CHANNELS {
         if component_name(c.comp).is_none() {
@@ -79,12 +73,8 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
             key: c.name.to_string(),
             name: c.name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: c.unit.to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -875,7 +865,6 @@ mod tests {
         assert_eq!(fields.len(), CHANNELS.len());
         assert_eq!(fields[0].name, "icgem_gfc_c");
         assert_eq!(fields[0].unit, "1");
-        assert_eq!(fields[0].channel_ref, Some(force_id_of("gravity").unwrap()));
         assert_eq!(component_name(4), Some("icgem_gfct_s"));
         assert_eq!(component_name(9), None);
     }

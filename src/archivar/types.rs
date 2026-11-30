@@ -414,12 +414,8 @@ pub struct FieldConfig {
     pub key: String,
     pub name: String,
     pub band_id: Option<String>,
-    pub kernel: u8,
-    pub channel_ref: Option<u8>,
     pub tau: f64,
     pub tau_src: TauSource,
-    pub absorption: f64,
-    pub advection: f64,
     pub unit: String,
     pub freq: f64,
     pub bin_width: f64,
@@ -442,6 +438,22 @@ pub struct MediumLine {
     pub advection_unit: Option<String>,
 }
 
+impl MediumLine {
+    pub fn absorption_measured(&self) -> Option<f64> {
+        match self.absorption {
+            MediumValue::Measured(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn advection_measured(&self) -> Option<f64> {
+        match self.advection {
+            MediumValue::Measured(v) => Some(v),
+            _ => None,
+        }
+    }
+}
+
 pub const SLOT_ABSENT: f64 = -1.0;
 
 pub const PRESENCE_FLAG_PHASE: f64 = 1.0;
@@ -450,6 +462,12 @@ pub const PRESENCE_FLAG_ADVECTION: f64 = 4.0;
 pub const PRESENCE_FLAG_FLUX: f64 = 8.0;
 pub const PRESENCE_FLAG_QUANTITY: f64 = 16.0;
 
+impl FieldConfig {
+    pub fn model_binding(&self) -> (Option<u8>, Option<u8>) {
+        field_physics(&self.key)
+    }
+}
+
 pub fn wire_channel_ref(channel_ref: Option<f64>) -> f64 {
     let Some(channel_ref) = channel_ref else {
         return 0.0;
@@ -457,22 +475,26 @@ pub fn wire_channel_ref(channel_ref: Option<f64>) -> f64 {
     channel_ref
 }
 
-impl FieldConfig {
-    pub fn absorption_measured(&self) -> Option<f64> {
-        if self.absorption == SLOT_ABSENT {
-            None
-        } else {
-            Some(self.absorption)
+pub fn field_physics(key: &str) -> (Option<u8>, Option<u8>) {
+    static MODEL: std::sync::OnceLock<
+        std::collections::HashMap<&'static str, (&'static str, &'static str)>,
+    > = std::sync::OnceLock::new();
+    let model = MODEL.get_or_init(|| {
+        let mut m = std::collections::HashMap::new();
+        for line in include_str!("../../phi/field_model.tsv").lines() {
+            let p: Vec<&str> = line.split('\t').collect();
+            if p.len() == 3 {
+                m.entry(p[0]).or_insert((p[1], p[2]));
+            }
         }
-    }
-
-    pub fn advection_measured(&self) -> Option<f64> {
-        if self.advection == SLOT_ABSENT {
-            None
-        } else {
-            Some(self.advection)
-        }
-    }
+        m
+    });
+    let Some((kernel, force)) = model.get(key) else {
+        return (None, None);
+    };
+    let channel = crate::force::force_id_of(force);
+    let kernel = crate::archivar::extract::kernel_id_of(kernel);
+    (kernel, channel)
 }
 
 pub fn slot_measured(value: f64) -> bool {
@@ -644,7 +666,7 @@ pub struct SourceField {
     pub where_clause: Option<String>,
     pub source_column: Option<usize>,
     pub source_key: Option<String>,
-    pub alt_offset: f64,
+    pub alt_offset: Option<f64>,
     pub alt_min_offset: Option<f64>,
     pub alt_max_offset: Option<f64>,
 }
@@ -701,9 +723,7 @@ impl SourceBlock {
     pub fn field(&self, key: &str) -> Option<&SourceField> {
         self.fields.iter().find(|field| field.key == key)
     }
-}
-
-#[derive(Clone)]
+}#[derive(Clone)]
 pub struct SourceConfig {
     pub ttl: u64,
     pub url: String,
@@ -762,6 +782,12 @@ impl SourceConfig {
             .as_ref()
             .map(Anchor::frame)
             .unwrap_or(Frame::Manifest)
+    }
+    pub fn advection(&self) -> f64 {
+        self.medium
+            .as_ref()
+            .and_then(|m| m.advection_measured())
+            .unwrap_or(SLOT_ABSENT)
     }
 }
 

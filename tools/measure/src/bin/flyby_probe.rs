@@ -734,16 +734,16 @@ fn main() {
                         planets.push(PointMass {
                             name,
                             gm_m3_s2: gm,
-                            j2,
-                            radius_m,
+                            j2: Some(j2),
+                            radius_m: Some(radius_m),
                         });
                     }
                     (Some(gm), _, _) if gm.is_finite() && gm > 0.0 => {
                         planets.push(PointMass {
                             name,
                             gm_m3_s2: gm,
-                            j2: 0.0,
-                            radius_m: 0.0,
+                            j2: None,
+                            radius_m: None,
                         });
                     }
                     _ => eprintln!("{name}: gm absent — the body does not carry the mass"),
@@ -763,7 +763,7 @@ fn main() {
         eprintln!("host declaration void — the flyby reference body is absent");
         return;
     };
-    let earth_j2 = planets.iter().find(|p| p.name == host).map(|p| p.j2);
+    let earth_j2 = planets.iter().find(|p| p.name == host).and_then(|p| p.j2);
     let moon_in = planets.iter().any(|p| !planet_bodies.contains(&p.name));
     match earth_j2 {
         Some(earth_j2) => println!(

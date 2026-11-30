@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{Aperture, FieldConfig };
 
 pub const MAGIC: [u8; 4] = *b"DS16";
 pub const HEADER_BYTES: usize = 8;
@@ -103,24 +103,14 @@ pub fn declared_fields_for(format: &str, tau: f64) -> Vec<FieldConfig> {
     let Some(i) = sat_index(format) else {
         return Vec::new();
     };
-    let Some(channel_ref) = force_id_of("em") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     NAMES[i]
         .iter()
         .map(|name| FieldConfig {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: UNIT.to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -213,7 +203,6 @@ mod tests {
         assert_eq!(fields.len(), 2);
         assert_eq!(fields[0].unit, "eV/cm2/ster/s");
         assert_eq!(fields[1].name, "dmsp16_ssj_ion_total_energy_flux");
-        assert_eq!(fields[0].channel_ref, Some(force_id_of("em").unwrap()));
     }
 
     #[test]

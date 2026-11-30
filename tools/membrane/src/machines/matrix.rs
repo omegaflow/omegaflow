@@ -682,16 +682,20 @@ impl MatrixMachine {
                     None => continue,
                 },
             };
-            let Some(channel_ref) = sensor.channel_ref else {
+            let (kernel, channel_id) = sensor.model_binding();
+            let Some(channel_ref) = channel_id else {
+                continue;
+            };
+            let Some(kernel) = kernel else {
                 continue;
             };
             let meta = NameMeta {
                 anchor,
                 channel_ref,
-                kernel: sensor.kernel,
+                kernel,
                 tau: sensor.tau,
                 epoch: channel.epoch,
-                advection: sensor.advection,
+                advection: omegaflow::archivar::SLOT_ABSENT,
                 station_code: channel.station_code.clone(),
             };
             self.metas.insert(channel.name.clone(), meta);

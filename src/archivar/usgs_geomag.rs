@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{Aperture, FieldConfig };
 
 pub const COMP_E_E: u32 = 0;
 pub const COMP_E_N: u32 = 1;
@@ -17,24 +17,14 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("electric") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     COLUMNS
         .iter()
         .map(|(_, name, unit, _)| FieldConfig {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: (*unit).to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -127,10 +117,6 @@ mod tests {
         assert_eq!(fields[0].name, "usgs_geomag_e_e_mv_km");
         assert_eq!(fields[0].unit, "mV/km");
         assert_eq!(fields[1].name, "usgs_geomag_e_n_mv_km");
-        assert_eq!(
-            fields[0].channel_ref,
-            Some(force_id_of("electric").unwrap())
-        );
         assert_eq!(component_name(COMP_E_N), Some("usgs_geomag_e_n_mv_km"));
         assert_eq!(component_name(9), None);
     }

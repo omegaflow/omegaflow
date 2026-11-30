@@ -389,7 +389,9 @@ pub fn build_channels(
                         medium: body_medium,
                         body_radius,
                         receiver_aperture: receiver_aperture
-                            .for_channel(fc.channel_ref, fc.aperture),
+                            .for_channel(field_physics(&fc.key).1, fc.aperture),
+                        channel_ref: field_physics(&fc.key).1,
+                        advection: src.advection(),
                     },
                     AnchorEnvelope {
                         vmax: anchor_vmax,

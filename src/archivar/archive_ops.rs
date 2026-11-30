@@ -88,7 +88,7 @@ pub fn raw_presence_gate(
     for ext in &sources[i].extracts {
         fields.extend(extract_fields(ext));
     }
-    let Some(r) = dispatch_reach(&fields, sources[i].ttl as f64) else {
+    let Some(r) = dispatch_reach(&fields, sources[i].ttl as f64, sources[i].advection()) else {
         if fields.is_empty() {
             eprintln!(
                 "source {} [{}]: carries no field lines — refused, retry in ttl/Φ",

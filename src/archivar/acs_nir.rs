@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{FieldConfig };
 
 pub const RECORD_BYTES: usize = 2719;
 pub const OBT_OFFSET: usize = 22;
@@ -17,12 +17,6 @@ pub fn component_name(comp: u32) -> String {
 }
 
 pub fn declared_fields() -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("em") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     let mut out = Vec::with_capacity(ROW_DATA_COUNT);
     for comp in 0..ROW_DATA_COUNT as u32 {
         let name = component_name(comp);
@@ -30,12 +24,8 @@ pub fn declared_fields() -> Vec<FieldConfig> {
             key: name.clone(),
             name,
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau: TAU_INTEGRATION_S,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: UNIT.to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -173,14 +163,6 @@ mod tests {
         assert_eq!(fields[0].key, "acs_nir_bin_0000");
         assert_eq!(fields[639].name, "acs_nir_bin_0639");
         assert_eq!(fields[1279].name, "acs_nir_bin_1279");
-        assert_eq!(
-            fields[0].channel_ref,
-            Some(crate::force::force_id_of("em").unwrap())
-        );
-        assert_eq!(
-            fields[0].kernel,
-            crate::archivar::extract::kernel_id_of("inverse-square").unwrap()
-        );
         assert_eq!(fields[0].unit, UNIT);
         assert_eq!(fields[0].tau, TAU_INTEGRATION_S);
         assert_eq!(fields[0].freq, crate::archivar::spectral::SPECTRAL_NO_BAND);
@@ -188,7 +170,5 @@ mod tests {
             fields[0].bin_width,
             crate::archivar::spectral::SPECTRAL_NO_BAND
         );
-        assert_eq!(fields[0].absorption, 0.0);
-        assert_eq!(fields[0].advection, 0.0);
     }
 }

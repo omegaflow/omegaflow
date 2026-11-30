@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{FieldConfig };
 
 pub const MAGIC: [u8; 4] = *b"GWE1";
 pub const HEADER_BYTES: usize = 8;
@@ -121,24 +121,14 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("gravity") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     let mut out = Vec::with_capacity(COLUMNS.len());
     for (_, _, name, unit) in COLUMNS {
         out.push(FieldConfig {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: (*unit).to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,

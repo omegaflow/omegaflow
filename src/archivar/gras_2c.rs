@@ -11,19 +11,13 @@ pub fn gate_name(comp: u32) -> String {
 }
 
 pub fn gate_field(comp: u32, tau: f64) -> Option<FieldConfig> {
-    let channel_ref = crate::force::force_id_of("em")?;
-    let kernel = crate::force::kernel_id_for_force(channel_ref)?;
     let name = gate_name(comp);
     Some(FieldConfig {
         key: name.clone(),
         name,
         band_id: None,
-        kernel,
-        channel_ref: Some(channel_ref),
         tau,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: GATE_UNIT.to_string(),
         freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
         bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,

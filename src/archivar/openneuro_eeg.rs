@@ -337,12 +337,6 @@ pub fn emit_channels(
     tau: f64,
     cap: usize,
 ) -> Vec<(Channel, FieldConfig)> {
-    let (Some(channel_ref), Some(kernel)) = (
-        crate::force::force_id_of("electric"),
-        crate::archivar::kernel_id_of("gaussian-inverse-square"),
-    ) else {
-        return Vec::new();
-    };
     let nbchan = eeg.nbchan as usize;
     if cap == 0 || nbchan == 0 || eeg.labels.len() != nbchan {
         return Vec::new();
@@ -365,12 +359,8 @@ pub fn emit_channels(
             key: name.clone(),
             name,
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: "V".to_string(),
             freq: crate::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -533,8 +523,6 @@ mod tests {
                 &channel.position,
                 Position::Barycenter { body_name, .. } if body_name == "earth"
             ));
-            assert_eq!(fc.channel_ref, Some(6));
-            assert_eq!(fc.kernel, 1);
             assert_eq!(fc.unit, "V");
             assert_eq!(fc.key, channel.name);
             assert!(channel.station_code.is_some());

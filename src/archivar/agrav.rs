@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig, force_id_of, kernel_id_for_force};
+use crate::archivar::{FieldConfig };
 
 pub const MAGIC: [u8; 4] = *b"AGRA";
 pub const HEADER_BYTES: usize = 8;
@@ -60,12 +60,6 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("gravity") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     let mut out = Vec::with_capacity(COLUMNS.len());
     for (comp, name, unit) in COLUMNS {
         if component_name(*comp).is_none() {
@@ -75,12 +69,8 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: (*unit).to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -145,7 +135,6 @@ mod tests {
         assert_eq!(fields.len(), COLUMNS.len());
         assert_eq!(fields[0].name, "agrav_gravity_ms2");
         assert_eq!(fields[0].unit, "m/s2");
-        assert_eq!(fields[0].channel_ref, Some(force_id_of("gravity").unwrap()));
         assert_eq!(component_name(COMP_GRAVITY), Some("agrav_gravity_ms2"));
         assert_eq!(component_name(9), None);
     }

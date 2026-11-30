@@ -732,10 +732,14 @@ pub fn main_flow() {
                     continue;
                 }
                 let src = &archive.sources[idx as usize];
+                let (kernel, channel_ref) = sensor.model_binding();
                 match anchor(
                     &channel,
                     &sensor,
                     src.ttl as f64,
+                    kernel,
+                    channel_ref,
+                    src.advection(),
                     Some(idx),
                     Some(&src.frame()),
                     None,
@@ -806,6 +810,9 @@ pub fn main_flow() {
                     channel,
                     sensor,
                     src.ttl as f64,
+                    sensor.model_binding().0,
+                    sensor.model_binding().1,
+                    src.advection(),
                     Some(res.source_idx as u32),
                     Some(&src.frame()),
                     if track_origin {
@@ -894,12 +901,8 @@ pub fn main_flow() {
                     key: bs.key.clone(),
                     name: bs.key.clone(),
                     band_id: None,
-                    kernel: bs.kernel,
-                    channel_ref: Some(bs.channel_ref),
                     tau: effective_tau,
                     tau_src: omegaflow::archivar::types::TauSource::Measured,
-                    absorption: 0.0,
-                    advection: 0.0,
                     unit: bs.unit.clone(),
                     freq: 0.0,
                     bin_width: 0.0,
@@ -933,6 +936,9 @@ pub fn main_flow() {
                     &channel,
                     &fc,
                     bs.ttl,
+                    Some(bs.kernel),
+                    Some(bs.channel_ref),
+                    omegaflow::archivar::SLOT_ABSENT,
                     None,
                     None,
                     None,
@@ -1817,10 +1823,10 @@ pub fn main_flow() {
                         epoch,
                         ttl: src_ttl as f64,
                         tau: field.tau,
-                        kernel_id: field.kernel as f64,
-                        channel_ref: wire_channel_ref(field.channel_ref.map(|c| c as f64)),
-                        absorption: field.absorption,
-                        advection: field.advection,
+                        kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
+                        channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
+                        absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                        advection: src.advection(),
                         redshift: 0.0,
                         z_kind: 0,
                         bins,
@@ -1954,10 +1960,10 @@ pub fn main_flow() {
                             epoch,
                             ttl: src_ttl as f64,
                             tau: field.tau,
-                            kernel_id: field.kernel as f64,
-                            channel_ref: wire_channel_ref(field.channel_ref.map(|c| c as f64)),
-                            absorption: field.absorption,
-                            advection: field.advection,
+                            kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
+                            channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
+                            absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                            advection: src.advection(),
                             redshift: 0.0,
                             z_kind: 0,
                             bins: star.bins,
@@ -2151,10 +2157,10 @@ pub fn main_flow() {
                             epoch,
                             ttl: src_ttl as f64,
                             tau: field.tau,
-                            kernel_id: field.kernel as f64,
-                            channel_ref: wire_channel_ref(field.channel_ref.map(|c| c as f64)),
-                            absorption: field.absorption,
-                            advection: field.advection,
+                            kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
+                            channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
+                            absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                            advection: src.advection(),
                             redshift: 0.0,
                             z_kind: 0,
                             bins,
@@ -2324,10 +2330,10 @@ pub fn main_flow() {
                             epoch: spec.epoch_tdb,
                             ttl: src_ttl as f64,
                             tau: field.tau,
-                            kernel_id: field.kernel as f64,
-                            channel_ref: wire_channel_ref(field.channel_ref.map(|c| c as f64)),
-                            absorption: field.absorption,
-                            advection: field.advection,
+                            kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
+                            channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
+                            absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                            advection: src.advection(),
                             redshift: spec.redshift,
                             z_kind: spec.z_kind,
                             bins: spec.bins,
@@ -4046,7 +4052,9 @@ pub fn main_flow() {
                                     medium: body_medium,
                                     body_radius,
                                     receiver_aperture: receiver_aperture
-                                        .for_channel(fc.channel_ref, fc.aperture),
+                                        .for_channel(field_physics(&fc.key).1, fc.aperture),
+                                    channel_ref: field_physics(&fc.key).1,
+                                    advection: src.advection(),
                                 },
                                 AnchorEnvelope {
                                     vmax: anchor_vmax,
@@ -4208,7 +4216,9 @@ pub fn main_flow() {
                                     medium: body_medium,
                                     body_radius,
                                     receiver_aperture: receiver_aperture
-                                        .for_channel(fc.channel_ref, fc.aperture),
+                                        .for_channel(field_physics(&fc.key).1, fc.aperture),
+                                    channel_ref: field_physics(&fc.key).1,
+                                    advection: src.advection(),
                                 },
                                 AnchorEnvelope {
                                     vmax: anchor_vmax,
@@ -4709,7 +4719,9 @@ pub fn main_flow() {
                         medium: body_medium,
                         body_radius,
                         receiver_aperture: receiver_aperture
-                            .for_channel(fc.channel_ref, fc.aperture),
+                            .for_channel(field_physics(&fc.key).1, fc.aperture),
+                        channel_ref: field_physics(&fc.key).1,
+                        advection: src.advection(),
                     };
                     let env = AnchorEnvelope {
                         vmax: 0.0,
@@ -5626,7 +5638,9 @@ pub fn main_flow() {
             for ext in &archive.sources[i].extracts {
                 fields.extend(extract_fields(ext));
             }
-            let Some(r) = dispatch_reach(&fields, archive.sources[i].ttl as f64) else {
+            let Some(r) =
+                dispatch_reach(&fields, archive.sources[i].ttl as f64, archive.sources[i].advection())
+            else {
                 if fields.is_empty() {
                     eprintln!(
                         "source {} [{}]: carries no field lines — refused, retry in ttl/PHI",
@@ -5913,6 +5927,9 @@ pub fn main_flow() {
                             &channel,
                             &sensor,
                             body_ttl,
+                            sensor.model_binding().0,
+                            sensor.model_binding().1,
+                            omegaflow::archivar::SLOT_ABSENT,
                             Some(archive.sources.len() as u32),
                             Some(&frame),
                             None,

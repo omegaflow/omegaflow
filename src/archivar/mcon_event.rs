@@ -1,6 +1,5 @@
 use crate::archivar::{
-    Aperture, FieldConfig, J2000_EPOCH, J2000_UNIX_OFFSET, SECONDS_PER_DAY, force_id_of,
-    kernel_id_for_force,
+    Aperture, FieldConfig, J2000_EPOCH, J2000_UNIX_OFFSET, SECONDS_PER_DAY,
 };
 
 pub const MAGIC: [u8; 4] = *b"MCON";
@@ -35,24 +34,14 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
 }
 
 pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
-    let Some(channel_ref) = force_id_of("em") else {
-        return Vec::new();
-    };
-    let Some(kernel) = kernel_id_for_force(channel_ref) else {
-        return Vec::new();
-    };
     COLUMNS
         .iter()
         .map(|(_, name, unit)| FieldConfig {
             key: name.to_string(),
             name: name.to_string(),
             band_id: None,
-            kernel,
-            channel_ref: Some(channel_ref),
             tau,
             tau_src: crate::archivar::types::TauSource::Measured,
-            absorption: 0.0,
-            advection: 0.0,
             unit: (*unit).to_string(),
             freq: crate::archivar::spectral::SPECTRAL_NO_BAND,
             bin_width: crate::archivar::spectral::SPECTRAL_NO_BAND,
@@ -256,7 +245,6 @@ mod tests {
         assert_eq!(fields[0].unit, "nT");
         assert_eq!(fields[3].name, "mcon_bay_duration_min");
         assert_eq!(fields[3].unit, "min");
-        assert_eq!(fields[0].channel_ref, Some(force_id_of("em").unwrap()));
         assert_eq!(component_name(COMP_BAY_WIDTH), Some("mcon_bay_width_min"));
         assert_eq!(component_name(9), None);
     }

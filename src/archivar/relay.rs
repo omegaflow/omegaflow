@@ -672,12 +672,8 @@ fn resonance(mut stream: TcpStream, signal: &str, cfg: WsConfig) {
                                 key: bs.key.clone(),
                                 name: bs.key.clone(),
                                 band_id: None,
-                                kernel: bs.kernel,
-                                channel_ref: Some(bs.channel_ref),
                                 tau: effective_tau,
                                 tau_src: crate::archivar::types::TauSource::Measured,
-                                absorption: 0.0,
-                                advection: 0.0,
                                 unit: bs.unit.clone(),
                                 freq: crate::spectral::SPECTRAL_NO_BAND,
                                 bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -704,9 +700,18 @@ fn resonance(mut stream: TcpStream, signal: &str, cfg: WsConfig) {
                     }
                     let mut samples = Vec::new();
                     for (channel, sensor, sensor_ttl) in channels {
-                        if let Some(sample) =
-                            anchor(&channel, &sensor, sensor_ttl, None, None, None, &eph_map)
-                        {
+                        if let Some(sample) = anchor(
+                            &channel,
+                            &sensor,
+                            sensor_ttl,
+                            sensor.model_binding().0,
+                            sensor.model_binding().1,
+                            SLOT_ABSENT,
+                            None,
+                            None,
+                            None,
+                            &eph_map,
+                        ) {
                             samples.push(sample);
                         }
                     }
@@ -735,12 +740,8 @@ fn resonance(mut stream: TcpStream, signal: &str, cfg: WsConfig) {
                             key: bs.key.clone(),
                             name: bs.key.clone(),
                             band_id: None,
-                            kernel: bs.kernel,
-                            channel_ref: Some(bs.channel_ref),
                             tau: effective_tau,
                             tau_src: crate::archivar::types::TauSource::Measured,
-                            absorption: 0.0,
-                            advection: 0.0,
                             unit: bs.unit.clone(),
                             freq: crate::spectral::SPECTRAL_NO_BAND,
                             bin_width: crate::spectral::SPECTRAL_NO_BAND,
@@ -771,6 +772,9 @@ fn resonance(mut stream: TcpStream, signal: &str, cfg: WsConfig) {
                         &channel,
                         &sensor,
                         sensor_ttl,
+                        sensor.model_binding().0,
+                        sensor.model_binding().1,
+                        SLOT_ABSENT,
                         None,
                         Some(&frame),
                         None,

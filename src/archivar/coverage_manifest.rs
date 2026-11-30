@@ -130,6 +130,8 @@ pub fn shard_intersects_hull(
                 medium: field.medium,
                 body_radius: field.body_radius,
                 receiver_aperture: field.receiver_aperture,
+                channel_ref: field.channel_ref,
+                advection: field.advection,
             },
             AnchorEnvelope {
                 vmax: env.vmax,
@@ -263,12 +265,8 @@ node https://cdn.example/tile- 0 0 0 5 5 5
         key: String::new(),
         name: String::new(),
         band_id: None,
-        kernel: 0,
-        channel_ref: Some(0),
         tau: 0.0,
         tau_src: crate::archivar::types::TauSource::Measured,
-        absorption: 0.0,
-        advection: 0.0,
         unit: String::new(),
         freq: 0.0,
         bin_width: 0.0,
@@ -280,6 +278,8 @@ node https://cdn.example/tile- 0 0 0 5 5 5
         medium: None,
         body_radius: None,
         receiver_aperture: None,
+        channel_ref: Some(0),
+        advection: SLOT_ABSENT,
     };
     let env = AnchorEnvelope {
         vmax: 0.0,
