@@ -186,6 +186,24 @@ fn block_is_evidenced(block: &str) -> bool {
     if !licence_admitted(terms) {
         return false;
     }
+    let dated = block
+        .lines()
+        .filter(|line| {
+            line.starts_with("field ")
+                || line.starts_with("quantity ")
+                || line.starts_with("instrument ")
+                || line.starts_with("ttl ")
+                || line.starts_with("terms ")
+        })
+        .all(|line| {
+            let prefix = format!("seen {line}");
+            block
+                .lines()
+                .any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
+        });
+    if !dated {
+        return false;
+    }
     let has_sha = block.lines().any(|line| line.starts_with("sha256 "));
     let has_artifact_sha = block
         .lines()
