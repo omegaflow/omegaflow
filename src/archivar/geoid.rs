@@ -330,10 +330,10 @@ mod tests {
     #[test]
     fn the_fixture_carries_three_models_two_grids_and_the_service_potentials() {
         let rows = fixture().expect("geoid fixture");
-        assert_eq!(rows.len(), 47);
+        assert_eq!(rows.len(), 51);
         let counts = [
-            ("Berlin", 13usize),
-            ("Honolulu", 13),
+            ("Berlin", 15usize),
+            ("Honolulu", 15),
             ("Cape Town", 11),
             ("Equator", 2),
             ("Hawaii North", 2),

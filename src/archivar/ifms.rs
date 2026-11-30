@@ -151,7 +151,7 @@ mod tests {
         let file = parse_ifms(SAMPLE).expect("an ifms file");
         assert_eq!(
             file.header.get("station_id").map(String::as_str),
-            Some("NN11")
+            Some("TEST01")
         );
         assert_eq!(file.header.get("dap_type").map(String::as_str), Some("D1"));
         assert_eq!(file.bodies.len(), 1);

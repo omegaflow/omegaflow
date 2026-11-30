@@ -650,9 +650,9 @@ DATA_STOP
     fn a_tdm_carries_blocks_with_their_own_meta() {
         let tdm = parse_tdm(SAMPLE).expect("a tdm");
         assert_eq!(tdm.version, "2.0");
-        assert_eq!(tdm.originator, "ESA");
+        assert_eq!(tdm.originator, "TEST");
         assert_eq!(tdm.blocks.len(), 2);
-        assert_eq!(tdm.blocks[0].meta.participant_1.as_deref(), Some("DSS-25"));
+        assert_eq!(tdm.blocks[0].meta.participant_1.as_deref(), Some("TEST01"));
         assert_eq!(tdm.blocks[0].meta.freq_offset, Some(-1234.5));
         assert_eq!(tdm.blocks[0].observations.len(), 3);
         assert_eq!(tdm.blocks[1].meta.range_modulus, Some(749.0));
