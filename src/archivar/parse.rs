@@ -1284,26 +1284,11 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 );
             }
             "field" => {
-                if !(4..=5).contains(&parts.len()) {
+                if parts.len() != 4 {
                     report_anomaly(
                         "Invalid Syntax",
                         &cur_url,
                         &format!("field arity {}: {}", parts.len(), line),
-                    );
-                    continue;
-                }
-                if parts.len() == 5
-                    && parts[4] != "null"
-                    && parts[4]
-                        .parse::<f64>()
-                        .ok()
-                        .filter(|v| v.is_finite())
-                        .is_none()
-                {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!("field interval \"{}\" unmeasurable: {}", parts[4], line),
                     );
                     continue;
                 }
@@ -3108,11 +3093,6 @@ pub fn parse_source_blocks(content: &str) -> Result<Vec<SourceBlock>, String> {
                 let mut where_clause = None;
                 let mut has_attrs = false;
                 let mut idx = 4usize;
-                if matches!(head, "field" | "quantity")
-                    && parts.get(4).is_some_and(|t| !t.contains('='))
-                {
-                    idx = 5;
-                }
                 while idx < parts.len() {
                     if parts[idx] == "where" {
                         where_clause = Some(parts[idx + 1..].join(" "));
@@ -3399,8 +3379,8 @@ mod tests {
     }
 
     #[test]
-    fn field_carries_key_name_unit_and_interval() {
-        let content = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s 60\n";
+    fn field_carries_key_name_and_unit_only() {
+        let content = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s\n";
         let s = load_sources_from(content);
         let field = s[0]
             .extracts
@@ -3409,27 +3389,18 @@ mod tests {
                 Extract::Field(f) => Some(f),
                 _ => None,
             })
-            .expect("the spec field line is admitted");
+            .expect("the three-value field is admitted");
         assert_eq!(field.key, "v");
         assert_eq!(field.name, "wind_speed");
         assert_eq!(field.unit, "m/s");
 
-        let four = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s\n";
+        let four = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s 60\n";
         assert!(
             load_sources_from(four)[0]
                 .extracts
                 .iter()
-                .any(|e| matches!(e, Extract::Field(_))),
-            "an absent interval is admitted as absent"
-        );
-
-        let unmeasurable = "url https://example.org/x\nttl 60\nat sun\nfield v wind_speed m/s often\n";
-        assert!(
-            load_sources_from(unmeasurable)[0]
-                .extracts
-                .iter()
                 .all(|e| !matches!(e, Extract::Field(_))),
-            "a non-numeric interval is Invalid Syntax, never a default"
+            "an interval in the field line is refused, it belongs to the artifact"
         );
     }
 

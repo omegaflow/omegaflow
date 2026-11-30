@@ -1653,10 +1653,7 @@ pub fn draft_field_line(key: &str, _force: &str, unit: &str, interval: f64) -> O
     if !interval.is_finite() {
         return None;
     }
-    Some(format!(
-        "field {} {} {} {}\n",
-        key, key, unit, interval
-    ))
+    Some(format!("field {} {} {}\n", key, key, unit))
 }
 
 fn hapi_field_line(key: &str, _force: &str, unit: &str, interval: f64) -> Option<String> {
