@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(body.name, "Doppler");
         assert_eq!(body.columns, vec!["Number", "SampleTime", "CarrierPhase"]);
         assert_eq!(body.rows.len(), 2);
-        assert_eq!(body.rows[0][1], "[redacted]");
+        assert_eq!(body.rows[0][1], "20000101.000000.000");
         assert_eq!(rows(&file), 2);
     }
 

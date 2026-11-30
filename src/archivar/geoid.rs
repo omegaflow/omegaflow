@@ -385,7 +385,9 @@ mod tests {
             );
             let degrees: Vec<usize> = rows
                 .iter()
-                .filter(|r| r.station == station && r.source == "ICGEM EGM96")
+                .filter(|r| {
+                    r.station == station && r.source == "ICGEM EGM96" && r.quantity == "w"
+                })
                 .map(|r| r.cap)
                 .collect();
             assert_eq!(degrees, vec![360, 180, 90], "{station}: three degrees");
