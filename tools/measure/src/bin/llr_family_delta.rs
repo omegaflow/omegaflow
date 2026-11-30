@@ -23,14 +23,17 @@ fn required(args: &[String], name: &str) -> String {
     }
 }
 
-fn families(args: &[String]) -> Vec<(String, String)> {
+fn families(args: &[String]) -> Vec<(String, Vec<String>)> {
     let mut out = Vec::new();
     let mut i = 1;
     while i < args.len() {
         if args[i] == "--family" {
             if let Some(spec) = args.get(i + 1) {
-                if let Some((name, path)) = spec.split_once('=') {
-                    out.push((name.to_string(), path.to_string()));
+                if let Some((name, paths)) = spec.split_once('=') {
+                    out.push((
+                        name.to_string(),
+                        paths.split(',').map(|p| p.to_string()).collect(),
+                    ));
                 }
             }
             i += 2;
@@ -54,7 +57,7 @@ fn main() {
     if args.iter().any(|a| a == "-h" || a == "--help") || args.is_empty() {
         println!(
             "usage: llr_family_delta --np <file.np2> --lsk <naif.tls>\n\
-             \x20 --family <name>=<file.eph2> [--family …] --reference <name>\n\
+             \x20 --family <name>=<file.eph2>[,<file.eph2>] [--family …] --reference <name>\n\
              \n\
              For every normal point it evaluates the geocentric Moon in each family and\n\
              prints the family difference against the reference in picoseconds and\n\
@@ -98,14 +101,18 @@ fn main() {
     };
 
     let mut loaded: Vec<(String, Vec<omegaflow::archivar::ephemeris_slice::Slice>)> = Vec::new();
-    for (name, path) in &specs {
-        match read_container(path) {
-            Ok(slices) => loaded.push((name.clone(), slices)),
-            Err(e) => {
-                eprintln!("llr_family_delta: {path} liest nicht: {e}");
-                std::process::exit(2);
+    for (name, paths) in &specs {
+        let mut slices = Vec::new();
+        for path in paths {
+            match read_container(path) {
+                Ok(mut part) => slices.append(&mut part),
+                Err(e) => {
+                    eprintln!("llr_family_delta: {path} liest nicht: {e}");
+                    std::process::exit(2);
+                }
             }
         }
+        loaded.push((name.clone(), slices));
     }
     let Some((ref_name, ref_slices)) = loaded.iter().find(|(n, _)| n == &reference) else {
         eprintln!("llr_family_delta: reference {reference} is not among the families");
