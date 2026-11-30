@@ -211,8 +211,14 @@ fn main() {
         );
     }
 
-    let mut generations: BTreeSet<String> = BTreeSet::new();
-    for block in &blocks {
+    if covered.is_empty() {
+        violations.push(format!(
+            "{} carries no family",
+            coverage_path.display()
+        ));
+    }
+
+    let mut generations: BTreeSet<String> = BTreeSet::new();    for block in &blocks {
         if let Some(generation) = block.get("generation") {
             generations.insert(generation.to_string());
         }
