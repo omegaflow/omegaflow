@@ -207,13 +207,13 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
         if !(radius0 > 0.0) {
             continue;
         }
-        if (mid0 - radius0 - start_et).abs() > 1.0 {
-            continue;
-        }
         if count == 1 {
             if mid0 - radius0 <= start_et + 1.0 && mid0 + radius0 >= end_et - 1.0 {
                 return Some((record, width - 1));
             }
+            continue;
+        }
+        if (mid0 - radius0 - start_et).abs() > 1.0 {
             continue;
         }
         let mid1 = words[record];
