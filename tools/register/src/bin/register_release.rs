@@ -139,7 +139,7 @@ fn delivery_index() -> &'static std::collections::HashMap<String, std::collectio
     > = std::sync::OnceLock::new();
     TABLE.get_or_init(|| {
         let mut m = std::collections::HashMap::new();
-        let path = work_root().join("phi/delivery.\u{03c6}");
+        let path = work_root().join("phi/delivery.tsv");
         if let Ok(text) = std::fs::read_to_string(path) {
             for block in text.split("\n\n") {
                 let Some(key) = block
@@ -151,11 +151,11 @@ fn delivery_index() -> &'static std::collections::HashMap<String, std::collectio
                 let mut kv = std::collections::BTreeMap::new();
                 for line in block.lines() {
                     let line = line.trim();
-                    for prefix in ["url ", "origin ", "sha256 ", "coverage "] {
-                        if let Some(rest) = line.strip_prefix(prefix) {
-                            let value = rest.split_whitespace().next().unwrap_or("");
-                            kv.insert(prefix.trim().to_string(), value.to_string());
-                        }
+                    if line.starts_with("artifact ") {
+                        continue;
+                    }
+                    if let Some((key, value)) = line.split_once(char::is_whitespace) {
+                        kv.insert(key.to_string(), value.trim().to_string());
                     }
                 }
                 m.insert(key, kv);
@@ -176,14 +176,27 @@ fn block_is_evidenced(block: &str) -> bool {
     if !has_field {
         return false;
     }
-    let Some(terms) = block
+    let terms = block
         .lines()
         .find(|line| line.starts_with("terms "))
         .and_then(|line| line.split_whitespace().nth(1))
-    else {
+        .map(|t| t.to_string())
+        .or_else(|| {
+            let key = block
+                .lines()
+                .find_map(|line| line.strip_prefix("artifact "))?
+                .trim()
+                .to_string();
+            delivery_index()
+                .get(&key)
+                .and_then(|kv| kv.get("terms"))
+                .and_then(|v| v.split_whitespace().next())
+                .map(|t| t.to_string())
+        });
+    let Some(terms) = terms else {
         return false;
     };
-    if !licence_admitted(terms) {
+    if !licence_admitted(&terms) {
         return false;
     }
     let dated = block
@@ -197,9 +210,7 @@ fn block_is_evidenced(block: &str) -> bool {
         })
         .all(|line| {
             let prefix = format!("seen {line}");
-            block
-                .lines()
-                .any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
+            block.lines().any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
         });
     if !dated {
         return false;
