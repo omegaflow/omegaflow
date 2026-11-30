@@ -189,8 +189,10 @@ impl Check {
             return;
         };
 
-        if !nonempty(top, "id") {
-            self.fail(file, "", "id fehlt");
+        for key in ["id", "version", "citation"] {
+            if !nonempty(top, key) {
+                self.fail(file, "", &format!("{key} fehlt"));
+            }
         }
         if !present(top, "featureOfInterest") {
             self.fail(file, "", "featureOfInterest fehlt");
@@ -204,7 +206,7 @@ impl Check {
 
         match top.get("provenance").and_then(obj_of) {
             Some(prov) => {
-                for key in ["accessURL", "checksum", "publisher", "mediaType", "retrievedAt"] {
+                for key in ["accessURL", "checksum", "publisher", "mediaType", "retrievedAt", "wasGeneratedBy"] {
                     if !nonempty(prov, key) {
                         self.fail(file, "", &format!("provenance.{key} fehlt"));
                     }
