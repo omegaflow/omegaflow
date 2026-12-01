@@ -3,7 +3,7 @@
 # Blockt neue Top-Level-Ordner, neue Root-Dateien außerhalb der Liste und
 # getracktes scratch/. Prüft nur hinzugefügte/kopierte/umbenannte Pfade.
 set -u
-allow_dirs="bin build docs LICENSES experiments handover phi post projects research sources src state static templates tools .github .opencode .githooks .cargo"
+allow_dirs="bin build docs LICENSES experiments handover phi post products projects research sources src state static templates tools .github .opencode .githooks .cargo"
 allow_root="AGENTS.md REUSE.toml opencode.json Cargo.toml Cargo.lock README.md .gitignore .gitattributes NOTICE LICENSE rust-toolchain.toml .env.example SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md CHANGELOG.md CITATION.cff deny.toml"
 fail=0
 tmp="$(mktemp)" || exit 2
