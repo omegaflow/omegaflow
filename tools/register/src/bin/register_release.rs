@@ -119,7 +119,7 @@ fn licence_admitted(token: &str) -> bool {
         std::sync::OnceLock::new();
     let table = TABLE.get_or_init(|| {
         let mut m = std::collections::HashMap::new();
-        for line in include_str!("../../../../phi/licences.tsv").lines() {
+        for line in include_str!("../../../../src/archivar/licences.tsv").lines() {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
