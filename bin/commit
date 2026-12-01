@@ -174,7 +174,7 @@ if [ "$public" -eq 1 ] && [ "$no_change" -eq 0 ]; then
     bad=""
     for f in $(GIT_INDEX_FILE="$tmpidx" git diff --cached --name-only --diff-filter=A -- $paths); do
         case "$f" in
-            src/*|tools/*|bin/*|tests/*|static/*|phi/*|.github/*|.githooks/*|.devcontainer/*) continue ;;
+            src/*|tools/*|bin/*|tests/*|static/*|phi/*|products/*|.github/*|.githooks/*|.devcontainer/*) continue ;;
         esac
         case "$f" in
             */*) ;;
