@@ -700,22 +700,33 @@ pub enum SourcePosition {
         plx_key: Option<String>,
         dist_key: Option<String>,
     },
+    Absent,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SourceBlock {
     pub url: String,
-    pub terms: String,
+    pub terms: Option<String>,
     pub origin: Option<String>,
-    pub ttl: u64,
+    pub ttl: Option<u64>,
     pub position: SourcePosition,
+    pub anchor: Option<Anchor>,
     pub alt_ref: Option<f64>,
     pub alt_key: Option<String>,
-    pub datum: String,
+    pub datum: Option<String>,
     pub time: Option<String>,
     pub time_key: Option<String>,
     pub time_parts: Option<Vec<String>>,
-    pub time_scale: String,
+    pub time_scale: Option<String>,
+    pub instrument: Option<String>,
+    pub station: Option<String>,
+    pub artifact: Option<String>,
+    pub sha256: Option<String>,
+    pub coverage: Option<String>,
+    pub format: Option<String>,
+    pub compiler: Option<String>,
+    pub medium: Option<MediumLine>,
+    pub channels: Vec<ChannelDescriptor>,
     pub fields: Vec<SourceField>,
 }
 

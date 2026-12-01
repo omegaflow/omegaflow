@@ -91,12 +91,110 @@ fn push_field(cur_extracts: &mut Vec<Extract>, fc: FieldConfig) {
     }
 }
 
+#[derive(Clone)]
+struct DeliveryEntry {
+    terms: Option<String>,
+    ttl: Option<u64>,
+    url: Option<String>,
+    sha256: Option<String>,
+    coverage: Option<String>,
+}
+
+struct DeliveryIndex {
+    by_url: HashMap<String, DeliveryEntry>,
+    by_sha: HashMap<String, DeliveryEntry>,
+}
+
+fn delivery_index(text: &str) -> DeliveryIndex {
+    let mut index = DeliveryIndex {
+        by_url: HashMap::new(),
+        by_sha: HashMap::new(),
+    };
+    for block in text.split("\n\n") {
+        let mut entry = DeliveryEntry {
+            terms: None,
+            ttl: None,
+            url: None,
+            sha256: None,
+            coverage: None,
+        };
+        let mut has_artifact = false;
+        for raw in block.lines() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') || line.starts_with("seen ") {
+                continue;
+            }
+            if line.starts_with("artifact ") {
+                has_artifact = true;
+                continue;
+            }
+            let Some((key, value)) = line.split_once(char::is_whitespace) else {
+                continue;
+            };
+            let value = value.trim();
+            match key {
+                "url" => entry.url = Some(value.to_string()),
+                "sha256" => entry.sha256 = Some(value.to_string()),
+                "terms" => entry.terms = Some(value.to_string()),
+                "ttl" => entry.ttl = value.parse().ok(),
+                "coverage" => entry.coverage = Some(value.to_string()),
+                _ => {}
+            }
+        }
+        if !has_artifact {
+            continue;
+        }
+        if let Some(url) = &entry.url {
+            index.by_url.insert(url.clone(), entry.clone());
+        }
+        if let Some(sha) = &entry.sha256 {
+            index.by_sha.insert(sha.clone(), entry);
+        }
+    }
+    index
+}
+
+fn delivery_entry<'a>(
+    index: &'a DeliveryIndex,
+    url: &str,
+    sha256: Option<&str>,
+) -> Option<&'a DeliveryEntry> {
+    sha256
+        .and_then(|sha| index.by_sha.get(sha))
+        .or_else(|| index.by_url.get(url))
+}
+
+fn fill_from_delivery(
+    ttl: &mut u64,
+    terms: &mut Option<String>,
+    url: &str,
+    sha256: Option<&str>,
+    delivery: &DeliveryIndex,
+) {
+    let Some(entry) = delivery_entry(delivery, url, sha256) else {
+        return;
+    };
+    if *ttl == 0 {
+        *ttl = match entry.ttl {
+            Some(value) => value,
+            None => NO_CADENCE,
+        };
+    }
+    if terms.is_none() {
+        *terms = entry.terms.clone();
+    }
+}
+
 pub fn load_sources() -> Vec<SourceConfig> {
     let content = match std::fs::read_to_string("phi/measurements.φ") {
         Ok(c) => c,
         Err(_) => return Vec::new(),
     };
-    refuse_shard_overlaps(parse_sources(&content))
+    let delivery = match std::fs::read_to_string("phi/delivery.tsv") {
+        Ok(text) => text,
+        Err(_) => String::new(),
+    };
+    refuse_shard_overlaps(parse_sources_with_delivery(&content, &delivery))
 }
 
 pub(crate) fn field_model()
@@ -200,7 +298,429 @@ fn definition_ids(content: &str) -> std::collections::HashMap<String, String> {
     map
 }
 
+#[derive(Clone)]
+struct RegisterLine {
+    head: String,
+    tokens: Vec<String>,
+    raw: String,
+    number: usize,
+}
+
+fn register_blocks(content: &str) -> Vec<Vec<RegisterLine>> {
+    let mut blocks: Vec<Vec<RegisterLine>> = Vec::new();
+    let mut current: Vec<RegisterLine> = Vec::new();
+    let mut has_url = false;
+    for (index, raw) in content.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            if has_url && !current.is_empty() {
+                blocks.push(std::mem::take(&mut current));
+                has_url = false;
+            }
+            continue;
+        }
+        let tokens: Vec<String> = split_directive(line)
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        if tokens.is_empty() {
+            continue;
+        }
+        if tokens[0] == "url" && has_url {
+            blocks.push(std::mem::take(&mut current));
+            has_url = false;
+        }
+        if tokens[0] == "url" {
+            has_url = true;
+        }
+        current.push(RegisterLine {
+            head: tokens[0].clone(),
+            tokens,
+            raw: line.to_string(),
+            number: index + 1,
+        });
+    }
+    if !current.is_empty() {
+        blocks.push(current);
+    }
+    blocks
+}
+
+fn url_first(block: Vec<RegisterLine>) -> Vec<RegisterLine> {
+    match block.iter().position(|line| line.head == "url") {
+        Some(index) => {
+            let mut ordered = Vec::with_capacity(block.len());
+            ordered.push(block[index].clone());
+            ordered.extend(
+                block
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(position, _)| *position != index)
+                    .map(|(_, line)| line),
+            );
+            ordered
+        }
+        None => block,
+    }
+}
+
+fn register_field_line(
+    head: &str,
+    parts: &[&str],
+    require_reference: bool,
+) -> Result<SourceField, String> {
+    let extract = match head {
+        "first" => SourceExtract::First,
+        "last" => SourceExtract::Last,
+        "lastrow" => SourceExtract::LastRow,
+        "quantity" => SourceExtract::Quantity,
+        _ => SourceExtract::Field,
+    };
+    let (key, name, unit, start) = if head == "quantity" {
+        if parts.len() < 3 {
+            return Err(format!("quantity arity {}", parts.len()));
+        }
+        (parts[1], parts[1], parts[2], 3)
+    } else {
+        if parts.len() < 4 {
+            return Err(format!("{head} arity {}", parts.len()));
+        }
+        (parts[1], parts[2], parts[3], 4)
+    };
+    let mut source_column = None;
+    let mut source_key = None;
+    let mut alt_offset = None;
+    let mut alt_min_offset = None;
+    let mut alt_max_offset = None;
+    let mut where_clause = None;
+    let mut has_attrs = false;
+    let mut idx = start;
+    while idx < parts.len() {
+        if parts[idx] == "where" {
+            where_clause = Some(parts[idx + 1..].join(" "));
+            break;
+        }
+        let token = parts[idx];
+        let Some((attr, value)) = token.split_once('=') else {
+            return Err(format!(
+                "{head} arity {}: \"{token}\" stands bare where a key=value is expected",
+                parts.len()
+            ));
+        };
+        has_attrs = true;
+        if value.is_empty() {
+            return Err(format!("{head} attribute {attr} is empty"));
+        }
+        if value == "absent" || value == "pending" {
+            return Err(format!("{head} attribute {attr} carries the sentinel {value}"));
+        }
+        let parsed = value.parse::<f64>().ok().filter(|v| v.is_finite());
+        match attr {
+            "source_column" => {
+                source_column = value.parse::<usize>().ok();
+                if source_column.is_none() {
+                    return Err(format!("source_column {value} is not a column"));
+                }
+            }
+            "source_key" => source_key = Some(value.to_string()),
+            "alt_offset" => alt_offset = parsed,
+            "alt_min_offset" => alt_min_offset = parsed,
+            "alt_max_offset" => alt_max_offset = parsed,
+            _ => return Err(format!("unknown {head} attribute {attr}")),
+        }
+        idx += 1;
+    }
+    if require_reference {
+        if has_attrs {
+            if source_column.is_some() == source_key.is_some() {
+                return Err(format!(
+                    "{head} needs exactly one of source_column/source_key"
+                ));
+            }
+            alt_offset.ok_or_else(|| format!("{head} alt_offset absent"))?;
+        } else if !matches!(head, "field" | "quantity") {
+            return Err(format!(
+                "{head} needs source_column/source_key and alt_offset"
+            ));
+        }
+    }
+    if alt_min_offset.is_some() != alt_max_offset.is_some() {
+        return Err(format!("{head} layer needs both alt_min_offset and alt_max_offset"));
+    }
+    if let (Some(min), Some(max)) = (alt_min_offset, alt_max_offset)
+        && min >= max
+    {
+        return Err(format!("{head} layer min must be below max"));
+    }
+    Ok(SourceField {
+        key: key.to_string(),
+        name: name.to_string(),
+        unit: unit.to_string(),
+        extract,
+        where_clause,
+        source_column,
+        source_key,
+        alt_offset,
+        alt_min_offset,
+        alt_max_offset,
+    })
+}
+
+struct AnchorLine {
+    anchor: Anchor,
+    body: Option<String>,
+    position: SourcePosition,
+    alt_ref: Option<f64>,
+    alt_key: Option<String>,
+    datum: Option<String>,
+    time: Option<String>,
+    time_key: Option<String>,
+    time_parts: Option<Vec<String>>,
+    time_scale: Option<String>,
+}
+
+fn anchor_time(attrs: &BTreeMap<String, String>, out: &mut AnchorLine) {
+    out.time = attrs.get("time").cloned();
+    out.time_key = attrs.get("time_key").cloned();
+    out.time_scale = attrs.get("time_scale").cloned();
+    if let Some(parts) = attrs.get("time_parts") {
+        out.time_parts = Some(parts.split(',').map(|part| part.trim().to_string()).collect());
+    }
+}
+
+fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
+    let head = parts[0];
+    let kind = match head {
+        "at" => AnchorKind::At,
+        "on" => AnchorKind::On,
+        "global" => AnchorKind::Global,
+        "coverage" => AnchorKind::Coverage,
+        "orbit" => AnchorKind::Orbit,
+        "query" => AnchorKind::Query,
+        "track" => AnchorKind::Track,
+        "sky" => AnchorKind::Sky,
+        "absent" => AnchorKind::Absent,
+        other => return Err(format!("unknown anchor directive {other}")),
+    };
+    let mut out = AnchorLine {
+        anchor: Anchor {
+            kind,
+            body: None,
+            attrs: BTreeMap::new(),
+            legacy: false,
+        },
+        body: None,
+        position: SourcePosition::Absent,
+        alt_ref: None,
+        alt_key: None,
+        datum: None,
+        time: None,
+        time_key: None,
+        time_parts: None,
+        time_scale: None,
+    };
+
+    if kind == AnchorKind::On && !parts.iter().skip(2).any(|token| token.contains('=')) {
+        if parts.len() < 4 {
+            return Err("on needs <body> <lat> <lon> [alt]".to_string());
+        }
+        let body = parts[1].to_string();
+        let lat = parts[2]
+            .parse::<f64>()
+            .map_err(|_| format!("on lat non-numeric: {}", parts[2]))?;
+        let lon = parts[3]
+            .parse::<f64>()
+            .map_err(|_| format!("on lon non-numeric: {}", parts[3]))?;
+        let alt_token = parts.get(4).copied();
+        if let Some(value) = alt_token
+            && !matches!(value, "absent" | "pending")
+            && value.parse::<f64>().is_err()
+        {
+            return Err(format!("on alt non-numeric: {value}"));
+        }
+        let alt = match alt_token {
+            Some("pending") => "pending",
+            Some("absent") | None => "absent",
+            Some(value) => value,
+        };
+        let mut attrs = BTreeMap::new();
+        attrs.insert("lat".to_string(), lat.to_string());
+        attrs.insert("lon".to_string(), lon.to_string());
+        attrs.insert("alt".to_string(), alt.to_string());
+        out.anchor = Anchor {
+            kind,
+            body: Some(body.clone()),
+            attrs,
+            legacy: true,
+        };
+        out.body = Some(body);
+        out.position = SourcePosition::Fixed { lat, lon };
+        out.alt_ref = alt_token
+            .filter(|value| !matches!(*value, "absent" | "pending"))
+            .and_then(|value| value.parse::<f64>().ok());
+        return Ok(out);
+    }
+
+    let (body, mut attrs) = parse_anchor_attrs(parts, 1)?;
+    let legacy = kind == AnchorKind::At && parts.len() == 2;
+    if matches!(
+        kind,
+        AnchorKind::At
+            | AnchorKind::On
+            | AnchorKind::Global
+            | AnchorKind::Coverage
+            | AnchorKind::Orbit
+            | AnchorKind::Query
+            | AnchorKind::Track
+    ) && body.is_none()
+    {
+        return Err("body absent".to_string());
+    }
+    match kind {
+        AnchorKind::At => {
+            if !legacy {
+                require_attr(&attrs, "frame")?;
+            }
+        }
+        AnchorKind::On => {
+            let lat = require_attr(&attrs, "lat")?
+                .parse::<f64>()
+                .map_err(|_| "on lat non-numeric".to_string())?;
+            let lon = require_attr(&attrs, "lon")?
+                .parse::<f64>()
+                .map_err(|_| "on lon non-numeric".to_string())?;
+            if !attrs.contains_key("alt") {
+                if let Some(value) = attrs.get("alt_ref").cloned() {
+                    attrs.insert("alt".to_string(), value);
+                } else if attrs.contains_key("alt_key") {
+                    attrs.insert("alt".to_string(), "absent".to_string());
+                } else {
+                    return Err("on needs alt, alt_ref or alt_key".to_string());
+                }
+            }
+            if let Some(value) = attrs.get("alt")
+                && !matches!(value.as_str(), "absent" | "pending")
+                && value.parse::<f64>().is_err()
+            {
+                return Err(format!("on alt non-numeric: {value}"));
+            }
+            out.position = SourcePosition::Fixed { lat, lon };
+        }
+        AnchorKind::Global => {
+            require_attr(&attrs, "method")?;
+        }
+        AnchorKind::Coverage => {
+            if !attrs.contains_key("bbox") && !attrs.contains_key("footprint") {
+                return Err("bbox or footprint absent".to_string());
+            }
+        }
+        AnchorKind::Orbit => {
+            require_attr(&attrs, "frame")?;
+        }
+        AnchorKind::Query | AnchorKind::Track => {
+            require_attr(&attrs, "lat_key")?;
+            require_attr(&attrs, "lon_key")?;
+            require_attr(&attrs, "time_key")?;
+            out.position = SourcePosition::Moving {
+                lat_key: attrs["lat_key"].clone(),
+                lon_key: attrs["lon_key"].clone(),
+            };
+        }
+        AnchorKind::Sky => {
+            require_attr(&attrs, "frame")?;
+            require_attr(&attrs, "ra_key")?;
+            require_attr(&attrs, "dec_key")?;
+            require_attr(&attrs, "epoch")?;
+            out.position = SourcePosition::Sky {
+                frame: attrs["frame"].clone(),
+                ra_key: attrs["ra_key"].clone(),
+                dec_key: attrs["dec_key"].clone(),
+                epoch: attrs["epoch"].clone(),
+                plx_key: attrs.get("plx_key").cloned(),
+                dist_key: attrs.get("dist_key").cloned(),
+            };
+        }
+        AnchorKind::Absent => {
+            require_attr(&attrs, "reason")?;
+        }
+    }
+    if let AnchorKind::At = kind {
+        let Some(body_value) = body.clone() else {
+            return Err("at needs body".to_string());
+        };
+        out.position = if legacy {
+            SourcePosition::Absent
+        } else {
+            SourcePosition::At {
+                body: body_value,
+                frame: attrs["frame"].clone(),
+                distance_au: attrs.get("distance_au").and_then(|value| value.parse().ok()),
+            }
+        };
+    }
+    out.alt_ref = attrs
+        .get("alt_ref")
+        .or_else(|| attrs.get("alt"))
+        .filter(|value| !matches!(value.as_str(), "absent" | "pending"))
+        .and_then(|value| value.parse::<f64>().ok());
+    out.alt_key = attrs.get("alt_key").cloned();
+    if let Some(key) = &out.alt_key
+        && matches!(key.as_str(), "absent" | "pending")
+    {
+        return Err(format!(
+            "alt_key carries the sentinel {key}; use alt_ref"
+        ));
+    }
+    out.datum = attrs.get("datum").cloned().or_else(|| match kind {
+        AnchorKind::At => attrs.get("frame").cloned(),
+        AnchorKind::Sky => Some(format!("{} {}", attrs["frame"], attrs["epoch"])),
+        _ => None,
+    });
+    anchor_time(&attrs, &mut out);
+    out.anchor = Anchor {
+        kind,
+        body: body.clone(),
+        attrs,
+        legacy,
+    };
+    out.body = body;
+    Ok(out)
+}
+
+fn field_config_from(field: &SourceField, definition: &str) -> Option<FieldConfig> {
+    let model_key = format!("{definition}\t{}", field.key);
+    let (aperture_class, model_freq, model_tau) = match field_model_definition().get(&model_key) {
+        Some((_, _, aperture, freq, tau)) => (*aperture, *freq, *tau),
+        None => (None, None, None),
+    };
+    let (tau, tau_src) = match model_tau {
+        Some(tau) if tau.is_finite() && tau >= 0.0 => (tau, TauSource::Measured),
+        _ => (0.0, TauSource::Pending),
+    };
+    let aperture = match aperture_class {
+        Some(class) => Aperture::of_class(class)?,
+        None => Aperture::None,
+    };
+    Some(FieldConfig {
+        key: field.key.clone(),
+        name: field.name.clone(),
+        band_id: None,
+        tau,
+        tau_src,
+        unit: field.unit.clone(),
+        freq: model_freq.unwrap_or(crate::spectral::SPECTRAL_NO_BAND),
+        bin_width: crate::spectral::SPECTRAL_NO_BAND,
+        fold: None,
+        aperture,
+    })
+}
+
 pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
+    parse_sources_with_delivery(content, "")
+}
+
+pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceConfig> {
+    let delivery = delivery_index(delivery);
     let mut sources = Vec::new();
 
     let mut cur_ttl: u64 = 0;
@@ -263,6 +783,13 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
 
     macro_rules! flush {
         () => {
+            fill_from_delivery(
+                &mut cur_ttl,
+                &mut cur_terms,
+                &cur_url,
+                cur_sha256.as_deref(),
+                &delivery,
+            );
             if active && cur_ttl > 0 && !cur_url.is_empty() {
                 if cur_format == "kernel_text"
                     || cur_format == "reference"
@@ -355,16 +882,13 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
         };
     }
 
-    for line in content.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            cur_definition_id.clear();
-            continue;
-        }
-        let parts: Vec<&str> = split_directive(line);
-        if parts.is_empty() {
-            continue;
-        }
+    let mut directives = Vec::new();
+    for block in register_blocks(content) {
+        directives.extend(url_first(block));
+    }
+    for entry in directives {
+        let line = entry.raw.as_str();
+        let parts: Vec<&str> = entry.tokens.iter().map(String::as_str).collect();
 
         match parts[0] {
             "url" if parts.len() >= 2 => {
@@ -528,7 +1052,13 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     &format!("weberin needs <role>: {}", line),
                 );
             }
-            "at" if parts.len() >= 2 => {
+            "at" | "on" | "global" | "coverage" | "orbit" | "query" | "track" | "sky"
+            | "absent" => {
+                if parts[0] == "coverage"
+                    && !parts.iter().skip(1).any(|token| token.contains('='))
+                {
+                    continue;
+                }
                 if cur_anchor.is_some() {
                     report_anomaly(
                         "Invalid Syntax",
@@ -537,155 +1067,12 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     );
                     continue;
                 }
-                let body = parts[1].to_string();
-                match parse_anchor_directive(AnchorKind::At, &parts, parts.len() == 2) {
-                    Ok(anchor) => cur_anchor = Some(anchor),
-                    Err(e) => {
-                        report_anomaly("Invalid Syntax", &cur_url, &format!("at {}: {}", e, line));
-                        continue;
-                    }
-                }
-                cur_body = Some(body.clone());
-            }
-            "on" if parts.len() >= 2 => {
-                if cur_anchor.is_some() {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!("second anchor refused: {}", line),
-                    );
-                    continue;
-                }
-                let body = parts[1].to_string();
-                let keyed = parts.iter().skip(2).any(|p| p.contains('='));
-                if keyed {
-                    let anchor = match parse_anchor_directive(AnchorKind::On, &parts, false) {
-                        Ok(anchor) => anchor,
-                        Err(e) => {
-                            report_anomaly(
-                                "Invalid Syntax",
-                                &cur_url,
-                                &format!("on {}: {}", e, line),
-                            );
-                            continue;
-                        }
-                    };
-                    let lat_ok = anchor
-                        .attrs
-                        .get("lat")
-                        .is_some_and(|v| v.parse::<f64>().is_ok());
-                    let lon_ok = anchor
-                        .attrs
-                        .get("lon")
-                        .is_some_and(|v| v.parse::<f64>().is_ok());
-                    if !lat_ok || !lon_ok {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("on lat/lon non-numeric: {}", line),
-                        );
-                        continue;
-                    }
-                    if let Some(value) = anchor.attrs.get("alt").map(String::as_str)
-                        && !matches!(value, "absent" | "pending")
-                        && value.parse::<f64>().is_err()
-                    {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("on alt non-numeric: {}", line),
-                        );
-                        continue;
-                    }
-                    cur_anchor = Some(anchor);
-                    cur_body = Some(body.clone());
-                } else {
-                    if parts.len() < 4 {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("on needs <body> <lat> <lon> [alt]: {}", line),
-                        );
-                        continue;
-                    }
-                    let lat: f64 = match parts[2].parse() {
-                        Ok(v) => v,
-                        Err(_) => {
-                            report_anomaly(
-                                "Invalid Syntax",
-                                &cur_url,
-                                &format!("on lat non-numeric: {}", line),
-                            );
-                            continue;
-                        }
-                    };
-                    let lon: f64 = match parts[3].parse() {
-                        Ok(v) => v,
-                        Err(_) => {
-                            report_anomaly(
-                                "Invalid Syntax",
-                                &cur_url,
-                                &format!("on lon non-numeric: {}", line),
-                            );
-                            continue;
-                        }
-                    };
-                    let alt_token = parts.get(4).copied();
-                    if let Some(value) = alt_token
-                        && !matches!(value, "absent" | "pending")
-                        && value.parse::<f64>().is_err()
-                    {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("on alt non-numeric: {}", line),
-                        );
-                        continue;
-                    }
-                    let mut attrs = BTreeMap::new();
-                    attrs.insert("lat".to_string(), lat.to_string());
-                    attrs.insert("lon".to_string(), lon.to_string());
-                    attrs.insert(
-                        "alt".to_string(),
-                        match alt_token {
-                            Some("pending") => "pending".to_string(),
-                            Some("absent") | None => "absent".to_string(),
-                            Some(value) => value.to_string(),
-                        },
-                    );
-                    cur_anchor = Some(Anchor {
-                        kind: AnchorKind::On,
-                        body: Some(body.clone()),
-                        attrs,
-                        legacy: true,
-                    });
-                    cur_body = Some(body.clone());
-                }
-            }
-            "global" | "coverage" | "orbit" | "query" | "track" | "sky" | "absent" => {
-                if cur_anchor.is_some() {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!("second anchor refused: {}", line),
-                    );
-                    continue;
-                }
-                let kind = match parts[0] {
-                    "global" => AnchorKind::Global,
-                    "coverage" => AnchorKind::Coverage,
-                    "orbit" => AnchorKind::Orbit,
-                    "query" => AnchorKind::Query,
-                    "track" => AnchorKind::Track,
-                    "sky" => AnchorKind::Sky,
-                    _ => AnchorKind::Absent,
-                };
-                match parse_anchor_directive(kind, &parts, false) {
+                match parse_register_anchor(&parts) {
                     Ok(anchor) => {
                         if let Some(body) = &anchor.body {
                             cur_body = Some(body.clone());
                         }
-                        cur_anchor = Some(anchor);
+                        cur_anchor = Some(anchor.anchor);
                     }
                     Err(e) => {
                         report_anomaly(
@@ -860,41 +1247,25 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 }
             }
             "first" | "last" | "lastrow" | "quantity"
-                if parts.len() == 5 || parts.len() == 4 =>
+                if parts.len() == 5 || parts.len() == 4 || parts.len() == 3 =>
             {
-                let definition = cur_definition_id.clone();
-                let model_key = format!("{definition}\t{}", parts[1]);
-                let (aperture_s, model_freq, model_tau) =
-                    match field_model_definition().get(&model_key) {
-                        Some((_, _, aperture, freq, tau)) => (*aperture, *freq, *tau),
-                        None => (None, None, None),
-                    };
-                let (tau, tau_src) = match model_tau {
-                    Some(tau) if tau.is_finite() && tau >= 0.0 => {
-                        (tau, crate::archivar::types::TauSource::Measured)
+                let head = parts[0];
+                let field = match register_field_line(head, &parts, false) {
+                    Ok(field) => field,
+                    Err(reason) => {
+                        report_anomaly(
+                            "Invalid Syntax",
+                            &cur_url,
+                            &format!("{reason}: {line}"),
+                        );
+                        continue;
                     }
-                    _ => (0.0, crate::archivar::types::TauSource::Pending),
                 };
-                let aperture = match aperture_s {
-                    Some(class) => match Aperture::of_class(class) {
-                        Some(a) => a,
-                        None => continue,
-                    },
-                    None => Aperture::None,
+                let definition = cur_definition_id.clone();
+                let Some(fc) = field_config_from(&field, &definition) else {
+                    continue;
                 };
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[2].to_string(),
-                    band_id: None,
-                    tau,
-                    tau_src,
-                    unit: parts[3].to_string(),
-                    freq: model_freq.unwrap_or(crate::spectral::SPECTRAL_NO_BAND),
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: None,
-                    aperture,
-                };
-                match parts[0] {
+                match head {
                     "first" => cur_extracts.push(Extract::First(fc, None)),
                     "last" => cur_extracts.push(Extract::Last(fc, None)),
                     "lastrow" => cur_extracts.push(Extract::LastRow(fc)),
@@ -1284,45 +1655,20 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                 );
             }
             "field" => {
-                if parts.len() != 4 {
-                    report_anomaly(
-                        "Invalid Syntax",
-                        &cur_url,
-                        &format!("field arity {}: {}", parts.len(), line),
-                    );
-                    continue;
-                }
-                let definition = cur_definition_id.clone();
-                let model_key = format!("{definition}\t{}", parts[1]);
-                let (aperture_s, model_freq, model_tau) =
-                    match field_model_definition().get(&model_key) {
-                        Some((_, _, aperture, freq, tau)) => (*aperture, *freq, *tau),
-                        None => (None, None, None),
-                    };
-                let (tau, tau_src) = match model_tau {
-                    Some(tau) if tau.is_finite() && tau >= 0.0 => {
-                        (tau, TauSource::Measured)
+                let field = match register_field_line("field", &parts, false) {
+                    Ok(field) => field,
+                    Err(reason) => {
+                        report_anomaly(
+                            "Invalid Syntax",
+                            &cur_url,
+                            &format!("{reason}: {line}"),
+                        );
+                        continue;
                     }
-                    _ => (0.0, TauSource::Pending),
                 };
-                let aperture = match aperture_s {
-                    Some(class) => match Aperture::of_class(class) {
-                        Some(a) => a,
-                        None => continue,
-                    },
-                    None => Aperture::None,
-                };
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[2].to_string(),
-                    band_id: None,
-                    tau,
-                    tau_src,
-                    unit: parts[3].to_string(),
-                    freq: model_freq.unwrap_or(crate::spectral::SPECTRAL_NO_BAND),
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: None,
-                    aperture,
+                let definition = cur_definition_id.clone();
+                let Some(fc) = field_config_from(&field, &definition) else {
+                    continue;
                 };
                 push_field(&mut cur_extracts, fc);
             }
@@ -1402,21 +1748,6 @@ pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
                     "field_in refused at {}: legacy directive — the --gold port migrates field_in to field",
                     parts[1]
                 );
-            }
-            "quantity" if parts.len() == 3 => {
-                let fc = FieldConfig {
-                    key: parts[1].to_string(),
-                    name: parts[1].to_string(),
-                    band_id: None,
-                    tau: 0.0,
-                    tau_src: TauSource::Pending,
-                    unit: parts[2].to_string(),
-                    freq: crate::spectral::SPECTRAL_NO_BAND,
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: None,
-                    aperture: Aperture::None,
-                };
-                push_field(&mut cur_extracts, fc);
             }
             "quantity" if parts.len() >= 9 => {
                 if kernel_id_of(parts[3]).is_none() {
@@ -2420,69 +2751,6 @@ fn require_attr<'a>(attrs: &'a BTreeMap<String, String>, key: &str) -> Result<&'
         .ok_or_else(|| format!("missing {}", key))
 }
 
-fn parse_anchor_directive(
-    kind: AnchorKind,
-    parts: &[&str],
-    legacy: bool,
-) -> Result<Anchor, String> {
-    let (body, attrs) = parse_anchor_attrs(parts, 1)?;
-    if matches!(
-        kind,
-        AnchorKind::At
-            | AnchorKind::On
-            | AnchorKind::Global
-            | AnchorKind::Coverage
-            | AnchorKind::Orbit
-            | AnchorKind::Query
-            | AnchorKind::Track
-    ) && body.is_none()
-    {
-        return Err("body absent".to_string());
-    }
-    match kind {
-        AnchorKind::At => {
-            if !legacy {
-                require_attr(&attrs, "frame")?;
-            }
-        }
-        AnchorKind::On => {
-            require_attr(&attrs, "lat")?;
-            require_attr(&attrs, "lon")?;
-            require_attr(&attrs, "alt")?;
-        }
-        AnchorKind::Global => {
-            require_attr(&attrs, "method")?;
-        }
-        AnchorKind::Coverage => {
-            if !attrs.contains_key("bbox") && !attrs.contains_key("footprint") {
-                return Err("bbox or footprint absent".to_string());
-            }
-        }
-        AnchorKind::Orbit => {
-            require_attr(&attrs, "frame")?;
-        }
-        AnchorKind::Query | AnchorKind::Track => {
-            for key in ["lat_key", "lon_key", "alt_key", "time_key"] {
-                require_attr(&attrs, key)?;
-            }
-        }
-        AnchorKind::Sky => {
-            for key in ["ra_key", "dec_key", "epoch"] {
-                require_attr(&attrs, key)?;
-            }
-        }
-        AnchorKind::Absent => {
-            require_attr(&attrs, "reason")?;
-        }
-    }
-    Ok(Anchor {
-        kind,
-        body,
-        attrs,
-        legacy,
-    })
-}
-
 fn parse_medium_value(token: &str) -> Option<MediumValue> {
     match token {
         "absent" => Some(MediumValue::Absent),
@@ -2697,6 +2965,7 @@ struct SourceBlockBuilder {
     origin: Option<String>,
     ttl: Option<u64>,
     position: Option<SourcePosition>,
+    anchor: Option<Anchor>,
     alt_ref: Option<f64>,
     alt_key: Option<String>,
     datum: Option<String>,
@@ -2704,33 +2973,78 @@ struct SourceBlockBuilder {
     time_key: Option<String>,
     time_parts: Option<Vec<String>>,
     time_scale: Option<String>,
+    instrument: Option<String>,
+    station: Option<String>,
+    artifact: Option<String>,
+    sha256: Option<String>,
+    coverage: Option<String>,
+    format: Option<String>,
+    compiler: Option<String>,
+    medium: Option<MediumLine>,
+    channels: Vec<ChannelDescriptor>,
     fields: Vec<SourceField>,
+}
+
+impl SourceBlockBuilder {
+    fn empty() -> Self {
+        Self {
+            url: None,
+            terms: None,
+            origin: None,
+            ttl: None,
+            position: None,
+            anchor: None,
+            alt_ref: None,
+            alt_key: None,
+            datum: None,
+            time: None,
+            time_key: None,
+            time_parts: None,
+            time_scale: None,
+            instrument: None,
+            station: None,
+            artifact: None,
+            sha256: None,
+            coverage: None,
+            format: None,
+            compiler: None,
+            medium: None,
+            channels: Vec::new(),
+            fields: Vec::new(),
+        }
+    }
+
+    fn absorb(&mut self, anchor: AnchorLine) {
+        self.anchor = Some(anchor.anchor);
+        self.position = Some(anchor.position);
+        self.alt_ref = anchor.alt_ref;
+        self.alt_key = anchor.alt_key;
+        self.datum = anchor.datum;
+        self.time = anchor.time;
+        self.time_key = anchor.time_key;
+        self.time_parts = anchor.time_parts;
+        self.time_scale = anchor.time_scale;
+    }
 }
 
 fn finish_source_block(builder: SourceBlockBuilder, line: usize) -> Result<SourceBlock, String> {
     let url = builder
         .url
         .ok_or_else(|| format!("line {line}: url absent"))?;
-    let terms = builder
-        .terms
-        .ok_or_else(|| format!("line {line}: terms absent"))?;
-    let ttl = builder
-        .ttl
-        .ok_or_else(|| format!("line {line}: ttl absent"))?;
-    if ttl == 0 {
-        return Err(format!("line {line}: ttl must be positive"));
-    }
-    let position = builder
-        .position
-        .ok_or_else(|| format!("line {line}: block position absent"))?;
+    let terms = builder.terms;
+    let ttl = builder.ttl;
+    let position = builder.position.unwrap_or(SourcePosition::Absent);
     if let SourcePosition::Fixed { lat, lon } = &position
-        && (!(-90.0..=90.0).contains(lat) || !(-180.0..=360.0).contains(lon))
+        && (!lat.is_finite()
+            || !lon.is_finite()
+            || !(-90.0..=90.0).contains(lat)
+            || !(-180.0..=360.0).contains(lon))
     {
         return Err(format!("line {line}: lat/lon outside range"));
     }
-    if !matches!(
+    if matches!(
         position,
-        SourcePosition::At { .. } | SourcePosition::Sky { .. }
+        SourcePosition::Fixed { .. } | SourcePosition::Moving { .. }
     ) && builder.alt_ref.is_some() == builder.alt_key.is_some()
     {
         return Err(format!(
@@ -2740,8 +3054,7 @@ fn finish_source_block(builder: SourceBlockBuilder, line: usize) -> Result<Sourc
     let time_refs = usize::from(builder.time.is_some())
         + usize::from(builder.time_key.is_some())
         + usize::from(builder.time_parts.is_some());
-    let sky = matches!(position, SourcePosition::Sky { .. });
-    if time_refs != 1 && !(sky && time_refs == 0) {
+    if time_refs > 1 {
         return Err(format!(
             "line {line}: exactly one of time/time_key/time_parts required"
         ));
@@ -2759,16 +3072,12 @@ fn finish_source_block(builder: SourceBlockBuilder, line: usize) -> Result<Sourc
         ));
     }
     let datum = match (&position, builder.datum) {
-        (SourcePosition::At { frame, .. }, None) => frame.clone(),
-        (SourcePosition::Sky { frame, epoch, .. }, None) => format!("{frame} {epoch}"),
-        (_, Some(datum)) => datum,
-        (_, None) => return Err(format!("line {line}: datum absent")),
+        (SourcePosition::At { frame, .. }, None) => Some(frame.clone()),
+        (SourcePosition::Sky { frame, epoch, .. }, None) => Some(format!("{frame} {epoch}")),
+        (_, Some(datum)) => Some(datum),
+        (_, None) => None,
     };
-    let time_scale = match builder.time_scale {
-        Some(scale) => scale,
-        None if sky => String::new(),
-        None => return Err(format!("line {line}: time_scale absent")),
-    };
+    let time_scale = builder.time_scale;
     if builder.fields.is_empty() {
         return Err(format!("line {line}: fields absent"));
     }
@@ -2778,6 +3087,7 @@ fn finish_source_block(builder: SourceBlockBuilder, line: usize) -> Result<Sourc
         origin: builder.origin,
         ttl,
         position,
+        anchor: builder.anchor,
         alt_ref: builder.alt_ref,
         alt_key: builder.alt_key,
         datum,
@@ -2785,393 +3095,118 @@ fn finish_source_block(builder: SourceBlockBuilder, line: usize) -> Result<Sourc
         time_key: builder.time_key,
         time_parts: builder.time_parts,
         time_scale,
+        instrument: builder.instrument,
+        station: builder.station,
+        artifact: builder.artifact,
+        sha256: builder.sha256,
+        coverage: builder.coverage,
+        format: builder.format,
+        compiler: builder.compiler,
+        medium: builder.medium,
+        channels: builder.channels,
         fields: builder.fields,
     })
 }
 
 pub fn parse_source_blocks(content: &str) -> Result<Vec<SourceBlock>, String> {
-    let mut out = Vec::new();
-    let mut current: Option<SourceBlockBuilder> = None;
-    for (index, raw) in content.lines().enumerate() {
-        let line = raw.split('#').next().unwrap_or("").trim();
-        if line.is_empty() {
-            continue;
-        }
-        let line_no = index + 1;
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        let head = parts.first().copied().unwrap_or("");
-        if head == "url" {
-            if let Some(builder) = current.take() {
-                out.push(finish_source_block(builder, line_no - 1)?);
-            }
-            if parts.len() != 2 {
-                return Err(format!("line {line_no}: url needs one value"));
-            }
-            current = Some(SourceBlockBuilder {
-                url: Some(parts[1].to_string()),
-                terms: None,
-                origin: None,
-                ttl: None,
-                position: None,
-                alt_ref: None,
-                alt_key: None,
-                datum: None,
-                time: None,
-                time_key: None,
-                time_parts: None,
-                time_scale: None,
-                fields: Vec::new(),
-            });
-            continue;
-        }
-        let Some(builder) = current.as_mut() else {
-            return Err(format!("line {line_no}: {head} outside a source block"));
-        };
-        match head {
-            "terms" if parts.len() >= 2 => builder.terms = Some(parts[1..].join(" ")),
-            "origin" if parts.len() >= 2 => builder.origin = Some(parts[1..].join(" ")),
-            "ttl" if parts.len() == 2 => {
-                builder.ttl = Some(
-                    parts[1]
-                        .parse::<u64>()
-                        .map_err(|_| format!("line {line_no}: ttl unreadable"))?,
-                );
-            }
-            "no-sampling" => builder.ttl = Some(NO_CADENCE),
-            "at" if parts.len() >= 2 => {
-                if parts[1].contains('=') {
-                    return Err(format!("line {line_no}: at needs a body before attributes"));
-                }
-                let body = parts[1].to_string();
-                let mut frame = None;
-                let mut distance_au = None;
-                let mut time = None;
-                let mut time_key = None;
-                let mut time_parts = None;
-                let mut time_scale = None;
-                for token in &parts[2..] {
-                    let Some((key, value)) = token.split_once('=') else {
-                        return Err(format!(
-                            "line {line_no}: at token {token} carries no key=value"
-                        ));
-                    };
-                    if value.is_empty() {
-                        return Err(format!("line {line_no}: at attribute {key} is empty"));
-                    }
-                    match key {
-                        "frame" => frame = Some(value.to_string()),
-                        "distance_au" => {
-                            distance_au = Some(value.parse::<f64>().map_err(|_| {
-                                format!("line {line_no}: distance_au {value} is not a number")
-                            })?)
-                        }
-                        "time" => time = Some(value.to_string()),
-                        "time_key" => time_key = Some(value.to_string()),
-                        "time_parts" => {
-                            time_parts = Some(
-                                value
-                                    .split(',')
-                                    .map(|part| part.trim().to_string())
-                                    .collect::<Vec<_>>(),
-                            )
-                        }
-                        "time_scale" => time_scale = Some(value.to_string()),
-                        _ => return Err(format!("line {line_no}: unknown at attribute {key}")),
-                    }
-                }
-                let frame = frame.ok_or_else(|| format!("line {line_no}: at needs frame="))?;
-                builder.position = Some(SourcePosition::At {
-                    body,
-                    frame,
-                    distance_au,
-                });
-                builder.time = time;
-                builder.time_key = time_key;
-                builder.time_parts = time_parts;
-                builder.time_scale = time_scale;
-            }
-            "sky" => {
-                let mut frame = None;
-                let mut ra_key = None;
-                let mut dec_key = None;
-                let mut epoch = None;
-                let mut plx_key = None;
-                let mut dist_key = None;
-                for token in &parts[1..] {
-                    let Some((key, value)) = token.split_once('=') else {
-                        return Err(format!(
-                            "line {line_no}: sky token {token} carries no key=value"
-                        ));
-                    };
-                    if value.is_empty() {
-                        return Err(format!("line {line_no}: sky attribute {key} is empty"));
-                    }
-                    match key {
-                        "frame" => frame = Some(value.to_string()),
-                        "ra_key" => ra_key = Some(value.to_string()),
-                        "dec_key" => dec_key = Some(value.to_string()),
-                        "epoch" => epoch = Some(value.to_string()),
-                        "plx_key" => plx_key = Some(value.to_string()),
-                        "dist_key" => dist_key = Some(value.to_string()),
-                        _ => return Err(format!("line {line_no}: unknown sky attribute {key}")),
-                    }
-                }
-                let (Some(ra_key), Some(dec_key), Some(epoch)) = (ra_key, dec_key, epoch) else {
-                    return Err(format!(
-                        "line {line_no}: sky needs ra_key, dec_key and epoch"
-                    ));
-                };
-                let frame = frame.ok_or_else(|| format!("line {line_no}: sky needs frame="))?;
-                builder.position = Some(SourcePosition::Sky {
-                    frame,
-                    ra_key,
-                    dec_key,
-                    epoch,
-                    plx_key,
-                    dist_key,
-                });
-            }
-            "on" if parts.len() >= 2 => {
-                if parts[1].contains('=') {
-                    return Err(format!("line {line_no}: on needs a body before attributes"));
-                }
-                let mut lat = None;
-                let mut lon = None;
-                let mut alt_ref = None;
-                let mut alt_key = None;
-                let mut datum = None;
-                let mut time = None;
-                let mut time_key = None;
-                let mut time_parts = None;
-                let mut time_scale = None;
-                let mut has_frame = false;
-                for token in &parts[2..] {
-                    let Some((key, value)) = token.split_once('=') else {
-                        return Err(format!(
-                            "line {line_no}: on token {token} carries no key=value"
-                        ));
-                    };
-                    if value.is_empty() {
-                        return Err(format!("line {line_no}: on attribute {key} is empty"));
-                    }
-                    match key {
-                        "lat" => lat = value.parse::<f64>().ok(),
-                        "lon" => lon = value.parse::<f64>().ok(),
-                        "alt" | "alt_ref" => alt_ref = value.parse::<f64>().ok(),
-                        "alt_key" => alt_key = Some(value.to_string()),
-                        "datum" => datum = Some(value.to_string()),
-                        "time" => time = Some(value.to_string()),
-                        "time_key" => time_key = Some(value.to_string()),
-                        "time_parts" => {
-                            time_parts = Some(
-                                value
-                                    .split(',')
-                                    .map(|part| part.trim().to_string())
-                                    .collect::<Vec<_>>(),
-                            )
-                        }
-                        "time_scale" => time_scale = Some(value.to_string()),
-                        "frame" => has_frame = true,
-                        _ => return Err(format!("line {line_no}: unknown on attribute {key}")),
-                    }
-                }
-                if !has_frame {
-                    return Err(format!("line {line_no}: on needs frame="));
-                }
-                if let (Some(lat), Some(lon)) = (lat, lon) {
-                    builder.position = Some(SourcePosition::Fixed { lat, lon });
-                }
-                builder.alt_ref = alt_ref;
-                builder.alt_key = alt_key;
-                builder.datum = datum;
-                builder.time = time;
-                builder.time_key = time_key;
-                builder.time_parts = time_parts;
-                builder.time_scale = time_scale;
-            }
-            "query" | "track" if parts.len() >= 2 => {
-                if parts[1].contains('=') {
-                    return Err(format!(
-                        "line {line_no}: {head} needs a body before attributes"
-                    ));
-                }
-                let mut lat_key = None;
-                let mut lon_key = None;
-                let mut alt_ref = None;
-                let mut alt_key = None;
-                let mut time_key = None;
-                let mut datum = None;
-                let mut time_scale = None;
-                let mut has_frame = false;
-                for token in &parts[2..] {
-                    let Some((key, value)) = token.split_once('=') else {
-                        return Err(format!(
-                            "line {line_no}: {head} token {token} carries no key=value"
-                        ));
-                    };
-                    if value.is_empty() {
-                        return Err(format!("line {line_no}: {head} attribute {key} is empty"));
-                    }
-                    match key {
-                        "lat_key" => lat_key = Some(value.to_string()),
-                        "lon_key" => lon_key = Some(value.to_string()),
-                        "alt_ref" => alt_ref = value.parse::<f64>().ok(),
-                        "alt_key" => {
-                            if value == "absent" || value == "pending" {
-                                return Err(format!(
-                                    "line {line_no}: alt_key carries the sentinel {value}; use alt_ref"
-                                ));
-                            }
-                            alt_key = Some(value.to_string())
-                        }
-                        "time_key" => time_key = Some(value.to_string()),
-                        "datum" => datum = Some(value.to_string()),
-                        "time_scale" => time_scale = Some(value.to_string()),
-                        "frame" => has_frame = true,
-                        _ => return Err(format!("line {line_no}: unknown {head} attribute {key}")),
-                    }
-                }
-                if !has_frame {
-                    return Err(format!("line {line_no}: {head} needs frame="));
-                }
-                let (Some(lat_key), Some(lon_key), Some(time_key)) = (lat_key, lon_key, time_key)
-                else {
-                    return Err(format!(
-                        "line {line_no}: {head} needs lat_key, lon_key and time_key"
-                    ));
-                };
-                if alt_ref.is_some() == alt_key.is_some() {
-                    return Err(format!(
-                        "line {line_no}: {head} needs exactly one of alt_ref/alt_key"
-                    ));
-                }
-                builder.position = Some(SourcePosition::Moving { lat_key, lon_key });
-                builder.alt_ref = alt_ref;
-                builder.alt_key = alt_key;
-                builder.time_key = Some(time_key);
-                builder.datum = datum;
-                builder.time_scale = time_scale;
-            }
-            "field" | "quantity" | "first" | "last" | "lastrow" if parts.len() >= 4 => {
-                if matches!(head, "field" | "quantity") {
-                    if parts.len() > 5 && !parts[4].contains('=') {
-                        return Err(format!(
-                            "line {line_no}: {head} carries a trailing token \"{}\" where an interval or key=value is expected",
-                            parts[4]
-                        ));
-                    }
-                    if parts.len() >= 5
-                        && !parts[4].contains('=')
-                        && parts[4] != "null"
-                        && parts[4]
-                            .parse::<f64>()
-                            .ok()
-                            .filter(|v| v.is_finite())
-                            .is_none()
-                    {
-                        return Err(format!(
-                            "line {line_no}: {head} interval \"{}\" unmeasurable",
-                            parts[4]
-                        ));
-                    }
-                }
-                let extract = match head {
-                    "first" => SourceExtract::First,
-                    "last" => SourceExtract::Last,
-                    "lastrow" => SourceExtract::LastRow,
-                    "quantity" => SourceExtract::Quantity,
-                    _ => SourceExtract::Field,
-                };
-                let key = parts[1].to_string();
-                let name = parts[2].to_string();
-                let unit = parts[3].to_string();
-                let mut source_column = None;
-                let mut source_key = None;
-                let mut alt_offset = None;
-                let mut alt_min_offset = None;
-                let mut alt_max_offset = None;
-                let mut where_clause = None;
-                let mut has_attrs = false;
-                let mut idx = 4usize;
-                while idx < parts.len() {
-                    if parts[idx] == "where" {
-                        where_clause = Some(parts[idx + 1..].join(" "));
-                        break;
-                    }
-                    let token = parts[idx];
-                    let Some((key, value)) = token.split_once('=') else {
-                        return Err(format!(
-                            "line {line_no}: {head} token {token} carries no key=value"
-                        ));
-                    };
-                    has_attrs = true;
-                    if value.is_empty() {
-                        return Err(format!("line {line_no}: {head} attribute {key} is empty"));
-                    }
-                    if value == "absent" || value == "pending" {
-                        return Err(format!(
-                            "line {line_no}: {head} attribute {key} carries the sentinel {value}"
-                        ));
-                    }
-                    let parsed = value.parse::<f64>().ok().filter(|v| v.is_finite());
-                    match key {
-                        "source_column" => {
-                            source_column = value.parse::<usize>().ok();
-                            if source_column.is_none() {
-                                return Err(format!(
-                                    "line {line_no}: source_column {value} is not a column"
-                                ));
-                            }
-                        }
-                        "source_key" => source_key = Some(value.to_string()),
-                        "alt_offset" => alt_offset = parsed,
-                        "alt_min_offset" => alt_min_offset = parsed,
-                        "alt_max_offset" => alt_max_offset = parsed,
-                        _ => return Err(format!("line {line_no}: unknown {head} attribute {key}")),
-                    }
-                    idx += 1;
-                }
-                if has_attrs {
-                    if source_column.is_some() == source_key.is_some() {
-                        return Err(format!(
-                            "line {line_no}: exactly one of source_column/source_key required"
-                        ));
-                    }
-                    alt_offset
-                        .ok_or_else(|| format!("line {line_no}: alt_offset absent"))?;
-                } else if !matches!(head, "field" | "quantity") {
-                    return Err(format!(
-                        "line {line_no}: {head} needs source_column/source_key and alt_offset"
-                    ));
-                }
-                if alt_min_offset.is_some() != alt_max_offset.is_some() {
-                    return Err(format!(
-                        "line {line_no}: layer needs both alt_min_offset and alt_max_offset"
-                    ));
-                }
-                if let (Some(min), Some(max)) = (alt_min_offset, alt_max_offset)
-                    && min >= max
-                {
-                    return Err(format!("line {line_no}: layer min must be below max"));
-                }
-                builder.fields.push(SourceField {
-                    key,
-                    name,
-                    unit,
-                    extract,
-                    where_clause,
-                    source_column,
-                    source_key,
-                    alt_offset,
-                    alt_min_offset,
-                    alt_max_offset,
-                });
-            }
-            _ => return Err(format!("line {line_no}: unread source directive {head}")),
-        }
+    parse_source_blocks_with_delivery(content, "")
+}
+
+pub fn parse_source_blocks_with_delivery(
+    content: &str,
+    delivery: &str,
+) -> Result<Vec<SourceBlock>, String> {
+    let index = delivery_index(delivery);
+    let mut blocks = parse_source_blocks_core(content)?;
+    for block in &mut blocks {
+        fill_block_from_delivery(block, &index);
     }
-    if let Some(builder) = current {
-        out.push(finish_source_block(builder, content.lines().count())?);
+    Ok(blocks)
+}
+
+fn fill_block_from_delivery(block: &mut SourceBlock, delivery: &DeliveryIndex) {
+    let Some(entry) = delivery_entry(delivery, &block.url, block.sha256.as_deref()) else {
+        return;
+    };
+    if block.terms.is_none() {
+        block.terms = entry.terms.clone();
+    }
+    if block.ttl.is_none() {
+        block.ttl = Some(entry.ttl.unwrap_or(NO_CADENCE));
+    }
+    if block.sha256.is_none() {
+        block.sha256 = entry.sha256.clone();
+    }
+    if block.coverage.is_none() {
+        block.coverage = entry.coverage.clone();
+    }
+}
+
+fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
+    let mut out = Vec::new();
+    for block in register_blocks(content) {
+        let mut builder = SourceBlockBuilder::empty();
+        let mut last_line = match block.first() { Some(line) => line.number, None => continue };
+        for entry in block {
+            let line_no = entry.number;
+            last_line = line_no;
+            let parts: Vec<&str> = entry.tokens.iter().map(String::as_str).collect();
+            let head = parts.first().copied().unwrap_or("");
+            match head {
+                "url" => {
+                    if parts.len() != 2 {
+                        return Err(format!("line {line_no}: url needs one value"));
+                    }
+                    builder.url = Some(parts[1].to_string());
+                }
+                "terms" if parts.len() >= 2 => builder.terms = Some(parts[1..].join(" ")),
+                "origin" if parts.len() >= 2 => builder.origin = Some(parts[1..].join(" ")),
+                "instrument" if parts.len() == 2 => {
+                    builder.instrument = Some(parts[1].to_string())
+                }
+                "station" if parts.len() == 2 => builder.station = Some(parts[1].to_string()),
+                "format" if parts.len() >= 2 => builder.format = Some(parts[1..].join(" ")),
+                "compiler" if parts.len() >= 2 => builder.compiler = Some(parts[1..].join(" ")),
+                "artifact" if parts.len() >= 2 => builder.artifact = Some(parts[1].to_string()),
+                "sha256" if parts.len() >= 2 => builder.sha256 = Some(parts[1].to_string()),
+                "coverage" if parts.len() >= 2 => builder.coverage = Some(parts[1].to_string()),
+                "medium" => {
+                    builder.medium = Some(
+                        parse_medium_line(&parts)
+                            .map_err(|reason| format!("line {line_no}: medium {reason}"))?,
+                    );
+                }
+                "channel" if parts.len() >= 3 => {
+                    let unit = unit_token(parts[2]).ok_or_else(|| {
+                        format!("line {line_no}: unknown channel unit \"{}\"", parts[2])
+                    })?;
+                    let descriptor = ChannelDescriptor::parse_spec(parts[1], unit)
+                        .map_err(|reason| format!("line {line_no}: {reason}"))?;
+                    builder.channels.push(descriptor);
+                }
+                "seen" | "interval" => {}
+                "ttl" if parts.len() == 2 => {
+                    builder.ttl = Some(
+                        parts[1]
+                            .parse::<u64>()
+                            .map_err(|_| format!("line {line_no}: ttl unreadable"))?,
+                    );
+                }
+                "no-sampling" => builder.ttl = Some(NO_CADENCE),
+                "at" | "on" | "sky" | "query" | "track" | "global" | "orbit" | "absent" => {
+                    let anchor = parse_register_anchor(&parts)
+                        .map_err(|reason| format!("line {line_no}: {reason}"))?;
+                    builder.absorb(anchor);
+                }
+                "field" | "quantity" | "first" | "last" | "lastrow" => {
+                    let field = register_field_line(head, &parts, true)
+                        .map_err(|reason| format!("line {line_no}: {reason}"))?;
+                    builder.fields.push(field);
+                }
+                _ => return Err(format!("line {line_no}: unread source directive {head}")),
+            }
+        }
+        out.push(finish_source_block(builder, last_line)?);
     }
     Ok(out)
 }
@@ -3184,19 +3219,30 @@ pub fn validate_source_blocks(blocks: &[SourceBlock]) -> Result<(), Vec<String>>
         if block.url.trim().is_empty() {
             errors.push(at("url is empty".to_string()));
         }
-        if block.terms.trim().is_empty() {
-            errors.push(at("terms is empty".to_string()));
+        if block
+            .terms
+            .as_deref()
+            .map_or(true, |terms| terms.trim().is_empty())
+        {
+            errors.push(at("terms absent".to_string()));
         }
-        if block.ttl == 0 {
+        if block.ttl.is_none_or(|ttl| ttl == 0) {
             errors.push(at("ttl must be positive".to_string()));
         }
-        if block.datum.trim().is_empty() {
-            errors.push(at("datum is empty".to_string()));
+        if block
+            .datum
+            .as_deref()
+            .map_or(true, |datum| datum.trim().is_empty())
+        {
+            errors.push(at("datum absent".to_string()));
         }
-        if block.time_scale.trim().is_empty()
+        if block
+            .time_scale
+            .as_deref()
+            .map_or(true, |scale| scale.trim().is_empty())
             && !matches!(&block.position, SourcePosition::Sky { .. })
         {
-            errors.push(at("time_scale is empty".to_string()));
+            errors.push(at("time_scale absent".to_string()));
         }
         match &block.position {
             SourcePosition::Fixed { lat, lon } => {
@@ -3233,6 +3279,7 @@ pub fn validate_source_blocks(blocks: &[SourceBlock]) -> Result<(), Vec<String>>
                     ));
                 }
             }
+            SourcePosition::Absent => errors.push(at("block position absent".to_string())),
         }
         if !matches!(
             &block.position,
@@ -3402,6 +3449,85 @@ mod tests {
                 .all(|e| !matches!(e, Extract::Field(_))),
             "an interval in the field line is refused, it belongs to the artifact"
         );
+
+        let four_block = "url https://example.org/x\nterms CC-BY-4.0 https://example.org/terms\n\
+                          ttl 60\non earth 0 0 0\nfield v wind_speed m/s 60\n";
+        assert!(
+            parse_source_blocks(four_block).is_err(),
+            "the check reader refuses the same fourth value"
+        );
+    }
+
+    #[test]
+    fn the_released_abk_block_reaches_both_readers() {
+        let release = include_str!("../../phi/measurements.φ");
+        let delivery = concat!(
+            "artifact intermagnet/abk/xyzf/PT1M/2026-09-05\n",
+            "  url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&time.min=2026-09-05T03:20:45Z&time.max=2026-09-05T15:20:45Z&format=json\n",
+            "  sha256 df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec\n",
+            "  coverage 2026-09-05T03:21Z..2026-09-05T15:20Z\n",
+            "  interval 60\n",
+            "  terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html\n",
+            "  origin https://imag-data.bgs.ac.uk/GIN_V1/hapi\n",
+        );
+
+        let runtime = parse_sources_with_delivery(release, delivery);
+        assert_eq!(runtime.len(), 1, "the app reader loads the released block");
+        let block = parse_source_blocks_with_delivery(release, delivery)
+            .expect("the check reader loads the released block");
+        assert_eq!(block.len(), 1);
+
+        let expected = vec![
+            (
+                "magnetic_field_x".to_string(),
+                "geomagnetic_field_x".to_string(),
+                "nT".to_string(),
+            ),
+            (
+                "magnetic_field_y".to_string(),
+                "geomagnetic_field_y".to_string(),
+                "nT".to_string(),
+            ),
+            (
+                "magnetic_field_z".to_string(),
+                "geomagnetic_field_z".to_string(),
+                "nT".to_string(),
+            ),
+            (
+                "magnetic_field_f".to_string(),
+                "geomagnetic_field_magnitude".to_string(),
+                "nT".to_string(),
+            ),
+        ];
+        let runtime_fields: Vec<(String, String, String)> = runtime[0]
+            .extracts
+            .iter()
+            .filter_map(|e| match e {
+                Extract::Field(f) => Some((f.key.clone(), f.name.clone(), f.unit.clone())),
+                _ => None,
+            })
+            .collect();
+        let block_fields: Vec<(String, String, String)> = block[0]
+            .fields
+            .iter()
+            .map(|f| (f.key.clone(), f.name.clone(), f.unit.clone()))
+            .collect();
+        assert_eq!(runtime_fields, expected);
+        assert_eq!(block_fields, runtime_fields, "both readers see the same fields");
+
+        assert_eq!(runtime[0].station_code.as_deref(), Some("ABK"));
+        assert_eq!(block[0].station.as_deref(), Some("ABK"));
+        assert_eq!(block[0].instrument.as_deref(), Some("fluxgate"));
+
+        assert_eq!(runtime[0].url, block[0].url);
+        assert_eq!(runtime[0].sha256.as_deref(), block[0].sha256.as_deref());
+        assert_eq!(runtime[0].origin, block[0].origin);
+
+        let terms = "CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html";
+        assert_eq!(runtime[0].terms.as_deref(), Some(terms));
+        assert_eq!(block[0].terms.as_deref(), Some(terms));
+        assert_eq!(block[0].ttl, Some(NO_CADENCE));
+        assert_eq!(runtime[0].ttl, NO_CADENCE);
     }
 
     #[test]
@@ -4225,11 +4351,9 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
 
     #[test]
     fn anchor_required_attributes_are_not_invented() {
-        assert!(parse_anchor_directive(AnchorKind::Orbit, &["orbit", "iss"], false).is_err());
-        assert!(
-            parse_anchor_directive(AnchorKind::At, &["at", "sun", "frame=icrs"], false).is_ok()
-        );
-        assert!(parse_anchor_directive(AnchorKind::At, &["at", "sun", "other=x"], false).is_err());
+        assert!(parse_register_anchor(&["orbit", "iss"]).is_err());
+        assert!(parse_register_anchor(&["at", "sun", "frame=icrs"]).is_ok());
+        assert!(parse_register_anchor(&["at", "sun", "other=x"]).is_err());
     }
 
     #[test]
@@ -4401,8 +4525,8 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
         let blocks = parse_source_blocks(content).expect("same URL may carry two datums");
         assert_eq!(blocks.len(), 2);
         assert_eq!(blocks[0].url, blocks[1].url);
-        assert_eq!(blocks[0].datum, "msl");
-        assert_eq!(blocks[1].datum, "sea_surface");
+        assert_eq!(blocks[0].datum.as_deref(), Some("msl"));
+        assert_eq!(blocks[1].datum.as_deref(), Some("sea_surface"));
         assert_ne!(blocks[0].fields[0].key, blocks[1].fields[0].key);
         assert!(validate_source_blocks(&blocks).is_ok());
 
@@ -4455,7 +4579,7 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
             SourcePosition::At { body, frame, distance_au }
                 if body == "earth" && frame == "barycenter" && *distance_au == Some(0.99)
         ));
-        assert_eq!(blocks[0].datum, "barycenter");
+        assert_eq!(blocks[0].datum.as_deref(), Some("barycenter"));
         assert_eq!(blocks[0].time_key.as_deref(), Some("time_tag"));
         assert_eq!(blocks[0].fields[0].source_key.as_deref(), Some("gsm_bx"));
     }
@@ -4475,7 +4599,7 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
             SourcePosition::Sky { ra_key, dec_key, epoch, .. }
                 if ra_key == "RAJ2000" && dec_key == "DEJ2000" && epoch == "J2000"
         ));
-        assert_eq!(blocks[0].datum, "icrs J2000");
+        assert_eq!(blocks[0].datum.as_deref(), Some("icrs J2000"));
     }
 
     #[test]
