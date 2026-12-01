@@ -13,4 +13,8 @@ url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&tim
 sha256 df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec
 origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
 coverage 2026-09-05T03:21Z..2026-09-05T15:20Z
+terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
+seen terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html 2026-11-30 "delivery row"
+ttl no-sampling
+seen ttl no-sampling 2026-11-30 "fixed window"
 
