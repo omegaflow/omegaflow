@@ -288,28 +288,6 @@ fn expand_artifacts(text: &str) -> String {
                 out.push_str(&format!("coverage {coverage}\n"));
             }
         }
-        if let Some(artifact) = artifacts.first() {
-            let has_terms = body.iter().any(|line| line.starts_with("terms "));
-            if !has_terms {
-                if let Some(terms) = artifact.get("terms") {
-                    out.push_str(&format!("terms {terms}\n"));
-                    if let Some(date) = artifact.get("retrievedAt") {
-                        out.push_str(&format!("seen terms {terms} {date} \"delivery row\"\n"));
-                    }
-                }
-            }
-            let has_ttl = body.iter().any(|line| line.starts_with("ttl "));
-            if !has_ttl {
-                let value = match artifact.get("ttl") {
-                    Some(value) => value.clone(),
-                    None => "no-sampling".to_string(),
-                };
-                out.push_str(&format!("ttl {value}\n"));
-                if let Some(date) = artifact.get("retrievedAt") {
-                    out.push_str(&format!("seen ttl {value} {date} \"fixed window\"\n"));
-                }
-            }
-        }
         out.push('\n');
     }
     out
