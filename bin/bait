@@ -42,6 +42,9 @@ secret_get() {
     if [ -z "$val" ] && [ -f "$root/.secrets.local" ]; then
         val="$(sed -n "s/^${var}=//p" "$root/.secrets.local" | head -n 1)"
     fi
+    if [ -z "$val" ] && [ -f "$HOME/.config/omegaflow/secrets.local" ]; then
+        val="$(sed -n "s/^${var}=//p" "$HOME/.config/omegaflow/secrets.local" | head -n 1)"
+    fi
     printf '%s' "$val"
 }
 

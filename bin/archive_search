@@ -15,8 +15,15 @@ if [ ! -x "$bin" ]; then
     exit 2
 fi
 export OMEGAFLOW_REPO="$root"
-if [ -f "$root/.secrets.local" ]; then
-    export OMEGAFLOW_SECRETS_FILE="${OMEGAFLOW_SECRETS_FILE:-$root/.secrets.local}"
+secrets_file="${OMEGAFLOW_SECRETS_FILE:-}"
+if [ -z "$secrets_file" ] && [ -f "$root/.secrets.local" ]; then
+    secrets_file="$root/.secrets.local"
+fi
+if [ -z "$secrets_file" ] && [ -f "$HOME/.config/omegaflow/secrets.local" ]; then
+    secrets_file="$HOME/.config/omegaflow/secrets.local"
+fi
+if [ -n "$secrets_file" ]; then
+    export OMEGAFLOW_SECRETS_FILE="$secrets_file"
 fi
 . "$root/bin/_roots.sh"
 export OMEGAFLOW_SPILL_DIR="${OMEGAFLOW_SPILL_DIR:-$OMEGAFLOW_WORK/research/tmp/archive_search/search}"
