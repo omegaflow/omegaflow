@@ -1307,7 +1307,7 @@ pub fn live_sweep(
                     Some(code) => (
                         VoidClass::Refused,
                         format!(
-                            "host answers http {} — access state (4xx/5xx), body unusable; home phi/blocked_sources.φ",
+                            "host answers http {} — access state (4xx/5xx), body unusable; the source stays pending",
                             code
                         ),
                     ),
