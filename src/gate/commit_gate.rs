@@ -2583,7 +2583,7 @@ pub fn unbacked_mirror_violations(added: &[&str]) -> Vec<(usize, String)> {
     out
 }
 
-pub fn ingest_terms_absent_violations(added: &[&str]) -> Vec<(usize, String)> {
+pub fn ingest_terms_absent_violations(added: &[&str], delivery: Option<&str>) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < added.len() {
@@ -2593,11 +2593,19 @@ pub fn ingest_terms_absent_violations(added: &[&str]) -> Vec<(usize, String)> {
         }
         let mut ingest = false;
         let mut has_terms = false;
-        let mut j = i + 1;
+        let mut url: Option<&str> = None;
+        let mut sha: Option<&str> = None;
+        let mut j = i;
         while j < added.len() {
             let line = added[j];
-            if line.starts_with("url ") {
+            if j > i && line.starts_with("url ") {
                 break;
+            }
+            if let Some(rest) = line.strip_prefix("url ") {
+                url = Some(rest.trim());
+            }
+            if let Some(rest) = line.strip_prefix("sha256 ") {
+                sha = Some(rest.trim());
             }
             if line.starts_with("terms ") {
                 has_terms = true;
@@ -2612,12 +2620,34 @@ pub fn ingest_terms_absent_violations(added: &[&str]) -> Vec<(usize, String)> {
             }
             j += 1;
         }
-        if ingest && !has_terms {
+        if ingest && !has_terms && !delivery_covers(delivery, url, sha) {
             out.push((i + 1, feedback("ingest-terms-absent").to_string()));
         }
         i += 1;
     }
     out
+}
+
+fn delivery_covers(delivery: Option<&str>, url: Option<&str>, sha: Option<&str>) -> bool {
+    let Some(delivery) = delivery else {
+        return false;
+    };
+    for block in delivery.split("\n\n") {
+        if !block.lines().any(|line| line.starts_with("terms ")) {
+            continue;
+        }
+        if let Some(url) = url
+            && block.lines().any(|line| line.trim() == format!("url {url}"))
+        {
+            return true;
+        }
+        if let Some(sha) = sha
+            && block.lines().any(|line| line.trim() == format!("sha256 {sha}"))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 pub const DOC_OPEN_MARKERS: [&str; 11] = [
@@ -5313,19 +5343,19 @@ mod tests {
             "format cdf",
             "witness presence",
         ];
-        assert_eq!(ingest_terms_absent_violations(&ingest_bare).len(), 1);
+        assert_eq!(ingest_terms_absent_violations(&ingest_bare, None).len(), 1);
         let ingest_terms = [
             "url https://example.org/x.cdf",
             "terms erg-sc-rules-of-the-road https://example.org/licence",
             "format cdf",
         ];
-        assert!(ingest_terms_absent_violations(&ingest_terms).is_empty());
+        assert!(ingest_terms_absent_violations(&ingest_terms, None).is_empty());
         let field_bare = [
             "url https://example.org/y",
             "hapi ktemp=ktemp",
             "field ktemp ktemp inverse-square thermal k 3600 0.0 0.0",
         ];
-        assert_eq!(ingest_terms_absent_violations(&field_bare).len(), 1);
+        assert_eq!(ingest_terms_absent_violations(&field_bare, None).len(), 1);
         let reference = [
             "url https://data.hawc-observatory.org/datasets/3hwc-survey/3HWC.yaml",
             "witness s2-direction",
@@ -5333,7 +5363,7 @@ mod tests {
             "force em",
             "no-sampling",
         ];
-        assert!(ingest_terms_absent_violations(&reference).is_empty());
+        assert!(ingest_terms_absent_violations(&reference, None).is_empty());
     }
 
     #[test]
