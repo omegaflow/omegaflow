@@ -13,4 +13,23 @@ url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&tim
 sha256 df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec
 origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
 coverage 2026-09-05T03:21Z..2026-09-05T15:20Z
+terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
+
+
+field magnetic_field_x geomagnetic_field_x nT
+seen field magnetic_field_x geomagnetic_field_x nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+field magnetic_field_y geomagnetic_field_y nT
+seen field magnetic_field_y geomagnetic_field_y nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+field magnetic_field_z geomagnetic_field_z nT
+seen field magnetic_field_z geomagnetic_field_z nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+field magnetic_field_f geomagnetic_field_magnitude nT
+seen field magnetic_field_f geomagnetic_field_magnitude nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+instrument fluxgate
+seen instrument fluxgate 2026-12-01 "INTERMAGNET fluxgate, best-avail PT1M"
+station AAE
+url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=aae/best-avail/PT1M/xyzf&time.min=2015-11-01T00:00:00Z&time.max=2015-11-01T11:59:00Z&format=json
+sha256 1a19a7de4eb8b5ad7c1dbaa4905378b96a7d9b5650694b91077277f64a1832f9
+origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
+coverage 2015-11-01T00:00Z..2015-11-01T11:58Z
+terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 
