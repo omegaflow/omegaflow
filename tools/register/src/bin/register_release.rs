@@ -287,6 +287,9 @@ fn expand_artifacts(text: &str) -> String {
             if let Some(coverage) = artifact.get("coverage") {
                 out.push_str(&format!("coverage {coverage}\n"));
             }
+            if let Some(terms) = artifact.get("terms") {
+                out.push_str(&format!("terms {terms}\n"));
+            }
         }
         out.push('\n');
     }
