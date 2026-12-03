@@ -165,7 +165,59 @@ fn delivery_index() -> &'static std::collections::HashMap<String, std::collectio
     })
 }
 
+fn normalize(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn column_claims() -> &'static std::collections::HashMap<String, std::collections::HashSet<String>> {
+    static TABLE: std::sync::OnceLock<
+        std::collections::HashMap<String, std::collections::HashSet<String>>,
+    > = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut m: std::collections::HashMap<String, std::collections::HashSet<String>> =
+            std::collections::HashMap::new();
+        let path = work_root().join("phi/documents.tsv");
+        if let Ok(text) = std::fs::read_to_string(path) {
+            for line in text.lines() {
+                let Some(rest) = line.trim().strip_prefix("claim column ") else {
+                    continue;
+                };
+                let mut parts = rest.splitn(4, ' ');
+                let Some(name) = parts.next() else { continue };
+                let Some(unit) = parts.next() else { continue };
+                if parts.next().is_none() {
+                    continue;
+                }
+                m.entry(normalize(name))
+                    .or_default()
+                    .insert(normalize(unit));
+            }
+        }
+        m
+    })
+}
+
 fn block_is_evidenced(block: &str) -> bool {
+    let fields_ok = block
+        .lines()
+        .filter(|line| line.starts_with("observedProperty "))
+        .all(|line| {
+            let p: Vec<&str> = line.split_whitespace().collect();
+            if p.len() < 4 {
+                return false;
+            }
+            column_claims()
+                .get(&normalize(p[2]))
+                .map(|units| units.contains(&normalize(p[3])))
+                .unwrap_or(false)
+        });
+    if !fields_ok {
+        return false;
+    }
     let has_field = block.lines().any(|line| {
         line.starts_with("observedProperty ")
             || line.starts_with("quantity ")
