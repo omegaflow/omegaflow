@@ -364,6 +364,21 @@ fn url_first(block: Vec<RegisterLine>) -> Vec<RegisterLine> {
     }
 }
 
+fn normalize_key(key: &str) -> String {
+    let Some((prefix, local)) = key.split_once(':') else {
+        return key.to_string();
+    };
+    let prefix = prefix.trim().to_ascii_lowercase();
+    let local = local
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect::<String>();
+    let local = local.trim_matches('_');
+    format!("{prefix}:{local}")
+}
+
 fn register_field_line(
     head: &str,
     parts: &[&str],
@@ -387,6 +402,7 @@ fn register_field_line(
         }
         (parts[1], parts[2], parts[3], 4)
     };
+    let key = normalize_key(key);
     let mut source_column = None;
     let mut source_key = None;
     let mut alt_offset = None;
@@ -4665,6 +4681,19 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
         ));
         assert_eq!(blocks[0].alt_key.as_deref(), Some("height"));
         assert_eq!(blocks[0].time_key.as_deref(), Some("t"));
+    }
+
+    #[test]
+    fn a_vocabulary_key_is_lower_snake() {
+        let content = concat!(
+            "url https://example.org/x\n",
+            "terms CC-BY-4.0 https://example.org/terms\n",
+            "ttl 60\n",
+            "on earth frame=body lat=1 lon=2 alt=0 datum=WGS84 time_scale=UTC\n",
+            "field qudt:Speed speed m/s source_column=3 alt_offset=0\n",
+        );
+        let blocks = parse_source_blocks(content).expect("the block parses");
+        assert_eq!(blocks[0].fields[0].key, "qudt:speed");
     }
 
     #[test]
