@@ -48,3 +48,16 @@ origin https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmspf16/ssj/precipitating-elec
 coverage 2010-09-24T00:00Z..2010-09-24T23:59Z
 terms CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
 
+field ampere_fac_uam2 field_aligned_current_density uA/m2
+seen field ampere_fac_uam2 field_aligned_current_density uA/m2 2026-12-03 "AMPERE GRD files contain hemispheric delta-B and Birkeland current fits at 2-minute resolution."
+instrument Iridium
+seen instrument Iridium 2026-12-03 "The Active Magnetosphere and Planetary Electrodynamics Response Experiment (AMPERE) provides magnetic perturbation measurements and derived field-aligned current fits using engineering data from the commercial Iridium"
+query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
+format ampere_fac
+compiler tools/harvest/src/bin/ampere_fac_compiler.rs
+url https://github.com/omegaflow/sources/releases/download/zenodo.org/ampere_fac.bin
+sha256 e496b0043305eadc47e1ed0ac8219d72ab2bbf1e8f89a7b9461c8342141e7791
+origin https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.north.grd.zip/content
+coverage 2023-09-01T00:00Z..2023-09-01T23:58Z
+terms CC0-1.0 https://zenodo.org/records/22345897
+
