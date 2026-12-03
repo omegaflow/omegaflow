@@ -11,6 +11,7 @@ const NETLOC: &str = "zenodo.org";
 const OUT_PATH: &str = "ampere_fac.bin";
 const COMPILER: &str = "tools/harvest/src/bin/ampere_fac_compiler.rs";
 const TTL: f64 = 86400.0;
+const ANCHOR: &str = "query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC";
 const DEFAULT_URL: &str =
     "https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.north.grd.zip/content";
 
@@ -361,6 +362,7 @@ fn emit(nc: &[u8], out: &str, source: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format ampere_fac");
     println!("ttl {}", TTL as u64);
+    println!("{ANCHOR}");
     println!("cmap .");
     println!("lat geo_cLat_deg");
     println!("lon geo_lon_deg");
@@ -504,5 +506,28 @@ mod tests {
         assert_eq!(records[0], [80.0, 100.0, 6800.0, 1_672_531_200.0, 1.0]);
         assert_eq!(records[1], [70.0, 101.0, 6800.0, 1_672_531_200.0, 2.0]);
         assert_eq!(records[2], [60.0, 102.0, 6800.0, 1_672_552_800.0, 3.0]);
+    }
+
+    #[test]
+    fn the_block_carries_the_measured_grid_address() {
+        let block = format!(
+            "url https://example.org/ampere_fac.bin\n\
+             terms CC0-1.0 https://zenodo.org/records/22345897\n\
+             ttl 86400\n\
+             {ANCHOR}\n\
+             field ampere_fac_uam2 field_aligned_current_density uA/m2 source_column=5 alt_offset=0.0\n"
+        );
+        let blocks =
+            omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
+        assert!(matches!(
+            &blocks[0].position,
+            omegaflow::archivar::SourcePosition::Moving { lat_key, lon_key }
+                if lat_key == "lat" && lon_key == "lon"
+        ));
+        assert_eq!(blocks[0].alt_key.as_deref(), Some("r_km"));
+        assert_eq!(blocks[0].time_key.as_deref(), Some("t_unix"));
+        assert_eq!(blocks[0].datum.as_deref(), Some("earth_center"));
+        omegaflow::archivar::validate_source_blocks(&blocks)
+            .expect("the block validates");
     }
 }
