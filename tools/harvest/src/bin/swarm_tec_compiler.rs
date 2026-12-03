@@ -10,6 +10,7 @@ const FIELDS: usize = 5;
 const NETLOC: &str = "swarm-diss.eo.esa.int";
 const DEFAULT_OUT: &str = "swarm_tec.bin";
 const COMPILER: &str = "tools/harvest/src/bin/swarm_tec_compiler.rs";
+const ANCHOR: &str = "query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -273,6 +274,7 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format swarm_tec");
     println!("ttl 86400");
+    println!("{ANCHOR}");
     println!("cmap .");
     println!("lat Latitude");
     println!("lon Longitude");
@@ -361,5 +363,28 @@ mod tests {
         let good = write_bin(&[[0.0; FIELDS]]);
         let short = good[..good.len() - 1].to_vec();
         assert!(parse_bin(&short).is_none());
+    }
+
+    #[test]
+    fn the_block_carries_the_measured_orbit_address() {
+        let block = format!(
+            "url https://example.org/swarm_tec.bin\n\
+             terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily\n\
+             ttl 86400\n\
+             {ANCHOR}\n\
+             field absolute_vtec_tecu absolute_vtec_tecu TECU source_column=5 alt_offset=0.0\n"
+        );
+        let blocks =
+            omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
+        assert!(matches!(
+            &blocks[0].position,
+            omegaflow::archivar::SourcePosition::Moving { lat_key, lon_key }
+                if lat_key == "lat" && lon_key == "lon"
+        ));
+        assert_eq!(blocks[0].alt_key.as_deref(), Some("r_km"));
+        assert_eq!(blocks[0].time_key.as_deref(), Some("t_unix"));
+        assert_eq!(blocks[0].datum.as_deref(), Some("earth_center"));
+        omegaflow::archivar::validate_source_blocks(&blocks)
+            .expect("the block validates");
     }
 }
