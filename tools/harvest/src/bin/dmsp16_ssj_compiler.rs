@@ -11,6 +11,8 @@ const TTL: f64 = 86400.0;
 const SATS: [&str; 3] = ["dmsp16_ssj", "dmsp17_ssj", "dmsp18_ssj"];
 const MAGICS: [&[u8; 4]; 3] = [b"DS16", b"DS17", b"DS18"];
 
+const ANCHOR: &str = "query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC";
+
 fn sat_index(sat: &str) -> Option<usize> {
     match sat {
         "f16" | "dmsp16_ssj" => Some(0),
@@ -224,7 +226,7 @@ fn emit(
             skipped += 1;
             continue;
         };
-        let radius_km = r / 1000.0;
+        let radius_km = r;
         let present = value_present(*t)
             && value_present(lat)
             && value_present(lon)
@@ -302,7 +304,7 @@ fn emit(
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format {format}");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
+    println!("{ANCHOR}");
     println!("cmap .");
     println!("lat SC_GEOCENTRIC_LAT");
     println!("lon SC_GEOCENTRIC_LON");
@@ -405,5 +407,28 @@ mod tests {
         assert!(!value_present(f64::NAN));
         assert!(!value_present(f64::INFINITY));
         assert!(value_present(0.0));
+    }
+
+    #[test]
+    fn the_block_carries_the_measured_orbit_address() {
+        let block = format!(
+            "url https://example.org/dmsp16_ssj.bin\n\
+             terms CC-BY-4.0 https://example.org/terms\n\
+             ttl 86400\n\
+             {ANCHOR}\n\
+             field dmsp16_ssj_ele_total_energy_flux electron_energy_flux eV/cm2/ster/s source_column=4 alt_offset=0.0\n"
+        );
+        let blocks =
+            omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
+        assert!(matches!(
+            &blocks[0].position,
+            omegaflow::archivar::SourcePosition::Moving { lat_key, lon_key }
+                if lat_key == "SC_GEOCENTRIC_LAT" && lon_key == "SC_GEOCENTRIC_LON"
+        ));
+        assert_eq!(blocks[0].alt_key.as_deref(), Some("SC_GEOCENTRIC_R"));
+        assert_eq!(blocks[0].time_key.as_deref(), Some("Epoch"));
+        assert_eq!(blocks[0].datum.as_deref(), Some("earth_center"));
+        omegaflow::archivar::validate_source_blocks(&blocks)
+            .expect("the block validates");
     }
 }
