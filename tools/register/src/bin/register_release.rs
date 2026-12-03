@@ -395,6 +395,10 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|a| a == "--om") {
+        jsonld_series();
+        return;
+    }
     if args.iter().any(|a| a == "--jsonld") {
         jsonld_delivery();
         return;
@@ -463,6 +467,152 @@ fn main() {
         "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped -> {}",
         target.display()
     );
+}
+
+fn jsonld_series() {
+    let work = work_root().join("phi/measurements.tsv");
+    let text = match std::fs::read_to_string(&work) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("register_release: read {}: {e}", work.display());
+            std::process::exit(2);
+        }
+    };
+    let (built, _, _, _) = build(&text);
+    let full = expand_artifacts(&built, false);
+    let mut out = String::from(
+        "{\n  \"@context\": {\n    \"om\": \"http://www.opengis.net/om/2.0/\",\n    \"sf\": \"http://www.opengis.net/ont/sf#\",\n    \"dcat\": \"http://www.w3.org/ns/dcat#\",\n    \"dct\": \"http://purl.org/dc/terms/\",\n    \"prov\": \"http://www.w3.org/ns/prov#\",\n    \"spdx\": \"http://spdx.org/rdf/terms#\"\n  },\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n",
+    );
+    let mut n = 0usize;
+    let mut first = true;
+    for block in full.split("\n\n") {
+        if block.trim().is_empty() {
+            continue;
+        }
+        let lines: Vec<&str> = block.lines().filter(|l| !l.trim().is_empty()).collect();
+        let line = |head: &str| {
+            lines
+                .iter()
+                .find(|l| l.starts_with(head))
+                .map(|l| l[head.len()..].trim().to_string())
+        };
+        let mut fields: Vec<String> = Vec::new();
+        for l in &lines {
+            if let Some(rest) = l.strip_prefix("field ") {
+                let p: Vec<&str> = rest.split_whitespace().collect();
+                if p.len() < 3 {
+                    continue;
+                }
+                let id = if p[0].contains(':') {
+                    format!("\"@id\": \"{}\", ", json_escape(p[0]))
+                } else {
+                    String::new()
+                };
+                fields.push(format!(
+                    "{{{}\"dct:identifier\": \"{}\", \"name\": \"{}\", \"unit\": \"{}\"}}",
+                    id,
+                    json_escape(p[0]),
+                    json_escape(p[1]),
+                    json_escape(p[2])
+                ));
+            }
+        }
+        if fields.is_empty() {
+            continue;
+        }
+        let mut obj = String::from("{");
+        if let Some(artifact) = line("artifact ") {
+            obj.push_str(&format!("\"@id\": \"{}\", ", json_escape(&artifact)));
+        }
+        obj.push_str(&format!(
+            "\"@type\": [\"dcat:Dataset\", \"om:ObservationCollection\"], \"om:observedProperty\": [{}]",
+            fields.join(", ")
+        ));
+        if let Some(instrument) = line("instrument ") {
+            obj.push_str(&format!(
+                ", \"om:procedure\": {{\"dct:identifier\": \"{}\"}}",
+                json_escape(&instrument)
+            ));
+        }
+        if let Some(station) = line("station ") {
+            obj.push_str(&format!(
+                ", \"om:featureOfInterest\": {{\"@type\": \"sf:SamplingFeature\", \"dct:identifier\": \"{}\"}}",
+                json_escape(&station)
+            ));
+        } else if let Some(anchor) = line("query ").or_else(|| line("on ")).or_else(|| line("orbit ")).or_else(|| line("sky ")).or_else(|| line("at ")) {
+            obj.push_str(&format!(
+                ", \"om:featureOfInterest\": {{\"@type\": \"sf:SamplingFeature\", \"dct:description\": \"{}\"}}",
+                json_escape(&anchor)
+            ));
+        }
+        let mut dist: Vec<String> = Vec::new();
+        if let Some(url) = line("url ") {
+            dist.push(format!("\"dcat:accessURL\": \"{}\"", json_escape(&url)));
+        }
+        if let Some(terms) = line("terms ") {
+            dist.push(format!("\"dct:license\": \"{}\"", json_escape(&terms)));
+        }
+        if let Some(sha) = line("sha256 ") {
+            dist.push(format!("\"spdx:checksum\": \"{}\"", json_escape(&sha)));
+        }
+        if !dist.is_empty() {
+            obj.push_str(&format!(", \"dcat:distribution\": {{{}}}", dist.join(", ")));
+        }
+        if let Some(compiler) = line("compiler ") {
+            obj.push_str(&format!(
+                ", \"prov:wasGeneratedBy\": {{\"@id\": \"{}\"}}",
+                json_escape(&compiler)
+            ));
+        }
+        if let Some(origin) = line("origin ") {
+            obj.push_str(&format!(", \"dct:source\": \"{}\"", json_escape(&origin)));
+        }
+        if let Some(coverage) = line("coverage ") {
+            obj.push_str(&format!(
+                ", \"dct:temporal\": \"{}\"",
+                json_escape(&coverage)
+            ));
+        }
+        if let Some(interval) = line("interval ") {
+            obj.push_str(&format!(", \"dcat:frequency\": \"{}\"", json_escape(&interval)));
+        }
+        if let Some(date) = lines.iter().find_map(|l| {
+            l.split_whitespace()
+                .find(|t| t.len() == 10 && t.as_bytes().get(4) == Some(&b'-'))
+        }) {
+            obj.push_str(&format!(
+                ", \"om:resultTime\": \"{}\"",
+                json_escape(date)
+            ));
+        }
+        if obj.ends_with(", ") {
+            obj.truncate(obj.len() - 2);
+        }
+        obj.push('}');
+        if !first {
+            out.push_str(",\n");
+        }
+        out.push_str("    ");
+        out.push_str(&obj);
+        first = false;
+        n += 1;
+    }
+    out.push_str("\n  ]\n}\n");
+    let target = work_root().join("build/measurements.jsonld");
+    if let Some(parent) = target.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match std::fs::write(&target, &out) {
+        Ok(()) => println!(
+            "register_release: {} series -> {}",
+            n,
+            target.display()
+        ),
+        Err(e) => {
+            eprintln!("register_release: write {}: {e}", target.display());
+            std::process::exit(2);
+        }
+    }
 }
 
 fn json_escape(s: &str) -> String {
