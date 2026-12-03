@@ -616,11 +616,20 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
         }
         AnchorKind::Orbit => {
             require_attr(&attrs, "frame")?;
+            if !attrs.contains_key("alt")
+                && !attrs.contains_key("alt_key")
+                && !attrs.contains_key("alt_ref")
+            {
+                return Err("orbit needs alt, alt_key or alt_ref".to_string());
+            }
         }
         AnchorKind::Query | AnchorKind::Track => {
             require_attr(&attrs, "lat_key")?;
             require_attr(&attrs, "lon_key")?;
             require_attr(&attrs, "time_key")?;
+            if !attrs.contains_key("alt_key") && !attrs.contains_key("alt_ref") {
+                return Err("query needs alt_key or alt_ref".to_string());
+            }
             out.position = SourcePosition::Moving {
                 lat_key: attrs["lat_key"].clone(),
                 lon_key: attrs["lon_key"].clone(),
@@ -631,6 +640,9 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
             require_attr(&attrs, "ra_key")?;
             require_attr(&attrs, "dec_key")?;
             require_attr(&attrs, "epoch")?;
+            if !attrs.contains_key("plx_key") && !attrs.contains_key("dist_key") {
+                return Err("sky needs plx_key or dist_key".to_string());
+            }
             out.position = SourcePosition::Sky {
                 frame: attrs["frame"].clone(),
                 ra_key: attrs["ra_key"].clone(),
@@ -643,6 +655,23 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
         AnchorKind::Absent => {
             require_attr(&attrs, "reason")?;
         }
+    }
+    match kind {
+        AnchorKind::At => {
+            return Err(
+                "at names a body, not an address; the position needs a measured anchor".to_string(),
+            );
+        }
+        AnchorKind::Absent => {
+            return Err("absent is not an anchor; an unmeasured position stays pending".to_string());
+        }
+        _ => {}
+    }
+    if legacy {
+        return Err("on needs frame= and datum=; the positional short form carries neither".to_string());
+    }
+    if attrs.get("datum").is_none() && !matches!(kind, AnchorKind::Sky) {
+        return Err("anchor needs datum=".to_string());
     }
     if let AnchorKind::At = kind {
         let Some(body_value) = body.clone() else {
@@ -672,7 +701,6 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
         ));
     }
     out.datum = attrs.get("datum").cloned().or_else(|| match kind {
-        AnchorKind::At => attrs.get("frame").cloned(),
         AnchorKind::Sky => Some(format!("{} {}", attrs["frame"], attrs["epoch"])),
         _ => None,
     });
@@ -4573,15 +4601,8 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
             "ttl 3600\n",
             "field 0.gsm_bx bx nT source_key=gsm_bx alt_offset=0\n",
         );
-        let blocks = parse_source_blocks(content).expect("body-frame block parses");
-        assert!(matches!(
-            &blocks[0].position,
-            SourcePosition::At { body, frame, distance_au }
-                if body == "earth" && frame == "barycenter" && *distance_au == Some(0.99)
-        ));
-        assert_eq!(blocks[0].datum.as_deref(), Some("barycenter"));
-        assert_eq!(blocks[0].time_key.as_deref(), Some("time_tag"));
-        assert_eq!(blocks[0].fields[0].source_key.as_deref(), Some("gsm_bx"));
+        let err = parse_source_blocks(content).expect_err("a body name is not an address");
+        assert!(err.contains("not an address"), "{err}");
     }
 
     #[test]
@@ -4593,7 +4614,10 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
             "ttl 604800\n",
             "field ra ra deg source_key=RAJ2000 alt_offset=0\n",
         );
-        let blocks = parse_source_blocks(content).expect("sky block parses");
+        let err = parse_source_blocks(content).expect_err("sky needs a distance or parallax");
+        assert!(err.contains("plx_key or dist_key"), "{err}");
+        let blocks = parse_source_blocks(&content.replace("epoch=J2000", "epoch=J2000 dist_key=dist"))
+            .expect("sky block with a distance parses");
         assert!(matches!(
             &blocks[0].position,
             SourcePosition::Sky { ra_key, dec_key, epoch, .. }
