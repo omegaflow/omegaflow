@@ -395,6 +395,11 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|a| a == "--jsonld") {
+        jsonld_delivery();
+        return;
+    }
+
     let work = work_root().join("phi/measurements.tsv");
     let text = match std::fs::read_to_string(&work) {
         Ok(t) => t,
@@ -458,6 +463,65 @@ fn main() {
         "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped -> {}",
         target.display()
     );
+}
+
+fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+}
+
+fn jsonld_delivery() {
+    let index = delivery_index();
+    let mut keys: Vec<&String> = index.keys().collect();
+    keys.sort();
+    let mut out = String::from(
+        "{\n  \"@context\": {\n    \"dcat\": \"http://www.w3.org/ns/dcat#\",\n    \"dct\": \"http://purl.org/dc/terms/\",\n    \"prov\": \"http://www.w3.org/ns/prov#\"\n  },\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n",
+    );
+    for (i, key) in keys.iter().enumerate() {
+        let kv = index.get(*key).expect("a delivery entry");
+        let get = |name: &str| kv.get(name).cloned();
+        let mut dist: Vec<String> = Vec::new();
+        if let Some(v) = get("url") {
+            dist.push(format!("\"dcat:accessURL\": \"{}\"", json_escape(&v)));
+            dist.push(format!("\"dcat:downloadURL\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = get("mediaType") {
+            dist.push(format!("\"dcat:mediaType\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = get("terms") {
+            dist.push(format!("\"dct:license\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = get("origin") {
+            dist.push(format!("\"prov:wasAttributedTo\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = get("coverage") {
+            dist.push(format!("\"dct:temporal\": \"{}\"", json_escape(&v)));
+        }
+        out.push_str(&format!(
+            "    {{\"@id\": \"{}\", \"dct:identifier\": \"{}\", \"dcat:distribution\": {{{}}}}}{}\n",
+            json_escape(key),
+            json_escape(key),
+            dist.join(", "),
+            if i + 1 < keys.len() { "," } else { "" }
+        ));
+    }
+    out.push_str("  ]\n}\n");
+    let target = work_root().join("build/delivery.jsonld");
+    if let Some(parent) = target.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match std::fs::write(&target, &out) {
+        Ok(()) => println!(
+            "register_release: {} distributions -> {}",
+            keys.len(),
+            target.display()
+        ),
+        Err(e) => {
+            eprintln!("register_release: write {}: {e}", target.display());
+            std::process::exit(2);
+        }
+    }
 }
 
 fn write_target(target: &std::path::Path, body: &str) {
