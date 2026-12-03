@@ -4,7 +4,7 @@
   date: 2026-09-03
   version: 3
   status: live
-  sha256: 5a44496fa4d72a8af57565a3243b986c20917d6b56880c86358be8a3d5860445
+  sha256: 87deffccb391cac4ee60cb4500125a529abd5e9458541d4387e5a7b927a8316f
   see-also: AGENTS.md NOTICE
 -->
 

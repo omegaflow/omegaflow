@@ -2,7 +2,7 @@
   title: Source-Port: Der eine Pfad
   class: concept
   date: 2026-10-11
-  sha256: fdf02a20e293dfef857a3bf95de5350342762297430aac850abee53656401e8c
+  sha256: 6215ae7565966be31938e41fc46e7a1ca038e97c8b79498795e1b3aa4000c438
   status: live
   see-also: docs/README.md AGENTS.md phi/sources.φ
 -->
