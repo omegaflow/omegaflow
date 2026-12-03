@@ -117,7 +117,6 @@ fn manifest_family(
     for name in &names {
         println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
         println!("format {prefix}");
-        println!("at earth");
         println!("ttl 604800");
         println!("field {field_key} {component} inverse-square em Hz 3600 0.0 0.0");
         println!();

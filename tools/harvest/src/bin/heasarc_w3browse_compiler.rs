@@ -237,7 +237,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("origin {url}");
     println!("compiler tools/harvest/src/bin/heasarc_w3browse_compiler.rs");
     println!("sha256 {}", sha256_hex(&bytes));
-    println!("at earth");
     println!("ttl 604800");
     if ci_mode && !upload_release(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));

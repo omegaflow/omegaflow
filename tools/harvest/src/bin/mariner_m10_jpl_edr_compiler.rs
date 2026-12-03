@@ -269,7 +269,6 @@ fn run(args: &[String]) -> Result<(), String> {
     for (name, _) in &shards {
         println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
         println!("format mariner_m10_edr");
-        println!("at mars");
         println!();
     }
     if ci_mode {

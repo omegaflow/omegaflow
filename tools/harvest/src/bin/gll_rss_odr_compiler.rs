@@ -308,7 +308,6 @@ fn main() {
         println!("format {FORMAT}");
         println!("origin procedure: {BASE} (Live-Listing subdirectories)");
         println!("compiler tools/harvest/src/bin/gll_rss_odr_compiler.rs");
-        println!("at earth");
         println!("ttl 604800");
         println!("field ad1 galileo_odr_ad1_count inverse-square em count 604800 0.0 0.0");
         println!("field ad2 galileo_odr_ad2_count inverse-square em count 604800 0.0 0.0");

@@ -414,7 +414,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("sha256 {sha}");
     println!("format {FORMAT}");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!(
         "quantity grid_outage_duration_h grid_outage_duration_h inverse-square source-parameter h {} 0.0 0.0",
         SAMPLE_TAU_S as u64

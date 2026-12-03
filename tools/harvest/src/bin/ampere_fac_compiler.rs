@@ -361,7 +361,6 @@ fn emit(nc: &[u8], out: &str, source: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format ampere_fac");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!("cmap .");
     println!("lat geo_cLat_deg");
     println!("lon geo_lon_deg");

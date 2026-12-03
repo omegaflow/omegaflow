@@ -100,7 +100,6 @@ fn print_register_lines(
     println!("origin {img_spec}");
     println!("compiler {COMPILER}");
     println!("sha256 {sha}");
-    println!("at venus");
     println!("ttl 604800");
     for name in raster.band_names.iter().filter(|n| !n.is_empty()) {
         println!("field \"{name}\"");

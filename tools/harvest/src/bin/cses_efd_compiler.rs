@@ -547,7 +547,6 @@ fn main() {
     println!("sha256 {}", sha256_hex(&bin));
     println!("format {FORMAT}");
     println!("ttl {}", TTL_S as u64);
-    println!("at earth");
     println!(
         "field X_WAVE cses_efd_ulf_ex_v_m inverse-square electric V/m {} 0.0 0.0",
         FIELD_TAU_S as u64

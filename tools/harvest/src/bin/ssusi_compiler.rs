@@ -215,7 +215,6 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, skipped: usize, out: &str) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format ssusi_aurora");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!(
         "field ssusi_hemisphere_power_north ssusi_hemisphere_power_north inverse-square em GW {TTL} 0.0 0.0"
     );

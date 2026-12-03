@@ -257,7 +257,6 @@ fn print_register_line(ord: usize) {
         "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/pds3_ring_occ_s{ord}.bin"
     );
     println!("format pds3_ring_occ");
-    println!("at earth");
     println!("ttl 604800");
     println!("field signal_re pds3_ring_occ_signal_re inverse-square em count 604800 0.0 0.0");
     println!("field signal_im pds3_ring_occ_signal_im inverse-square em count 604800 0.0 0.0");

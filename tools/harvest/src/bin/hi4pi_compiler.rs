@@ -240,7 +240,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("format {FORMAT}");
     println!("origin {origin}");
     println!("compiler tools/harvest/src/bin/hi4pi_compiler.rs");
-    println!("at sun");
     println!("ttl 604800");
     println!("sha256 {}", sha256_hex(&bin));
     eprintln!(

@@ -247,7 +247,6 @@ fn compile(
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("sha256 {sha}");
-    println!("at earth");
     println!("gm {}", head.gm_m3_s2);
     println!("radius {}", head.radius_m);
     println!("norm {}", head.norm.name());

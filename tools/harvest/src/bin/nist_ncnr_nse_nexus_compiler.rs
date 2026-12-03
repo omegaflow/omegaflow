@@ -479,7 +479,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("sha256 {sha}");
     println!("format {FORMAT}");
     println!("ttl {}", ttl_s as u64);
-    println!("at earth");
     if ci_mode && !upload_release(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }

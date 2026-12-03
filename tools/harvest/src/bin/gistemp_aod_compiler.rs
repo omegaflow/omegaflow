@@ -275,7 +275,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("format gistemp_aod550_axis_value_text");
     println!("origin {url}");
     println!("compiler tools/harvest/src/bin/gistemp_aod_compiler.rs");
-    println!("on earth 0 0 0");
     println!("ttl {TTL_SECONDS}");
     println!(
         "field gistemp_aod550 gistemp_aod550_aod550 exponential-decay em 1 {TTL_SECONDS} 0.0 0.0"

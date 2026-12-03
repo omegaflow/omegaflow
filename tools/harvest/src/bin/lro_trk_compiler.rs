@@ -210,7 +210,6 @@ fn main() {
     for name in &names {
         println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
         println!("format {PREFIX}");
-        println!("at earth");
         println!("ttl 604800");
         println!("field sky_frequency_hz lro_sky_frequency_hz inverse-square em Hz 3600 0.0 0.0");
         println!();

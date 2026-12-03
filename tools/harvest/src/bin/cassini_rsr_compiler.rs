@@ -264,7 +264,6 @@ fn main() {
             println!("format {PREFIX}");
             println!("origin procedure: {DATA} (Live-Listing co-ss-rss-1-* Volumes /rsr/)");
             println!("compiler tools/harvest/src/bin/cassini_rsr_compiler.rs");
-            println!("at earth");
             println!("ttl 604800");
             println!("field i_count {PREFIX}_i_count inverse-square em count 604800 0.0 0.0");
             println!("field q_count {PREFIX}_q_count inverse-square em count 604800 0.0 0.0");

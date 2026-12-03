@@ -110,7 +110,6 @@ fn main() {
     );
     println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out}");
     println!("format redr");
-    println!("at earth");
     println!("ttl 604800");
     println!("field sample redr_sample_count inverse-square em count 604800 0.0 0.0");
     if ci_mode && !upload_release(NETLOC, &out) {

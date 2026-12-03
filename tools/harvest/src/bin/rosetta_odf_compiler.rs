@@ -268,7 +268,6 @@ fn main() {
             "url https://github.com/omegaflow/sources/releases/download/archives.esac.esa.int/{name}"
         );
         println!("format {PREFIX}");
-        println!("at earth");
         println!("ttl 604800");
         println!(
             "field carrier_level_dbm {PREFIX}_carrier_level_dbm inverse-square em dbm 604800 0.0 0.0"

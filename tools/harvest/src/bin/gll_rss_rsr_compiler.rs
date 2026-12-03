@@ -157,7 +157,6 @@ fn main() {
             println!("format {FORMAT}");
             println!("origin procedure: {BASE} (Live-Listing data_0159_sci subdirectories)");
             println!("compiler tools/harvest/src/bin/gll_rss_rsr_compiler.rs");
-            println!("at earth");
             println!("ttl 604800");
             println!("field i_count {FORMAT}_i_count inverse-square em count 604800 0.0 0.0");
             println!("field q_count {FORMAT}_q_count inverse-square em count 604800 0.0 0.0");

@@ -200,7 +200,6 @@ fn run_index(args: &[String]) {
             "url https://github.com/omegaflow/sources/releases/download/pds-ppi.igpp.ucla.edu/{name}"
         );
         println!("format pvo_orse");
-        println!("at earth");
         println!("ttl 604800");
         println!();
     }

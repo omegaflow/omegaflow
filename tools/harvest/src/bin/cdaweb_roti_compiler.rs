@@ -270,7 +270,6 @@ fn emit_records(records: &[[f64; FIELDS]], out: &str, origin: Option<&str>, void
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format cdaweb_roti");
     println!("ttl 86400");
-    println!("at earth");
     println!("cmap .");
     println!("lat lat");
     println!("lon lon");

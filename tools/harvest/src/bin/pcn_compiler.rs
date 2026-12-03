@@ -259,7 +259,6 @@ fn emit(text: &str, out: &str, source: &str) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format pcn");
     println!("ttl {}", TTL_S as u64);
-    println!("at earth");
     println!(
         "field pcn_mvm pcn_mvm inverse-square electric mV/m {} 0.0 0.0",
         SAMPLE_TAU_S as u64

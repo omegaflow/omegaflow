@@ -327,7 +327,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("format {FORMAT}");
     println!("origin {url}");
     println!("compiler {COMPILER}");
-    println!("on earth 0 0 0");
     println!("ttl {TTL_SECONDS}");
     println!("field {FORMAT} {FORMAT} exponential-decay thermal C {TTL_SECONDS} 0.0 0.0");
     println!("sha256 {}", sha256_hex(&bin));

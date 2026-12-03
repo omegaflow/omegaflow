@@ -221,7 +221,6 @@ fn main() {
             "url https://github.com/omegaflow/sources/releases/download/pds-geosciences.wustl.edu/{name}"
         );
         println!("format {PREFIX}");
-        println!("at earth");
         println!("ttl 604800");
         println!("field observable_hz {PREFIX}_observable_hz inverse-square em Hz 604800 0.0 0.0");
         println!();

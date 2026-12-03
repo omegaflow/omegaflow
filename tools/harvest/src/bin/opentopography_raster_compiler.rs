@@ -311,7 +311,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("origin {url}");
     println!("compiler {COMPILER}");
     println!("sha256 {}", sha256_hex(&bin));
-    println!("at earth");
     println!("no-sampling");
 
     if ci_mode && !upload_release(NETLOC, &out_path) {

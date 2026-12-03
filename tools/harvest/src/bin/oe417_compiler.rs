@@ -237,7 +237,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("sha256 {sha}");
     println!("format {FORMAT}");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!(
         "quantity oe417_demand_loss_mw oe417_demand_loss_mw inverse-square source-parameter MW {} 0.0 0.0",
         SAMPLE_TAU_S as u64

@@ -299,7 +299,6 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("sha256 {sha}");
     println!("format {FORMAT}");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     for name in &names {
         let s = slug(name);
         println!(

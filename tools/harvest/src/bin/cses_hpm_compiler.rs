@@ -289,7 +289,6 @@ fn main() {
     println!("sha256 {}", sha256_hex(&bin));
     println!("format {FORMAT}");
     println!("ttl {}", TTL_S as u64);
-    println!("at earth");
     println!(
         "field FG2_X cses_hpm_fg2_x_nt inverse-square em nT {} 0.0 0.0",
         FIELD_TAU_S as u64

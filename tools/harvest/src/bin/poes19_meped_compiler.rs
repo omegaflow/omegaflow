@@ -164,7 +164,6 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format poes19_meped");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!(
         "field poes19_meped_ele_flux poes19_meped_ele_flux inverse-square em pfu {TTL} 0.0 0.0"
     );

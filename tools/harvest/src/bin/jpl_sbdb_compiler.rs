@@ -324,7 +324,6 @@ fn main() {
     println!("origin {BASE_URL}");
     println!("compiler tools/harvest/src/bin/jpl_sbdb_compiler.rs");
     println!("sha256 {}", sha256_hex(&buf));
-    println!("at sun");
     println!("ttl 86400");
     if ci_mode && !upload_release(CDN_TAG, &out_path) {
         eprintln!("jpl_sbdb: upload {out_path} did not reach the CDN");

@@ -293,7 +293,6 @@ fn main() {
     println!("sha256 {}", sha256_hex(&bin));
     println!("format {FORMAT}");
     println!("ttl {}", TTL_S as u64);
-    println!("at earth");
     println!(
         "field A311 cses_lap_electron_density_cm3 gaussian-inverse-square diffusion cm-3 {} 0.0 0.0",
         FIELD_TAU_S as u64

@@ -504,7 +504,6 @@ fn run_out_bin(args: &[String]) -> Result<(), String> {
     );
     println!("compiler tools/harvest/src/bin/gesdisc_gnssro_compiler.rs");
     println!("sha256 {digest}");
-    println!("at earth");
     println!("ttl 604800");
     if ci_mode && !upload_release(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));

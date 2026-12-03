@@ -382,7 +382,6 @@ fn print_register(path: &str, records: &[[f64; FIELDS]], bytes_out: &[u8]) {
     println!("sha256 {}", sha256_hex(bytes_out));
     println!("format grdc_caravan");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
 }
 
 fn emit(records: &mut Vec<[f64; FIELDS]>, out: &str) -> Vec<String> {

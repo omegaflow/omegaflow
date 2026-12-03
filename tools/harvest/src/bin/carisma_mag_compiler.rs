@@ -240,7 +240,6 @@ fn emit(text: &str, out: &str, source: &str) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format carisma_mag");
     println!("ttl {}", TTL_S as u64);
-    println!("at earth");
     println!(
         "field carisma_mag_x_nt carisma_mag_x_nt inverse-square em nT {} 0.0 0.0",
         SAMPLE_TAU_S as u64

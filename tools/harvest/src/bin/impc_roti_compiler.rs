@@ -215,7 +215,6 @@ fn emit_records(records: &[[f64; FIELDS]], out: &str, origin: &str) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format impc_roti");
     println!("ttl 3600");
-    println!("at earth");
     println!(
         "quantity impc_roti_tecu_min impc_roti_tecu_min inverse-square scale TECU/min 60 0.0 0.0"
     );

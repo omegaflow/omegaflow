@@ -281,7 +281,6 @@ fn finish(mut records: Vec<[f64; FIELDS]>, out: &str, origin: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format cdaweb_tec");
     println!("ttl {}", TTL_S as u64);
-    println!("at earth");
     println!("cmap .");
     println!("lat lat");
     println!("lon lon");

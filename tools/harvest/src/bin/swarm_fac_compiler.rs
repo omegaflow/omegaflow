@@ -250,7 +250,6 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format swarm_fac");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!("cmap .");
     println!("lat Latitude");
     println!("lon Longitude");

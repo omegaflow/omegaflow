@@ -316,7 +316,6 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, out: &str) {
     );
     println!("format superdarn_cpcp_nc");
     println!("ttl {}", TTL as u64);
-    println!("at earth");
     println!(
         "field superdarn_cpcp_pot_drop superdarn_cpcp_pot_drop inverse-square electric kV {TTL} 0.0 0.0"
     );

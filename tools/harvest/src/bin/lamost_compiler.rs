@@ -303,7 +303,6 @@ fn emit(src: &str, out: &str, table: &Table) {
     println!("origin {src}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
-    println!("at sun");
     println!("ttl {TTL_S}");
     for (key, name) in FIELD_SPECS {
         println!("field {key} {name} inverse-square em mag {TTL_S} 0.0 0.0");
