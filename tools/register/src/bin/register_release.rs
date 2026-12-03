@@ -237,13 +237,13 @@ fn block_is_evidenced(block: &str) -> bool {
     has_sha || has_artifact_sha || artifact_sha_in_delivery || live
 }
 
-fn expand_artifacts(text: &str) -> String {
+fn expand_artifacts(text: &str, require_evidence: bool) -> String {
     let mut out = String::new();
     for block in text.split("\n\n") {
         if block.trim().is_empty() {
             continue;
         }
-        if !block_is_evidenced(block) {
+        if require_evidence && !block_is_evidenced(block) {
             continue;
         }
         let mut body: Vec<String> = Vec::new();
@@ -404,21 +404,12 @@ fn main() {
         }
     };
     let (built, rows, applied, notes) = build(&text);
-    let body = expand_artifacts(&built);
+    let body = expand_artifacts(&built, true);
+    let full = expand_artifacts(&built, false);
 
-    let target = if publish {
-        if std::env::var_os("OMEGAFLOW_REGISTER_RELEASE").is_none() {
-            eprintln!(
-                "register_release: --publish needs OMEGAFLOW_REGISTER_RELEASE — the register is written by the release step alone"
-            );
-            std::process::exit(2);
-        }
-        code_root().join("phi/measurements.\u{03c6}")
-    } else {
-        match explicit {
-            Some(p) => p,
-            None => work_root().join("build/measurements.\u{03c6}"),
-        }
+    let target = match explicit {
+        Some(p) => p,
+        None => work_root().join("build/measurements.\u{03c6}"),
     };
 
     if check {
@@ -426,6 +417,11 @@ fn main() {
         match std::fs::read_to_string(&published) {
             Ok(p) => report(&body, &p, "published"),
             Err(_) => println!("register_release --check: {} absent", published.display()),
+        }
+        let work_phi = work_root().join("phi/measurements.\u{03c6}");
+        match std::fs::read_to_string(&work_phi) {
+            Ok(p) => report(&full, &p, "work"),
+            Err(_) => println!("register_release --check: {} absent", work_phi.display()),
         }
         let previous = work_root().join("build/measurements.\u{03c6}");
         if let Ok(p) = std::fs::read_to_string(&previous) {
@@ -436,18 +432,40 @@ fn main() {
         }
     }
 
-    if let Some(parent) = target.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    match std::fs::write(&target, &body) {
-        Ok(()) => {}
-        Err(e) => {
-            eprintln!("register_release: write {}: {e}", target.display());
+    if publish {
+        if std::env::var_os("OMEGAFLOW_REGISTER_RELEASE").is_none() {
+            eprintln!(
+                "register_release: --publish needs OMEGAFLOW_REGISTER_RELEASE — the register is written by the release step alone"
+            );
             std::process::exit(2);
         }
+        let work_phi = work_root().join("phi/measurements.\u{03c6}");
+        write_target(&work_phi, &full);
+        let published = code_root().join("phi/measurements.\u{03c6}");
+        write_target(&published, &body);
+        println!(
+            "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped -> work {} ({} blocks), published {} ({} blocks)",
+            work_phi.display(),
+            full.split("\n\n").filter(|b| !b.trim().is_empty()).count(),
+            published.display(),
+            body.split("\n\n").filter(|b| !b.trim().is_empty()).count()
+        );
+        return;
     }
+
+    write_target(&target, &body);
     println!(
         "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped -> {}",
         target.display()
     );
+}
+
+fn write_target(target: &std::path::Path, body: &str) {
+    if let Some(parent) = target.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Err(e) = std::fs::write(target, body) {
+        eprintln!("register_release: write {}: {e}", target.display());
+        std::process::exit(2);
+    }
 }

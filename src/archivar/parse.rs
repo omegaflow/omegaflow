@@ -658,9 +658,7 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
     }
     match kind {
         AnchorKind::At => {
-            return Err(
-                "at names a body, not an address; the position needs a measured anchor".to_string(),
-            );
+            out.position = SourcePosition::Absent;
         }
         AnchorKind::Absent => {
             return Err("absent is not an anchor; an unmeasured position stays pending".to_string());
@@ -670,7 +668,9 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
     if legacy {
         return Err("on needs frame= and datum=; the positional short form carries neither".to_string());
     }
-    if attrs.get("datum").is_none() && !matches!(kind, AnchorKind::Sky) {
+    if attrs.get("datum").is_none()
+        && !matches!(kind, AnchorKind::Sky | AnchorKind::At)
+    {
         return Err("anchor needs datum=".to_string());
     }
     if let AnchorKind::At = kind {
@@ -4601,8 +4601,12 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
             "ttl 3600\n",
             "field 0.gsm_bx bx nT source_key=gsm_bx alt_offset=0\n",
         );
-        let err = parse_source_blocks(content).expect_err("a body name is not an address");
-        assert!(err.contains("not an address"), "{err}");
+        let blocks = parse_source_blocks(content)
+            .expect("a body name is not an address, but the block stays pending");
+        assert!(
+            matches!(&blocks[0].position, SourcePosition::Absent),
+            "a body name must not become a position"
+        );
     }
 
     #[test]
