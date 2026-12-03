@@ -33,3 +33,18 @@ origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
 coverage 2015-11-01T00:00Z..2015-11-01T11:58Z
 terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 
+field dmsp16_ssj_ele_total_energy_flux electron_total_energy_flux ev/cm2/ster/s
+seen field dmsp16_ssj_ele_total_energy_flux electron_total_energy_flux ev/cm2/ster/s 2026-12-03 "CDAWeb HAPI DMSP-F16_SSJ_PRECIPITATING-ELECTRONS-IONS: [ELE_TOTAL_ENERGY_FLUX] Electron total energy flux integrated over energy (eV/cm2/ster/s)."
+field dmsp16_ssj_ion_total_energy_flux ion_total_energy_flux ev/cm2/ster/s
+seen field dmsp16_ssj_ion_total_energy_flux ion_total_energy_flux ev/cm2/ster/s 2026-12-03 "CDAWeb HAPI DMSP-F16_SSJ_PRECIPITATING-ELECTRONS-IONS: [ION_TOTAL_ENERGY_FLUX] Ion total energy flux integrated over energy (eV/cm2/ster/s)."
+instrument electrostatic analyzer
+seen instrument electrostatic analyzer 2026-12-03 "It consists of four electrostatic analyzers that record electrons and ions between 30 eV and 30 KeV as they flow past the spacecraft toward Earth."
+query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC
+format dmsp16_ssj
+compiler tools/harvest/src/bin/dmsp16_ssj_compiler.rs
+url https://github.com/omegaflow/sources/releases/download/cdaweb.gsfc.nasa.gov/dmsp16_ssj.bin
+sha256 9d952faffa50ee12a49c4a6fd50c6c01f2f573173597dbddcb0c5279b0baf344
+origin https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmspf16/ssj/precipitating-electrons-ions/2010/dmsp-f16_ssj_precipitating-electrons-ions_20100924_v1.1.2.cdf
+coverage 2010-09-24T00:00Z..2010-09-24T23:59Z
+terms CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
+
