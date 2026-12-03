@@ -37,8 +37,8 @@ field dmsp16_ssj_ele_total_energy_flux electron_total_energy_flux ev/cm2/ster/s
 seen field dmsp16_ssj_ele_total_energy_flux electron_total_energy_flux ev/cm2/ster/s 2026-12-03 "CDAWeb HAPI DMSP-F16_SSJ_PRECIPITATING-ELECTRONS-IONS: [ELE_TOTAL_ENERGY_FLUX] Electron total energy flux integrated over energy (eV/cm2/ster/s)."
 field dmsp16_ssj_ion_total_energy_flux ion_total_energy_flux ev/cm2/ster/s
 seen field dmsp16_ssj_ion_total_energy_flux ion_total_energy_flux ev/cm2/ster/s 2026-12-03 "CDAWeb HAPI DMSP-F16_SSJ_PRECIPITATING-ELECTRONS-IONS: [ION_TOTAL_ENERGY_FLUX] Ion total energy flux integrated over energy (eV/cm2/ster/s)."
-instrument electrostatic analyzer
-seen instrument electrostatic analyzer 2026-12-03 "It consists of four electrostatic analyzers that record electrons and ions between 30 eV and 30 KeV as they flow past the spacecraft toward Earth."
+instrument electrostatic_analyzer
+seen instrument electrostatic_analyzer 2026-12-03 "It consists of four electrostatic analyzers that record electrons and ions between 30 eV and 30 KeV as they flow past the spacecraft toward Earth."
 query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC
 format dmsp16_ssj
 compiler tools/harvest/src/bin/dmsp16_ssj_compiler.rs
