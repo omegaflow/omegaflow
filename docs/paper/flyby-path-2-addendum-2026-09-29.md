@@ -2,7 +2,7 @@
   title: The flyby proof, Path 2 — the perigee fill-run (addendum)
   class: paper
   date: 2026-09-29
-  sha256: d2c6502fc9c313b7180c8a43c9b6a0eff02b2c560df2fedab3ed24260db9e71e
+  sha256: c73e5d4f59b9c476af8d918504a252f79a558202141eabc0cee5e3c0e4a0d197
   status: live
   see-also: docs/paper/flyby-path-2-preregistration.md docs/paper/flyby-path-2-preregistration-revised.md flyby-path-2-falsification-metric-addendum
 -->
@@ -47,6 +47,13 @@ measured UTC timestamp. The machine clock measured the run window
 | data/vires.services/swarm-magalr-20260927T2345-20260928T1450.csv | 2 136 276 | dd2ad4d6db10fe35cebe89d98502fd3fa9cdb1a18a2c62338b60e5c6ad819d9e |
 | data/cdaweb.gsfc.nasa.gov/omni2-20260926-20260929.csv | 86 | 5d71c13876468ab4ec2bd19cdaf5617a4e91b89623859273c7e5816e984f2f8f |
 | data/flyby2/tube-juice-2026-09-28.json | 40 771 | 5a149eadd16738ce7569535f1fc1644ddf796cac6a250188e517554a8be2355a |
+
+**Not preserved (measured 2026-12-03).** The `tube-juice` row names bytes that
+no longer exist on disk. The only copy,
+`work/experiments/flyby/tube-juice-2026-09-28.json`, has 41 528 B and sha256
+`1db84a8b294822727aa05e55c0dc164d9d6bf493b9b3f78de0dc5df3a96db2a1` (mtime
+2026-10-08). The 40 771 B copy (`5a149e…`) is not in the public tree, the
+workshop or the CDN.
 
 The fill also merged the earlier local mirrors
 `rtsw_{mag,wind}_1m-20260927T015523ZZ.json`, `-20260927T014804ZZ.json`,
