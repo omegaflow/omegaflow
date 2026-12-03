@@ -7,7 +7,7 @@ pub const RECORD_BYTES: usize = FIELDS * 8;
 
 pub const COMP_FAC: u32 = 0;
 
-const COLUMNS: &[(u32, &str, &str)] = &[(COMP_FAC, "swarm_fac_uam2", "uA/m2")];
+const COLUMNS: &[(u32, &str, &str)] = &[(COMP_FAC, "field_aligned_current_density", "uA/m2")];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SwarmFacRecord {
@@ -143,11 +143,11 @@ mod tests {
 
     #[test]
     fn component_and_field_carry_the_read_site() {
-        assert_eq!(component_name(COMP_FAC), Some("swarm_fac_uam2"));
+        assert_eq!(component_name(COMP_FAC), Some("field_aligned_current_density"));
         assert_eq!(component_name(1), None);
         let fields = declared_fields(86400.0);
         assert_eq!(fields.len(), 1);
-        assert_eq!(fields[0].name, "swarm_fac_uam2");
+        assert_eq!(fields[0].name, "field_aligned_current_density");
         assert_eq!(fields[0].unit, "uA/m2");
     }
 

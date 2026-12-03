@@ -3026,7 +3026,7 @@ fn test_swarm_tec_reader_positions_and_values() {
     std::fs::write(&path, &buf).unwrap();
     let src = source_fixture(
         "swarm_tec",
-        vec![Extract::Field(field_fixture("absolute_vtec_tecu", 86400.0))],
+        vec![Extract::Field(field_fixture("absolute_vertical_tec", 86400.0))],
     );
     let lsk = fixture_lsk();
     let body = path.to_string_lossy().into_owned();
@@ -3034,7 +3034,7 @@ fn test_swarm_tec_reader_positions_and_values() {
         ExtractResult::Measurements(channels) => {
             assert_eq!(channels.len(), 2, "the radius<=0 row stays unbound");
             let first = &channels[0].0;
-            assert_eq!(first.name, "absolute_vtec_tecu");
+            assert_eq!(first.name, "absolute_vertical_tec");
             assert_eq!(first.value, 12.5);
             assert_eq!(first.epoch, lsk.unix_to_tdb(1_700_000_000.0).unwrap());
             let lat = 50.0_f64.to_radians();

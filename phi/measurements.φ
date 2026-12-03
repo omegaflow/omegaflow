@@ -15,7 +15,6 @@ origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
 coverage 2026-09-05T03:21Z..2026-09-05T15:20Z
 terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 
-
 field magnetic_field_x geomagnetic_field_x nT
 seen field magnetic_field_x geomagnetic_field_x nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
 field magnetic_field_y geomagnetic_field_y nT
@@ -33,10 +32,10 @@ origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
 coverage 2015-11-01T00:00Z..2015-11-01T11:58Z
 terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 
-field dmsp16_ssj_ele_total_energy_flux electron_total_energy_flux ev/cm2/ster/s
-seen field dmsp16_ssj_ele_total_energy_flux electron_total_energy_flux ev/cm2/ster/s 2026-12-03 "Electron total energy flux integrated over energy (eV/cm2/ster/s)."
-field dmsp16_ssj_ion_total_energy_flux ion_total_energy_flux ev/cm2/ster/s
-seen field dmsp16_ssj_ion_total_energy_flux ion_total_energy_flux ev/cm2/ster/s 2026-12-03 "Ion total energy flux integrated over energy (eV/cm2/ster/s)."
+field electron_energy_flux electron_total_energy_flux ev/cm2/ster/s
+seen field electron_energy_flux electron_total_energy_flux ev/cm2/ster/s 2026-12-03 "Electron total energy flux integrated over energy (eV/cm2/ster/s)."
+field ion_energy_flux ion_total_energy_flux ev/cm2/ster/s
+seen field ion_energy_flux ion_total_energy_flux ev/cm2/ster/s 2026-12-03 "Ion total energy flux integrated over energy (eV/cm2/ster/s)."
 instrument electrostatic_analyzer
 seen instrument electrostatic_analyzer 2026-12-03 "It consists of four electrostatic analyzers that record electrons and ions between 30 eV and 30 KeV as they flow past the spacecraft toward Earth."
 query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC
@@ -48,8 +47,8 @@ origin https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmspf16/ssj/precipitating-elec
 coverage 2010-09-24T00:00Z..2010-09-24T23:59Z
 terms CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
 
-field ampere_fac_uam2 field_aligned_current_density uA/m2
-seen field ampere_fac_uam2 field_aligned_current_density uA/m2 2026-12-03 "AMPERE GRD files contain hemispheric delta-B and Birkeland current fits at 2-minute resolution."
+field field_aligned_current_density field_aligned_current_density uA/m2
+seen field field_aligned_current_density field_aligned_current_density uA/m2 2026-12-03 "AMPERE GRD files contain hemispheric delta-B and Birkeland current fits at 2-minute resolution."
 instrument Iridium
 seen instrument Iridium 2026-12-03 "The Active Magnetosphere and Planetary Electrodynamics Response Experiment (AMPERE) provides magnetic perturbation measurements and derived field-aligned current fits using engineering data from the commercial Iridium"
 query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
@@ -61,8 +60,8 @@ origin https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.n
 coverage 2023-09-01T00:00Z..2023-09-01T23:58Z
 terms CC0-1.0 https://zenodo.org/records/22345897
 
-field swarm_fac_uam2 field_aligned_current_density uA/m2
-seen field swarm_fac_uam2 field_aligned_current_density uA/m2 2026-12-03 "Field-aligned current (FAC)"
+field field_aligned_current_density field_aligned_current_density uA/m2
+seen field field_aligned_current_density field_aligned_current_density uA/m2 2026-12-03 "Field-aligned current (FAC)"
 instrument VFM
 seen instrument VFM 2026-12-03 "The Vector Field Magnetometer (VFM) carried aboard the Swarm satellites is the primary instrument of the mission. It acquires high-precision measurements of the magnitude and direction of the magnetic field, i.e. the field's vector."
 query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
@@ -74,8 +73,8 @@ origin https://isdc-data.gfz.de/swarm/OPER/Level2/FAC_TMS/Sat_AC/small_scale/SW_
 coverage 2020-12-01T00:00Z..2020-12-01T23:59Z
 terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
 
-field absolute_vtec_tecu absolute_vertical_tec TECU
-seen field absolute_vtec_tecu absolute_vertical_tec TECU 2026-12-03 "L2-TEC data give integrated electron density along the line of sight from Swarm to GNSS satellites."
+field absolute_vertical_tec absolute_vertical_tec TECU
+seen field absolute_vertical_tec absolute_vertical_tec TECU 2026-12-03 "L2-TEC data give integrated electron density along the line of sight from Swarm to GNSS satellites."
 instrument gnss_receiver
 seen instrument gnss_receiver 2026-12-03 "The signals transmitted by the Global Navigation Satellite System (GNSS) satellites are delayed by ionospheric/plasmaspheric electrons before reaching the Swarm GNSS antenna."
 query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC

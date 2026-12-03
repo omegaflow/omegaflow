@@ -11,18 +11,9 @@ pub const COMP_ION: u32 = 1;
 const SATS: [&str; 3] = ["dmsp16_ssj", "dmsp17_ssj", "dmsp18_ssj"];
 const MAGICS: [[u8; 4]; 3] = [*b"DS16", *b"DS17", *b"DS18"];
 const NAMES: [[&str; 2]; 3] = [
-    [
-        "dmsp16_ssj_ele_total_energy_flux",
-        "dmsp16_ssj_ion_total_energy_flux",
-    ],
-    [
-        "dmsp17_ssj_ele_total_energy_flux",
-        "dmsp17_ssj_ion_total_energy_flux",
-    ],
-    [
-        "dmsp18_ssj_ele_total_energy_flux",
-        "dmsp18_ssj_ion_total_energy_flux",
-    ],
+    ["electron_energy_flux", "ion_energy_flux"],
+    ["electron_energy_flux", "ion_energy_flux"],
+    ["electron_energy_flux", "ion_energy_flux"],
 ];
 const UNIT: &str = "eV/cm2/ster/s";
 
@@ -190,19 +181,16 @@ mod tests {
 
     #[test]
     fn component_and_field_carry_the_read_site() {
-        assert_eq!(
-            component_name(COMP_ELE),
-            Some("dmsp16_ssj_ele_total_energy_flux")
-        );
+        assert_eq!(component_name(COMP_ELE), Some("electron_energy_flux"));
         assert_eq!(
             component_name(COMP_ION),
-            Some("dmsp16_ssj_ion_total_energy_flux")
+            Some("ion_energy_flux")
         );
         assert_eq!(component_name(2), None);
         let fields = declared_fields(86400.0);
         assert_eq!(fields.len(), 2);
         assert_eq!(fields[0].unit, "eV/cm2/ster/s");
-        assert_eq!(fields[1].name, "dmsp16_ssj_ion_total_energy_flux");
+        assert_eq!(fields[1].name, "ion_energy_flux");
     }
 
     #[test]
