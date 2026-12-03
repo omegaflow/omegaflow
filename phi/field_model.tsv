@@ -581,7 +581,7 @@ emtf_zyx_im	inverse-square	impedance
 emtf_zyx_re	inverse-square	impedance
 emtf_zyy_im	inverse-square	impedance
 emtf_zyy_re	inverse-square	impedance
-energy_ev	inverse-square	em
+energy	inverse-square	em
 energy_flux100	inverse-square	em
 pm25	gaussian-inverse-square	diffusion
 voc_42153	gaussian-inverse-square	diffusion
@@ -771,7 +771,7 @@ Fpeak	inverse-square	em
 freq1	inverse-square	em
 freq2	inverse-square	em
 freq3	inverse-square	em
-freq_hz	inverse-square	em
+frequency	inverse-square	em
 freq	inverse-square	em
 frp	gaussian-inverse-square	thermal
 moment0_k_ms	inverse-square	em
@@ -1549,7 +1549,6 @@ time_of_flight	inverse-square	acoustic
 OBSVBL	inverse-square	em
 weight	inverse-square	em
 err	inverse-square	em
-energy	inverse-square	em
 ELEC	gaussian-inverse-square	diffusion
 dtype_08	erfc	geometry
 massINPOP25c	inverse-square	diffusion
