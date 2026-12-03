@@ -10,6 +10,7 @@ const NETLOC: &str = "isdc-data.gfz.de";
 const OUT_PATH: &str = "swarm_fac.bin";
 const COMPILER: &str = "tools/harvest/src/bin/swarm_fac_compiler.rs";
 const TTL: f64 = 86400.0;
+const ANCHOR: &str = "query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -250,6 +251,7 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
     println!("sha256 {}", sha256_hex(&bytes_out));
     println!("format swarm_fac");
     println!("ttl {}", TTL as u64);
+    println!("{ANCHOR}");
     println!("cmap .");
     println!("lat Latitude");
     println!("lon Longitude");
@@ -331,5 +333,28 @@ mod tests {
         assert!(!value_present(f64::NAN));
         assert!(!value_present(f64::INFINITY));
         assert!(value_present(0.0));
+    }
+
+    #[test]
+    fn the_block_carries_the_measured_orbit_address() {
+        let block = format!(
+            "url https://example.org/swarm_fac.bin\n\
+             terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily\n\
+             ttl 86400\n\
+             {ANCHOR}\n\
+             field swarm_fac_uam2 field_aligned_current_density uA/m2 source_column=5 alt_offset=0.0\n"
+        );
+        let blocks =
+            omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
+        assert!(matches!(
+            &blocks[0].position,
+            omegaflow::archivar::SourcePosition::Moving { lat_key, lon_key }
+                if lat_key == "lat" && lon_key == "lon"
+        ));
+        assert_eq!(blocks[0].alt_key.as_deref(), Some("r_km"));
+        assert_eq!(blocks[0].time_key.as_deref(), Some("t_unix"));
+        assert_eq!(blocks[0].datum.as_deref(), Some("earth_center"));
+        omegaflow::archivar::validate_source_blocks(&blocks)
+            .expect("the block validates");
     }
 }
