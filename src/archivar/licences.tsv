@@ -92,3 +92,57 @@ ooi-open	admitted	OOI how-to-use page: all data freely available; acknowledge OO
 nso-gong-open	admitted	NSO data page: GONG data, acknowledgement of NSO/NISP/AURA/NSF/NOAA required
 jaxa-gportal-open	admitted	G-Portal terms: data used freely without restrictions, indicate the source; commercial use needs prior notice
 eumetsat-core-open	admitted	EUMETSAT core data: free and unrestricted, may be reproduced and redistributed for any purpose with attribution (data-registration-and-licensing page)
+LicenseRef-alma-publication-acknowledgement	declined	acknowledgement requested; no redistribution grant
+LicenseRef-bgi-nc	declined	non-commercial use; no redistribution grant evidenced
+LicenseRef-imo-open	admitted	Icelandic Met Office web conditions: free to use the data, no restriction for private or commercial use, attribution on publication
+LicenseRef-PD	admitted	standard licence text
+LicenseRef-other-attribution	declined	placeholder token; names no licence text
+LicenseRef-PD-USGov	admitted	standard licence text
+LicenseRef-free-open	declined	placeholder token; names no licence text
+LicenseRef-vizier-scientific-free	admitted	scientific use with attribution; redistribution not forbidden and the project is non-commercial (terms-policy 2026-10-23); sentence measured 2026-10-20
+LicenseRef-cedar-rules-of-the-road	admitted	standard licence text
+LicenseRef-eida-data-policy	admitted	standard licence text
+LicenseRef-dlr-license	admitted	standard licence text
+LicenseRef-gebco-terms	admitted	standard licence text
+LicenseRef-argo-free	admitted	standard licence text
+LicenseRef-hawc-public	declined	access terms only; no redistribution grant evidenced
+LicenseRef-ucalgary-open	admitted	UCalgary Space Remote Sensing Open Science Platform: data openly and freely available, acknowledge and cite
+LicenseRef-ODC-DbCL-1.0	admitted	standard licence text
+LicenseRef-galah-dr3-terms	declined	DR3 overview names no licence text; citation requested, no redistribution grant evidenced
+LicenseRef-DHM-open	admitted	standard licence text
+LicenseRef-ooi-open	admitted	OOI how-to-use page: all data freely available; acknowledge OOI, cite, acknowledge NSF
+LicenseRef-erg-sc-rules-of-the-road	declined	redistribution of the data files is strictly prohibited
+LicenseRef-metno-open	admitted	MET Norway data policy: official data freely available for use, dissemination and further production, credits required
+LicenseRef-ligo-public	declined	public alerts; no redistribution grant evidenced
+LicenseRef-jp-public-data-license-1.0	admitted	standard licence text
+LicenseRef-copernicus-sentinel	admitted	ESA Sentinel Data Legal Notice — free use with attribution, no resale of the raw data
+LicenseRef-non-commercial-government-licence-2.0	admitted	standard licence text
+LicenseRef-nso-open	admitted	NSO Kitt Peak synoptic README: data freely available, acknowledgement requested
+LicenseRef-noaa-nodd-open	admitted	standard licence text
+LicenseRef-PD-USGov-PDS	admitted	standard licence text
+LicenseRef-rpw-public-ack	declined	acknowledgement requested; no redistribution grant
+LicenseRef-vires-esa-data-terms	declined	ESA EO data terms: PI agreement, project registration and signature required
+LicenseRef-cadc-open	admitted	standard licence text
+LicenseRef-wdcb-sep-policy	admitted	WDC for SEP: open and freely available for scientific, educational and other non-commercial purposes without restriction; citation required (research/specs/terms-policy.md: NC is not a decline reason)
+LicenseRef-eumetsat-core-open	admitted	EUMETSAT core data: free and unrestricted, may be reproduced and redistributed for any purpose with attribution (data-registration-and-licensing page)
+LicenseRef-wmo-data-policy	admitted	standard licence text
+LicenseRef-ia2-acknowledgement	declined	acknowledgement requested; no redistribution grant
+LicenseRef-no-license	declined	provider states no licence
+LicenseRef-neracoos-license	admitted	NERACOOS ERDDAP dataset metadata: the data may be used and redistributed for free (NC_GLOBAL license in the .das); the legal.html page that carried the decline is ERDDAP boilerplate
+LicenseRef-onc-open	declined	access terms only; no redistribution grant evidenced
+LicenseRef-nso-gong-open	admitted	NSO data page: GONG data, acknowledgement of NSO/NISP/AURA/NSF/NOAA required
+LicenseRef-ieeg-terms	declined	no licence text; access terms missing, kept local-only
+LicenseRef-ioc-data-exchange-no-commercial	declined	non-commercial exchange; no redistribution grant evidenced
+LicenseRef-naoj-copyright	declined	copyright reserved
+LicenseRef-kcdc-eula	declined	EULA; no redistribution grant evidenced
+LicenseRef-lasair-copyright	declined	copyright reserved, citation requested, no redistribution grant
+LicenseRef-columbia-research-noncommercial	declined	non-commercial research use; no redistribution grant evidenced
+LicenseRef-eiscat-rules-of-the-road	admitted	standard licence text
+LicenseRef-nmdb-non-commercial	declined	non-commercial access; no redistribution grant evidenced
+LicenseRef-pradan-terms	declined	no licence text; access terms missing, kept local-only
+LicenseRef-cdpp-sipad-licence	declined	redistribution to third parties only with the licensor written consent
+LicenseRef-eccc-end-use-licence	admitted	standard licence text
+LicenseRef-no-redistribution	declined	explicit no-redistribution
+LicenseRef-ipac-public	declined	public access; no redistribution grant evidenced
+LicenseRef-eso-data-access-policy	declined	access policy; no redistribution grant evidenced
+LicenseRef-noaa-open-disclaimer	declined	all rights reserved
