@@ -61,3 +61,16 @@ origin https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.n
 coverage 2023-09-01T00:00Z..2023-09-01T23:58Z
 terms CC0-1.0 https://zenodo.org/records/22345897
 
+field swarm_fac_uam2 field_aligned_current_density uA/m2
+seen field swarm_fac_uam2 field_aligned_current_density uA/m2 2026-12-03 "Field-aligned current (FAC), UNITS muA/m^2 (CDF attributes)"
+instrument VFM
+seen instrument VFM 2026-12-03 "The Vector Field Magnetometer (VFM) carried aboard the Swarm satellites is the primary instrument of the mission. It acquires high-precision measurements of the magnitude and direction of the magnetic field, i.e. the field's vector."
+query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
+format swarm_fac
+compiler tools/harvest/src/bin/swarm_fac_compiler.rs
+url https://github.com/omegaflow/sources/releases/download/isdc-data.gfz.de/swarm_fac.bin
+sha256 ae8fa518c4a637ef043ac9eaa0ed2d4ae33702897d3c0d9988832ff7554eff5e
+origin https://isdc-data.gfz.de/swarm/OPER/Level2/FAC_TMS/Sat_AC/small_scale/SW_OPER_FAC_TMS_2F_20201201T000000_20201201T235959_0402.cdf
+coverage 2020-12-01T00:00Z..2020-12-01T23:59Z
+terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
+
