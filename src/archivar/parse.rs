@@ -583,7 +583,6 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
             }
         }
         AnchorKind::On => {
-            require_attr(&attrs, "datum")?;
             let lat = require_attr(&attrs, "lat")?
                 .parse::<f64>()
                 .map_err(|_| "on lat non-numeric".to_string())?;
@@ -617,23 +616,11 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
         }
         AnchorKind::Orbit => {
             require_attr(&attrs, "frame")?;
-            if !attrs.contains_key("alt") {
-                if let Some(value) = attrs.get("alt_ref").cloned() {
-                    attrs.insert("alt".to_string(), value);
-                } else if !attrs.contains_key("alt_key") {
-                    return Err("orbit needs alt, alt_ref or alt_key".to_string());
-                }
-            }
-            require_attr(&attrs, "datum")?;
         }
         AnchorKind::Query | AnchorKind::Track => {
             require_attr(&attrs, "lat_key")?;
             require_attr(&attrs, "lon_key")?;
             require_attr(&attrs, "time_key")?;
-            if !attrs.contains_key("alt_key") && !attrs.contains_key("alt_ref") {
-                return Err("query needs alt_key or alt_ref".to_string());
-            }
-            require_attr(&attrs, "datum")?;
             out.position = SourcePosition::Moving {
                 lat_key: attrs["lat_key"].clone(),
                 lon_key: attrs["lon_key"].clone(),
@@ -644,9 +631,6 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
             require_attr(&attrs, "ra_key")?;
             require_attr(&attrs, "dec_key")?;
             require_attr(&attrs, "epoch")?;
-            if !attrs.contains_key("plx_key") && !attrs.contains_key("dist_key") {
-                return Err("sky needs plx_key or dist_key".to_string());
-            }
             out.position = SourcePosition::Sky {
                 frame: attrs["frame"].clone(),
                 ra_key: attrs["ra_key"].clone(),
@@ -4382,15 +4366,15 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
             ),
             ("orbit iss frame=icrs alt=400000", AnchorKind::Orbit),
             (
-                "query earth frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t datum=ellipsoid",
+                "query earth frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t",
                 AnchorKind::Query,
             ),
             (
-                "track buoy frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t datum=ellipsoid",
+                "track buoy frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t",
                 AnchorKind::Track,
             ),
             (
-                "sky frame=icrs ra_key=ra dec_key=dec epoch=J2000 dist_key=dist",
+                "sky frame=icrs ra_key=ra dec_key=dec epoch=J2000",
                 AnchorKind::Sky,
             ),
             ("absent reason=no-open-data", AnchorKind::Absent),
@@ -4605,7 +4589,7 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
         let content = concat!(
             "url https://example.org/cat\n",
             "terms CC-BY-4.0 https://example.org/terms\n",
-            "sky frame=icrs ra_key=RAJ2000 dec_key=DEJ2000 epoch=J2000 dist_key=dist\n",
+            "sky frame=icrs ra_key=RAJ2000 dec_key=DEJ2000 epoch=J2000\n",
             "ttl 604800\n",
             "field ra ra deg source_key=RAJ2000 alt_offset=0\n",
         );
