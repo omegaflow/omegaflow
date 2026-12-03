@@ -1,88 +1,88 @@
-field magnetic_field_x geomagnetic_field_x nT
-seen field magnetic_field_x geomagnetic_field_x nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
-field magnetic_field_y geomagnetic_field_y nT
-seen field magnetic_field_y geomagnetic_field_y nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
-field magnetic_field_z geomagnetic_field_z nT
-seen field magnetic_field_z geomagnetic_field_z nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
-field magnetic_field_f geomagnetic_field_magnitude nT
-seen field magnetic_field_f geomagnetic_field_magnitude nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
-instrument fluxgate
-seen instrument fluxgate 2026-11-30 "INTERMAGNET fluxgate, best-avail PT1M"
-station ABK
-url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&time.min=2026-09-05T03:20:45Z&time.max=2026-09-05T15:20:45Z&format=json
-sha256 df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec
-origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
-coverage 2026-09-05T03:21Z..2026-09-05T15:20Z
-terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
+observedProperty magnetic_field_x geomagnetic_field_x nT
+wasQuotedFrom observedProperty magnetic_field_x geomagnetic_field_x nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
+observedProperty magnetic_field_y geomagnetic_field_y nT
+wasQuotedFrom observedProperty magnetic_field_y geomagnetic_field_y nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
+observedProperty magnetic_field_z geomagnetic_field_z nT
+wasQuotedFrom observedProperty magnetic_field_z geomagnetic_field_z nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
+observedProperty magnetic_field_f geomagnetic_field_magnitude nT
+wasQuotedFrom observedProperty magnetic_field_f geomagnetic_field_magnitude nT 2026-11-30 "HAPI abk/best-avail/PT1M/xyzf, 720 rows 03:21-15:20 UTC, sha256 df36f752"
+procedure fluxgate
+wasQuotedFrom procedure fluxgate 2026-11-30 "INTERMAGNET fluxgate, best-avail PT1M"
+featureOfInterest station ABK
+accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&time.min=2026-09-05T03:20:45Z&time.max=2026-09-05T15:20:45Z&format=json
+checksum df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec
+publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi
+temporal 2026-09-05T03:21Z..2026-09-05T15:20Z
+license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 
-field magnetic_field_x geomagnetic_field_x nT
-seen field magnetic_field_x geomagnetic_field_x nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
-field magnetic_field_y geomagnetic_field_y nT
-seen field magnetic_field_y geomagnetic_field_y nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
-field magnetic_field_z geomagnetic_field_z nT
-seen field magnetic_field_z geomagnetic_field_z nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
-field magnetic_field_f geomagnetic_field_magnitude nT
-seen field magnetic_field_f geomagnetic_field_magnitude nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
-instrument fluxgate
-seen instrument fluxgate 2026-12-01 "INTERMAGNET fluxgate, best-avail PT1M"
-station AAE
-url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=aae/best-avail/PT1M/xyzf&time.min=2015-11-01T00:00:00Z&time.max=2015-11-01T11:59:00Z&format=json
-sha256 1a19a7de4eb8b5ad7c1dbaa4905378b96a7d9b5650694b91077277f64a1832f9
-origin https://imag-data.bgs.ac.uk/GIN_V1/hapi
-coverage 2015-11-01T00:00Z..2015-11-01T11:58Z
-terms CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
+observedProperty magnetic_field_x geomagnetic_field_x nT
+wasQuotedFrom observedProperty magnetic_field_x geomagnetic_field_x nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+observedProperty magnetic_field_y geomagnetic_field_y nT
+wasQuotedFrom observedProperty magnetic_field_y geomagnetic_field_y nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+observedProperty magnetic_field_z geomagnetic_field_z nT
+wasQuotedFrom observedProperty magnetic_field_z geomagnetic_field_z nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+observedProperty magnetic_field_f geomagnetic_field_magnitude nT
+wasQuotedFrom observedProperty magnetic_field_f geomagnetic_field_magnitude nT 2026-12-01 "HAPI aae/best-avail/PT1M/xyzf, 719 rows 00:00-11:58 UTC, sha256 1a19a7de"
+procedure fluxgate
+wasQuotedFrom procedure fluxgate 2026-12-01 "INTERMAGNET fluxgate, best-avail PT1M"
+featureOfInterest station AAE
+accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=aae/best-avail/PT1M/xyzf&time.min=2015-11-01T00:00:00Z&time.max=2015-11-01T11:59:00Z&format=json
+checksum 1a19a7de4eb8b5ad7c1dbaa4905378b96a7d9b5650694b91077277f64a1832f9
+publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi
+temporal 2015-11-01T00:00Z..2015-11-01T11:58Z
+license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 
-field electron_energy_flux electron_total_energy_flux ev/cm2/ster/s
-seen field electron_energy_flux electron_total_energy_flux ev/cm2/ster/s 2026-12-03 "Electron total energy flux integrated over energy (eV/cm2/ster/s)."
-field ion_energy_flux ion_total_energy_flux ev/cm2/ster/s
-seen field ion_energy_flux ion_total_energy_flux ev/cm2/ster/s 2026-12-03 "Ion total energy flux integrated over energy (eV/cm2/ster/s)."
-instrument electrostatic_analyzer
-seen instrument electrostatic_analyzer 2026-12-03 "It consists of four electrostatic analyzers that record electrons and ions between 30 eV and 30 KeV as they flow past the spacecraft toward Earth."
-query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC
+observedProperty electron_energy_flux electron_total_energy_flux ev/cm2/ster/s
+wasQuotedFrom observedProperty electron_energy_flux electron_total_energy_flux ev/cm2/ster/s 2026-12-03 "Electron total energy flux integrated over energy (eV/cm2/ster/s)."
+observedProperty ion_energy_flux ion_total_energy_flux ev/cm2/ster/s
+wasQuotedFrom observedProperty ion_energy_flux ion_total_energy_flux ev/cm2/ster/s 2026-12-03 "Ion total energy flux integrated over energy (eV/cm2/ster/s)."
+procedure electrostatic_analyzer
+wasQuotedFrom procedure electrostatic_analyzer 2026-12-03 "It consists of four electrostatic analyzers that record electrons and ions between 30 eV and 30 KeV as they flow past the spacecraft toward Earth."
+featureOfInterest query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC
 format dmsp16_ssj
-compiler tools/harvest/src/bin/dmsp16_ssj_compiler.rs
-url https://github.com/omegaflow/sources/releases/download/cdaweb.gsfc.nasa.gov/dmsp16_ssj.bin
-sha256 9d952faffa50ee12a49c4a6fd50c6c01f2f573173597dbddcb0c5279b0baf344
-origin https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmspf16/ssj/precipitating-electrons-ions/2010/dmsp-f16_ssj_precipitating-electrons-ions_20100924_v1.1.2.cdf
-coverage 2010-09-24T00:00Z..2010-09-24T23:59Z
-terms CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
+wasGeneratedBy tools/harvest/src/bin/dmsp16_ssj_compiler.rs
+accessURL https://github.com/omegaflow/sources/releases/download/cdaweb.gsfc.nasa.gov/dmsp16_ssj.bin
+checksum 9d952faffa50ee12a49c4a6fd50c6c01f2f573173597dbddcb0c5279b0baf344
+publisher https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmspf16/ssj/precipitating-electrons-ions/2010/dmsp-f16_ssj_precipitating-electrons-ions_20100924_v1.1.2.cdf
+temporal 2010-09-24T00:00Z..2010-09-24T23:59Z
+license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
 
-field field_aligned_current_density field_aligned_current_density uA/m2
-seen field field_aligned_current_density field_aligned_current_density uA/m2 2026-12-03 "AMPERE GRD files contain hemispheric delta-B and Birkeland current fits at 2-minute resolution."
-instrument Iridium
-seen instrument Iridium 2026-12-03 "The Active Magnetosphere and Planetary Electrodynamics Response Experiment (AMPERE) provides magnetic perturbation measurements and derived field-aligned current fits using engineering data from the commercial Iridium"
-query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
+observedProperty field_aligned_current_density field_aligned_current_density uA/m2
+wasQuotedFrom observedProperty field_aligned_current_density field_aligned_current_density uA/m2 2026-12-03 "AMPERE GRD files contain hemispheric delta-B and Birkeland current fits at 2-minute resolution."
+procedure Iridium
+wasQuotedFrom procedure Iridium 2026-12-03 "The Active Magnetosphere and Planetary Electrodynamics Response Experiment (AMPERE) provides magnetic perturbation measurements and derived field-aligned current fits using engineering data from the commercial Iridium"
+featureOfInterest query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
 format ampere_fac
-compiler tools/harvest/src/bin/ampere_fac_compiler.rs
-url https://github.com/omegaflow/sources/releases/download/zenodo.org/ampere_fac.bin
-sha256 e496b0043305eadc47e1ed0ac8219d72ab2bbf1e8f89a7b9461c8342141e7791
-origin https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.north.grd.zip/content
-coverage 2023-09-01T00:00Z..2023-09-01T23:58Z
-terms CC0-1.0 https://zenodo.org/records/22345897
+wasGeneratedBy tools/harvest/src/bin/ampere_fac_compiler.rs
+accessURL https://github.com/omegaflow/sources/releases/download/zenodo.org/ampere_fac.bin
+checksum e496b0043305eadc47e1ed0ac8219d72ab2bbf1e8f89a7b9461c8342141e7791
+publisher https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.north.grd.zip/content
+temporal 2023-09-01T00:00Z..2023-09-01T23:58Z
+license CC0-1.0 https://zenodo.org/records/22345897
 
-field field_aligned_current_density field_aligned_current_density uA/m2
-seen field field_aligned_current_density field_aligned_current_density uA/m2 2026-12-03 "Field-aligned current (FAC)"
-instrument VFM
-seen instrument VFM 2026-12-03 "The Vector Field Magnetometer (VFM) carried aboard the Swarm satellites is the primary instrument of the mission. It acquires high-precision measurements of the magnitude and direction of the magnetic field, i.e. the field's vector."
-query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
+observedProperty field_aligned_current_density field_aligned_current_density uA/m2
+wasQuotedFrom observedProperty field_aligned_current_density field_aligned_current_density uA/m2 2026-12-03 "Field-aligned current (FAC)"
+procedure VFM
+wasQuotedFrom procedure VFM 2026-12-03 "The Vector Field Magnetometer (VFM) carried aboard the Swarm satellites is the primary instrument of the mission. It acquires high-precision measurements of the magnitude and direction of the magnetic field, i.e. the field's vector."
+featureOfInterest query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
 format swarm_fac
-compiler tools/harvest/src/bin/swarm_fac_compiler.rs
-url https://github.com/omegaflow/sources/releases/download/isdc-data.gfz.de/swarm_fac.bin
-sha256 ae8fa518c4a637ef043ac9eaa0ed2d4ae33702897d3c0d9988832ff7554eff5e
-origin https://isdc-data.gfz.de/swarm/OPER/Level2/FAC_TMS/Sat_AC/small_scale/SW_OPER_FAC_TMS_2F_20201201T000000_20201201T235959_0402.cdf
-coverage 2020-12-01T00:00Z..2020-12-01T23:59Z
-terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
+wasGeneratedBy tools/harvest/src/bin/swarm_fac_compiler.rs
+accessURL https://github.com/omegaflow/sources/releases/download/isdc-data.gfz.de/swarm_fac.bin
+checksum ae8fa518c4a637ef043ac9eaa0ed2d4ae33702897d3c0d9988832ff7554eff5e
+publisher https://isdc-data.gfz.de/swarm/OPER/Level2/FAC_TMS/Sat_AC/small_scale/SW_OPER_FAC_TMS_2F_20201201T000000_20201201T235959_0402.cdf
+temporal 2020-12-01T00:00Z..2020-12-01T23:59Z
+license CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
 
-field absolute_vertical_tec absolute_vertical_tec TECU
-seen field absolute_vertical_tec absolute_vertical_tec TECU 2026-12-03 "L2-TEC data give integrated electron density along the line of sight from Swarm to GNSS satellites."
-instrument gnss_receiver
-seen instrument gnss_receiver 2026-12-03 "The signals transmitted by the Global Navigation Satellite System (GNSS) satellites are delayed by ionospheric/plasmaspheric electrons before reaching the Swarm GNSS antenna."
-query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
+observedProperty absolute_vertical_tec absolute_vertical_tec TECU
+wasQuotedFrom observedProperty absolute_vertical_tec absolute_vertical_tec TECU 2026-12-03 "L2-TEC data give integrated electron density along the line of sight from Swarm to GNSS satellites."
+procedure gnss_receiver
+wasQuotedFrom procedure gnss_receiver 2026-12-03 "The signals transmitted by the Global Navigation Satellite System (GNSS) satellites are delayed by ionospheric/plasmaspheric electrons before reaching the Swarm GNSS antenna."
+featureOfInterest query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
 format swarm_tec
-compiler tools/harvest/src/bin/swarm_tec_compiler.rs
-url https://github.com/omegaflow/sources/releases/download/swarm-diss.eo.esa.int/swarm_tec.bin
-sha256 42550ef8aa8cd1171852cd5263f52ce3e287866753e39c357f1caec4f75e3fad
-origin https://swarm-diss.eo.esa.int/?do=download&file=swarm/Level2daily/Entire_mission_data/TEC/TMS/Sat_A/SW_OPER_TECATMS_2F_20131125T000000_20131125T235959_0502.ZIP
-coverage 2013-11-25T10:59Z..2013-11-25T23:59Z
-terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
+wasGeneratedBy tools/harvest/src/bin/swarm_tec_compiler.rs
+accessURL https://github.com/omegaflow/sources/releases/download/swarm-diss.eo.esa.int/swarm_tec.bin
+checksum 42550ef8aa8cd1171852cd5263f52ce3e287866753e39c357f1caec4f75e3fad
+publisher https://swarm-diss.eo.esa.int/?do=download&file=swarm/Level2daily/Entire_mission_data/TEC/TMS/Sat_A/SW_OPER_TECATMS_2F_20131125T000000_20131125T235959_0502.ZIP
+temporal 2013-11-25T10:59Z..2013-11-25T23:59Z
+license CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
 

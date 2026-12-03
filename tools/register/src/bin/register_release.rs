@@ -65,17 +65,17 @@ fn build(text: &str) -> (String, usize, usize, usize) {
 }
 
 fn block_key(block: &str) -> String {
-    if let Some(u) = block.lines().find_map(|line| line.strip_prefix("url ")) {
+    if let Some(u) = block.lines().find_map(|line| line.strip_prefix("accessURL ")) {
         return u.split_whitespace().next().unwrap_or("").to_string();
     }
     block
         .lines()
         .filter(|line| {
-            !line.starts_with("seen ")
-                && !line.starts_with("url ")
-                && !line.starts_with("origin ")
-                && !line.starts_with("sha256 ")
-                && !line.starts_with("coverage ")
+            !line.starts_with("wasQuotedFrom ")
+                && !line.starts_with("accessURL ")
+                && !line.starts_with("publisher ")
+                && !line.starts_with("checksum ")
+                && !line.starts_with("temporal ")
                 && !line.trim().is_empty()
         })
         .collect::<Vec<_>>()
@@ -144,14 +144,14 @@ fn delivery_index() -> &'static std::collections::HashMap<String, std::collectio
             for block in text.split("\n\n") {
                 let Some(key) = block
                     .lines()
-                    .find_map(|l| l.strip_prefix("artifact ").map(|r| r.trim().to_string()))
+                    .find_map(|l| l.strip_prefix("Dataset ").map(|r| r.trim().to_string()))
                 else {
                     continue;
                 };
                 let mut kv = std::collections::BTreeMap::new();
                 for line in block.lines() {
                     let line = line.trim();
-                    if line.starts_with("artifact ") {
+                    if line.starts_with("Dataset ") {
                         continue;
                     }
                     if let Some((key, value)) = line.split_once(char::is_whitespace) {
@@ -167,7 +167,7 @@ fn delivery_index() -> &'static std::collections::HashMap<String, std::collectio
 
 fn block_is_evidenced(block: &str) -> bool {
     let has_field = block.lines().any(|line| {
-        line.starts_with("field ")
+        line.starts_with("observedProperty ")
             || line.starts_with("quantity ")
             || line.starts_with("first ")
             || line.starts_with("last ")
@@ -178,18 +178,18 @@ fn block_is_evidenced(block: &str) -> bool {
     }
     let terms = block
         .lines()
-        .find(|line| line.starts_with("terms "))
+        .find(|line| line.starts_with("license "))
         .and_then(|line| line.split_whitespace().nth(1))
         .map(|t| t.to_string())
         .or_else(|| {
             let key = block
                 .lines()
-                .find_map(|line| line.strip_prefix("artifact "))?
+                .find_map(|line| line.strip_prefix("Dataset "))?
                 .trim()
                 .to_string();
             delivery_index()
                 .get(&key)
-                .and_then(|kv| kv.get("terms"))
+                .and_then(|kv| kv.get("license"))
                 .and_then(|v| v.split_whitespace().next())
                 .map(|t| t.to_string())
         });
@@ -202,25 +202,25 @@ fn block_is_evidenced(block: &str) -> bool {
     let dated = block
         .lines()
         .filter(|line| {
-            line.starts_with("field ")
+            line.starts_with("observedProperty ")
                 || line.starts_with("quantity ")
-                || line.starts_with("instrument ")
-                || line.starts_with("ttl ")
-                || line.starts_with("terms ")
+                || line.starts_with("procedure ")
+                || line.starts_with("frequency ")
+                || line.starts_with("license ")
         })
         .all(|line| {
-            let prefix = format!("seen {line}");
+            let prefix = format!("wasQuotedFrom {line}");
             block.lines().any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
         });
     if !dated {
         return false;
     }
-    let has_sha = block.lines().any(|line| line.starts_with("sha256 "));
+    let has_sha = block.lines().any(|line| line.starts_with("checksum "));
     let has_artifact_sha = block
         .lines()
-        .any(|line| line.starts_with("artifact ") && line.contains("sha256="));
+        .any(|line| line.starts_with("Dataset ") && line.contains("checksum="));
     let artifact_sha_in_delivery = block.lines().any(|line| {
-        let Some(key) = line.strip_prefix("artifact ") else {
+        let Some(key) = line.strip_prefix("Dataset ") else {
             return false;
         };
         if key.contains('=') {
@@ -228,7 +228,7 @@ fn block_is_evidenced(block: &str) -> bool {
         }
         delivery_index()
             .get(key.trim())
-            .map(|kv| kv.contains_key("sha256"))
+            .map(|kv| kv.contains_key("checksum"))
             .unwrap_or(false)
     });
     let live = ["schema ", "sample ", "ts "]
@@ -249,7 +249,7 @@ fn expand_artifacts(text: &str, require_evidence: bool) -> String {
         let mut body: Vec<String> = Vec::new();
         let mut artifacts: Vec<std::collections::BTreeMap<String, String>> = Vec::new();
         for line in block.lines() {
-            if let Some(rest) = line.strip_prefix("artifact ") {
+            if let Some(rest) = line.strip_prefix("Dataset ") {
                 let mut kv = std::collections::BTreeMap::new();
                 for token in rest.split_whitespace() {
                     if let Some((key, value)) = token.split_once('=') {
@@ -262,10 +262,10 @@ fn expand_artifacts(text: &str, require_evidence: bool) -> String {
                     }
                 }
                 artifacts.push(kv);
-            } else if !line.starts_with("url ")
-                && !line.starts_with("sha256 ")
-                && !line.starts_with("coverage ")
-                && !line.starts_with("origin ")
+            } else if !line.starts_with("accessURL ")
+                && !line.starts_with("checksum ")
+                && !line.starts_with("temporal ")
+                && !line.starts_with("publisher ")
             {
                 body.push(line.to_string());
             }
@@ -275,20 +275,20 @@ fn expand_artifacts(text: &str, require_evidence: bool) -> String {
             out.push('\n');
         }
         for artifact in &artifacts {
-            if let Some(url) = artifact.get("url") {
-                out.push_str(&format!("url {url}\n"));
+            if let Some(url) = artifact.get("accessURL") {
+                out.push_str(&format!("accessURL {url}\n"));
             }
-            if let Some(sha) = artifact.get("sha256") {
-                out.push_str(&format!("sha256 {sha}\n"));
+            if let Some(sha) = artifact.get("checksum") {
+                out.push_str(&format!("checksum {sha}\n"));
             }
-            if let Some(origin) = artifact.get("origin") {
-                out.push_str(&format!("origin {origin}\n"));
+            if let Some(origin) = artifact.get("publisher") {
+                out.push_str(&format!("publisher {origin}\n"));
             }
-            if let Some(coverage) = artifact.get("coverage") {
-                out.push_str(&format!("coverage {coverage}\n"));
+            if let Some(coverage) = artifact.get("temporal") {
+                out.push_str(&format!("temporal {coverage}\n"));
             }
-            if let Some(terms) = artifact.get("terms") {
-                out.push_str(&format!("terms {terms}\n"));
+            if let Some(terms) = artifact.get("license") {
+                out.push_str(&format!("license {terms}\n"));
             }
         }
         out.push('\n');
@@ -498,7 +498,7 @@ fn jsonld_series() {
         };
         let mut fields: Vec<String> = Vec::new();
         for l in &lines {
-            if let Some(rest) = l.strip_prefix("field ") {
+            if let Some(rest) = l.strip_prefix("observedProperty ") {
                 let p: Vec<&str> = rest.split_whitespace().collect();
                 if p.len() < 3 {
                     continue;
@@ -521,14 +521,14 @@ fn jsonld_series() {
             continue;
         }
         let mut obj = String::from("{");
-        if let Some(artifact) = line("artifact ") {
+        if let Some(artifact) = line("Dataset ") {
             obj.push_str(&format!("\"@id\": \"{}\", ", json_escape(&artifact)));
         }
         obj.push_str(&format!(
             "\"@type\": [\"dcat:Dataset\", \"om:ObservationCollection\"], \"om:observedProperty\": [{}]",
             fields.join(", ")
         ));
-        if let Some(instrument) = line("instrument ") {
+        if let Some(instrument) = line("procedure ") {
             obj.push_str(&format!(
                 ", \"om:procedure\": {{\"dct:identifier\": \"{}\"}}",
                 json_escape(&instrument)
@@ -546,13 +546,13 @@ fn jsonld_series() {
             ));
         }
         let mut dist: Vec<String> = Vec::new();
-        if let Some(url) = line("url ") {
+        if let Some(url) = line("accessURL ") {
             dist.push(format!("\"dcat:accessURL\": \"{}\"", json_escape(&url)));
         }
-        if let Some(terms) = line("terms ") {
+        if let Some(terms) = line("license ") {
             dist.push(format!("\"dct:license\": \"{}\"", json_escape(&terms)));
         }
-        if let Some(sha) = line("sha256 ") {
+        if let Some(sha) = line("checksum ") {
             dist.push(format!("\"spdx:checksum\": \"{}\"", json_escape(&sha)));
         }
         if !dist.is_empty() {
@@ -564,10 +564,10 @@ fn jsonld_series() {
                 json_escape(&compiler)
             ));
         }
-        if let Some(origin) = line("origin ") {
+        if let Some(origin) = line("publisher ") {
             obj.push_str(&format!(", \"dct:source\": \"{}\"", json_escape(&origin)));
         }
-        if let Some(coverage) = line("coverage ") {
+        if let Some(coverage) = line("temporal ") {
             obj.push_str(&format!(
                 ", \"dct:temporal\": \"{}\"",
                 json_escape(&coverage)

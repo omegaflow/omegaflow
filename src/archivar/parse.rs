@@ -133,11 +133,11 @@ fn delivery_index(text: &str) -> DeliveryIndex {
             };
             let value = value.trim();
             match key {
-                "url" => entry.url = Some(value.to_string()),
-                "sha256" => entry.sha256 = Some(value.to_string()),
-                "terms" => entry.terms = Some(value.to_string()),
-                "ttl" => entry.ttl = value.parse().ok(),
-                "coverage" => entry.coverage = Some(value.to_string()),
+                "accessURL" => entry.url = Some(value.to_string()),
+                "checksum" => entry.sha256 = Some(value.to_string()),
+                "license" => entry.terms = Some(value.to_string()),
+                "frequency" => entry.ttl = value.parse().ok(),
+                "temporal" => entry.coverage = Some(value.to_string()),
                 _ => {}
             }
         }
@@ -280,14 +280,14 @@ fn definition_ids(content: &str) -> std::collections::HashMap<String, String> {
                 continue;
             }
             match parts[0] {
-                "url" if parts.len() >= 2 => {
+                "accessURL" if parts.len() >= 2 => {
                     if let Some(u) = url.take() {
                         map.insert(u, definition_id_from(&shared));
                         shared.clear();
                     }
                     url = Some(parts[1].to_string());
                 }
-                "sha256" | "coverage" | "origin" | "artifact" | "interval" => {}
+                "checksum" | "temporal" | "publisher" | "Dataset" | "temporalResolution" => {}
                 _ => shared.push(line),
             }
         }
@@ -326,11 +326,11 @@ fn register_blocks(content: &str) -> Vec<Vec<RegisterLine>> {
         if tokens.is_empty() {
             continue;
         }
-        if tokens[0] == "url" && has_url {
+        if tokens[0] == "accessURL" && has_url {
             blocks.push(std::mem::take(&mut current));
             has_url = false;
         }
-        if tokens[0] == "url" {
+        if tokens[0] == "accessURL" {
             has_url = true;
         }
         current.push(RegisterLine {
@@ -347,7 +347,7 @@ fn register_blocks(content: &str) -> Vec<Vec<RegisterLine>> {
 }
 
 fn url_first(block: Vec<RegisterLine>) -> Vec<RegisterLine> {
-    match block.iter().position(|line| line.head == "url") {
+    match block.iter().position(|line| line.head == "accessURL") {
         Some(index) => {
             let mut ordered = Vec::with_capacity(block.len());
             ordered.push(block[index].clone());
@@ -454,7 +454,7 @@ fn register_field_line(
                 ));
             }
             alt_offset.ok_or_else(|| format!("{head} alt_offset absent"))?;
-        } else if !matches!(head, "field" | "quantity") {
+        } else if !matches!(head, "observedProperty" | "quantity") {
             return Err(format!(
                 "{head} needs source_column/source_key and alt_offset"
             ));
@@ -510,7 +510,7 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
         "at" => AnchorKind::At,
         "on" => AnchorKind::On,
         "global" => AnchorKind::Global,
-        "coverage" => AnchorKind::Coverage,
+        "temporal" => AnchorKind::Coverage,
         "orbit" => AnchorKind::Orbit,
         "query" => AnchorKind::Query,
         "track" => AnchorKind::Track,
@@ -933,9 +933,14 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
     for entry in directives {
         let line = entry.raw.as_str();
         let parts: Vec<&str> = entry.tokens.iter().map(String::as_str).collect();
+        let parts: Vec<&str> = if parts.first() == Some(&"featureOfInterest") {
+            parts[1..].to_vec()
+        } else {
+            parts
+        };
 
         match parts[0] {
-            "url" if parts.len() >= 2 => {
+            "accessURL" if parts.len() >= 2 => {
                 flush!();
                 cur_definition_id = match definition_ids.get(parts[1]) {
                     Some(id) => id.clone(),
@@ -996,24 +1001,24 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                 cur_live_only = false;
                 active = true;
             }
-            "origin" => {
-                let rest = line.strip_prefix("origin").unwrap_or("").trim();
+            "publisher" => {
+                let rest = line.strip_prefix("publisher").unwrap_or("").trim();
                 cur_origin = if rest.is_empty() {
                     None
                 } else {
                     Some(rest.to_string())
                 };
             }
-            "compiler" => {
-                let rest = line.strip_prefix("compiler").unwrap_or("").trim();
+            "wasGeneratedBy" => {
+                let rest = line.strip_prefix("wasGeneratedBy").unwrap_or("").trim();
                 cur_compiler = if rest.is_empty() {
                     None
                 } else {
                     Some(rest.to_string())
                 };
             }
-            "terms" => {
-                let rest = line.strip_prefix("terms").unwrap_or("").trim();
+            "license" => {
+                let rest = line.strip_prefix("license").unwrap_or("").trim();
                 cur_terms = if rest.is_empty() {
                     None
                 } else {
@@ -1055,7 +1060,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     );
                 }
             },
-            "ttl" if parts.len() >= 2 => {
+            "frequency" if parts.len() >= 2 => {
                 if let Ok(v) = parts[1].parse::<u64>() {
                     cur_ttl = v;
                 } else {
@@ -1069,7 +1074,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
             "no-sampling" => {
                 cur_ttl = NO_CADENCE;
             }
-            "interval" => {}
+            "temporalResolution" => {}
             "harvest" if parts.len() >= 2 => {}
             "harvest" => {
                 report_anomaly(
@@ -1096,9 +1101,9 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     &format!("weberin needs <role>: {}", line),
                 );
             }
-            "at" | "on" | "global" | "coverage" | "orbit" | "query" | "track" | "sky"
+            "at" | "on" | "global" | "temporal" | "orbit" | "query" | "track" | "sky"
             | "absent" => {
-                if parts[0] == "coverage"
+                if parts[0] == "temporal"
                     && !parts.iter().skip(1).any(|token| token.contains('='))
                 {
                     continue;
@@ -1698,8 +1703,8 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     parts[0]
                 );
             }
-            "field" => {
-                let field = match register_field_line("field", &parts, false) {
+            "observedProperty" => {
+                let field = match register_field_line("observedProperty", &parts, false) {
                     Ok(field) => field,
                     Err(reason) => {
                         report_anomaly(
@@ -2394,7 +2399,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     );
                 }
             }
-            "sha256" if parts.len() >= 2 => cur_sha256 = Some(parts[1].to_string()),
+            "checksum" if parts.len() >= 2 => cur_sha256 = Some(parts[1].to_string()),
             "body" if parts.len() >= 2 => {
                 cur_body = Some(parts[1].to_string());
             }
@@ -3195,25 +3200,30 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
             let line_no = entry.number;
             last_line = line_no;
             let parts: Vec<&str> = entry.tokens.iter().map(String::as_str).collect();
+            let parts: Vec<&str> = if parts.first() == Some(&"featureOfInterest") {
+                parts[1..].to_vec()
+            } else {
+                parts
+            };
             let head = parts.first().copied().unwrap_or("");
             match head {
-                "url" => {
+                "accessURL" => {
                     if parts.len() != 2 {
                         return Err(format!("line {line_no}: url needs one value"));
                     }
                     builder.url = Some(parts[1].to_string());
                 }
-                "terms" if parts.len() >= 2 => builder.terms = Some(parts[1..].join(" ")),
-                "origin" if parts.len() >= 2 => builder.origin = Some(parts[1..].join(" ")),
-                "instrument" if parts.len() == 2 => {
+                "license" if parts.len() >= 2 => builder.terms = Some(parts[1..].join(" ")),
+                "publisher" if parts.len() >= 2 => builder.origin = Some(parts[1..].join(" ")),
+                "procedure" if parts.len() == 2 => {
                     builder.instrument = Some(parts[1].to_string())
                 }
                 "station" if parts.len() == 2 => builder.station = Some(parts[1].to_string()),
                 "format" if parts.len() >= 2 => builder.format = Some(parts[1..].join(" ")),
-                "compiler" if parts.len() >= 2 => builder.compiler = Some(parts[1..].join(" ")),
-                "artifact" if parts.len() >= 2 => builder.artifact = Some(parts[1].to_string()),
-                "sha256" if parts.len() >= 2 => builder.sha256 = Some(parts[1].to_string()),
-                "coverage" if parts.len() >= 2 => builder.coverage = Some(parts[1].to_string()),
+                "wasGeneratedBy" if parts.len() >= 2 => builder.compiler = Some(parts[1..].join(" ")),
+                "Dataset" if parts.len() >= 2 => builder.artifact = Some(parts[1].to_string()),
+                "checksum" if parts.len() >= 2 => builder.sha256 = Some(parts[1].to_string()),
+                "temporal" if parts.len() >= 2 => builder.coverage = Some(parts[1].to_string()),
                 "medium" => {
                     builder.medium = Some(
                         parse_medium_line(&parts)
@@ -3228,8 +3238,8 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
                         .map_err(|reason| format!("line {line_no}: {reason}"))?;
                     builder.channels.push(descriptor);
                 }
-                "seen" | "interval" => {}
-                "ttl" if parts.len() == 2 => {
+                "wasQuotedFrom" | "temporalResolution" => {}
+                "frequency" if parts.len() == 2 => {
                     builder.ttl = Some(
                         parts[1]
                             .parse::<u64>()
@@ -3242,7 +3252,7 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
                         .map_err(|reason| format!("line {line_no}: {reason}"))?;
                     builder.absorb(anchor);
                 }
-                "field" | "quantity" | "first" | "last" | "lastrow" => {
+                "observedProperty" | "quantity" | "first" | "last" | "lastrow" => {
                     let field = register_field_line(head, &parts, true)
                         .map_err(|reason| format!("line {line_no}: {reason}"))?;
                     builder.fields.push(field);
@@ -3949,7 +3959,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         for line in content.lines() {
             let mut words = line.split_whitespace();
             match words.next() {
-                Some("url") => {
+                Some("accessURL") => {
                     if cdn && !witness && !(origin && (compiler || format)) {
                         missing.push(url.clone());
                     }
@@ -3960,8 +3970,8 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
                     format = false;
                     witness = false;
                 }
-                Some("origin") => origin = true,
-                Some("compiler") => compiler = true,
+                Some("publisher") => origin = true,
+                Some("wasGeneratedBy") => compiler = true,
                 Some("format") => format = true,
                 Some("witness") => witness = true,
                 _ => {}
@@ -4248,7 +4258,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
             let line = format!("field x y inverse-square em {unit} 3600");
             assert_eq!(
                 split_directive(&line),
-                vec!["field", "x", "y", "inverse-square", "em", unit, "3600"],
+                vec!["observedProperty", "x", "y", "inverse-square", "em", unit, "3600"],
                 "existing unit {unit} keeps its token"
             );
         }
