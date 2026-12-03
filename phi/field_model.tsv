@@ -1159,7 +1159,7 @@ psp_solarwind_temp	exponential-decay	thermal
 PTDY	inverse-square	acoustic
 q	inverse-square	em
 rade	gaussian-inverse-square	geometry
-ra_deg	inverse-square	geometry
+ra	inverse-square	geometry
 radiance	inverse-square	em
 rad	inverse-square	em
 RADIOMETER1	inverse-square	em
@@ -1168,7 +1168,6 @@ RADIOMETER3	inverse-square	em
 RADIOMETER4	inverse-square	em
 RADIOMETER5	inverse-square	em
 radius	inverse-square	geometry
-ra	inverse-square	geometry
 ramp_freq	inverse-square	em
 RANGE	inverse-square	geometry
 redshift	inverse-square	source-parameter

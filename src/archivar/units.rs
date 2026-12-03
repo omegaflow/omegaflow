@@ -67,6 +67,7 @@ pub fn convert_to_si(value: f64, unit: &str) -> Option<f64> {
         "mile" | "miles" => Some(value * 1609.344),
         "nmi" => Some(value * 1852.0),
         "deg" => Some(value * std::f64::consts::PI / 180.0),
+        "hourangle" | "h_angle" => Some(value * std::f64::consts::PI / 12.0),
         "arcsec" => Some(value * 4.84813681109536e-6),
         "arcmin" => Some(value * 2.9088820866572e-4),
         "m_sun" => Some(value * 1.98847e30),
