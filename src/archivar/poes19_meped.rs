@@ -5,6 +5,9 @@ pub const HEADER_BYTES: usize = 8;
 pub const FIELDS: usize = 3;
 pub const RECORD_BYTES: usize = FIELDS * 8;
 
+pub const ORBIT_MAGIC: [u8; 4] = *b"POEO";
+pub const ORBIT_RECORD_BYTES: usize = 32;
+
 pub const COMP_ELE_FLUX: u32 = 0;
 pub const COMP_PRO_P6_FLUX: u32 = 1;
 
@@ -18,6 +21,14 @@ pub struct Poes19MepedRecord {
     pub t_unix: f64,
     pub ele_flux: f64,
     pub pro_p6_flux: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OrbitSample {
+    pub t: f64,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub alt_m: f64,
 }
 
 impl Poes19MepedRecord {
@@ -53,6 +64,38 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<Poes19MepedRecord>> {
             t_unix,
             ele_flux,
             pro_p6_flux,
+        });
+    }
+    Some(out)
+}
+
+pub fn parse_orbit(bytes: &[u8]) -> Option<Vec<OrbitSample>> {
+    if bytes.len() < HEADER_BYTES || bytes[0..4] != ORBIT_MAGIC {
+        return None;
+    }
+    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
+    if bytes.len() != HEADER_BYTES + n * ORBIT_RECORD_BYTES {
+        return None;
+    }
+    let mut out = Vec::with_capacity(n);
+    let mut off = HEADER_BYTES;
+    for _ in 0..n {
+        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        off += 8;
+        let lat_deg = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        off += 8;
+        let lon_deg = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        off += 8;
+        let alt_m = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        off += 8;
+        if !t.is_finite() || !lat_deg.is_finite() || !lon_deg.is_finite() || !alt_m.is_finite() {
+            return None;
+        }
+        out.push(OrbitSample {
+            t,
+            lat_deg,
+            lon_deg,
+            alt_m,
         });
     }
     Some(out)
@@ -102,6 +145,18 @@ mod tests {
     fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(&MAGIC);
+        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+        for r in records {
+            for v in r {
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        out
+    }
+
+    fn pack_orbit(records: &[[f64; 4]]) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&ORBIT_MAGIC);
         out.extend_from_slice(&(records.len() as u32).to_le_bytes());
         for r in records {
             for v in r {
@@ -161,5 +216,36 @@ mod tests {
         assert_eq!(series[0].1, 12.5);
         assert_eq!(series[1].2, COMP_PRO_P6_FLUX);
         assert_eq!(series[1].1, 3.25);
+    }
+
+    #[test]
+    fn orbit_roundtrip_holds_and_void_bytes_stay_void() {
+        let records = [
+            [
+                1_743_292_806.057,
+                69.35800170898438,
+                300.8970031738281,
+                866_200.0122070312,
+            ],
+            [1_743_292_808.0, -12.5, 45.25, 800_000.0],
+        ];
+        let parsed = parse_orbit(&pack_orbit(&records)).expect("orbit parses");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(
+            parsed[0],
+            OrbitSample {
+                t: 1_743_292_806.057,
+                lat_deg: 69.35800170898438,
+                lon_deg: 300.8970031738281,
+                alt_m: 866_200.0122070312,
+            }
+        );
+        assert_eq!(parsed[1].lat_deg, -12.5);
+        assert_eq!(parsed[1].lon_deg, 45.25);
+        let good = pack_orbit(&records);
+        assert!(parse_orbit(&good[..good.len() - 1]).is_none());
+        let mut foreign = good.clone();
+        foreign[0..4].copy_from_slice(b"XXXX");
+        assert!(parse_orbit(&foreign).is_none());
     }
 }
