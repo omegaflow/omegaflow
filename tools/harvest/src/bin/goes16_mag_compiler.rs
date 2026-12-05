@@ -280,6 +280,9 @@ fn main() {
                 orbit_bin.len(),
                 first
             );
+            if ci_mode && !upload_release(NETLOC, &orbit_out) {
+                std::process::exit(1);
+            }
         }
         _ => {
             eprintln!("{source}: orbit_llr_geo or time_orbit unread — no position written");

@@ -40,7 +40,7 @@ jobs:
           if ! gh release view cdaweb.gsfc.nasa.gov --repo omegaflow/sources >/dev/null 2>&1; then
             gh release create cdaweb.gsfc.nasa.gov --repo omegaflow/sources \
               --title "cdaweb.gsfc.nasa.gov" \
-              --notes "CDAWeb sources. GOES-16 MAG L2 (dn_magn-l2-hires) compiled to a per-sample ambient-field vector. Record stride 20 B LE: t (f64, TDB J2000 s), bx (f32, nT), by (f32, nT), bz (f32, nT); a row whose time or any component carries the _FillValue (-9999) is absent and skipped."
+              --notes "CDAWeb sources. GOES-16 MAG L2 (dn_magn-l2-hires) compiled to a per-sample ambient-field vector. Record stride 20 B LE: t (f64, TDB J2000 s), bx (f32, nT), by (f32, nT), bz (f32, nT); a row whose time or any component carries the _FillValue (-9999) is absent and skipped. The orbit series goes16_orbit.bin carries 32 B LE records: t (f64, TDB J2000 s), lat and lon (f64, degrees), radius (f64, m from the geocentre)."
           fi
       - name: Compile the GOES-16 MAG vector series and upload to CDN
         run: |
@@ -48,6 +48,7 @@ jobs:
             --url "${{ inputs.url }}" \
             --frame "${{ inputs.frame }}" \
             --out data/cdaweb.gsfc.nasa.gov/goes16_mag.bin \
+            --orbit-out data/cdaweb.gsfc.nasa.gov/goes16_orbit.bin \
             --ci-mode \
             || { bash .github/workflows/scripts/gh_issue_once.sh omegaflow/omegaflow \
                  "goes16-mag-cdn: goes16_mag.bin returned void" \
