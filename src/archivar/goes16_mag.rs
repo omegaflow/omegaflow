@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 4] = *b"G16M";
 pub const VERSION: u8 = 1;
