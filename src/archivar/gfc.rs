@@ -679,27 +679,32 @@ fn zonal_column(nmax: usize, theta: f64) -> Vec<DoubleDouble> {
     p
 }
 
-fn scaled_by_pow2(mut x: f64, mut e: i32) -> f64 {
+fn scaled_by_pow2(x: f64, e: i32) -> f64 {
     if x == 0.0 || !x.is_finite() {
         return x;
     }
+    let raw = ((x.to_bits() >> 52) & 0x7ff) as i32;
+    let x_exp = if raw == 0 { -1022 } else { raw - 1023 };
+    let total = x_exp + e;
+    if total > 1023 {
+        return x * f64::INFINITY;
+    }
+    if total < -1075 {
+        return x * 0.0;
+    }
     let two_pow_1023 = f64::from_bits(0x7fe0_0000_0000_0000);
     let two_pow_m1022 = f64::from_bits(0x0010_0000_0000_0000);
-    while e > 1023 {
-        x *= two_pow_1023;
-        e -= 1023;
-        if !x.is_finite() {
-            return x;
-        }
+    let mut y = x;
+    let mut k = e;
+    while k > 1023 {
+        y *= two_pow_1023;
+        k -= 1023;
     }
-    while e < -1022 {
-        x *= two_pow_m1022;
-        e += 1022;
-        if x == 0.0 {
-            return x;
-        }
+    while k < -1022 {
+        y *= two_pow_m1022;
+        k += 1022;
     }
-    x * f64::from_bits(((e + 1023) as u64) << 52)
+    y * f64::from_bits(((k + 1023) as u64) << 52)
 }
 
 pub const GFC_LEGENDRE_RECURRENCE: &str = "fully_normalized_legendre runs column by column over m with a mantissa/exponent pair (scaled_by_pow2); the sectorial seed Pbar_mm ~ m^(1/4) * sin^m(theta) falls below f64 around m ~ 2155 at 45 deg, and a quantised subnormal seed would be amplified by the forward recurrence in n (measured 1.3e21 at degree 3211, 2.3e271 at 5540); the column is rescaled so the returned values underflow only where the true function itself is below f64. The m = 0 column is the exception: it uses the unnormalised recurrence with integer coefficients, P_n = ((2n-1) x P_{n-1} - (n-1) P_{n-2})/n, in double-double arithmetic with x = cos(theta) carried as hi+lo via the half-angle identity, then multiplies by sqrt(2n+1) (measured 2026-10-18: at 0 deg/5540 the normalised-coefficient recurrence drifted to 8.167e-10 in the addition theorem, the integer f64 form to 2.2e-16. At 0.001 deg/5540 the integer f64 form still drifted to 1.7e-10 in Pbar_n0 and 3.4e-10 in the addition theorem because rounding cos(theta) to f64 loses 1e-17 of the 1.5e-10 distance from 1, amplified by dP/dx ~ n/sin(theta); the double-double form brings Pbar_n0 to 2.8e-17 and the zonal addition to 2.2e-16 at 0 deg; at 0.001 deg the full addition theorem is 6.7e-12 because the m >= 1 columns still use the rounded cosine, with unnormalised_legendre sharing the same zonal column)";
@@ -1522,6 +1527,17 @@ gfc      2     2    2.439370331756250E-06   -1.400307649958125E-06    8.11752994
                 acceleration[axis],
                 expected * r_hat[axis]
             );
+        }
+    }
+
+    #[test]
+    fn the_legendre_column_at_degree_2190_is_bounded() {
+        let p = fully_normalized_legendre(2190, (90.0f64 - 84.948).to_radians());
+        for (n, row) in p.iter().enumerate() {
+            for value in row.iter().take(n + 1) {
+                assert!(value.is_finite(), "n {n}: {value}");
+                assert!(value.abs() <= 100.0, "n {n}: {value}");
+            }
         }
     }
 }
