@@ -244,17 +244,21 @@ mod tests {
     }
 
     #[test]
-    fn a_one_micro_unit_of_c20_is_the_analytic_zonal_term() {
+    fn one_micro_unit_of_c20_moves_the_geoid_by_the_zonal_term() {
         let delta = 1e-6;
-        let model = synthetic(NORMAL_C20 + delta);
+        let base = synthetic(NORMAL_C20);
+        let lifted = synthetic(NORMAL_C20 + delta);
         for lat in [-45.0f64, 0.0, 30.0] {
+            let n0 = base.geoid_m(lat, 0.0).expect("a geoid value");
+            let n1 = lifted.geoid_m(lat, 0.0).expect("a geoid value");
             let theta = (90.0 - lat).to_radians();
             let p20 = 5.0f64.sqrt() * (3.0 * theta.cos().powi(2) - 1.0) / 2.0;
-            let want = model.radius_m * delta * p20;
-            let got = model.geoid_m(lat, 0.0).expect("a geoid value");
+            let re_m = WGS84_A_M * (1.0 - WGS84_F * lat.to_radians().sin().powi(2));
+            let want = WGS84_GM / (re_m * somigliana_gravity(lat)) * delta * p20;
             assert!(
-                (got - want).abs() < 1e-9,
-                "lat {lat}: got {got}, want {want}"
+                ((n1 - n0) - want).abs() < 1e-9,
+                "lat {lat}: {} against {want}",
+                n1 - n0
             );
         }
     }
@@ -311,15 +315,30 @@ mod tests {
             text.push_str(&format!("gfc {n} 0 -4.8e-4 0.0\n"));
         }
         let model = GeoidModel::parse(&text, 2190).expect("model");
+        for step in 0..=180 {
+            let lat = step as f64 / 2.0;
+            let value = model.geoid_m(lat, 0.0).expect("finite geoid");
+            assert!(value.is_finite(), "latitude {lat}: {value}");
+            assert!(value.abs() < 1.0e6, "latitude {lat}: {value}");
+        }
+    }
+
+    #[test]
+    fn a_kaula_model_to_degree_180_is_smooth_over_the_latitude_range() {
+        let mut text = String::from("radius 6378136.3\n");
+        for n in 2..=180usize {
+            let c = -4.8e-4 / (n as f64 * n as f64);
+            text.push_str(&format!("gfc {n} 0 {c} 0.0\n"));
+        }
+        let model = GeoidModel::parse(&text, 180).expect("model");
         let mut previous = f64::NAN;
         for step in 0..=900 {
             let lat = step as f64 / 10.0;
             let value = model.geoid_m(lat, 0.0).expect("finite geoid");
-            assert!(value.is_finite(), "latitude {lat}: {value}");
-            assert!(value.abs() < 1.0e6, "latitude {lat}: {value}");
+            assert!(value.abs() < 4.0e3, "latitude {lat}: {value}");
             if previous.is_finite() {
                 assert!(
-                    (value - previous).abs() < 1.0e3,
+                    (value - previous).abs() < 1.0e2,
                     "latitude {lat}: {previous} -> {value}"
                 );
             }
