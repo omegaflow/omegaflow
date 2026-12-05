@@ -5,6 +5,46 @@ pub const VERSION: u8 = 1;
 pub const HEADER_BYTES: usize = 12;
 pub const RECORD_BYTES: usize = 20;
 
+pub const ORBIT_MAGIC: [u8; 4] = *b"G16O";
+pub const ORBIT_RECORD_BYTES: usize = 32;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OrbitSample {
+    pub t_tdb: f64,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub radius_m: f64,
+}
+
+pub fn parse_orbit(bytes: &[u8]) -> Option<Vec<OrbitSample>> {
+    if bytes.len() < HEADER_BYTES || bytes[0..4] != ORBIT_MAGIC || bytes[4] != VERSION {
+        return None;
+    }
+    let count = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
+    if bytes.len() != HEADER_BYTES + count * ORBIT_RECORD_BYTES {
+        return None;
+    }
+    let mut out = Vec::with_capacity(count);
+    for i in 0..count {
+        let base = HEADER_BYTES + i * ORBIT_RECORD_BYTES;
+        let mut v = [0.0f64; 4];
+        for (k, slot) in v.iter_mut().enumerate() {
+            let at = base + k * 8;
+            *slot = f64::from_le_bytes(bytes[at..at + 8].try_into().ok()?);
+        }
+        if !v.iter().all(|x| x.is_finite()) {
+            return None;
+        }
+        out.push(OrbitSample {
+            t_tdb: v[0],
+            lat_deg: v[1],
+            lon_deg: v[2],
+            radius_m: v[3],
+        });
+    }
+    Some(out)
+}
+
 pub const COMP_BX: u32 = 0;
 pub const COMP_BY: u32 = 1;
 pub const COMP_BZ: u32 = 2;
@@ -144,6 +184,28 @@ mod tests {
         let by = HEADER_BYTES + 8 + 4;
         bytes[by..by + 4].copy_from_slice(&f32::NAN.to_le_bytes());
         assert!(parse_bin(&bytes).is_none());
+    }
+
+    #[test]
+    fn parse_orbit_reads_the_position_records() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&ORBIT_MAGIC);
+        bytes.push(VERSION);
+        bytes.extend_from_slice(&[0u8; 3]);
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        for r in [
+            [100.0f64, 0.012906, -75.173409, 42162024.0],
+            [101.0, 0.0129, -75.1735, 42162200.0],
+        ] {
+            for v in r {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let samples = parse_orbit(&bytes).expect("orbit parses");
+        assert_eq!(samples.len(), 2);
+        assert_eq!(samples[0].lat_deg, 0.012906);
+        assert_eq!(samples[0].radius_m, 42162024.0);
+        assert!(parse_orbit(&bytes[..bytes.len() - 1]).is_none());
     }
 
     #[test]
