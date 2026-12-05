@@ -178,7 +178,12 @@ pub fn worst_norm_deviation(segments: &[AemSegment]) -> Option<(f64, String)> {
 }
 
 pub fn euler_angle_deg(a: &[f64; 4], b: &[f64; 4]) -> f64 {
-    let dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]).abs();
+    let norm_a = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2] + a[3] * a[3]).sqrt();
+    let norm_b = (b[0] * b[0] + b[1] * b[1] + b[2] * b[2] + b[3] * b[3]).sqrt();
+    if norm_a == 0.0 || norm_b == 0.0 {
+        return f64::NAN;
+    }
+    let dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]).abs() / (norm_a * norm_b);
     let clamped = dot.min(1.0);
     2.0 * clamped.acos().to_degrees()
 }
