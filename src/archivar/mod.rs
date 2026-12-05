@@ -187,6 +187,7 @@ pub mod matfile;
 pub mod maxi;
 pub mod mcon_event;
 pub mod md5;
+pub mod mgd77;
 pub mod mdi_polar;
 pub mod mitdb;
 pub mod movement_monitoring;
