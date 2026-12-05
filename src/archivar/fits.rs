@@ -586,6 +586,7 @@ pub struct FitsImage {
     pub data_start: usize,
     bscale: f64,
     bzero: f64,
+    blank: Option<f64>,
     wcs: Option<FitsWcs>,
 }
 
@@ -610,13 +611,16 @@ impl FitsImage {
             return None;
         }
         if naxis == 0 {
+            let bscale = header.f64("BSCALE").unwrap_or(1.0);
+            let bzero = header.f64("BZERO").unwrap_or(FITS_ZERO_ABSENT);
             return Some((
                 Self {
                     bitpix,
                     dims: [0, 0, 0],
                     data_start: header_end,
-                    bscale: header.f64("BSCALE").unwrap_or(1.0),
-                    bzero: header.f64("BZERO").unwrap_or(FITS_ZERO_ABSENT),
+                    bscale,
+                    bzero,
+                    blank: header.int("BLANK").map(|b| b as f64 * bscale + bzero),
                     wcs: None,
                 },
                 header_end,
@@ -640,6 +644,7 @@ impl FitsImage {
         let next = hdu_start + (data_start - hdu_start + data_bytes).div_ceil(2880) * 2880;
         let bscale = header.f64("BSCALE").unwrap_or(1.0);
         let bzero = header.f64("BZERO").unwrap_or(FITS_ZERO_ABSENT);
+        let blank = header.int("BLANK").map(|b| b as f64 * bscale + bzero);
         let wcs = FitsWcs::from_header(&header, dims[0], dims[1]);
         Some((
             Self {
@@ -648,6 +653,7 @@ impl FitsImage {
                 data_start,
                 bscale,
                 bzero,
+                blank,
                 wcs,
             },
             next,
@@ -656,6 +662,10 @@ impl FitsImage {
 
     pub fn pixel_value(&self, raw: i64) -> Option<f64> {
         Some(raw as f64 * self.bscale + self.bzero)
+    }
+
+    pub fn blank(&self) -> Option<f64> {
+        self.blank
     }
 
     pub fn value_f64(&self, buf: &[u8], idx: [usize; 3]) -> Option<f64> {
@@ -1377,6 +1387,36 @@ mod tests {
         assert_eq!(img.value_f64(&buf, [0, 0, 0]).unwrap(), 0.5);
         assert_eq!(img.value_f64(&buf, [3, 1, 1]).unwrap(), 15.5);
         assert!(img.value_f64(&buf, [4, 0, 0]).is_none());
+    }
+
+    #[test]
+    fn image_reports_the_blank_value_scaled() {
+        let mut buf: Vec<u8> = Vec::new();
+        let mut header: Vec<u8> = Vec::new();
+        header.extend_from_slice(&pad_card("SIMPLE", "T"));
+        header.extend_from_slice(&pad_card("BITPIX", "16"));
+        header.extend_from_slice(&pad_card("NAXIS", "2"));
+        header.extend_from_slice(&pad_card("NAXIS1", "3"));
+        header.extend_from_slice(&pad_card("NAXIS2", "1"));
+        header.extend_from_slice(&pad_card("BSCALE", "0.1"));
+        header.extend_from_slice(&pad_card("BZERO", "0.0"));
+        header.extend_from_slice(&pad_card("BLANK", "-32768"));
+        header.extend_from_slice(&pad_card("END", ""));
+        while !header.len().is_multiple_of(2880) {
+            header.extend_from_slice(&[b' '; 80]);
+        }
+        buf.extend_from_slice(&header);
+        for v in [-32768i16, 994, -1971] {
+            buf.extend_from_slice(&v.to_be_bytes());
+        }
+        while !buf.len().is_multiple_of(2880) {
+            buf.push(0);
+        }
+        let (img, _) = FitsImage::parse(&buf, 0).unwrap();
+        let blank = img.blank().unwrap();
+        assert!((blank - -3276.8).abs() < 1e-9);
+        assert_eq!(img.value_f64(&buf, [0, 0, 0]), Some(blank));
+        assert!((img.value_f64(&buf, [1, 0, 0]).unwrap() - 99.4).abs() < 1e-9);
     }
 
     #[test]
