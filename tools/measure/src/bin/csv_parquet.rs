@@ -30,11 +30,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
     let input = args.get(1).ok_or("input csv absent")?;
     let output = args.get(2).ok_or("output parquet absent")?;
+    let names_arg = args
+        .iter()
+        .position(|a| a == "--header")
+        .and_then(|i| args.get(i + 1).cloned());
 
     let text = fs::read_to_string(input)?;
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    let header = lines.next().ok_or("header absent")?;
-    let names = split_record(header);
+    let names: Vec<String> = match names_arg {
+        Some(list) => list.split(',').map(|s| s.trim().to_string()).collect(),
+        None => split_record(lines.next().ok_or("header absent")?),
+    };
     let mut rows: Vec<Vec<String>> = lines.map(split_record).collect();
     for row in rows.iter_mut() {
         while row.len() < names.len() {
@@ -45,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut kinds = vec![0u8; names.len()];
     for row in &rows {
         for (i, kind) in kinds.iter_mut().enumerate() {
-            let cell = row.get(i).map(String::as_str).unwrap_or("");
+            let cell = row[i].as_str();
             if cell.is_empty() {
                 continue;
             }
