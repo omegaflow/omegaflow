@@ -30,6 +30,46 @@ fn channel_map(file: &CdfFile, bytes: &[u8], name: &str, idx: usize) -> Option<H
     Some(map)
 }
 
+fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f64>> {
+    channel_map(file, bytes, name, 0)
+}
+
+const ORBIT_MAGIC: &[u8; 4] = b"POEO";
+const ORBIT_RECORD_BYTES: usize = 32;
+
+fn write_orbit(records: &[[f64; 4]]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(8 + records.len() * ORBIT_RECORD_BYTES);
+    out.extend_from_slice(ORBIT_MAGIC);
+    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+    for r in records {
+        for v in r {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    out
+}
+
+fn parse_orbit(bytes: &[u8]) -> Option<Vec<[f64; 4]>> {
+    if bytes.len() < 8 || &bytes[0..4] != ORBIT_MAGIC {
+        return None;
+    }
+    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
+    if bytes.len() != 8 + count * ORBIT_RECORD_BYTES {
+        return None;
+    }
+    let mut out = Vec::with_capacity(count);
+    for i in 0..count {
+        let base = 8 + i * ORBIT_RECORD_BYTES;
+        let mut r = [0.0f64; 4];
+        for (k, slot) in r.iter_mut().enumerate() {
+            let at = base + k * 8;
+            *slot = f64::from_le_bytes(bytes[at..at + 8].try_into().ok()?);
+        }
+        out.push(r);
+    }
+    Some(out)
+}
+
 fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
     let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
     out.extend_from_slice(MAGIC);
@@ -150,6 +190,61 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
             eprintln!("  roundtrip parse void — the bin stays unverified");
             std::process::exit(1);
         }
+    }
+
+    let orbit_out = out.replace(".bin", "_orbit.bin");
+    let (lat, lon, alt) = (
+        scalar_map(&file, bytes, "lat"),
+        scalar_map(&file, bytes, "lon"),
+        scalar_map(&file, bytes, "alt"),
+    );
+    match (lat, lon, alt) {
+        (Some(lat), Some(lon), Some(alt)) => {
+            let mut orbit: Vec<[f64; 4]> = Vec::with_capacity(records.len());
+            let mut by_time: HashMap<u64, u32> = HashMap::with_capacity(epoch.len());
+            for (rec, tv) in &epoch {
+                by_time.insert(tv.to_bits(), *rec);
+            }
+            for r in &records {
+                let t = r[0];
+                let Some(rec) = by_time.get(&t.to_bits()).copied() else {
+                    continue;
+                };
+                let (Some(&la), Some(&lo), Some(&al)) = (lat.get(&rec), lon.get(&rec), alt.get(&rec))
+                else {
+                    continue;
+                };
+                if !value_present(la) || !value_present(lo) || !value_present(al) {
+                    continue;
+                }
+                orbit.push([t, la, lo, al * 1000.0]);
+            }
+            if orbit.is_empty() {
+                eprintln!("{orbit_out}: no position — the orbit stays unwritten");
+            } else {
+                orbit.sort_by(|a, b| a[0].total_cmp(&b[0]));
+                let orbit_bytes = write_orbit(&orbit);
+                match parse_orbit(&orbit_bytes) {
+                    Some(parsed) if parsed.len() == orbit.len() => {}
+                    _ => {
+                        eprintln!("{orbit_out}: roundtrip void — the orbit stays unverified");
+                        std::process::exit(1);
+                    }
+                }
+                if std::fs::write(&orbit_out, &orbit_bytes).is_err() {
+                    eprintln!("write {orbit_out} returned void");
+                    std::process::exit(1);
+                }
+                let first = orbit.first().map(|r| r[1..].to_vec());
+                eprintln!(
+                    "{orbit_out}: {} positions, {} B, alt in metres, first {:?}",
+                    orbit.len(),
+                    orbit_bytes.len(),
+                    first
+                );
+            }
+        }
+        _ => eprintln!("{label}: lat, lon or alt unread — no position written"),
     }
 
     let out_name = match std::path::Path::new(out).file_name() {
