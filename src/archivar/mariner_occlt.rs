@@ -12,11 +12,12 @@ pub const CLOCK_HOUR_MAX: u64 = 59;
 pub const MINUTE_MAX: u64 = 59;
 pub const SECOND_MAX: u64 = 59;
 
-pub const MOCC_STRIDE: usize = 12;
+pub const MOCC_STRIDE: usize = 13;
 
 pub const COMP_AMP_MIN: u32 = 1;
 pub const COMP_AMP_MAX: u32 = 2;
 pub const COMP_AMP_MEAN: u32 = 3;
+pub const COMP_AMP_STD: u32 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MarinerOccltRecord {
@@ -28,6 +29,7 @@ pub struct MarinerOccltRecord {
     pub amp_min: f64,
     pub amp_max: f64,
     pub amp_mean: f64,
+    pub amp_std: f64,
 }
 
 pub fn sample(b: u8) -> f64 {
@@ -62,6 +64,7 @@ pub fn record(payload: &[u8]) -> Option<MarinerOccltRecord> {
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
     let mut sum = 0.0f64;
+    let mut sum2 = 0.0f64;
     for b in &payload[SUB_HEADER_BYTES..] {
         let v = sample(*b);
         if v < min {
@@ -71,6 +74,7 @@ pub fn record(payload: &[u8]) -> Option<MarinerOccltRecord> {
             max = v;
         }
         sum += v;
+        sum2 += v * v;
     }
     Some(MarinerOccltRecord {
         clock_hh,
@@ -81,6 +85,10 @@ pub fn record(payload: &[u8]) -> Option<MarinerOccltRecord> {
         amp_min: min,
         amp_max: max,
         amp_mean: sum / SAMPLES_PER_RECORD as f64,
+        amp_std: {
+            let m = sum / SAMPLES_PER_RECORD as f64;
+            (sum2 / SAMPLES_PER_RECORD as f64 - m * m).max(0.0).sqrt()
+        },
     })
 }
 
@@ -121,6 +129,7 @@ pub fn to_bin_row(
         r.amp_min,
         r.amp_max,
         r.amp_mean,
+        r.amp_std,
         file_index as f64,
         record_index as f64,
     ]
@@ -182,6 +191,7 @@ pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         out.push((r[0], r[7], COMP_AMP_MIN));
         out.push((r[0], r[8], COMP_AMP_MAX));
         out.push((r[0], r[9], COMP_AMP_MEAN));
+        out.push((r[0], r[10], COMP_AMP_STD));
     }
     Some(out)
 }

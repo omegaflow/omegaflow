@@ -11195,7 +11195,7 @@ fn gestalt_surface_threads_roundtrip_projects_to_icrs_finite() {
     ];
     let parsed =
         crate::geo::parse_gbco(&crate::geo::write_gbco(&recs)).expect("the GBCO roundtrip parses");
-    assert_eq!(parsed.len(), 3);
+    assert_eq!(parsed.len(), 4);
     let props = super::BodyProperties {
         α0_deg: 270.0,
         dα0_dt_deg_per_century: 0.003,
@@ -12679,6 +12679,7 @@ fn mariner_occlt_series_dispatch_and_component_names() {
         -14.0,
         14.0,
         -13.9,
+        13.0,
         0.0,
         0.0,
     ];
@@ -12693,6 +12694,8 @@ fn mariner_occlt_series_dispatch_and_component_names() {
     assert_eq!(parsed[1].2, super::mariner_occlt::COMP_AMP_MAX);
     assert_eq!(parsed[2].1, -13.9);
     assert_eq!(parsed[2].2, super::mariner_occlt::COMP_AMP_MEAN);
+    assert_eq!(parsed[3].1, 13.0);
+    assert_eq!(parsed[3].2, super::mariner_occlt::COMP_AMP_STD);
     assert_eq!(
         super::extract::series_component_name("mariner_occlt", super::mariner_occlt::COMP_AMP_MIN),
         Some("mariner10_occlt_amp_min")

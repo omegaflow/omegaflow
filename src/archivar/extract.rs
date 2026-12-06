@@ -765,6 +765,7 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
             mariner_occlt::COMP_AMP_MIN => Some("mariner10_occlt_amp_min"),
             mariner_occlt::COMP_AMP_MAX => Some("mariner10_occlt_amp_max"),
             mariner_occlt::COMP_AMP_MEAN => Some("mariner10_occlt_amp_mean"),
+            mariner_occlt::COMP_AMP_STD => Some("mariner10_occlt_amp_std"),
             _ => None,
         },
         "voyager_occlt" => match comp {
