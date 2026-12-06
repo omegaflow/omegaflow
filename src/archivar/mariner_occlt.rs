@@ -39,25 +39,26 @@ pub fn record(payload: &[u8]) -> Option<MarinerOccltRecord> {
     if payload.len() != RECORD_PAYLOAD_BYTES {
         return None;
     }
-    if payload[0..4] != SUB_HEADER_CONST {
+    let mut bits = 0u64;
+    for i in 1..=9 {
+        bits = (bits << 6) | u64::from(payload[i] & 0x3f);
+    }
+    let bcd = |v: u64| ((v >> 8) & 0xf) * 100 + ((v >> 4) & 0xf) * 10 + (v & 0xf);
+    let day = bcd((bits >> 44) & 0x3ff);
+    let clock_hh = bcd((bits >> 38) & 0x3f);
+    let clock_mm = bcd((bits >> 31) & 0x7f);
+    let second = bcd((bits >> 24) & 0x7f);
+    let frac = bcd((bits >> 12) & 0xfff);
+    let micro = bcd(bits & 0xfff);
+    if !(1..=366).contains(&day)
+        || clock_hh > 23
+        || clock_mm > 59
+        || second > 59
+        || frac > 999
+        || micro > 999
+    {
         return None;
     }
-    if payload[8] != 0 || payload[9] != 0 {
-        return None;
-    }
-    let clock_hh = u64::from(payload[4]);
-    if !(CLOCK_HOUR_MIN..=CLOCK_HOUR_MAX).contains(&clock_hh) {
-        return None;
-    }
-    let clock_mm = u64::from(payload[5]);
-    if clock_mm > MINUTE_MAX {
-        return None;
-    }
-    let second = u64::from(payload[6]);
-    if second > SECOND_MAX {
-        return None;
-    }
-    let frac = u64::from(payload[7]);
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
     let mut sum = 0.0f64;
@@ -76,9 +77,7 @@ pub fn record(payload: &[u8]) -> Option<MarinerOccltRecord> {
         clock_mm,
         second,
         frac,
-        tag: u64::from(u32::from_be_bytes([
-            payload[4], payload[5], payload[6], payload[7],
-        ])),
+        tag: day,
         amp_min: min,
         amp_max: max,
         amp_mean: sum / SAMPLES_PER_RECORD as f64,
@@ -131,7 +130,7 @@ const DAY_BASE_S: f64 = 1496.0 * 86400.0;
 
 fn row_epoch(r: &MarinerOccltRecord) -> f64 {
     DAY_BASE_S
-        + (r.clock_hh as f64 - CLOCK_HOUR_MIN as f64) * 3600.0
+        + r.clock_hh as f64 * 3600.0
         + r.clock_mm as f64 * 60.0
         + r.second as f64
 }
@@ -227,39 +226,27 @@ mod tests {
     fn record_extracts_measured_fields() {
         let bytes = measured_record_bytes(0x3e);
         let r = record(&bytes[2..]).unwrap();
-        assert_eq!(r.clock_hh, 38);
-        assert_eq!(r.clock_mm, 4);
-        assert_eq!(r.second, 20);
-        assert_eq!(r.frac, 25);
-        assert_eq!(r.tag, 0x26041419);
+        assert_eq!(r.clock_hh, 17);
+        assert_eq!(r.clock_mm, 13);
+        assert_eq!(r.second, 4);
+        assert_eq!(r.frac, 19);
+        assert_eq!(r.tag, 36);
         assert_eq!(r.amp_min, -14.0);
         assert_eq!(r.amp_max, 14.0);
         assert_eq!(r.amp_mean, -57130.0 / SAMPLES_PER_RECORD as f64);
     }
 
     #[test]
-    fn record_rejects_bad_constant_and_pad() {
+    fn record_rejects_zero_and_saturated_time_words() {
         let mut bytes = measured_record_bytes(0x3e);
-        bytes[2] = 0x00;
+        for i in 0..9 {
+            bytes[3 + i] = 0x00;
+        }
         assert!(record(&bytes[2..]).is_none());
         let mut bytes = measured_record_bytes(0x3e);
-        bytes[10] = 0x01;
-        assert!(record(&bytes[2..]).is_none());
-    }
-
-    #[test]
-    fn record_rejects_invalid_clock_fields() {
-        let mut bytes = measured_record_bytes(0x3e);
-        bytes[6] = 0x23;
-        assert!(record(&bytes[2..]).is_none());
-        let mut bytes = measured_record_bytes(0x3e);
-        bytes[6] = 0x3c;
-        assert!(record(&bytes[2..]).is_none());
-        let mut bytes = measured_record_bytes(0x3e);
-        bytes[7] = 0x3c;
-        assert!(record(&bytes[2..]).is_none());
-        let mut bytes = measured_record_bytes(0x3e);
-        bytes[8] = 60;
+        for i in 0..9 {
+            bytes[3 + i] = 0x3f;
+        }
         assert!(record(&bytes[2..]).is_none());
     }
 
@@ -300,12 +287,19 @@ mod tests {
         let series = parse_series(&bin).unwrap();
         assert_eq!(series.len(), 3);
         let expected_t = super::super::ymd_to_days(1974, 2, 5).unwrap() as f64 * 86400.0
-            + 2.0 * 3600.0
-            + 4.0 * 60.0
-            + 20.0;
-        assert_eq!(series[0], (expected_t, -14.0, COMP_AMP_MIN));
-        assert_eq!(series[1], (expected_t, 14.0, COMP_AMP_MAX));
-        assert_eq!(series[2], (expected_t, -57130.0 / 4096.0, COMP_AMP_MEAN));
+            + 17.0 * 3600.0
+            + 13.0 * 60.0
+            + 4.0
+            + 0.019;
+        assert!((series[0].0 - expected_t).abs() < 1e-6);
+        assert_eq!(series[0].1, -14.0);
+        assert_eq!(series[0].2, COMP_AMP_MIN);
+        assert!((series[1].0 - expected_t).abs() < 1e-6);
+        assert_eq!(series[1].1, 14.0);
+        assert_eq!(series[1].2, COMP_AMP_MAX);
+        assert!((series[2].0 - expected_t).abs() < 1e-6);
+        assert_eq!(series[2].1, -57130.0 / 4096.0);
+        assert_eq!(series[2].2, COMP_AMP_MEAN);
     }
 
     #[test]
