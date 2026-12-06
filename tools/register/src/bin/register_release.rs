@@ -452,6 +452,14 @@ fn main() {
     }
 
     if publish {
+        let full_blocks = full.split("\n\n").filter(|b| !b.trim().is_empty()).count();
+        let body_blocks = body.split("\n\n").filter(|b| !b.trim().is_empty()).count();
+        if body_blocks < full_blocks {
+            eprintln!(
+                "register_release: {body_blocks} of {full_blocks} blocks carry their evidence — nothing is published"
+            );
+            std::process::exit(2);
+        }
         if std::env::var_os("OMEGAFLOW_REGISTER_RELEASE").is_none() {
             eprintln!(
                 "register_release: --publish needs OMEGAFLOW_REGISTER_RELEASE — the register is written by the release step alone"
