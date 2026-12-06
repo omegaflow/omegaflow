@@ -97,6 +97,7 @@ fn main() {
         return;
     }
     let out = "sources/spdf.gsfc.nasa.gov/mariner_occlt.bin";
+    std::fs::create_dir_all("sources/spdf.gsfc.nasa.gov").ok();
     let bin = mariner_occlt::write_mocc_bin(&rows);
     if std::fs::write(out, &bin).is_err() {
         eprintln!("write {out} void");
