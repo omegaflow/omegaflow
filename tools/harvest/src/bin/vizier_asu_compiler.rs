@@ -9,7 +9,21 @@ const ASU_MIRRORS: [&str; 3] = [
 ];
 const NVSS_TABLE: &str = "VIII/65/nvss";
 const SDSS_TABLE: &str = "V/154/sdss16";
-const NVSS_SELECT: &str = "NVSS,S1.4";
+const NVSS_SELECT: &str = "NVSS,S1.4,MajAxis,MinAxis,PA,resFlux,polFlux,polPA,e_S1.4,e_MajAxis,e_MinAxis,e_PA,e_polFlux,e_polPA";
+const NVSS_EXTRA: [(&str, &str); 12] = [
+    ("major", "MajAxis"),
+    ("minor", "MinAxis"),
+    ("pa", "PA"),
+    ("resflux", "resFlux"),
+    ("polflux", "polFlux"),
+    ("polpa", "polPA"),
+    ("e_flux", "e_S1.4"),
+    ("e_major", "e_MajAxis"),
+    ("e_minor", "e_MinAxis"),
+    ("e_pa", "e_PA"),
+    ("e_polflux", "e_polFlux"),
+    ("e_polpa", "e_polPA"),
+];
 const NVSS_ADD: &str = "_RAJ2000,_DEJ2000";
 const SDSS_SELECT: &str = "RA_ICRS,DE_ICRS,zsp";
 const ZSP_RANGE: &str = "-1..8";
@@ -27,6 +41,7 @@ struct NvssRow {
     ra: f64,
     dec: f64,
     flux_raw: String,
+    extra: Vec<(String, String)>,
 }
 
 struct SdssRow {
@@ -201,11 +216,23 @@ fn nvss_rows(text: &str, window: Option<(f64, f64)>) -> Vec<NvssRow> {
             Ok(v) if v.is_finite() && v > 0.0 => {}
             _ => continue,
         }
+        let extra: Vec<(String, String)> = NVSS_EXTRA
+            .iter()
+            .filter_map(|(key, col)| {
+                let i = col_index(&names, col)?;
+                let v = cells.get(i)?;
+                if v.is_empty() {
+                    return None;
+                }
+                Some(((*key).to_string(), v.clone()))
+            })
+            .collect();
         out.push(NvssRow {
             name: name.clone(),
             ra,
             dec,
             flux_raw: flux_raw.clone(),
+            extra,
         });
     }
     out
@@ -359,14 +386,23 @@ fn crossmatch(nvss: &[NvssRow], sdss: &[SdssRow], radius_arcsec: f64) -> Vec<Str
             }
         }
         if let Some((_, s)) = best {
-            out.push(format!(
-                "{{\"name\":{},\"ra\":{},\"dec\":{},\"flux\":{},\"z\":{}}}",
+            let mut row = format!(
+                "{{\"name\":{},\"ra\":{},\"dec\":{},\"flux\":{},\"z\":{}",
                 json_string(&n.name),
                 n.ra,
                 n.dec,
                 n.flux_raw,
                 s.z_raw
-            ));
+            );
+            for (key, value) in &n.extra {
+                if let Ok(v) = value.parse::<f64>() {
+                    if v.is_finite() {
+                        row.push_str(&format!(",\"{key}\":{v}"));
+                    }
+                }
+            }
+            row.push('}');
+            out.push(row);
         }
     }
     out
@@ -585,6 +621,7 @@ deg\tdeg\t\n\
             ra: 10.02,
             dec: 0.0,
             flux_raw: "1.0".to_string(),
+            extra: Vec::new(),
         }];
         let sdss = sdss_rows(SDSS_FIXTURE);
         assert!(crossmatch(&nvss, &sdss, 10.0).is_empty());
