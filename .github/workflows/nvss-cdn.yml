@@ -47,7 +47,7 @@ jobs:
                 cargo run -p omegaflow-harvest --release --bin tap_compiler -- \
                   --root https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync \
                   --table "VIII/65/nvss" \
-                  --columns 'name:NVSS;ra:RAJ2000;dec:DEJ2000;flux:S1.4' \
+                  --columns 'name:NVSS;ra:RAJ2000;dec:DEJ2000;flux:S1.4;major:MajAxis;minor:MinAxis;pa:PA;resflux:resFlux;polflux:polFlux;polpa:polPA;e_flux:e_S1.4;e_major:e_MajAxis;e_minor:e_MinAxis;e_pa:e_PA;e_polflux:e_polFlux;e_polpa:e_polPA' \
                   --crossmatch-z 'V/154/sdss16:RA_ICRS:DE_ICRS:zsp' \
                   --xmatch-radius 10 \
                   --skip-null flux \
