@@ -11,6 +11,9 @@ pub const COMP_BT_RTN_NT: u32 = 7;
 pub const COMP_BN_RTN_NT: u32 = 8;
 pub const COMP_FLOW_THETA_DEG: u32 = 9;
 pub const COMP_FLOW_PHI_DEG: u32 = 10;
+pub const COMP_DISTANCE_AU: u32 = 11;
+pub const COMP_HGI_LAT_DEG: u32 = 12;
+pub const COMP_HGI_LON_DEG: u32 = 13;
 
 fn is_fill(tok: &str) -> bool {
     tok.as_bytes().windows(3).any(|w| w == b"999")
@@ -18,7 +21,10 @@ fn is_fill(tok: &str) -> bool {
 
 pub fn parse_text(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let cols: [(usize, u32); 10] = [
+    let cols: [(usize, u32); 13] = [
+        (3, COMP_DISTANCE_AU),
+        (4, COMP_HGI_LAT_DEG),
+        (5, COMP_HGI_LON_DEG),
         (6, COMP_B_NT),
         (7, COMP_B_VECTOR_NT),
         (8, COMP_BR_RTN_NT),
@@ -115,7 +121,7 @@ mod tests {
     #[test]
     fn merged_text_keeps_present_components_only() {
         let rows = parse_text(ROW).expect("row parses");
-        assert_eq!(rows.len(), 5, "{rows:?}");
+        assert_eq!(rows.len(), 8, "{rows:?}");
         let comps: Vec<u32> = rows.iter().map(|r| r.2).collect();
         assert!(!comps.contains(&COMP_B_NT));
         assert!(comps.contains(&COMP_SPEED_KM_S));
@@ -123,6 +129,9 @@ mod tests {
         assert!(comps.contains(&COMP_TEMP_K));
         assert!(comps.contains(&COMP_FLOW_THETA_DEG));
         assert!(comps.contains(&COMP_FLOW_PHI_DEG));
+        assert!(comps.contains(&COMP_DISTANCE_AU));
+        assert!(comps.contains(&COMP_HGI_LAT_DEG));
+        assert!(comps.contains(&COMP_HGI_LON_DEG));
         assert!((rows[0].1 / 1.0 - 386.5).abs() < 0.01);
     }
 
