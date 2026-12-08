@@ -93,7 +93,13 @@ fn asu_fetch_mirrors(query: &str, timeout: u64) -> Option<String> {
     for attempt in 1..=3 {
         for root in ASU_MIRRORS {
             if let Some(body) = http_fetch(&format!("{root}?{query}"), timeout) {
-                return Some(body);
+                if body.trim_start().starts_with('#') {
+                    return Some(body);
+                }
+                eprintln!(
+                    "vizier_asu_compiler: {root} returned {} bytes without an ASU header",
+                    body.len()
+                );
             }
         }
         eprintln!("vizier_asu_compiler: ASU mirror round {attempt} returned void");
