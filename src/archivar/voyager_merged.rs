@@ -14,6 +14,27 @@ pub const COMP_FLOW_PHI_DEG: u32 = 10;
 pub const COMP_DISTANCE_AU: u32 = 11;
 pub const COMP_HGI_LAT_DEG: u32 = 12;
 pub const COMP_HGI_LON_DEG: u32 = 13;
+pub const COMP_FLUX_1: u32 = 14;
+pub const COMP_FLUX_2: u32 = 15;
+pub const COMP_FLUX_3: u32 = 16;
+pub const COMP_FLUX_4: u32 = 17;
+pub const COMP_FLUX_5: u32 = 18;
+pub const COMP_FLUX_6: u32 = 19;
+pub const COMP_FLUX_7: u32 = 20;
+pub const COMP_FLUX_8: u32 = 21;
+pub const COMP_FLUX_9: u32 = 22;
+pub const COMP_FLUX_10: u32 = 23;
+pub const COMP_FLUX_11: u32 = 24;
+pub const COMP_FLUX_12: u32 = 25;
+pub const COMP_FLUX_13: u32 = 26;
+pub const COMP_FLUX_14: u32 = 27;
+pub const COMP_FLUX_15: u32 = 28;
+pub const COMP_FLUX_16: u32 = 29;
+pub const COMP_FLUX_17: u32 = 30;
+pub const COMP_FLUX_18: u32 = 31;
+pub const COMP_FLUX_19: u32 = 32;
+pub const COMP_FLUX_20: u32 = 33;
+pub const COMP_FLUX_21: u32 = 34;
 
 fn is_fill(tok: &str) -> bool {
     tok.as_bytes().windows(3).any(|w| w == b"999")
@@ -21,7 +42,28 @@ fn is_fill(tok: &str) -> bool {
 
 pub fn parse_text(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let cols: [(usize, u32); 13] = [
+    let cols: [(usize, u32); 34] = [
+        (16, COMP_FLUX_1),
+        (17, COMP_FLUX_2),
+        (18, COMP_FLUX_3),
+        (19, COMP_FLUX_4),
+        (20, COMP_FLUX_5),
+        (21, COMP_FLUX_6),
+        (22, COMP_FLUX_7),
+        (23, COMP_FLUX_8),
+        (24, COMP_FLUX_9),
+        (25, COMP_FLUX_10),
+        (26, COMP_FLUX_11),
+        (27, COMP_FLUX_12),
+        (28, COMP_FLUX_13),
+        (29, COMP_FLUX_14),
+        (30, COMP_FLUX_15),
+        (31, COMP_FLUX_16),
+        (32, COMP_FLUX_17),
+        (33, COMP_FLUX_18),
+        (34, COMP_FLUX_19),
+        (35, COMP_FLUX_20),
+        (36, COMP_FLUX_21),
         (3, COMP_DISTANCE_AU),
         (4, COMP_HGI_LAT_DEG),
         (5, COMP_HGI_LON_DEG),
