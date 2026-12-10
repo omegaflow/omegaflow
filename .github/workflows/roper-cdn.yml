@@ -11,6 +11,14 @@ on:
         description: Zenodo record id carrying the RoPeR .2C/.2CL pairs
         required: true
         default: "15812343"
+      upload:
+        description: Upload to the CDN (false measures the checksums only)
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
 permissions:
   contents: write
 env:
@@ -36,7 +44,9 @@ jobs:
               echo "$dat: no .2C companion — skipped"
               continue
             fi
-            ./target/release/roper_pds4_compiler --label "$LBL" --dat "$DAT" --ci-mode \
+            UPLOAD=""
+            if [ "${{ github.event.inputs.upload }}" = "true" ]; then UPLOAD="--ci-mode"; fi
+            ./target/release/roper_pds4_compiler --label "$LBL" --dat "$DAT" $UPLOAD \
               || { bash .github/workflows/scripts/gh_issue_once.sh omegaflow/omegaflow \
                    "flatten: roper returned void" \
                    "$lbl compile returned void. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
