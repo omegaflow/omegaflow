@@ -198,8 +198,42 @@ fn registered_netlocs() -> &'static HashSet<String> {
                 collect_registered_netlocs(&text, &mut set);
             }
         }
+        if let Ok(text) = std::fs::read_to_string("phi/delivery.φ") {
+            collect_delivery_netlocs(&text, &mut set);
+        }
         set
     })
+}
+
+fn collect_delivery_netlocs(text: &str, set: &mut HashSet<String>) {
+    let mut tag: Option<String> = None;
+    let mut admitted = false;
+    let flush = |tag: &mut Option<String>, admitted: bool, set: &mut HashSet<String>| {
+        if admitted {
+            if let Some(t) = tag.take() {
+                set.insert(t);
+            }
+        } else {
+            *tag = None;
+        }
+    };
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            flush(&mut tag, admitted, set);
+            admitted = false;
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("Dataset ") {
+            let first = netloc_of(rest).or_else(|| rest.split('/').next());
+            tag = first
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| normalize_tag(s).to_string());
+        } else if let Some(rest) = line.trim_start().strip_prefix("license ") {
+            admitted = admitted_terms(rest.split_whitespace().next().unwrap_or(""));
+        }
+    }
+    flush(&mut tag, admitted, set);
 }
 
 fn collect_registered_netlocs(text: &str, set: &mut HashSet<String>) {
