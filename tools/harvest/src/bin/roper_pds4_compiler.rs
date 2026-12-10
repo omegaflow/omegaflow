@@ -2,6 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::gras_2c;
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::pds4::{XElem, parse_xml};
+use omegaflow::archivar::pds4_binary::{self, Pds4BinaryColumn, Pds4BinaryRow, Pds4BinaryTable};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::upload_release;
 
@@ -95,6 +96,39 @@ fn decode_f32(bytes: &[u8], at: usize) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
+fn split_scale(unit: &str) -> (f64, String) {
+    let u = unit.trim();
+    if u.is_empty() || u.eq_ignore_ascii_case("none") {
+        return (1.0, "1".to_string());
+    }
+    let end = u
+        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+        .unwrap_or(u.len());
+    if end > 0
+        && let Ok(scale) = u[..end].parse::<f64>()
+        && scale.is_finite()
+        && scale != 0.0
+    {
+        return (scale, u[end..].to_string());
+    }
+    (1.0, u.to_string())
+}
+
+fn raw_column(name: &str) -> Pds4BinaryColumn {
+    Pds4BinaryColumn {
+        name: name.to_string(),
+        unit: Some("1".to_string()),
+        data_type: Some("f64".to_string()),
+        missing_constant: None,
+        sampling_name: String::new(),
+        sampling_unit: String::new(),
+        sampling_min: None,
+        sampling_max: None,
+        start_byte: None,
+        bytes: None,
+    }
+}
+
 fn asset_name(dat_spec: &str) -> String {
     let no_query = dat_spec.split_once('?').map(|(h, _)| h).unwrap_or(dat_spec);
     let segs: Vec<&str> = no_query.rsplit('/').collect();
@@ -112,6 +146,7 @@ fn compile(
     label_spec: &str,
     dat_spec: Option<&str>,
     out_dir: Option<&str>,
+    record_out: Option<&str>,
     netloc: &str,
     ci_mode: bool,
 ) -> Option<String> {
@@ -222,6 +257,89 @@ fn compile(
         eprintln!("write {out_path} returned void");
         return None;
     }
+    let meta = pds4_binary::parse_label(label_text)?;
+    if meta.columns.is_empty() {
+        eprintln!("{dat}: the label names no binary column — the record stays unwritten (0 honored)");
+        return None;
+    }
+    let mut raw_cols = meta.columns.clone();
+    let mut scales = Vec::with_capacity(raw_cols.len());
+    for c in raw_cols.iter_mut() {
+        let (scale, unit) = split_scale(c.unit.as_deref().unwrap_or(""));
+        scales.push(scale);
+        c.unit = Some(unit);
+    }
+    raw_cols.push(raw_column("Scientific_Data_R"));
+    raw_cols.push(raw_column("Scientific_Data_I"));
+    raw_cols.push(raw_column("spectral_bin"));
+    let mut raw_rows = Vec::with_capacity(records * group.repetitions);
+    for i in 0..records {
+        let base = i * record_length;
+        let Some(rec) = dat_bytes.get(base..base + record_length) else {
+            continue;
+        };
+        let mut top = Vec::with_capacity(meta.columns.len());
+        for c in &meta.columns {
+            let v = match (c.start_byte, c.bytes, c.data_type.as_deref()) {
+                (Some(start), Some(n), Some(dt)) => rec
+                    .get(start.saturating_sub(1)..start.saturating_sub(1) + n)
+                    .and_then(|f| pds4_binary::parse_binary_cell(f, dt, c.missing_constant).ok()),
+                _ => None,
+            };
+            top.push(v);
+        }
+        for k in 0..group.repetitions {
+            let at = base + group_start + k * substride;
+            let r = decode_f32(&dat_bytes, at + r_loc);
+            let im = decode_f32(&dat_bytes, at + i_loc);
+            let mut vals = Vec::with_capacity(raw_cols.len());
+            for (j, v) in top.iter().enumerate() {
+                vals.push(v.map(|x| x * scales[j]));
+            }
+            vals.push(r);
+            vals.push(im);
+            vals.push(Some(k as f64));
+            raw_rows.push(Pds4BinaryRow { values: vals });
+        }
+    }
+    if raw_rows.is_empty() {
+        eprintln!("{dat}: no raw record rows — the record stays unwritten (0 honored)");
+        return None;
+    }
+    let row_count = raw_rows.len();
+    let raw = pds4_binary::pack(&Pds4BinaryTable {
+        columns: raw_cols,
+        rows: raw_rows,
+    });
+    let record_asset = format!(
+        "{}_record.bin",
+        asset.strip_suffix(".bin").unwrap_or(&asset)
+    );
+    let out_record = match record_out {
+        Some(path) => path.to_string(),
+        None => format!("data/{netloc}/pds4/{record_asset}"),
+    };
+    if let Some(parent) = std::path::Path::new(&out_record).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out_record, &raw).is_err() {
+        eprintln!("write {out_record} returned void");
+        return None;
+    }
+    eprintln!(
+        "{out_record}: {} row(s) packed, {} byte(s), sha256 {}",
+        row_count,
+        raw.len(),
+        sha256_hex(&raw)
+    );
+    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{record_asset}");
+    println!("format pds4_binary");
+    println!("ttl 604800");
+    println!();
+    if ci_mode && !upload_release(netloc, &out_record) {
+        eprintln!("{record_asset}: CDN upload returned void");
+        return None;
+    }
     let basis = match (start_unix, cadence) {
         (Some(_), Some(c)) => format!("label window, cadence {c:.3} s/trace"),
         _ => "row index".to_string(),
@@ -257,11 +375,19 @@ fn main() {
     };
     let dat = arg_value(&args, "--dat");
     let out = arg_value(&args, "--out");
+    let record_out = arg_value(&args, "--record-out");
     let netloc = match arg_value(&args, "--netloc") {
         Some(n) if !n.is_empty() => n,
         _ => DEFAULT_NETLOC.to_string(),
     };
-    match compile(&label, dat.as_deref(), out.as_deref(), &netloc, ci_mode) {
+    match compile(
+        &label,
+        dat.as_deref(),
+        out.as_deref(),
+        record_out.as_deref(),
+        &netloc,
+        ci_mode,
+    ) {
         Some(asset) => eprintln!("{asset}: compiled"),
         None => std::process::exit(1),
     }
