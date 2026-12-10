@@ -52,6 +52,9 @@ fn main() {
         }
         merged.sort_by(|a, b| a.0.total_cmp(&b.0));
         let bin = voyager_merged::write_series(&merged);
+        if let Some(parent) = std::path::Path::new(out).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
         if std::fs::write(out, &bin).is_err() {
             eprintln!("{sc}: write {out} void");
             all_ok = false;
