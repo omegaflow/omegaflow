@@ -104,7 +104,9 @@ pub fn parse_text(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
             continue;
         }
         for (idx, comp) in cols {
-            let tok = f[idx];
+            let Some(tok) = f.get(idx) else {
+                continue;
+            };
             if is_fill(tok) {
                 continue;
             }
