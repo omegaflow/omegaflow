@@ -509,7 +509,16 @@ fn main() {
         }
     }
 
-    let bytes = write_json(&recs);
+    let mut bytes = write_json(&recs);
+    if let Some(pos) = bytes.iter().rposition(|&b| b == b'}') {
+        let extra = format!(
+            ",\"count\":{},\"rows\":{},\"records\":{}",
+            base_count,
+            all_rows.len(),
+            recs.len()
+        );
+        bytes.splice(pos..pos, extra.bytes());
+    }
     std::fs::write(&out, &bytes).expect("write bin");
     eprintln!("out {out}: {} records ({} bytes)", recs.len(), bytes.len());
     eprintln!(
