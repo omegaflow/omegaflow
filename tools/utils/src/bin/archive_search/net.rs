@@ -373,9 +373,6 @@ fn exits() -> Vec<Exit> {
 }
 
 fn is_block(status: Option<i32>) -> bool {
-    // 401 belongs here: a route that answers "unauthorized" is exhausted, but
-    // the next exit in the ladder may still carry the request (OpenAlex does
-    // this intermittently on cursor pages).
     matches!(status, None | Some(0) | Some(401) | Some(403) | Some(429))
 }
 
@@ -5970,7 +5967,10 @@ fn run_lines_dispatch(
         "duckduckgo-instant" => duckduckgo_instant_lines(query, max),
         "github" => {
             let token = resolve_key(
-                env.get("GH_SEARCH_TOKEN").map(String::as_str).unwrap_or(""),
+                env.get("GH_SEARCH_TOKEN")
+                    .or_else(|| env.get("GH_TOKEN"))
+                    .map(String::as_str)
+                    .unwrap_or(""),
                 env,
             );
             match token {
@@ -6318,7 +6318,10 @@ fn run_lines_dispatch(
         "dataeuropa" => crate::dataeuropa::dataeuropa_lines(query, max),
         "opensn" => {
             let token = match resolve_key(
-                env.get("GH_SEARCH_TOKEN").map(String::as_str).unwrap_or(""),
+                env.get("GH_SEARCH_TOKEN")
+                    .or_else(|| env.get("GH_TOKEN"))
+                    .map(String::as_str)
+                    .unwrap_or(""),
                 env,
             ) {
                 Secret::Value(t) => t,
