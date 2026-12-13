@@ -1,13 +1,5 @@
 name: pages-deploy
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'static/**'
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'CNAME'
   workflow_dispatch:
 permissions:
   contents: write
