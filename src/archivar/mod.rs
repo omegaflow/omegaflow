@@ -175,6 +175,7 @@ pub mod llnl_g3d;
 pub mod llr;
 pub mod lro_utf;
 pub mod lsk;
+pub mod fixed_19_hist;
 pub mod fixed_19_met;
 pub mod lzw;
 pub mod mariner4_odg;
