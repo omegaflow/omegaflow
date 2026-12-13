@@ -13,6 +13,7 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "goes_xrs" => goes::parse_bin(bytes),
         "intermagnet_dbdt" => intermagnet::parse_bin(bytes),
         "fixed_19_hist" => fixed_19_hist::parse_series(bytes),
+        "wdc_minute" => wdc_minute::parse_series(bytes),
         "fixed_19_met" => fixed_19_met::parse_series(bytes),
         "omni2_serie" => omni2::parse_bin(bytes),
         "omni2_serie_daily" => omni2::parse_bin(bytes),
