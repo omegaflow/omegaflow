@@ -45,6 +45,80 @@ fn append_retry(cmd: &mut Command, retry: RetryPolicy, attempts: u64, retry_max_
     }
 }
 
+fn github_curl_text(url: &str, token: &str) -> Option<String> {
+    let mut cmd = Command::new("curl");
+    cmd.arg("-s")
+        .arg("-S")
+        .arg("-f")
+        .arg("-L")
+        .arg("-m")
+        .arg("32")
+        .arg("-H")
+        .arg("Accept: application/vnd.github+json")
+        .arg("-H")
+        .arg(format!("Authorization: Bearer {token}"))
+        .arg("-H")
+        .arg("User-Agent: omegaflow");
+    append_ca(&mut cmd);
+    cmd.arg(url);
+    let output = cmd.output().ok()?;
+    if output.status.success() {
+        Some(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        None
+    }
+}
+
+pub(crate) fn github_asset_url(url: &str, token: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://github.com/")?;
+    let mut parts = rest.splitn(5, '/');
+    let owner = parts.next()?;
+    let repo = parts.next()?;
+    if parts.next()? != "releases" || parts.next()? != "download" {
+        return None;
+    }
+    let tail = parts.next()?;
+    let (tag, name) = tail.split_once('/')?;
+    let name = name.split('?').next()?;
+    let api = format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
+    let text = github_curl_text(&api, token)?;
+    let value = super::json::parse_json(&text)?;
+    let super::json::JsonVal::Obj(root) = value else {
+        return None;
+    };
+    let super::json::JsonVal::Arr(assets) = root.get("assets")? else {
+        return None;
+    };
+    for asset in assets {
+        let super::json::JsonVal::Obj(fields) = asset else {
+            continue;
+        };
+        let Some(super::json::JsonVal::Str(asset_name)) = fields.get("name") else {
+            continue;
+        };
+        if asset_name != name {
+            continue;
+        }
+        let Some(super::json::JsonVal::Num(id)) = fields.get("id") else {
+            return None;
+        };
+        return Some(format!(
+            "https://api.github.com/repos/{owner}/{repo}/releases/assets/{}",
+            *id as u64
+        ));
+    }
+    None
+}
+
+pub(crate) fn resolved_url(url: &str) -> String {
+    if let Ok(token) = std::env::var("GH_TOKEN")
+        && let Some(asset) = github_asset_url(url, &token)
+    {
+        return asset;
+    }
+    url.to_string()
+}
+
 pub fn fetch_raw_with(
     url: &str,
     body: Option<&str>,
@@ -58,6 +132,8 @@ pub fn fetch_raw_with(
         }
         return super::range::fetch_s3_whole(url).map(|b| String::from_utf8_lossy(&b).into_owned());
     }
+    let target = resolved_url(url);
+    let through_api = target != url;
     let connect_t = CONNECT_BOUND_S;
     let mut cmd = Command::new("curl");
     cmd.arg("-s").arg("-S").arg("-f").arg("-L").arg("-g");
@@ -77,16 +153,19 @@ pub fn fetch_raw_with(
     for (k, v) in headers {
         cmd.arg("-H").arg(format!("{}: {}", k, v));
     }
+    if through_api {
+        cmd.arg("-H").arg("Accept: application/octet-stream");
+    }
     if let Ok(token) = std::env::var("GH_TOKEN")
         && !headers
             .iter()
             .any(|(k, _)| k.eq_ignore_ascii_case("authorization"))
-        && url.contains("/releases/download/")
+        && (through_api || url.contains("/releases/download/"))
     {
         cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
     append_ca(&mut cmd);
-    cmd.arg(url);
+    cmd.arg(&target);
     let output = cmd.output().ok()?;
     if output.status.success() {
         if output.stdout.starts_with(&[0x1f, 0x8b])

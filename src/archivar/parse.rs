@@ -186,10 +186,14 @@ fn fill_from_delivery(
 }
 
 pub fn load_sources() -> Vec<SourceConfig> {
-    let content = match std::fs::read_to_string("phi/measurements.φ") {
+    let mut content = match std::fs::read_to_string("phi/measurements.φ") {
         Ok(c) => c,
         Err(_) => return Vec::new(),
     };
+    if let Ok(extra) = std::fs::read_to_string("phi/ephemerides.φ") {
+        content.push_str("\n\n");
+        content.push_str(&extra);
+    }
     let delivery = match std::fs::read_to_string("phi/delivery.tsv") {
         Ok(text) => text,
         Err(_) => String::new(),

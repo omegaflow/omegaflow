@@ -347,8 +347,14 @@ pub fn download_ephemeris_batch(items: &[(usize, SourceConfig, String)]) {
         return;
     }
     let mut cmd = curl_base(RetryPolicy::Transient, TRANSFER_BOUND_S, 8);
+    if let Ok(token) = std::env::var("GH_TOKEN") {
+        cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
+        cmd.arg("-H").arg("Accept: application/octet-stream");
+    }
     for (i, part, _) in &pending {
-        cmd.arg("-o").arg(part).arg(&items[*i].1.url);
+        cmd.arg("-o")
+            .arg(part)
+            .arg(super::fetch::resolved_url(&items[*i].1.url));
     }
     let output = match cmd.output() {
         Ok(o) => o,
