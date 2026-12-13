@@ -1463,18 +1463,29 @@ fn check_routing_act_home(path: &str, content: &str) -> Option<Verdict> {
 }
 
 fn admitted_terms(token: &str) -> bool {
-    !token.is_empty()
-        && !matches!(
-            token,
-            "no-license-stated"
-                | "all-rights-reserved"
-                | "auth-required"
-                | "registration-required"
-                | "no-license"
-                | "unclear"
-                | "unknown"
-        )
-        && !token.ends_with("-permission-required")
+    let t = token.trim();
+    if t.is_empty() {
+        return false;
+    }
+    static TABLE: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        include_str!("../archivar/licences.tsv")
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#')) 
+            .filter_map(|line| {
+                let mut parts = line.split('\t');
+                let term = parts.next()?.trim().to_ascii_lowercase();
+                let verdict = parts.next()?.trim().to_ascii_lowercase();
+                if term == "term" || term.is_empty() || verdict.is_empty() {
+                    return None;
+                }
+                Some((term, verdict))
+            })
+            .collect()
+    });
+    let needle = t.to_ascii_lowercase();
+    table.iter().any(|(term, verdict)| *term == needle && verdict == "admitted")
 }
 
 fn check_phi_terms_admitted(path: &str, content: &str) -> Option<Verdict> {
@@ -1492,7 +1503,7 @@ fn check_phi_terms_admitted(path: &str, content: &str) -> Option<Verdict> {
                 severity: Severity::Hard,
                 rule: "phi-terms-unadmitted".to_string(),
                 line: idx + 1,
-                feedback: "an unadmitted licence token in phi/measurements.φ — every source block carries an admitted licence; no-license-stated / all-rights-reserved / auth-required / registration-required / *-permission-required / no-license / unclear are refused (measure the licence or remove the source)".to_string(),
+                feedback: "an unadmitted licence token in phi/measurements.φ — src/archivar/licences.tsv is the one table: a token is admitted only with verdict admitted, everything else (no text, acknowledgement-only, no redistribution grant) is refused (measure the licence or remove the source)".to_string(),
                 quote: clip(line, 90),
             });
         }
@@ -5655,5 +5666,14 @@ mod tests {
         let path = "docs/handover/handover-2026-09-30-future-folge158.md";
         let content = "## Burn: open 0.10 · close 0.11\n";
         assert!(check_handover_burn(path, content).is_none());
+    }
+
+    #[test]
+    fn admitted_terms_reads_the_licences_table() {
+        assert!(admitted_terms("CC-BY-4.0"));
+        assert!(admitted_terms("cc-by-nc-4.0"));
+        assert!(!admitted_terms("bgi-nc"), "declined in licences.tsv");
+        assert!(!admitted_terms("no-license-stated"));
+        assert!(!admitted_terms(""), "empty token is never admitted");
     }
 }
