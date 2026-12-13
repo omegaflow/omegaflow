@@ -1514,7 +1514,7 @@ fn check_phi_terms_admitted(path: &str, content: &str) -> Option<Verdict> {
     None
 }
 
-pub fn check_register_directives(path: &str, content: &str) -> Option<Verdict> {
+fn check_register_directives(path: &str, content: &str) -> Option<Verdict> {
     let trimmed = path.trim_start_matches("./");
     if trimmed == "bindend/schema.tsv" {
         for (idx, line) in content.lines().enumerate() {
