@@ -175,6 +175,7 @@ pub mod llnl_g3d;
 pub mod llr;
 pub mod lro_utf;
 pub mod lsk;
+pub mod ndbc;
 pub mod lzw;
 pub mod mariner4_odg;
 pub mod mariner_m10_edr;
