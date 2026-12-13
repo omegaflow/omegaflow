@@ -1169,6 +1169,9 @@ impl Gate {
         if let Some(v) = check_phi_terms_admitted(&path, &content) {
             return Some(v);
         }
+        if let Some(v) = check_register_directives(&path, &content) {
+            return Some(v);
+        }
         if let Some(v) = check_line_routing(&path, &content) {
             return Some(v);
         }
@@ -1504,6 +1507,94 @@ fn check_phi_terms_admitted(path: &str, content: &str) -> Option<Verdict> {
                 rule: "phi-terms-unadmitted".to_string(),
                 line: idx + 1,
                 feedback: "an unadmitted licence token in phi/measurements.φ — src/archivar/licences.tsv is the one table: a token is admitted only with verdict admitted, everything else (no text, acknowledgement-only, no redistribution grant) is refused (measure the licence or remove the source)".to_string(),
+                quote: clip(line, 90),
+            });
+        }
+    }
+    None
+}
+
+fn check_register_directives(path: &str, content: &str) -> Option<Verdict> {
+    let trimmed = path.trim_start_matches("./");
+    if trimmed == "bindend/schema.tsv" {
+        for (idx, line) in content.lines().enumerate() {
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() < 4 {
+                return Some(Verdict {
+                    severity: Severity::Hard,
+                    rule: "schema-row-short".to_string(),
+                    line: idx + 1,
+                    feedback: "a schema row is file, directive, norm name, arity. Four tab-separated fields, no exception.".to_string(),
+                    quote: clip(line, 90),
+                });
+            }
+            if parts[2].trim().is_empty() {
+                return Some(Verdict {
+                    severity: Severity::Hard,
+                    rule: "schema-norm-absent".to_string(),
+                    line: idx + 1,
+                    feedback: "the third column is the norm name. A row without it is an undecided directive; a dash is the house form, an empty cell is not (bindend/sources.md 1h).".to_string(),
+                    quote: clip(line, 90),
+                });
+            }
+        }
+        return None;
+    }
+    let Some(name) = trimmed
+        .strip_prefix("phi/")
+        .and_then(|rest| rest.strip_suffix(".tsv"))
+    else {
+        return None;
+    };
+    if !matches!(
+        name,
+        "measurements"
+            | "delivery"
+            | "instruments"
+            | "stations"
+            | "documents"
+            | "derived"
+            | "ephemerides"
+    ) {
+        return None;
+    }
+    let Ok(text) = std::fs::read_to_string("bindend/schema.tsv") else {
+        return None;
+    };
+    let mut table: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+    for line in text.lines() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut parts = line.split('\t');
+        let (Some(file), Some(directive)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        let norm = parts.next().unwrap_or("");
+        if file == name {
+            table.insert(directive, norm.trim());
+        }
+    }
+    if table.is_empty() {
+        return None;
+    }
+    for (idx, line) in content.lines().enumerate() {
+        let t = line.trim_start();
+        if t.is_empty() || t.starts_with('#') {
+            continue;
+        }
+        let head = t.split_whitespace().next().unwrap_or("");
+        if let Some(norm) = table.get(head)
+            && norm.is_empty()
+        {
+            return Some(Verdict {
+                severity: Severity::Hard,
+                rule: "register-directive-undecided".to_string(),
+                line: idx + 1,
+                feedback: "this directive has a schema row without a norm name; decide the term before the block enters the register (bindend/sources.md 1h).".to_string(),
                 quote: clip(line, 90),
             });
         }
