@@ -2228,7 +2228,7 @@ fn dust_lines(query: &str) -> Vec<String> {
     }
 }
 
-const FOURGET_INSTANCES: &[&str] = &["https://4get.sudovanilla.org"];
+const FOURGET_INSTANCES: &[&str] = &["https://4get.nookito.net"];
 const FOURGET_SCRAPERS: &[&str] = &["", "yandex", "startpage", "brave", "mojeek", "yahoo"];
 
 fn fourget_bases() -> Vec<String> {
@@ -3008,7 +3008,7 @@ fn usage_full() {
         "  --youcom    You.com Search API (ydc-index.io/v1/search, POST), YOUCOM_API_KEY; url + title/description/date — excluded from the source-discovery ladder"
     );
     eprintln!(
-        "  --youmcp    You.com MCP free profile (api.you.com/mcp?profile=free), keyless; you-search (web results; not the ydc-server agent finder)"
+        "  --youmcp    You.com MCP free profile (api.you.com/mcp/free), keyless; you-search (web results; not the ydc-server agent finder)"
     );
     eprintln!(
         "  --examcp    Exa MCP (mcp.exa.ai/mcp), keyless; web_search_exa, text blocks -> url/title/date"

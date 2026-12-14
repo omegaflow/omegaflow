@@ -22,7 +22,7 @@ pub fn mcp_lines(query: &str, max: usize) -> Vec<String> {
 
 pub fn youmcp_lines(query: &str, max: usize) -> Vec<String> {
     call(
-        "https://api.you.com/mcp?profile=free",
+        "https://api.you.com/mcp/free",
         "you-search",
         "query",
         "count",
