@@ -1,7 +1,7 @@
 use crate::json;
 use crate::net::{get, urlencode};
 
-const ENDPOINT: &str = "https://api.openaire.eu/graph/v1/researchProducts";
+const ENDPOINT: &str = "https://api.openaire.eu/graph/v3/research-products";
 
 pub fn openaire_lines(query: &str, max: usize) -> Vec<String> {
     let url = format!("{}?search={}&pageSize={}", ENDPOINT, urlencode(query), max);
