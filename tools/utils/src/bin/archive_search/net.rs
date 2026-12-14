@@ -2285,7 +2285,15 @@ fn unescape_html(s: &str) -> String {
         .replace("&nbsp;", " ")
 }
 
-const SEARXNG_INSTANCES: &[&str] = &["https://search.lumy.live"];
+const SEARXNG_INSTANCES: &[&str] = &[
+    "https://searx.ononoki.org",
+    "https://search.undertale.uk",
+    "https://baresearch.org",
+    "https://libresearch.space",
+    "https://search.serpensin.com",
+    "https://search.hbubli.cc",
+    "https://search.lumy.live",
+];
 
 fn searxng_bases() -> Vec<String> {
     match std::env::var("OMEGAFLOW_SEARXNG") {
@@ -2296,6 +2304,203 @@ fn searxng_bases() -> Vec<String> {
             .collect(),
         _ => SEARXNG_INSTANCES.iter().map(|s| s.to_string()).collect(),
     }
+}
+
+fn searxng_curl(url: &str, jar: &str, accept: &str, follow: bool) -> Option<(i32, String)> {
+    let mut cmd = Command::new("curl");
+    cmd.args([
+        "-4",
+        "-sS",
+        "--max-time",
+        "40",
+        "-A",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "-H",
+        "Accept-Language: en-US,en;q=0.9",
+        "-H",
+        "Sec-Fetch-Mode: navigate",
+        "-H",
+        "Sec-Fetch-Site: same-origin",
+        "-H",
+        "Sec-Fetch-User: ?1",
+        "-c",
+        jar,
+        "-b",
+        jar,
+    ]);
+    cmd.arg("-H").arg(format!("Accept: {accept}"));
+    if follow {
+        cmd.arg("-L");
+    }
+    cmd.args(["-o", "-", "-w", "\n%{http_code}"]);
+    cmd.arg(url);
+    let out = cmd.output().ok()?;
+    let stdout = out.stdout;
+    let idx = stdout.iter().rposition(|&b| b == b'\n')?;
+    let status = String::from_utf8_lossy(&stdout[idx + 1..])
+        .trim()
+        .parse::<i32>()
+        .ok()?;
+    let body = String::from_utf8_lossy(&stdout[..idx]).to_string();
+    Some((status, body))
+}
+
+fn anubis_challenge(body: &str) -> Option<(String, String, u32)> {
+    let marker = "<script id=\"anubis_challenge\" type=\"application/json\">";
+    let start = body.find(marker)? + marker.len();
+    let rest = &body[start..];
+    let end = rest.find("</script>")?;
+    let v = json::parse(rest[..end].trim())?;
+    let c = v.get("challenge")?;
+    let id = c.get("id")?.as_str()?.to_string();
+    let data = c.get("randomData")?.as_str()?.to_string();
+    let mut diff = c
+        .get("difficulty")
+        .and_then(|d| d.as_scalar_string())
+        .and_then(|s| s.parse::<u32>().ok());
+    if diff.is_none() {
+        diff = v
+            .get("rules")
+            .and_then(|r| r.get("difficulty"))
+            .and_then(|d| d.as_scalar_string())
+            .and_then(|s| s.parse::<u32>().ok());
+    }
+    Some((id, data, diff.unwrap_or(4)))
+}
+
+fn anubis_solve(data: &str, difficulty: u32) -> Option<(u64, String)> {
+    if difficulty > 7 {
+        return None;
+    }
+    let mut nonce: u64 = 0;
+    loop {
+        let input = format!("{}{}", data, nonce);
+        let hash = omegaflow::sha256::sha256_hex(input.as_bytes());
+        if hash
+            .as_bytes()
+            .iter()
+            .take(difficulty as usize)
+            .all(|b| *b == b'0')
+        {
+            return Some((nonce, hash));
+        }
+        nonce += 1;
+        if nonce > 20_000_000 {
+            return None;
+        }
+    }
+}
+
+fn searxng_attr_http(card: &str) -> Option<String> {
+    let mut rest = card;
+    while let Some(pos) = rest.find("href=\"") {
+        let after = &rest[pos + 6..];
+        let end = after.find('"')?;
+        let link = &after[..end];
+        if link.starts_with("http://") || link.starts_with("https://") {
+            return Some(link.to_string());
+        }
+        rest = &after[end + 1..];
+    }
+    None
+}
+
+fn searxng_between<'a>(s: &'a str, open: &str, close: &str) -> Option<&'a str> {
+    let a = s.find(open)? + open.len();
+    let rest = &s[a..];
+    let b = rest.find(close)?;
+    Some(&rest[..b])
+}
+
+fn searxng_html_results(body: &str, max: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = body;
+    while let Some(pos) = rest.find("<article") {
+        let card_start = &rest[pos..];
+        let end = card_start
+            .find("</article>")
+            .map(|e| e + 10)
+            .unwrap_or(card_start.len());
+        let card = &card_start[..end];
+        rest = &card_start[end..];
+        if !card.contains("class=\"result") {
+            continue;
+        }
+        let Some(link) = searxng_attr_http(card) else {
+            continue;
+        };
+        let title = match searxng_between(card, "<h3", "</h3>")
+            .and_then(|h| h.find('>').map(|gt| &h[gt + 1..]))
+        {
+            Some(t) => flatten(&unescape_html(&strip_tags(t))),
+            None => String::new(),
+        };
+        let content = match searxng_between(card, "<p class=\"content", "</p>")
+            .and_then(|h| h.find('>').map(|gt| &h[gt + 1..]))
+        {
+            Some(t) => flatten(&unescape_html(&strip_tags(t))),
+            None => String::new(),
+        };
+        let mut line = format!("url {}\ttitle: {}", unescape_html(&link), title);
+        if !content.is_empty() {
+            line.push_str(&format!("\tcontent: {}", content));
+        }
+        out.push(line);
+        if out.len() >= max {
+            break;
+        }
+    }
+    out
+}
+
+fn searxng_html(base: &str, query: &str, max: usize) -> Vec<String> {
+    let bh = omegaflow::sha256::sha256_hex(base.as_bytes());
+    let jar = std::env::temp_dir()
+        .join(format!(
+            "omegaflow-searxng-{}-{}.jar",
+            std::process::id(),
+            &bh[..8]
+        ))
+        .to_string_lossy()
+        .to_string();
+    let path = format!("/search?q={}", urlencode(query));
+    let url = format!("{}{}", base, path);
+    let accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    let mut res = searxng_curl(&url, &jar, accept, false);
+    if let Some((_, body)) = &res {
+        if body.contains("anubis_challenge") {
+            if let Some((id, data, diff)) = anubis_challenge(body) {
+                if let Some((nonce, hash)) = anubis_solve(&data, diff) {
+                    let pass = format!(
+                        "{}/.within.website/x/cmd/anubis/api/pass-challenge?id={}&response={}&nonce={}&redir={}&elapsedTime=500",
+                        base,
+                        urlencode(&id),
+                        hash,
+                        nonce,
+                        urlencode(&path)
+                    );
+                    let passed = searxng_curl(&pass, &jar, accept, true);
+                    if let Some((ps, pb)) = passed {
+                        if ps == 200 && !searxng_html_results(&pb, max).is_empty() {
+                            res = Some((ps, pb));
+                        } else if ps == 200 {
+                            if let Some((s2, b2)) = searxng_curl(&url, &jar, accept, false) {
+                                if s2 == 200 && !searxng_html_results(&b2, max).is_empty() {
+                                    res = Some((s2, b2));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let out = match &res {
+        Some((_, body)) => searxng_html_results(body, max),
+        None => Vec::new(),
+    };
+    let _ = std::fs::remove_file(&jar);
+    out
 }
 
 pub fn searxng_lines(query: &str, max: usize) -> Vec<String> {
@@ -2310,30 +2515,28 @@ pub fn searxng_lines(query: &str, max: usize) -> Vec<String> {
     for base in searxng_bases() {
         let url = format!("{}/search?q={}&format=json", base, urlencode(query));
         match get(&url, &headers, "40") {
-            Some(f) if f.status == Some(200) => match json::parse(&f.body) {
-                Some(v) => {
+            Some(f) if f.status == Some(200) => {
+                if let Some(v) = json::parse(&f.body) {
                     let out = searxng_results(&v, max);
                     if out.is_empty() {
                         last = format!("absent — {} carries no entry: {}", base, query);
-                        absent = true;
-                        continue;
+                    } else {
+                        return out;
                     }
-                    return out;
                 }
-                None => {
-                    last = format!("pending — {} carries no JSON", base);
-                    continue;
-                }
-            },
+            }
             Some(f) => {
                 last = format!("pending — {} HTTP {}", base, f.status_text());
-                continue;
             }
             None => {
                 last = format!("pending — no network to {}", base);
-                continue;
             }
         }
+        let html = searxng_html(&base, query, max);
+        if !html.is_empty() {
+            return html;
+        }
+        absent = true;
     }
     if absent {
         last = format!("absent — SearXNG carries no entry: {}", query);
@@ -6856,6 +7059,35 @@ mod tests {
             lines[1],
             "url https://example.org/b\ttitle: B\tcontent: text"
         );
+    }
+
+    #[test]
+    fn searxng_html_results_carry_url_title_content() {
+        let body = r#"<article class="result result-default category-general"><div class="result_inner"><a href="https://example.org/a" class="url_header" rel="noreferrer"><div class="url_wrapper"><span class="url">https://example.org</span></div></a><h3><a href="https://example.org/a" rel="noreferrer">A <span class="highlight">title</span></a></h3><p class="content">
+    Some text &amp; more.
+  </p></div></article>"#;
+        let lines = searxng_html_results(body, 10);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(
+            lines[0],
+            "url https://example.org/a\ttitle: A title\tcontent: Some text & more."
+        );
+    }
+
+    #[test]
+    fn anubis_challenge_reads_id_data_and_difficulty() {
+        let body = r#"<script id="anubis_challenge" type="application/json">{"rules":{"algorithm":"fast","difficulty":2},"challenge":{"id":"01abc","randomData":"deadbeef","method":"fast","difficulty":2}}</script>"#;
+        assert_eq!(
+            anubis_challenge(body),
+            Some(("01abc".to_string(), "deadbeef".to_string(), 2))
+        );
+    }
+
+    #[test]
+    fn anubis_solve_finds_leading_zero_hash() {
+        let (nonce, hash) = anubis_solve("deadbeef", 2).expect("solution");
+        assert!(nonce > 0);
+        assert!(hash.starts_with("00"));
     }
 
     #[test]
