@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
-use std::fs;
 
-use omegaflow::archivar::embedded_lsk;
+use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::atdf::{LOGICAL_RECORD, TKFORM, extract, field_of, full_year, strip_markers};
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 
 const CACHES: &[&str] = &[
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5327328A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5337339A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5340341A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_6177179A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5327328A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5337339A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5340341A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-JG-RSS-1-TDF-V1.0/TDF/6177179A.TDF",
 ];
 
 fn tdb_of(year: i64, day: i64, h: i64, m: i64, s: i64, lsk: &LeapSeconds) -> Option<f64> {
@@ -53,7 +52,7 @@ fn main() {
             .to_string(),
     );
     for cache in CACHES {
-        let Ok(bytes) = fs::read(cache) else {
+        let Some(bytes) = fetch_raw_bytes(cache) else {
             out.push(format!("{cache}: read void"));
             continue;
         };

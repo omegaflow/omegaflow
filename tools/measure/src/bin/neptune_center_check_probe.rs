@@ -1,7 +1,18 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{
+    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_ephemeris_binary,
+};
+
+fn open_spk(source: &str) -> Result<SpkFile, String> {
+    if source.starts_with("http://") || source.starts_with("https://") {
+        let bytes = fetch_raw_bytes(source).ok_or_else(|| format!("fetch void {source}"))?;
+        SpkFile::from_bytes(bytes).map_err(|e| format!("{e:?}"))
+    } else {
+        SpkFile::open(source).map_err(|e| format!("{e:?}"))
+    }
+}
 
 fn load(path: &str, name: &str) -> Option<HashMap<String, BodyEphemeris>> {
     let bytes = std::fs::read(path).ok()?;
@@ -19,8 +30,10 @@ fn arg_token(args: &[String], key: &str) -> Option<String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let eph_dir = arg_token(&args, "--eph-dir").unwrap_or("data".to_string());
-    let spk_path = arg_token(&args, "--spk")
-        .unwrap_or("sources/naif.jpl.nasa.gov/nep097xl-899.bsp".to_string());
+    let spk_path = arg_token(&args, "--spk").unwrap_or(
+        "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep097xl-899.bsp"
+            .to_string(),
+    );
 
     let c_path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune_c.bin");
     let b_path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune.bin");
@@ -29,10 +42,10 @@ fn main() {
         eprintln!("neptune-center-check: {c_path} or {b_path} reads void");
         return;
     };
-    let spk = match SpkFile::open(&spk_path) {
+    let spk = match open_spk(&spk_path) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("neptune-center-check: {spk_path} opens void — {e:?}");
+            eprintln!("neptune-center-check: {spk_path} opens void — {e}");
             return;
         }
     };

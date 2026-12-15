@@ -1,13 +1,14 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::atdf::{LOGICAL_RECORD, TKFORM, extract, field_of, strip_markers};
 
 const CACHES: &[&str] = &[
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5327328A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5337339A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5340341A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_6177179A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5327328A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5337339A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5340341A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-JG-RSS-1-TDF-V1.0/TDF/6177179A.TDF",
 ];
 
 const IDENTITY_ITEMS: &[u32] = &[9, 11, 26, 28, 64, 69, 70, 71, 92, 94, 95, 96, 98, 116];
@@ -22,7 +23,7 @@ fn main() {
     out.push("binding: record fields decoded with src/archivar/atdf.rs TKFORM bit map".to_string());
     out.push("question: does any raw tracking record carry a station-like second value (11..99) beside the item-10 station word, and which data types are present".to_string());
     for cache in CACHES {
-        let Ok(bytes) = fs::read(cache) else {
+        let Some(bytes) = fetch_raw_bytes(cache) else {
             out.push(format!("{cache}: read void"));
             continue;
         };

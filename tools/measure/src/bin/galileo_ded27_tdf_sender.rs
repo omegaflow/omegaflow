@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::atdf::{LOGICAL_RECORD, TKFORM, extract, field_of, full_year, strip_markers};
 fn civil_days(y: i64, m: i64, d: i64) -> i64 {
     let yy = if m <= 2 { y - 1 } else { y };
@@ -13,10 +14,10 @@ fn civil_days(y: i64, m: i64, d: i64) -> i64 {
 }
 
 const CACHES: &[&str] = &[
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5327328A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5337339A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_5340341A.TDF",
-    "sources/pds-ppi.igpp.ucla.edu/galileo_tdf_cache_6177179A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5327328A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5337339A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-SUN-RSS-1-TDF-V1.0/TDF/5340341A.TDF",
+    "https://pds-ppi.igpp.ucla.edu/annex/GO-JG-RSS-1-TDF-V1.0/TDF/6177179A.TDF",
 ];
 
 const IDENTITY_ITEMS: &[u32] = &[
@@ -47,7 +48,7 @@ fn main() {
     out.push("question 1: does any field of a doppler tracking record carry a station-like value (11..99) besides item 10?".to_string());
     out.push("question 2: which ramp-record stations (the atdf2ascii Xmtr source) cover the three-way samples — same-band, other-station, active at the sample time?".to_string());
     for cache in CACHES {
-        let Ok(bytes) = fs::read(cache) else {
+        let Some(bytes) = fetch_raw_bytes(cache) else {
             out.push(format!("{cache}: read void"));
             continue;
         };

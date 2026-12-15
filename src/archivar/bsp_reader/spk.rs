@@ -814,6 +814,11 @@ impl SpkFile {
         Self::from_daf(daf)
     }
 
+    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, SpkError> {
+        let daf = DafFile::from_data(bytes)?;
+        Self::from_daf(daf)
+    }
+
     pub fn from_daf(daf: DafFile) -> Result<Self, SpkError> {
         let mut segments = Vec::new();
         let mut index: HashMap<(i32, i32), Vec<usize>> = HashMap::new();

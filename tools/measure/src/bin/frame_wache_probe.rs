@@ -1,11 +1,30 @@
+use std::collections::BTreeSet;
 use std::collections::BTreeMap;
 use std::env;
-use std::fs::File;
-use std::path::{Path, PathBuf};
+use std::io::Cursor;
 
+use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::inflate::gunzip_stream;
 
 const MAS_PER_RAD: f64 = 206_264_806.247_096_36;
+const ICRF3_SX_URL: &str = "https://hpiers.obspm.fr/icrs-pc/icrf/icrf3sx.txt";
+const ICRF3_K_URL: &str = "https://hpiers.obspm.fr/icrs-pc/icrf/icrf3k.txt";
+const ICRF3_XKA_URL: &str = "https://hpiers.obspm.fr/icrs-pc/icrf/icrf3xka.txt";
+const GCRF3XM_URL: &str = "https://vizier.cfa.harvard.edu/ftp/cats/I/355/gcrf3xm.dat.gz";
+const GAIA_TAP_URL: &str = "https://gea.esac.esa.int/tap-server/tap/sync";
+
+fn percent_encode(input: &str) -> String {
+    let mut out = String::new();
+    for b in input.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
 
 #[derive(Clone, Debug)]
 struct Source {
@@ -367,8 +386,7 @@ struct Gaia {
     ids: BTreeMap<String, String>,
 }
 
-fn read_gaia_gz(path: &Path) -> Option<Gaia> {
-    let file = File::open(path).ok()?;
+fn read_gaia_gz(bytes: &[u8]) -> Option<Gaia> {
     let mut gaia = Gaia {
         rows: 0,
         all_three_flags: 0,
@@ -399,7 +417,7 @@ fn read_gaia_gz(path: &Path) -> Option<Gaia> {
             }
         }
     };
-    let res = gunzip_stream(file, |chunk| {
+    let res = gunzip_stream(Cursor::new(bytes), |chunk| {
         pending.extend_from_slice(chunk);
         while let Some(rel) = pending[start..].iter().position(|b| *b == b'\n') {
             let end = start + rel;
@@ -421,10 +439,7 @@ fn read_gaia_gz(path: &Path) -> Option<Gaia> {
     Some(gaia)
 }
 
-fn read_gaia_positions(path: &Path, gaia: &mut Gaia) {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return;
-    };
+fn read_gaia_positions(text: &str, gaia: &mut Gaia) {
     for line in text.lines().skip(1) {
         let f: Vec<&str> = line.split(',').collect();
         if f.len() < 5 {
@@ -464,33 +479,28 @@ fn read_gaia_positions(path: &Path, gaia: &mut Gaia) {
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
-    let root = match arg_value(&args, "--sources") {
-        Some(p) => PathBuf::from(p),
-        None => PathBuf::from("sources"),
-    };
     let no_gaia = args.iter().any(|a| a == "--no-gaia");
-
-    let sx_path = root.join("hpiers.obspm.fr/icrf3sx.txt");
-    let k_path = root.join("hpiers.obspm.fr/icrf3k.txt");
-    let xka_path = root.join("hpiers.obspm.fr/icrf3xka.txt");
 
     println!("== Channels");
     let mut loaded = Vec::new();
-    for (label, path, named_count) in [
-        ("S/X", &sx_path, 4536usize),
-        ("K", &k_path, 824),
-        ("X/Ka", &xka_path, 678),
+    for (label, url, named_count) in [
+        ("S/X", ICRF3_SX_URL, 4536usize),
+        ("K", ICRF3_K_URL, 824),
+        ("X/Ka", ICRF3_XKA_URL, 678),
     ] {
-        let Ok(text) = std::fs::read_to_string(path) else {
-            println!("{label}: absent ({})", path.display());
+        let Some(raw) = fetch_raw_bytes(url) else {
+            println!("{label}: fetch void ({url})");
+            return;
+        };
+        let Ok(text) = String::from_utf8(raw) else {
+            println!("{label}: not utf8 ({url})");
             return;
         };
         let declared = declared_count(&text);
         let parsed = parse_icrf(&text).len();
         let bytes = text.len();
         println!(
-            "{label}: path {} | bytes {bytes} | header {} | parsed {parsed} | check {}",
-            path.display(),
+            "{label}: source {url} | bytes {bytes} | header {} | parsed {parsed} | check {}",
             match declared {
                 Some(n) => n.to_string(),
                 None => "?".into(),
@@ -569,12 +579,31 @@ fn main() {
 
     let mut gaia_names: Vec<String> = Vec::new();
     if !no_gaia {
-        let gz = root.join("cdsarc.cds.unistra.fr/gcrf3xm.dat.gz");
         println!("\n== Gaia-CRF3");
-        if let Some(mut gaia) = read_gaia_gz(&gz) {
-            let gaia_rows = gaia.rows;
-            let pos_path = root.join("cdsarc.cds.unistra.fr/gaia_crf3_icrf3_positions.csv");
-            read_gaia_positions(&pos_path, &mut gaia);
+        match fetch_raw_bytes(GCRF3XM_URL) {
+            Some(raw) => {
+                if let Some(mut gaia) = read_gaia_gz(&raw) {
+                    let gaia_rows = gaia.rows;
+                    let ids: Vec<String> = gaia
+                        .ids
+                        .values()
+                        .cloned()
+                        .collect::<BTreeSet<String>>()
+                        .into_iter()
+                        .collect();
+                    let sql = format!(
+                        "SELECT source_id, ra, dec, ra_error, dec_error FROM gaiadr3.gaia_source WHERE source_id IN ({})",
+                        ids.join(", ")
+                    );
+                    let tap_url = format!(
+                        "{GAIA_TAP_URL}?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY={}",
+                        percent_encode(&sql)
+                    );
+                    if let Some(pos_raw) = fetch_raw_bytes(&tap_url)
+                        && let Ok(pos_text) = String::from_utf8(pos_raw)
+                    {
+                        read_gaia_positions(&pos_text, &mut gaia);
+                    }
             for (name, src) in gaia.positions.iter_mut() {
                 if let Some(s) = sx.get(name) {
                     src.name = name.clone();
@@ -663,8 +692,11 @@ fn main() {
                     Err(e) => println!("gaia-map-out {path}: {e}"),
                 }
             }
-        } else {
-            println!("gcrf3xm absent or unreadable: {}", gz.display());
+                } else {
+                    println!("gcrf3xm absent or unreadable: {GCRF3XM_URL}");
+                }
+            }
+            None => println!("gcrf3xm fetch void: {GCRF3XM_URL}"),
         }
     }
 
