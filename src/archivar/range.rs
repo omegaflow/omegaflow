@@ -1,4 +1,6 @@
 use super::*;
+use std::io::Write;
+use std::process::Stdio;
 
 fn append_ca(cmd: &mut Command) {
     let path = match std::env::var("OMEGAFLOW_CA_BUNDLE") {
@@ -316,6 +318,154 @@ pub fn s3_credential_route(bucket: &str) -> Option<S3CredentialRoute> {
     }
 }
 
+fn parse_s3_credentials_body(body: &str) -> Option<S3Credentials> {
+    let json = parse_json(body)?;
+    let access_key = jstr(&json, "accessKeyId")?;
+    let secret_key = jstr(&json, "secretAccessKey")?;
+    let session_token = jstr(&json, "sessionToken")?;
+    if access_key.is_empty() || secret_key.is_empty() || session_token.is_empty() {
+        return None;
+    }
+    Some(S3Credentials {
+        access_key,
+        secret_key,
+        session_token,
+    })
+}
+
+fn parse_secret_text(text: &str, name: &str) -> Option<String> {
+    let mut found = None;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, raw)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() != name {
+            continue;
+        }
+        let value = raw
+            .trim()
+            .trim_matches(|c| c == '"' || c == '\'')
+            .trim();
+        if !value.is_empty() {
+            found = Some(value.to_string());
+        }
+    }
+    found
+}
+
+pub fn edl_secret(name: &str) -> Option<String> {
+    if let Ok(value) = std::env::var(name) {
+        let value = value.trim();
+        if !value.is_empty() {
+            return Some(value.to_string());
+        }
+    }
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(path) = std::env::var("OMEGAFLOW_SECRETS_FILE") {
+        if !path.trim().is_empty() {
+            candidates.push(std::path::PathBuf::from(path));
+        }
+    }
+    candidates.push(std::path::PathBuf::from(".secrets.local"));
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.trim().is_empty() {
+            candidates.push(std::path::Path::new(&home).join(".config/omegaflow/secrets.local"));
+        }
+    }
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Some(value) = parse_secret_text(&text, name) {
+                return Some(value);
+            }
+        }
+    }
+    None
+}
+
+fn curl_config_quote(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn fresh_cookie_jar(prefix: &str) -> Option<std::path::PathBuf> {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    let jar = std::env::temp_dir().join(format!(
+        "omegaflow-{prefix}-{}-{nanos}.cookies",
+        std::process::id()
+    ));
+    let file = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&jar)
+        .ok()?;
+    drop(file);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&jar, std::fs::Permissions::from_mode(0o600));
+    }
+    Some(jar)
+}
+
+fn edl_password_credentials(url: &str, user: &str, password: &str) -> Option<S3Credentials> {
+    if user.trim().is_empty() || password.is_empty() {
+        return None;
+    }
+    let jar = fresh_cookie_jar("edl-credentials")?;
+    let jar_value = curl_config_quote(&jar.to_string_lossy());
+    let config = format!(
+        "location = true\nlocation-trusted = true\nmax-redirs = 8\nuser = {}\ncookie = {}\ncookie-jar = {}\nheader = \"Accept: application/json\"\n",
+        curl_config_quote(&format!("{user}:{password}")),
+        jar_value,
+        jar_value,
+    );
+    let mut cmd = Command::new("curl");
+    cmd.arg("-s")
+        .arg("-S")
+        .arg("-f")
+        .arg("-m")
+        .arg(RANGE_MAX_TIME_S.to_string())
+        .arg("--config")
+        .arg("-")
+        .arg(url)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    append_ca(&mut cmd);
+    let result = (|| {
+        let mut child = cmd.spawn().ok()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin.write_all(config.as_bytes()).ok()?;
+        }
+        let output = child.wait_with_output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        parse_s3_credentials_body(&String::from_utf8_lossy(&output.stdout))
+    })();
+    let _ = std::fs::remove_file(&jar);
+    result
+}
+
 fn edl_bearer_credentials(url: &str, edl_token: &str) -> Option<S3Credentials> {
     let mut cmd = Command::new("curl");
     cmd.arg("-s")
@@ -331,27 +481,139 @@ fn edl_bearer_credentials(url: &str, edl_token: &str) -> Option<S3Credentials> {
     if !output.status.success() {
         return None;
     }
-    let body = String::from_utf8_lossy(&output.stdout);
-    let json = parse_json(&body)?;
-    let access_key = jstr(&json, "accessKeyId")?;
-    let secret_key = jstr(&json, "secretAccessKey")?;
-    let session_token = jstr(&json, "sessionToken")?;
-    if access_key.is_empty() || secret_key.is_empty() || session_token.is_empty() {
+    parse_s3_credentials_body(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn edl_password_s3_credentials(route: S3CredentialRoute) -> Option<S3Credentials> {
+    let S3CredentialRoute::Bearer(url) = route else {
         return None;
+    };
+    let user = edl_secret("EARTHDATA_USERNAME")?;
+    let password = edl_secret("EARTHDATA_PASSWORD")?;
+    edl_password_credentials(url, &user, &password)
+}
+
+fn edl_credentials_for_bucket(bucket: &str) -> Option<S3Credentials> {
+    let route = s3_credential_route(bucket)?;
+    if let Some(creds) = edl_password_s3_credentials(route) {
+        return Some(creds);
     }
-    Some(S3Credentials {
-        access_key,
-        secret_key,
-        session_token,
-    })
+    match route {
+        S3CredentialRoute::Bearer(url) => {
+            let token = edl_secret("EARTHDATA_EDL_TOKEN")?;
+            edl_bearer_credentials(url, &token)
+        }
+        S3CredentialRoute::OAuth => None,
+    }
 }
 
 pub fn edl_s3_credentials_for(bucket: &str, edl_token: &str) -> Option<S3Credentials> {
     let route = s3_credential_route(bucket)?;
+    if let Some(creds) = edl_password_s3_credentials(route) {
+        return Some(creds);
+    }
     match route {
-        S3CredentialRoute::Bearer(url) => edl_bearer_credentials(url, edl_token),
+        S3CredentialRoute::Bearer(url) => {
+            if edl_token.trim().is_empty() {
+                return None;
+            }
+            edl_bearer_credentials(url, edl_token)
+        }
         S3CredentialRoute::OAuth => None,
     }
+}
+
+static EDL_RANGE_JARS: OnceLock<std::sync::Mutex<HashMap<String, std::path::PathBuf>>> =
+    OnceLock::new();
+
+fn cached_edl_jar(host: &str) -> Option<std::path::PathBuf> {
+    let cache = EDL_RANGE_JARS.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+    let guard = cache.lock().ok()?;
+    guard.get(host).filter(|path| path.is_file()).cloned()
+}
+
+fn cache_edl_jar(host: &str, path: &std::path::Path) {
+    if let Some(cache) = EDL_RANGE_JARS.get() {
+        if let Ok(mut guard) = cache.lock() {
+            guard.insert(host.to_string(), path.to_path_buf());
+        }
+    }
+}
+
+fn edl_range_curl(url: &str, config: &str) -> Option<Vec<u8>> {
+    let mut cmd = Command::new("curl");
+    cmd.arg("-s")
+        .arg("-S")
+        .arg("-f")
+        .arg("--retry")
+        .arg("2")
+        .arg("--retry-all-errors")
+        .arg("--retry-delay")
+        .arg("1")
+        .arg("-m")
+        .arg(RANGE_MAX_TIME_S.to_string())
+        .arg("--config")
+        .arg("-")
+        .arg(url)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    append_ca(&mut cmd);
+    let mut child = cmd.spawn().ok()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(config.as_bytes()).ok()?;
+    }
+    let output = child.wait_with_output().ok()?;
+    if output.status.success() {
+        return Some(output.stdout);
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    eprintln!(
+        "\r\x1b[Kedl range returned ({}): {} {}",
+        output.status,
+        redact_secret(url),
+        stderr.trim()
+    );
+    None
+}
+
+pub fn fetch_edl_range(url: &str, offset: u64, len: u64) -> Option<Vec<u8>> {
+    let (start, end) = offset_end(offset, len)?;
+    let host = url
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or("");
+    if host.is_empty() {
+        return None;
+    }
+    let range = format!("header = \"Range: bytes={start}-{end}\"\n");
+    if let Some(jar) = cached_edl_jar(host) {
+        let jar_value = curl_config_quote(&jar.to_string_lossy());
+        let config = format!(
+            "location = true\nmax-redirs = 10\ncookie = {jar_value}\ncookie-jar = {jar_value}\n{range}"
+        );
+        if let Some(bytes) = edl_range_curl(url, &config) {
+            return Some(bytes);
+        }
+    }
+    let user = edl_secret("EARTHDATA_USERNAME")?;
+    let password = edl_secret("EARTHDATA_PASSWORD")?;
+    if user.trim().is_empty() || password.is_empty() {
+        return None;
+    }
+    let jar = fresh_cookie_jar("edl-range")?;
+    let jar_value = curl_config_quote(&jar.to_string_lossy());
+    let config = format!(
+        "location = true\nlocation-trusted = true\nmax-redirs = 10\nuser = {}\ncookie = {jar_value}\ncookie-jar = {jar_value}\n{range}",
+        curl_config_quote(&format!("{user}:{password}")),
+    );
+    let bytes = edl_range_curl(url, &config);
+    if bytes.is_some() {
+        cache_edl_jar(host, &jar);
+    } else {
+        let _ = std::fs::remove_file(&jar);
+    }
+    bytes
 }
 
 pub fn fetch_s3_range(
@@ -441,11 +703,8 @@ fn public_s3_https_url(bucket: &str, key: &str) -> String {
 pub fn fetch_s3_whole(s3_url: &str) -> Option<Vec<u8>> {
     let (bucket, key) = s3_parts(s3_url)?;
     match s3_credential_route(&bucket) {
-        Some(S3CredentialRoute::Bearer(url)) => {
-            let token = std::env::var("EARTHDATA_EDL_TOKEN")
-                .ok()
-                .filter(|t| !t.is_empty())?;
-            let creds = edl_bearer_credentials(url, &token)?;
+        Some(S3CredentialRoute::Bearer(_)) => {
+            let creds = edl_credentials_for_bucket(&bucket)?;
             let canonical_uri = format!("/{}/{}", bucket, uri_encode_path(&key));
             let https_url = format!("https://{}{}", S3_ENDPOINT, canonical_uri);
             let unix = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
@@ -557,11 +816,8 @@ fn parse_list_objects(bytes: &[u8]) -> Option<ListPage> {
 fn s3_list_request(bucket: &str, canonical_query: &str) -> Option<(String, Vec<(String, String)>)> {
     let canonical_uri = format!("/{}", bucket);
     match s3_credential_route(bucket) {
-        Some(S3CredentialRoute::Bearer(url)) => {
-            let token = std::env::var("EARTHDATA_EDL_TOKEN")
-                .ok()
-                .filter(|t| !t.is_empty())?;
-            let creds = edl_bearer_credentials(url, &token)?;
+        Some(S3CredentialRoute::Bearer(_)) => {
+            let creds = edl_credentials_for_bucket(&bucket)?;
             let https_url = format!(
                 "https://{}{}?{}",
                 S3_ENDPOINT, canonical_uri, canonical_query

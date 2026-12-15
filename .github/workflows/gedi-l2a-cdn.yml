@@ -27,6 +27,8 @@ permissions:
 env:
   GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
   EARTHDATA_EDL_TOKEN: ${{ secrets.EARTHDATA_EDL_TOKEN }}
+  EARTHDATA_USERNAME: ${{ secrets.EARTHDATA_USERNAME }}
+  EARTHDATA_PASSWORD: ${{ secrets.EARTHDATA_PASSWORD }}
   RUSTFLAGS: -D warnings
 jobs:
   gedi-l2a:

@@ -1,7 +1,7 @@
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::range::{
-    S3_ENDPOINT, S3_REGION, S3Credentials, Sigv4Args, edl_s3_credentials_for, fetch_range,
-    fetch_s3_range, sigv4_headers,
+    S3_ENDPOINT, S3_REGION, S3Credentials, Sigv4Args, edl_s3_credentials_for, edl_secret,
+    fetch_edl_range, fetch_range, fetch_s3_range, sigv4_headers,
 };
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
 use omegaflow::cdn::upload_release;
@@ -60,26 +60,8 @@ fn window_slice<T>(items: Vec<T>, skip: usize, limit: usize) -> Vec<T> {
     items.into_iter().skip(skip).take(limit).collect()
 }
 
-fn parse_secret(text: &str, key: &str) -> Option<String> {
-    let mut found = None;
-    for line in text.lines() {
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == key && !v.trim().is_empty() {
-                found = Some(v.trim().to_string());
-            }
-        }
-    }
-    found
-}
-
 fn edl_token() -> Option<String> {
-    if let Ok(t) = env::var("EARTHDATA_EDL_TOKEN") {
-        if !t.trim().is_empty() {
-            return Some(t.trim().to_string());
-        }
-    }
-    let text = fs::read_to_string(".secrets.local").ok()?;
-    parse_secret(&text, "EARTHDATA_EDL_TOKEN")
+    edl_secret("EARTHDATA_EDL_TOKEN")
 }
 
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
@@ -287,12 +269,19 @@ impl GranuleFetch {
     fn range(&self, offset: u64, len: u64) -> Option<Vec<u8>> {
         match self {
             GranuleFetch::S3 { s3_url, creds } => fetch_s3_range(s3_url, offset, len, Some(creds)),
-            GranuleFetch::Bearer { url, token } => fetch_range(
-                url,
-                offset,
-                len,
-                &[("Authorization".to_string(), format!("Bearer {token}"))],
-            ),
+            GranuleFetch::Bearer { url, token } => {
+                if edl_secret("EARTHDATA_USERNAME").is_some()
+                    && edl_secret("EARTHDATA_PASSWORD").is_some()
+                {
+                    return fetch_edl_range(url, offset, len);
+                }
+                fetch_range(
+                    url,
+                    offset,
+                    len,
+                    &[("Authorization".to_string(), format!("Bearer {token}"))],
+                )
+            }
         }
     }
 }
