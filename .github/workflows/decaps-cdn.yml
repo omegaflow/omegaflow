@@ -1,0 +1,42 @@
+name: decaps-cdn
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+  RUSTFLAGS: -D warnings
+jobs:
+  decaps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Harvest DECaPS DR2 star batches and upload to CDN
+        run: |
+          gh release download dataverse.harvard.edu --repo omegaflow/sources \
+            --pattern decaps_dr2_stars.bin --clobber 2>/dev/null || \
+          ( mkdir -p decaps_parts && \
+            python3 - <<'PY'
+          import json, subprocess, urllib.request
+          meta = json.load(urllib.request.urlopen('https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/K88GFI'))
+          for f in meta['data']['latestVersion']['files']:
+              data = f.get('dataFile') or {}
+              fid = data.get('id')
+              name = f.get('label') or data.get('filename') or ''
+              if not fid or not name.endswith('.fits.gz'):
+                  continue
+              out = 'decaps_parts/' + name
+              subprocess.run(['curl', '-sSfL', '--retry', '3', '--max-time', '300',
+                              '-r', '0-4194303', '-o', out,
+                              f'https://dataverse.harvard.edu/api/access/datafile/{fid}'],
+                             check=True)
+          PY
+            cargo run -p omegaflow-harvest --release --bin decaps_dr2_compiler -- \
+              --input-dir decaps_parts --out decaps_dr2_stars.bin --ci-mode )
