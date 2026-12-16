@@ -10,6 +10,73 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+fn date_from_days(days: i64) -> String {
+    let (y, m, d) = civil_from_days(days);
+    format!("{:04}-{:02}-{:02}", y, m, d)
+}
+
+fn secret(key: &str) -> Option<String> {
+    if let Ok(value) = std::env::var(key) {
+        if !value.is_empty() {
+            return Some(value);
+        }
+    }
+    let body = std::fs::read_to_string(".secrets.local").ok()?;
+    for line in body.lines() {
+        if let Some((k, value)) = line.split_once('=') {
+            if k.trim() == key && !value.trim().is_empty() {
+                return Some(value.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn resolve_url(url: &str) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| (d.as_secs() / 86400) as i64);
+    let mut out = url.to_string();
+    if let Some(days) = now {
+        let (y, _, _) = civil_from_days(days);
+        out = out
+            .replace("{today}", &date_from_days(days))
+            .replace("{tomorrow}", &date_from_days(days + 1))
+            .replace("{yesterday}", &date_from_days(days - 1))
+            .replace("{year}", &format!("{}", y))
+            .replace("{prev_year}", &format!("{}", y - 1));
+    }
+    loop {
+        let Some(start) = out.find('{') else {
+            break;
+        };
+        let Some(rel) = out[start + 1..].find('}') else {
+            break;
+        };
+        let end = start + 1 + rel;
+        let key = out[start + 1..end].to_string();
+        let Some(value) = secret(&key) else {
+            break;
+        };
+        out.replace_range(start..=end, &value);
+    }
+    out
+}
+
 fn host_of(url: &str) -> String {
     let Some(rest) = url.split("://").nth(1) else {
         return String::new();
@@ -41,8 +108,15 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
         "csv" => {
             let text = String::from_utf8_lossy(bytes);
             text.lines()
-                .find(|l| !l.trim().is_empty())
-                .is_some_and(|l| l.contains(',') || l.contains(';'))
+                .filter(|l| {
+                    let t = l.trim();
+                    !t.is_empty() && !t.starts_with('#') && !t.starts_with(';')
+                })
+                .any(|l| {
+                    l.contains(',')
+                        || l.contains(';')
+                        || l.split_whitespace().count() >= 2
+                })
         }
         "text" => !bytes.is_empty() && std::str::from_utf8(bytes).is_ok(),
         _ => false,
@@ -59,10 +133,15 @@ fn main() {
         );
         return;
     }
-    let Some(url) = arg_value(&args, "--url") else {
+    let Some(raw_url) = arg_value(&args, "--url") else {
         eprintln!("url_fetch: --url absent");
         std::process::exit(2);
     };
+    let url = resolve_url(&raw_url);
+    if url.contains('{') {
+        eprintln!("url_fetch: unresolved placeholder in {url}");
+        std::process::exit(2);
+    }
     let Some(format) = arg_value(&args, "--format") else {
         eprintln!("url_fetch: --format absent");
         std::process::exit(2);
