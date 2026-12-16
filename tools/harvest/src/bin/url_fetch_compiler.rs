@@ -49,16 +49,32 @@ fn resolve_url(url: &str) -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()
-        .map(|d| (d.as_secs() / 86400) as i64);
+        .map(|d| d.as_secs() as i64);
     let mut out = url.to_string();
-    if let Some(days) = now {
-        let (y, _, _) = civil_from_days(days);
+    if let Some(secs) = now {
+        let days = secs / 86400;
+        let (y, m, d) = civil_from_days(days);
+        let sod = secs.rem_euclid(86400);
+        let today = date_from_days(days);
+        let now_iso = format!(
+            "{today}T{:02}:{:02}:{:02}",
+            sod / 3600,
+            (sod % 3600) / 60,
+            sod % 60
+        );
+        let yday = date_from_days(days - 1);
         out = out
-            .replace("{today}", &date_from_days(days))
+            .replace("{today}", &today)
             .replace("{tomorrow}", &date_from_days(days + 1))
-            .replace("{yesterday}", &date_from_days(days - 1))
+            .replace("{yesterday}", &yday)
+            .replace("{yesterday_nodashes}", &yday.replace('-', ""))
+            .replace("{hour_ago}", &today)
+            .replace("{week_ago}", &date_from_days(days - 7))
+            .replace("{now}", &now_iso)
             .replace("{year}", &format!("{}", y))
-            .replace("{prev_year}", &format!("{}", y - 1));
+            .replace("{prev_year}", &format!("{}", y - 1))
+            .replace("{month}", &format!("{:02}", m))
+            .replace("{day}", &format!("{:02}", d));
     }
     loop {
         let Some(start) = out.find('{') else {
