@@ -1,4 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes_headers;
+use omegaflow::archivar::inflate::zip_members;
 use omegaflow::archivar::parquet::parse_parquet;
 use omegaflow::cdn::upload_release;
 use omegaflow::inflate::gunzip;
@@ -154,6 +155,7 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
                 && gunzip(bytes).is_some_and(|text| !text.is_empty())
         }
         "eea_aq_parquet" => parse_parquet(bytes).is_some(),
+        "igra_zip" => zip_members(bytes, |_, _| {}).is_some_and(|n| n > 0),
         "json" => {
             let text = String::from_utf8_lossy(bytes);
             let trimmed = text.trim_start_matches('\u{feff}').trim();
@@ -191,7 +193,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!(
-            "usage: url_fetch_compiler --url <url> --out <path> --format <json|geojson|csv|csv_gz|asu-tsv|tar_gz_yaml|text> [--header 'Name: value']... [--ci-mode]\n\
+            "usage: url_fetch_compiler --url <url> --out <path> --format <json|geojson|csv|csv_gz|asu-tsv|tar_gz_yaml|igra_zip|text> [--header 'Name: value']... [--ci-mode]\n\
              Fetches one concrete HTTP(S) body, validates it for the named reader and writes the raw bytes."
         );
         return;
