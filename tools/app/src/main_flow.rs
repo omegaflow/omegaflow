@@ -5563,7 +5563,8 @@ pub fn main_flow() {
             }
             if matches!(
                 archive.sources[i].format.as_str(),
-                "lamost_dr10"
+                "alerce_ztf"
+                    | "lamost_dr10"
                     | "osc_transients"
                     | "heasarc_w3browse"
                     | "blinkverse"

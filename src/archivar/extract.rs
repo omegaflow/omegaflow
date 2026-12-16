@@ -251,6 +251,7 @@ pub fn verify_records(format: &str, bytes: &[u8]) -> Option<usize> {
         "catalog_gaia_sso" => crate::gaia_sso::parse_bin(bytes).map(|bodies| bodies.len()),
         "blinkverse" | "blinkverse_frb" => blinkverse::parse_bin(bytes).map(|t| t.rows.len()),
         "lamost_dr10" => lamost::parse_bin(bytes).map(|t| t.rows.len()),
+        "alerce_ztf" => alerce_ztf::parse_bin(bytes).map(|t| t.rows.len()),
         "heasarc_w3browse" => heasarc_w3browse::parse_bin(bytes).map(|t| t.rows.len()),
         "osc_transients" => osc::parse_bin(bytes).map(|t| t.rows.len()),
         "zcta_gazetteer" => crate::archivar::zcta::parse_bin(bytes).map(|rows| rows.len()),
@@ -4013,6 +4014,80 @@ fn blinkverse_frb_channels(
     channels
 }
 
+fn alerce_ztf_channels(
+    table: &alerce_ztf::Table,
+    fields: &[FieldConfig],
+    lsk: &LeapSeconds,
+) -> Vec<(Channel, FieldConfig)> {
+    if fields.is_empty() {
+        return Vec::new();
+    }
+    let ra_col = alerce_ztf::column_index(&table.names, alerce_ztf::RA_NAMES);
+    let dec_col = alerce_ztf::column_index(&table.names, alerce_ztf::DEC_NAMES);
+    let mjd_col = alerce_ztf::column_index(&table.names, alerce_ztf::MJD_NAMES);
+    let mut channels: Vec<(Channel, FieldConfig)> = Vec::new();
+    for row in &table.rows {
+        let Some(mjd) = mjd_col.and_then(|i| row.get(i).copied().flatten()) else {
+            continue;
+        };
+        let Some(epoch) = alerce_ztf::mjd_to_tdb(mjd, lsk) else {
+            continue;
+        };
+        let position = match (ra_col, dec_col) {
+            (Some(ri), Some(di)) => match (
+                row.get(ri).copied().flatten(),
+                row.get(di).copied().flatten(),
+            ) {
+                (Some(ra), Some(dec)) if ra.is_finite() && dec.is_finite() => {
+                    let (sa, ca) = ra.to_radians().sin_cos();
+                    let (sd, cd) = dec.to_radians().sin_cos();
+                    Position::StateVector {
+                        p: [cd * ca, cd * sa, sd],
+                        v: [0.0, 0.0, 0.0],
+                        track: false,
+                    }
+                }
+                _ => Position::Source,
+            },
+            _ => Position::Source,
+        };
+        for (j, name) in table.names.iter().enumerate() {
+            if Some(j) == ra_col || Some(j) == dec_col || Some(j) == mjd_col {
+                continue;
+            }
+            let Some(field_name) = alerce_ztf::field_name_for_column(name) else {
+                continue;
+            };
+            let Some(fc) = fields
+                .iter()
+                .find(|fc| fc.name == field_name || fc.key == field_name)
+            else {
+                continue;
+            };
+            let Some(value) = row.get(j).copied().flatten() else {
+                continue;
+            };
+            if !value.is_finite() {
+                continue;
+            }
+            channels.push((
+                Channel {
+                    name: fc.name.clone(),
+                    value,
+                    position: position.clone(),
+                    epoch,
+                    z: 0.0,
+                    freq: 0.0,
+                    bin_width: 0.0,
+                    station_code: None,
+                },
+                fc.clone(),
+            ));
+        }
+    }
+    channels
+}
+
 fn lamost_channels(
     table: &lamost::Table,
     fields: &[FieldConfig],
@@ -4786,6 +4861,18 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
         return ExtractResult::Measurements(blinkverse_frb_channels(&table, &fields, epoch));
+    }
+    if src.format == "alerce_ztf" {
+        let mut buf = Vec::new();
+        if let Ok(mut f) = std::fs::File::open(body) {
+            use std::io::Read;
+            f.read_to_end(&mut buf).ok();
+        }
+        let Some(table) = alerce_ztf::parse_bin(&buf) else {
+            return ExtractResult::Measurements(vec![]);
+        };
+        let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
+        return ExtractResult::Measurements(alerce_ztf_channels(&table, &fields, lsk));
     }
     if src.format == "lamost_dr10" {
         let epoch = match src.catalog_epoch {
@@ -9116,6 +9203,107 @@ mod edf_arm_tests {
         let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0, 8);
         assert!(channels.len() <= 8);
         assert_eq!(channels.len(), 7);
+    }
+}
+
+#[cfg(test)]
+mod alerce_ztf_tests {
+    use super::*;
+
+    fn field(name: &str) -> FieldConfig {
+        FieldConfig {
+            key: name.to_string(),
+            name: name.to_string(),
+            band_id: None,
+            tau: 3600.0,
+            tau_src: crate::archivar::types::TauSource::Measured,
+            unit: "mag".to_string(),
+            freq: 0.0,
+            bin_width: 0.0,
+            fold: None,
+            aperture: Aperture::None,
+        }
+    }
+
+    #[test]
+    fn detections_place_both_magnitudes_at_the_mjd_and_ra_dec() {
+        let table = alerce_ztf::Table {
+            names: alerce_ztf::COLUMN_NAMES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            rows: vec![
+                vec![
+                    Some(335.0084159),
+                    Some(-2.8403368),
+                    Some(59134.1708681),
+                    Some(20.4959),
+                    Some(20.4162),
+                ],
+                vec![
+                    Some(335.0083128),
+                    Some(-2.84042),
+                    Some(59134.2279398),
+                    Some(19.68048),
+                    None,
+                ],
+            ],
+        };
+        let lsk = crate::archivar::embedded_lsk().unwrap();
+        let parsed = alerce_ztf::parse_bin(&alerce_ztf::write_bin(&table)).expect("roundtrip");
+        let channels = alerce_ztf_channels(
+            &parsed,
+            &[
+                field("alerce_ztf_detection_magpsf"),
+                field("alerce_ztf_detection_magap"),
+            ],
+            &lsk,
+        );
+        assert_eq!(channels.len(), 3);
+        assert_eq!(channels[0].0.value, 20.4959);
+        assert_eq!(channels[0].0.name, "alerce_ztf_detection_magpsf");
+        assert_eq!(channels[1].0.value, 20.4162);
+        assert_eq!(channels[1].0.name, "alerce_ztf_detection_magap");
+        assert_eq!(channels[2].0.value, 19.68048);
+        let t0 = alerce_ztf::mjd_to_tdb(59134.1708681, &lsk).unwrap();
+        let t1 = alerce_ztf::mjd_to_tdb(59134.2279398, &lsk).unwrap();
+        assert_eq!(channels[0].0.epoch, t0);
+        assert_eq!(channels[1].0.epoch, t0);
+        assert_eq!(channels[2].0.epoch, t1);
+        match &channels[0].0.position {
+            Position::StateVector { p, .. } => {
+                let r = (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt();
+                assert!((r - 1.0).abs() < 1e-12);
+            }
+            other => panic!("expected a state vector from RA/Dec, read {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_absent_magnitude_stays_absent() {
+        let table = alerce_ztf::Table {
+            names: alerce_ztf::COLUMN_NAMES
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
+            rows: vec![vec![
+                Some(335.0084159),
+                Some(-2.8403368),
+                Some(59134.1708681),
+                None,
+                None,
+            ]],
+        };
+        let lsk = crate::archivar::embedded_lsk().unwrap();
+        let channels = alerce_ztf_channels(
+            &table,
+            &[
+                field("alerce_ztf_detection_magpsf"),
+                field("alerce_ztf_detection_magap"),
+            ],
+            &lsk,
+        );
+        assert!(channels.is_empty());
     }
 }
 

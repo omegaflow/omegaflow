@@ -13,6 +13,7 @@ pub mod ae_ua;
 pub mod aem;
 pub mod agrav;
 pub mod aia;
+pub mod alerce_ztf;
 pub mod ak135;
 pub mod allwise;
 pub mod amanda;
