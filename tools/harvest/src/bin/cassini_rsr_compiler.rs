@@ -162,7 +162,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let files_limit: usize = arg_value(&args, "--files")
         .and_then(|v| v.parse().ok())
-        .unwrap_or(1);
+        .unwrap_or(usize::MAX);
     let explicit = arg_value(&args, "--file");
     let Some(lsk) = embedded_lsk() else {
         eprintln!("naif0012 table void — the series stays unwritten (0 honored)");

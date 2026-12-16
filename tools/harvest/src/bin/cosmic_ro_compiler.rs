@@ -738,7 +738,7 @@ fn run_probe(args: &[String]) -> Result<(), String> {
         "cosmic_ro_compiler: --probe needs --granule, --tarball or --year/--doy".to_string()
     })?;
     eprintln!("{}: {tarball}", mission.name());
-    let max = arg_usize(args, "--max-granules").unwrap_or(1);
+    let max = arg_usize(args, "--max-granules").unwrap_or(usize::MAX);
     let tar = load_tar(&tarball)?;
     let members = tar_members(&tar);
     let granules: Vec<&TarMember> = members.iter().filter(|m| is_ro_granule(&m.name)).collect();

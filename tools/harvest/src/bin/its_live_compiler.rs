@@ -17,8 +17,7 @@ use std::f64::consts::FRAC_PI_4;
 const NETLOC: &str = "stac.itslive.cloud";
 const FORMAT: &str = "its_live_velocity";
 const COMPILER: &str = "tools/harvest/src/bin/its_live_compiler.rs";
-const DEFAULT_ITEMS: &str =
-    "https://stac.itslive.cloud/collections/itslive-granules/items?limit=10";
+const DEFAULT_ITEMS: &str = "https://stac.itslive.cloud/collections/itslive-granules/items";
 const FORCE_NAME: &str = "advective";
 const UNIT: &str = "m/yr";
 
@@ -173,6 +172,45 @@ fn entries_of(json: &JsonVal) -> Vec<JsonVal> {
         Some(JsonVal::Arr(a)) => a.clone(),
         _ => vec![json.clone()],
     }
+}
+
+fn next_link(json: &JsonVal) -> Option<String> {
+    let map = obj(json)?;
+    let JsonVal::Arr(links) = map.get("links")? else {
+        return None;
+    };
+    for link in links {
+        let Some(o) = obj(link) else {
+            continue;
+        };
+        if str_of(o.get("rel")).as_deref() == Some("next") {
+            return str_of(o.get("href"));
+        }
+    }
+    None
+}
+
+fn load_entries(src: &str) -> Result<Vec<JsonVal>, String> {
+    let mut entries = Vec::new();
+    let mut next = Some(src.to_string());
+    let mut visited = std::collections::HashSet::new();
+    while let Some(url) = next {
+        if !visited.insert(url.clone()) {
+            return Err(format!("{url}: STAC next links loop"));
+        }
+        let body = source_bytes(&url)?;
+        let json = parse_json(
+            std::str::from_utf8(&body).map_err(|_| format!("{url}: the body is not UTF-8"))?,
+        )
+        .ok_or_else(|| format!("{url}: carries no json"))?;
+        entries.extend(entries_of(&json));
+        next = if url.starts_with("http://") || url.starts_with("https://") {
+            next_link(&json)
+        } else {
+            None
+        };
+    }
+    Ok(entries)
 }
 
 fn source_bytes(src: &str) -> Result<Vec<u8>, String> {
@@ -544,12 +582,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "--body <name> is required — the receiver body is declared, never defaulted".to_string()
     })?;
 
-    let body = source_bytes(&items_src)?;
-    let json = parse_json(
-        std::str::from_utf8(&body).map_err(|_| format!("{items_src}: the body is not UTF-8"))?,
-    )
-    .ok_or_else(|| format!("{items_src}: carries no json"))?;
-    let entries = entries_of(&json);
+    let entries = load_entries(&items_src)?;
     if entries.is_empty() {
         return Err(format!("{items_src}: carries no STAC item"));
     }

@@ -27,4 +27,4 @@ jobs:
             --pattern goes_xrs.bin --clobber 2>/dev/null || \
             cargo run -p omegaflow-harvest --release --bin goes_xrs_compiler -- \
               --lsk kernels/naif0012.tls --out goes_xrs.bin --ci-mode \
-              --window-start 1995-01-01 --window-end 2020-12-31 --decimate-min 60 --jobs 24
+              --window-start 1995-01-01 --window-end 2020-12-31 --jobs 24

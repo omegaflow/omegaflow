@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 
 const BASE: &str = "https://physionet.org/files/bidsleep-dataset/1.0.0/";
 const CDN_RELEASE: &str = "physionet.org";
-const DEFAULT_DECIMATE_MIN: f64 = 1.0;
 const DEFAULT_OUT: &str = "bidsleep_mehrnacht.bin";
 const NO_OFFSET: usize = 0;
 
@@ -132,6 +131,8 @@ fn harvest_night(
     let Some(hr_bytes) = fetch(&hr_url) else {
         return Err("hr.csv fetch void".into());
     };
+    let raw_mode = bucket_s <= 0.0;
+    let mut raw_records: Vec<(f64, f64, u32)> = Vec::new();
     let mut hr_buckets: HashMap<u64, Vec<f64>> = HashMap::new();
     let mut n_hr = 0usize;
     let mut bad_hr = 0usize;
@@ -151,6 +152,11 @@ fn harvest_night(
         };
         if !(bpm.is_finite() && bpm > 0.0 && bpm <= IHR_BPM_MAX) {
             bad_hr += 1;
+            continue;
+        }
+        if raw_mode {
+            raw_records.push((ts, bpm, COMP_IHR));
+            n_hr += 1;
             continue;
         }
         let Some(bucket) = bucket_of(ts, bucket_s) else {
@@ -180,9 +186,6 @@ fn harvest_night(
         let Ok(ts) = toks[0].trim().parse::<f64>() else {
             continue;
         };
-        let Some(bucket) = bucket_of(ts, bucket_s) else {
-            continue;
-        };
         let mut axes = [0.0f64; 3];
         let mut valid = true;
         for k in 0..3 {
@@ -201,6 +204,15 @@ fn harvest_night(
             continue;
         }
         n_mot += 1;
+        if raw_mode {
+            for (k, comp) in [COMP_MX, COMP_MY, COMP_MZ].into_iter().enumerate() {
+                raw_records.push((ts, axes[k].abs() * G_STANDARD, comp));
+            }
+            continue;
+        }
+        let Some(bucket) = bucket_of(ts, bucket_s) else {
+            continue;
+        };
         mx.entry(bucket)
             .or_default()
             .push(axes[0].abs() * G_STANDARD);
@@ -212,10 +224,18 @@ fn harvest_night(
             .push(axes[2].abs() * G_STANDARD);
     }
     let mut records = Vec::new();
-    records.extend(buckets_to_records(&mut hr_buckets, bucket_s, lsk, COMP_IHR));
-    records.extend(buckets_to_records(&mut mx, bucket_s, lsk, COMP_MX));
-    records.extend(buckets_to_records(&mut my, bucket_s, lsk, COMP_MY));
-    records.extend(buckets_to_records(&mut mz, bucket_s, lsk, COMP_MZ));
+    if raw_mode {
+        for (ts, value, comp) in raw_records {
+            if let Some(tdb) = lsk.unix_to_tdb(ts) {
+                records.push((tdb, value, comp));
+            }
+        }
+    } else {
+        records.extend(buckets_to_records(&mut hr_buckets, bucket_s, lsk, COMP_IHR));
+        records.extend(buckets_to_records(&mut mx, bucket_s, lsk, COMP_MX));
+        records.extend(buckets_to_records(&mut my, bucket_s, lsk, COMP_MY));
+        records.extend(buckets_to_records(&mut mz, bucket_s, lsk, COMP_MZ));
+    }
     eprintln!(
         "{}/{}: {} hr samples ({} out), {} motion samples ({} out), {} bucket medians",
         subject,
@@ -244,17 +264,20 @@ fn main() {
         Some(v) => v,
         None => DEFAULT_OUT.to_string(),
     };
-    let decimate_min: f64 = arg_value(&args, "--decimate-min")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(DEFAULT_DECIMATE_MIN);
-    let bucket_s = decimate_min * 60.0;
-    if !(bucket_s > 0.0) || !bucket_s.is_finite() {
-        eprintln!(
-            "--decimate-min {} carries no positive bucket width",
-            decimate_min
-        );
-        std::process::exit(1);
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min")
+        .and_then(|v| v.parse().ok());
+    if let Some(m) = decimate_min {
+        let width = m * 60.0;
+        if m < 0.0 || !width.is_finite() {
+            eprintln!("--decimate-min {m} carries no non-negative bucket width");
+            std::process::exit(1);
+        }
     }
+    let bucket_s = decimate_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
+    let bucket_label = match decimate_min {
+        Some(m) => format!("{m} min"),
+        None => "raw".to_string(),
+    };
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
         .unwrap_or(4);
@@ -284,10 +307,10 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!(
-        "SHA256SUMS: {} nights, {} min buckets ({} s)",
+        "SHA256SUMS: {} nights, {} buckets ({})",
         nights.len(),
-        decimate_min,
-        bucket_s
+        nights.len(),
+        bucket_label
     );
     let nights = Arc::new(nights);
     let series: Arc<Mutex<Vec<(f64, f64, u32)>>> = Arc::new(Mutex::new(Vec::new()));
@@ -345,10 +368,10 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!(
-        "{}: {} bucket medians ({} min buckets), {} B, {} nights skipped",
+        "{}: {} records ({}), {} B, {} nights skipped",
         out,
         series.len(),
-        decimate_min,
+        bucket_label,
         series.len() * 20 + 8,
         skipped
     );

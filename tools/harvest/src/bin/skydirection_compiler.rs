@@ -13,7 +13,7 @@ const ALERCE_OBJECTS: &str = "https://api.alerce.online/objects";
 const FINK_CONE: &str = "https://api.lsst.fink-portal.org/api/v1/conesearch";
 const HTTP_RETRY: usize = 3;
 const RATE_LIMIT_BACKOFF_MS: u64 = 3000;
-const LAS_LIMIT: usize = 1000;
+const LAS_PAGE: usize = 1000;
 const ANTARES_PAGE: usize = 1000;
 
 fn zustand_dir() -> std::path::PathBuf {
@@ -159,31 +159,46 @@ fn lasair_window(lsk: &LeapSeconds, jd_start: f64) -> Vec<SkyDirection> {
     };
     let selected = "objectId,ramean,decmean,gmag,jdmin,jdmax";
     let conditions = format!("jdmax%3E{jd_start}");
-    let url = format!(
-        "{LAS_QUERY}?selected={selected}&tables=objects&conditions={conditions}&limit={LAS_LIMIT}"
-    );
-    let Some((code, body)) = curl_get(&url, Some(&token)) else {
-        println!(
-            "skydirection: Lasair-ZTF window jdmax>{jd_start} did not answer (measured stall) — the window stays pending"
+    let mut rows: Vec<JsonVal> = Vec::new();
+    let mut code;
+    let mut offset = 0usize;
+    loop {
+        let url = format!(
+            "{LAS_QUERY}?selected={selected}&tables=objects&conditions={conditions}&limit={LAS_PAGE}&offset={offset}"
         );
-        return Vec::new();
-    };
-    if code != "200" {
-        println!(
-            "skydirection: Lasair-ZTF window jdmax>{jd_start} answered HTTP {code} — the window stays pending"
-        );
-        return Vec::new();
+        let Some((page_code, body)) = curl_get(&url, Some(&token)) else {
+            println!(
+                "skydirection: Lasair-ZTF window jdmax>{jd_start} did not answer (measured stall) — the window stays pending"
+            );
+            return Vec::new();
+        };
+        code = page_code;
+        if code != "200" {
+            println!(
+                "skydirection: Lasair-ZTF window jdmax>{jd_start} answered HTTP {code} — the window stays pending"
+            );
+            return Vec::new();
+        }
+        let Ok(text) = std::str::from_utf8(&body) else {
+            println!("skydirection: Lasair-ZTF window body is not UTF-8 — the parser stays pending");
+            return Vec::new();
+        };
+        let Some(JsonVal::Arr(page)) = parse_json(text) else {
+            println!(
+                "skydirection: Lasair-ZTF window body is not the measured row array — the parser stays pending"
+            );
+            return Vec::new();
+        };
+        let got = page.len();
+        rows.extend(page);
+        if got < LAS_PAGE {
+            break;
+        }
+        offset = match offset.checked_add(got) {
+            Some(next) => next,
+            None => break,
+        };
     }
-    let Ok(text) = std::str::from_utf8(&body) else {
-        println!("skydirection: Lasair-ZTF window body is not UTF-8 — the parser stays pending");
-        return Vec::new();
-    };
-    let Some(JsonVal::Arr(rows)) = parse_json(text) else {
-        println!(
-            "skydirection: Lasair-ZTF window body is not the measured row array — the parser stays pending"
-        );
-        return Vec::new();
-    };
     let mut out = Vec::new();
     let mut refused = 0usize;
     let mut anchored_g = 0usize;

@@ -37,10 +37,14 @@ jobs:
         run: |
           set -u
           LIMIT="${{ inputs.limit }}"
-          { [ -z "$LIMIT" ] || [ "$LIMIT" = "0" ]; } && LIMIT=25
-          cargo run --release -p omegaflow-harvest --bin nist_ncnr_nse_nexus_compiler -- \
-            --catalog --limit "$LIMIT" > data_urls.txt
-          echo "$(wc -l < data_urls.txt) .nxs.nse data URLs listed (limit ${LIMIT})"
+          if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then
+            cargo run --release -p omegaflow-harvest --bin nist_ncnr_nse_nexus_compiler -- \
+              --catalog --limit "$LIMIT" > data_urls.txt
+          else
+            cargo run --release -p omegaflow-harvest --bin nist_ncnr_nse_nexus_compiler -- \
+              --catalog > data_urls.txt
+          fi
+          echo "$(wc -l < data_urls.txt) .nxs.nse data URLs listed"
       - name: Compile and upload each NSE data set to the CDN
         run: |
           set -u

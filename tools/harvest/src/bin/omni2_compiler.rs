@@ -150,7 +150,11 @@ fn harvest_window(
             continue;
         };
         rows += 1;
-        let bucket = (t / decimate_s).floor() as i64;
+        let bucket = if decimate_s > 0.0 {
+            (t / decimate_s).floor() as i64
+        } else {
+            t.to_bits() as i64
+        };
         let mut taken = 0usize;
         let keepers: [(usize, u32, fn(f64) -> bool); 7] = [
             (1usize, COMP_BX, keep_b),
@@ -206,17 +210,20 @@ fn main() {
             .to_string_lossy()
             .into_owned(),
     };
-    let decimate_min: f64 = arg_value(&args, "--decimate-min")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(1440.0);
-    let decimate_s = decimate_min * 60.0;
-    if !(decimate_s > 0.0) || !decimate_s.is_finite() {
-        eprintln!(
-            "--decimate-min {} carries no positive bucket width",
-            decimate_min
-        );
-        std::process::exit(1);
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min")
+        .and_then(|v| v.parse().ok());
+    if let Some(m) = decimate_min {
+        let width = m * 60.0;
+        if m < 0.0 || !width.is_finite() {
+            eprintln!("--decimate-min {m} carries no non-negative bucket width");
+            std::process::exit(1);
+        }
     }
+    let decimate_s = decimate_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
+    let decimate_label = match decimate_min {
+        Some(m) => format!("{m} min"),
+        None => "raw".to_string(),
+    };
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
@@ -332,7 +339,11 @@ fn main() {
         if vals.is_empty() {
             continue;
         }
-        let t_unix = (bucket as f64 + 0.5) * decimate_s;
+        let t_unix = if decimate_s > 0.0 {
+            (bucket as f64 + 0.5) * decimate_s
+        } else {
+            f64::from_bits(bucket as u64)
+        };
         let Some(t) = lsk.unix_to_tdb(t_unix) else {
             pre_lsk_skip += 1;
             continue;
@@ -348,13 +359,13 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!(
-        "{}: {} years, {} rows, {} fill-skipped rows, {} records ({} min buckets), {} buckets pre-1972 stay unharvested (leap table void, 0 honored) — epoch TDB via LSK",
+        "{}: {} years, {} rows, {} fill-skipped rows, {} records ({}), {} buckets pre-1972 stay unharvested (leap table void, 0 honored) — epoch TDB via LSK",
         DATASET,
         ey - sy + 1,
         rows,
         fills,
         raw.len(),
-        decimate_min,
+        decimate_label,
         pre_lsk_skip
     );
     let bytes = write_bin(&raw);

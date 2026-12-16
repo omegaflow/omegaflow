@@ -9,7 +9,7 @@ const COMPILER: &str = "tools/harvest/src/bin/nist_ncnr_nse_compiler.rs";
 const NSE_BASE: &str = "https://ncnr.nist.gov/pub/ncnrdata/nse/";
 const CATALOG_URL: &str = "https://ncnr.nist.gov/pub/ncnrdata/nse/?format=jsonld";
 const MANIFEST_NAME: &str = "nist_ncnr_nse_coverage.manifest";
-const MAX_ENTRIES: usize = 10_000;
+const MAX_ENTRIES: usize = usize::MAX;
 
 #[derive(Debug)]
 struct NseSet {

@@ -18,10 +18,10 @@ on:
         type: string
         default: '002'
       limit:
-        description: 'granules to harvest (1..8)'
+        description: 'granules to harvest (empty = every granule of the day)'
         required: false
         type: string
-        default: '2'
+        default: ''
 permissions:
   contents: write
 env:
@@ -41,8 +41,10 @@ jobs:
         run: |
           set -euo pipefail
           DAY="${{ inputs.day }}"; [ -n "$DAY" ] || DAY="$(date -u -d 'yesterday' +%Y.%m.%d)"
-          LIMIT="${{ inputs.limit }}"; [ -n "$LIMIT" ] || LIMIT="2"
+          LIMIT="${{ inputs.limit }}"
+          extra=()
+          if [ -n "$LIMIT" ]; then extra+=(--limit "$LIMIT"); fi
           cargo run -p omegaflow-harvest --release --bin gedi_l2a_compiler -- \
-            --cmr --day "$DAY" --version "${{ inputs.version }}" --limit "$LIMIT" \
+            --cmr --day "$DAY" --version "${{ inputs.version }}" "${extra[@]}" \
             --out data/data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.bin \
             --ci-mode

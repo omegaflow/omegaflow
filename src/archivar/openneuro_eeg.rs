@@ -3,8 +3,6 @@ use crate::archivar::{Channel, FieldConfig, Position};
 pub const MAGIC: [u8; 4] = *b"EEGB";
 pub const VERSION: u32 = 1;
 
-pub const EEG_CHANNEL_CAP: usize = 4096;
-
 pub const FLAG_DOUBLE: u32 = 1;
 pub const FLAG_EVENTS: u32 = 2;
 pub const FLAG_EVENTS_VERBATIM: u32 = 4;
@@ -335,10 +333,9 @@ pub fn emit_channels(
     position: &Position,
     epoch: f64,
     tau: f64,
-    cap: usize,
 ) -> Vec<(Channel, FieldConfig)> {
     let nbchan = eeg.nbchan as usize;
-    if cap == 0 || nbchan == 0 || eeg.labels.len() != nbchan {
+    if nbchan == 0 || eeg.labels.len() != nbchan {
         return Vec::new();
     }
     let Some(points) = (eeg.pnts as usize).checked_mul(eeg.trials as usize) else {
@@ -347,7 +344,6 @@ pub fn emit_channels(
     if points == 0 {
         return Vec::new();
     }
-    let stride = points.div_ceil(cap);
     let mut out = Vec::new();
     for (idx, label) in eeg.labels.iter().enumerate() {
         let name = if label.is_empty() {
@@ -367,7 +363,7 @@ pub fn emit_channels(
             fold: None,
             aperture: crate::archivar::Aperture::None,
         };
-        for k in (0..points).step_by(stride) {
+        for k in 0..points {
             let Some(value) = sample_at(&eeg.samples, k * nbchan + idx) else {
                 continue;
             };
@@ -514,7 +510,7 @@ mod tests {
             body_name: "earth".to_string(),
             scale: 1.0,
         };
-        let emitted = emit_channels(&parsed, &anchor, 1234.5, 86400.0, EEG_CHANNEL_CAP);
+        let emitted = emit_channels(&parsed, &anchor, 1234.5, 86400.0);
         assert_eq!(emitted.len(), 5);
         for (channel, fc) in &emitted {
             assert!(channel.value.is_finite());
@@ -540,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn the_scan_cap_decimates_evenly_and_is_honored() {
+    fn every_sample_is_emitted_without_decimation() {
         let eeg = OpenNeuroEeg {
             nbchan: 1,
             pnts: 10,
@@ -562,10 +558,10 @@ mod tests {
             lon: 0.0,
             alt: 0.0,
         };
-        let emitted = emit_channels(&parsed, &anchor, 99.0, 86400.0, 3);
-        assert_eq!(emitted.len(), 3);
+        let emitted = emit_channels(&parsed, &anchor, 99.0, 86400.0);
+        assert_eq!(emitted.len(), 10);
         let values: Vec<f64> = emitted.iter().map(|(c, _)| c.value).collect();
-        assert_eq!(values, vec![0.0, 4.0, 8.0]);
+        assert_eq!(values, (0..10).map(|i| i as f64).collect::<Vec<_>>());
     }
 
     #[test]

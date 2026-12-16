@@ -37,9 +37,13 @@ fn tap_query_csv(adql: &str) -> Option<String> {
     }
 }
 
-fn harvest(limit: usize) -> Vec<IrSource> {
+fn harvest(limit: Option<usize>) -> Vec<IrSource> {
+    let select = match limit {
+        Some(n) => format!("SELECT TOP {n}"),
+        None => "SELECT".to_string(),
+    };
     let adql = format!(
-        "SELECT TOP {limit} RAJ2000,DEJ2000,W1mag,W2mag,W3mag,W4mag \
+        "{select} RAJ2000,DEJ2000,W1mag,W2mag,W3mag,W4mag \
          FROM \"II/328/allwise\" \
          WHERE W1mag > 0 AND W1mag < {W1_MAX} \
          AND abs(W1mag-W2mag) < {W1W2_MAX} \
@@ -90,7 +94,7 @@ fn harvest(limit: usize) -> Vec<IrSource> {
     out
 }
 
-fn run(out_path: &str, limit: usize, ci: bool) -> Result<(), String> {
+fn run(out_path: &str, limit: Option<usize>, ci: bool) -> Result<(), String> {
     let sources = harvest(limit);
     if sources.is_empty() {
         return Err("no IR sources harvested — refused to write an empty bin".into());
@@ -120,7 +124,7 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = OUT_DEFAULT.to_string();
-    let mut limit = 30000usize;
+    let mut limit: Option<usize> = None;
     let mut ci = false;
     let mut i = 0usize;
     while i < args.len() {
@@ -131,7 +135,7 @@ fn main() {
             }
             "--limit" => {
                 i += 1;
-                limit = args.get(i).and_then(|s| s.parse().ok()).unwrap_or(30000);
+                limit = args.get(i).and_then(|s| s.parse().ok());
             }
             "--ci-mode" => ci = true,
             other => {

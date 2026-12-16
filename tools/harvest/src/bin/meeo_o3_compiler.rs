@@ -6,8 +6,8 @@ use std::process::Command;
 
 const TAG: &str = "meeo-s5p.s3.amazonaws.com";
 const DEFAULT_VAR: &str = "ozone_tropospheric_vertical_column";
-const DEFAULT_LIMIT: usize = 100_000;
-const MAX_LIMIT: usize = 1_000_000;
+const DEFAULT_LIMIT: usize = usize::MAX;
+const MAX_LIMIT: usize = usize::MAX;
 const DEFAULT_MAX_MB: u64 = 16;
 const CSV_HEADER: &str =
     "time_raw,time_units,lat,lon,ozone_tropospheric_vertical_column,units,source,sha256";

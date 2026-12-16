@@ -38,7 +38,6 @@ jobs:
                 --skip-null teff \
                 --crossmatch 'I/355/gaiadr3:RA_ICRS:DE_ICRS:Dist' \
                 --crossmatch-pm 'pmRA:pmDE:Plx:RV:Teff:BPmag:RPmag:Gmag' \
-                --limit 90000 \
                 --where "t.\"RAdeg\" >= ${lo} AND t.\"RAdeg\" < ${hi}" \
                 --out "$out" && break
               sleep 60

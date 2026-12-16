@@ -22,7 +22,7 @@ const MAGIC: [u8; 4] = *b"GED1";
 const REC_FIELDS: usize = 8;
 const REC_BYTES: usize = REC_FIELDS * 8;
 const PREFIX_WINDOW: u64 = 1 << 9;
-const REC_CAP: usize = 1 << 13;
+const REC_CAP: usize = usize::MAX;
 const LIST_MAX_KEYS: u32 = 20;
 const LIST_MAX_T_S: u64 = 1 << 7;
 const CONNECT_BOUND_S: u64 = 1 << 5;
@@ -399,15 +399,27 @@ fn cmr_granules(
     temporal: &str,
     page_size: usize,
 ) -> Option<Vec<CmrGranule>> {
-    let query = format!(
-        "short_name={}&version={}&temporal={}&page_size={}",
-        uri_encode_query(short_name),
-        uri_encode_query(version),
-        uri_encode_query(temporal),
-        page_size
-    );
-    let url = format!("{CMR_GRANULES_URL}?{query}");
-    cmr_parse(&cmr_fetch(&url)?)
+    let mut out = Vec::new();
+    let mut page_num = 1usize;
+    loop {
+        let query = format!(
+            "short_name={}&version={}&temporal={}&page_size={}&page_num={}",
+            uri_encode_query(short_name),
+            uri_encode_query(version),
+            uri_encode_query(temporal),
+            page_size,
+            page_num
+        );
+        let url = format!("{CMR_GRANULES_URL}?{query}");
+        let page = cmr_parse(&cmr_fetch(&url)?)?;
+        let got = page.len();
+        out.extend(page);
+        if got < page_size || got == 0 {
+            break;
+        }
+        page_num = page_num.saturating_add(1);
+    }
+    Some(out)
 }
 
 fn attr_number(obj: &Hdf5Object, name: &str) -> Option<f64> {
@@ -900,7 +912,7 @@ struct Chosen {
 
 fn run_harvest(args: &[String]) {
     let out_path = arg_value(args, "--out").unwrap_or(DEFAULT_OUT.to_string());
-    let limit = arg_usize(args, "--limit").unwrap_or(2).clamp(1, 8);
+    let limit = arg_usize(args, "--limit").unwrap_or(usize::MAX);
     let beams = arg_usize(args, "--beams")
         .unwrap_or(BEAMS.len())
         .clamp(1, BEAMS.len());
@@ -929,7 +941,11 @@ fn run_harvest(args: &[String]) {
             eprintln!("gedi-l2a: --day {day} carries no civil date (YYYY.MM.DD) — refused");
             std::process::exit(2);
         };
-        let page_size = limit.saturating_add(8).min(64);
+        let page_size = if limit == usize::MAX {
+            2000
+        } else {
+            limit.saturating_add(8).min(2000)
+        };
         let Some(granules) = cmr_granules(
             GEDI_SHORT_NAME,
             &version,

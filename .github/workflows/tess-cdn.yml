@@ -18,5 +18,5 @@ jobs:
     with:
       harvests: |
         [
-          {"bin":"tess_compiler","netloc":"exofop.ipac.caltech.edu","asset":"tess_lightcurves.bin","args":"--out tess_lightcurves.bin --limit 16"}
+          {"bin":"tess_compiler","netloc":"exofop.ipac.caltech.edu","asset":"tess_lightcurves.bin","args":"--out tess_lightcurves.bin"}
         ]

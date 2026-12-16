@@ -8,15 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       stations:
-        description: station fan-out bound (GHCND stations queried)
-        required: true
+        description: station fan-out bound (blank = every GHCND station)
+        required: false
         type: string
-        default: "50"
+        default: ""
       limit:
-        description: per-station observation bound
-        required: true
+        description: per-station observation bound (blank = every observation)
+        required: false
         type: string
-        default: "10"
+        default: ""
       extent:
         description: bounding box lat_min,lon_min,lat_max,lon_max (blank = none)
         required: false
@@ -48,9 +48,10 @@ jobs:
           window_end=$(date -u -d '1 day ago' +%Y-%m-%d)
           extra=()
           if [ -n "${{ inputs.extent }}" ]; then extra+=(--extent "${{ inputs.extent }}"); fi
+          if [ -n "${{ inputs.stations }}" ]; then extra+=(--stations "${{ inputs.stations }}"); fi
+          if [ -n "${{ inputs.limit }}" ]; then extra+=(--limit "${{ inputs.limit }}"); fi
           cargo run -p omegaflow-harvest --release --bin noaa_cdo_compiler -- \
             --window-start "$window_start" --window-end "$window_end" \
-            --stations "${{ inputs.stations }}" --limit "${{ inputs.limit }}" \
             "${extra[@]}" --out data/ncdc.noaa.gov/noaa_cdo_ghcnd_tmax.bin --ci-mode \
             || { bash .github/workflows/scripts/gh_issue_once.sh omegaflow/omegaflow \
                  "noaa-cdo-cdn: noaa_cdo_ghcnd_tmax.bin returned void" \

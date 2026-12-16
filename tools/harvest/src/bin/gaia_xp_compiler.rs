@@ -3,7 +3,7 @@ use omegaflow::spectral::{
     XP_GRID_SAMPLES, XpStar, parse_xp_spectra_bin, write_xp_spectra_bin, xp_bins_from_flux_array,
 };
 
-const SYNC_CAP_GUARD: usize = 20_000;
+const SYNC_CAP_GUARD: usize = usize::MAX;
 const TAP_SYNC: &str = "https://dc.g-vo.org/tap/sync";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {

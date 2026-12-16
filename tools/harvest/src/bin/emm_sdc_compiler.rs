@@ -513,7 +513,7 @@ fn main() {
     let limit: usize = arg_value(&args, "--limit")
         .and_then(|v| v.parse().ok())
         .filter(|n| *n > 0)
-        .unwrap_or(2);
+        .unwrap_or(usize::MAX);
 
     let work = std::env::temp_dir();
     let meta_tmp = work.join(format!("emm_sdc_meta_{}.json", std::process::id()));

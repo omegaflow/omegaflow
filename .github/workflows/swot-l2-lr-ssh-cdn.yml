@@ -18,10 +18,10 @@ on:
         type: string
         default: 'SWOT_L2_LR_SSH_UNSMOOTHED_D'
       limit:
-        description: 'granules to harvest (1..8)'
+        description: 'granules to harvest (empty = every granule of the day)'
         required: false
         type: string
-        default: '2'
+        default: ''
 permissions:
   contents: write
 env:
@@ -39,8 +39,10 @@ jobs:
         run: |
           set -euo pipefail
           DAY="${{ inputs.day }}"; [ -n "$DAY" ] || DAY="$(date -u -d 'yesterday' +%Y.%m.%d)"
-          LIMIT="${{ inputs.limit }}"; [ -n "$LIMIT" ] || LIMIT="2"
+          LIMIT="${{ inputs.limit }}"
+          extra=()
+          if [ -n "$LIMIT" ]; then extra+=(--limit "$LIMIT"); fi
           cargo run -p omegaflow-harvest --release --bin swot_l2_lr_ssh_compiler -- \
-            --cmr --day "$DAY" --short-name "${{ inputs.short-name }}" --limit "$LIMIT" \
+            --cmr --day "$DAY" --short-name "${{ inputs.short-name }}" "${extra[@]}" \
             --out data/archive.podaac.earthdata.nasa.gov/swot_l2_lr_ssh.bin \
             --ci-mode

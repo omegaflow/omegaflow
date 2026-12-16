@@ -42,10 +42,10 @@ fn tap_query(root: &str, adql: &str) -> Option<String> {
     }
 }
 
-fn tap_query_votable(root: &str, adql: &str, td: bool, maxrec: usize) -> Option<String> {
+fn tap_query_votable(root: &str, adql: &str, td: bool, maxrec: Option<usize>) -> Option<String> {
     let format = if td { "votable/td" } else { "votable" };
-    let out = Command::new("curl")
-        .arg("-sS")
+    let mut cmd = Command::new("curl");
+    cmd.arg("-sS")
         .arg("--fail-with-body")
         .arg("-m")
         .arg(tap_curl_timeout())
@@ -55,9 +55,12 @@ fn tap_query_votable(root: &str, adql: &str, td: bool, maxrec: usize) -> Option<
         .arg("--data-urlencode")
         .arg("LANG=ADQL")
         .arg("--data-urlencode")
-        .arg(format!("FORMAT={}", format))
-        .arg("--data-urlencode")
-        .arg(format!("MAXREC={}", maxrec))
+        .arg(format!("FORMAT={}", format));
+    if let Some(maxrec) = maxrec {
+        cmd.arg("--data-urlencode")
+            .arg(format!("MAXREC={}", maxrec));
+    }
+    let out = cmd
         .arg("--data-urlencode")
         .arg(format!("QUERY={}", adql))
         .arg(root)
@@ -758,7 +761,7 @@ fn main() {
     let mut columns: Option<String> = None;
     let mut ci_mode = false;
     let mut probe: Option<String> = None;
-    let mut limit: usize = 50_000;
+    let mut limit: Option<usize> = None;
     let mut index_mode = false;
     let mut style = String::from("uws");
     let mut async_mode: Option<u64> = None;
@@ -804,10 +807,7 @@ fn main() {
                 i += 1;
             }
             "--limit" => {
-                limit = args
-                    .get(i + 1)
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(50_000);
+                limit = args.get(i + 1).and_then(|s| s.parse().ok());
                 i += 1;
             }
             "--async" => {
@@ -1284,8 +1284,12 @@ fn main() {
         }
     };
     let mut cells_rows: Vec<Vec<String>>;
+    let select = |cols: &str, from: &str| match limit {
+        Some(n) => format!("SELECT TOP {} {} FROM {}", n, cols, from),
+        None => format!("SELECT {} FROM {}", cols, from),
+    };
     if let Some(poll) = async_mode {
-        let mut adql = format!("SELECT TOP {} {} FROM {}", limit, cols_sel, from_clause);
+        let mut adql = select(&cols_sel, &from_clause);
         if let Some(w) = &where_clause {
             adql.push_str(&format!(" WHERE {}", w));
         }
@@ -1303,7 +1307,7 @@ fn main() {
         col_names = fields;
         cells_rows = rows;
     } else if votable_flag {
-        let mut q = format!("SELECT TOP {} {} FROM {}", limit, cols_sel, from_clause);
+        let mut q = select(&cols_sel, &from_clause);
         if let Some(w) = &where_clause {
             q.push_str(&format!(" WHERE {}", w));
         }
@@ -1328,7 +1332,7 @@ fn main() {
             }
         }
     } else if mag_bands.is_none() && band_spec.is_none() {
-        let mut q = format!("SELECT TOP {} {} FROM {}", limit, cols_sel, from_clause);
+        let mut q = select(&cols_sel, &from_clause);
         if let Some(w) = &where_clause {
             q.push_str(&format!(" WHERE {}", w));
         }
@@ -1417,7 +1421,12 @@ fn main() {
                             }
                         });
                     match n {
-                        Some(v) if v.is_finite() && (v as usize) <= limit => out.push((a, b)),
+                        Some(v)
+                            if v.is_finite()
+                                && limit.is_none_or(|l| (v as usize) <= l) =>
+                        {
+                            out.push((a, b))
+                        }
                         _ => {
                             let mid = (a + b) / 2.0;
                             queue.push((mid, b));
@@ -1493,7 +1502,7 @@ fn main() {
                     w.push_str(&format!(" AND {}", wc));
                 }
             }
-            let mut q = format!("SELECT TOP {} {} FROM {}", limit, cols_sel, from_clause);
+            let mut q = select(&cols_sel, &from_clause);
             q.push_str(&w);
             if let Some(o) = &order_by {
                 q.push_str(&format!(" ORDER BY \"{}\"", o));

@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       stride:
-        description: Sampling step over the 3 arc-second raster (300 -> 0.25 deg global grid)
+        description: Sampling step over the 3 arc-second raster (1 = every cell)
         type: string
-        default: '300'
+        default: '1'
   schedule:
     - cron: '47 6 3 1 *'
 permissions:
@@ -29,4 +29,4 @@ jobs:
         run: |
           set -euo pipefail
           cargo run -p omegaflow-harvest --release --bin ghsl_compiler -- \
-            --tiles --stride "${{ inputs.stride || '300' }}" --ci-mode
+            --tiles --stride "${{ inputs.stride || '1' }}" --ci-mode

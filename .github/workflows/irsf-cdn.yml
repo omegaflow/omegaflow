@@ -38,7 +38,6 @@ jobs:
                 --columns 'ra:RAJ2000;dec:DEJ2000;jmag:Jmag' \
                 --skip-null jmag \
                 --async 3600 \
-                --limit 1100000 \
                 --where "\"Jmag\" >= ${lo} AND \"Jmag\" < ${hi}" \
                 --out "$out" && break
               sleep 60

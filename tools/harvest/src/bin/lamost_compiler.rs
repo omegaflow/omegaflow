@@ -10,7 +10,6 @@ const COMPILER: &str = "tools/harvest/src/bin/lamost_compiler.rs";
 const TAP_ROOT: &str = "https://www.lamost.org/dr10/v2.0/voservice/tap/sync";
 const TABLE: &str = "xmatch_obs.sdssdr14";
 const TTL_S: u64 = 31_536_000;
-const DEFAULT_LIMIT: usize = 100_000;
 const DEFAULT_OUT: &str = "lamost_dr10.bin";
 const ABSENT_SENTINEL: f64 = -999.0;
 
@@ -43,13 +42,18 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-fn build_adql(limit: usize) -> String {
-    format!(
-        "SELECT TOP {} {} FROM {} WHERE fibermag_g IS NOT NULL",
-        limit,
-        SOURCE_COLUMNS.join(", "),
-        TABLE
-    )
+fn build_adql(limit: Option<usize>) -> String {
+    let columns = SOURCE_COLUMNS.join(", ");
+    match limit {
+        Some(n) => format!(
+            "SELECT TOP {} {} FROM {} WHERE fibermag_g IS NOT NULL",
+            n, columns, TABLE
+        ),
+        None => format!(
+            "SELECT {} FROM {} WHERE fibermag_g IS NOT NULL",
+            columns, TABLE
+        ),
+    }
 }
 
 fn tap_query(root: &str, adql: &str) -> Option<String> {
@@ -331,13 +335,13 @@ fn main() {
     };
     let limit = match arg_value(&args, "--limit") {
         Some(v) => match v.parse::<usize>() {
-            Ok(n) if n > 0 => n,
+            Ok(n) if n > 0 => Some(n),
             _ => {
                 eprintln!("--limit {v} carries no positive count");
                 std::process::exit(2);
             }
         },
-        None => DEFAULT_LIMIT,
+        None => None,
     };
     let root = match arg_value(&args, "--url") {
         Some(u) => u,
@@ -364,7 +368,9 @@ fn main() {
         eprintln!("{root}: the catalogue columns stay unresolved");
         std::process::exit(1);
     };
-    if rows.len() >= limit {
+    if let Some(limit) = limit
+        && rows.len() >= limit
+    {
         eprintln!(
             "{root}: the reply carries {limit} rows — the selection is truncated, the bin stays unwritten"
         );
@@ -449,7 +455,7 @@ mod tests {
 
     #[test]
     fn adql_names_the_crossmatch_table() {
-        let q = build_adql(5);
+        let q = build_adql(Some(5));
         assert!(q.contains("xmatch_obs.sdssdr14"));
         assert!(q.contains("fibermag_g IS NOT NULL"));
     }

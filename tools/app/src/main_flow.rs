@@ -2977,17 +2977,15 @@ pub fn main_flow() {
                             &position,
                             now,
                             src_ttl as f64,
-                            omegaflow::archivar::openneuro_eeg::EEG_CHANNEL_CAP,
                         );
                         eprintln!(
-                            "\r\x1b[K{} {}: {} electrodes × {} samples × {} trials — {} channels emitted at the source anchor (cap {}/electrode; read epoch, no recorded start time)",
+                            "\r\x1b[K{} {}: {} electrodes × {} samples × {} trials — {} channels emitted at the source anchor (every sample; read epoch, no recorded start time)",
                             fmt,
                             source_name(&url),
                             bin.nbchan,
                             bin.pnts,
                             bin.trials,
-                            channels.len(),
-                            omegaflow::archivar::openneuro_eeg::EEG_CHANNEL_CAP
+                            channels.len()
                         );
                         let _ = ftx.send(FetchResult {
                             source_idx: src_idx,
@@ -3096,16 +3094,14 @@ pub fn main_flow() {
                         &position,
                         now,
                         src_ttl as f64,
-                        omegaflow::archivar::extract::EDF_CHANNEL_CAP,
                     );
                     eprintln!(
-                        "\r\x1b[K{} {}: {} signals × {:.3} s records — {} channels emitted at the source anchor (cap {}/signal; voltages → electric/V, other units skipped by name)",
+                        "\r\x1b[K{} {}: {} signals × {:.3} s records — {} channels emitted at the source anchor (every sample; voltages → electric/V, other units skipped by name)",
                         fmt,
                         source_name(&url),
                         header.signals.len(),
                         header.record_duration_s,
-                        channels.len(),
-                        omegaflow::archivar::extract::EDF_CHANNEL_CAP
+                        channels.len()
                     );
                     let _ = ftx.send(FetchResult {
                         source_idx: src_idx,

@@ -498,7 +498,7 @@ fn main() {
     let out_bin = arg_value(&args, "--out-bin");
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let lsk_text = arg_value(&args, "--lsk").and_then(|p| fs::read_to_string(p).ok());
-    let limit = arg_usize(&args, "--limit").unwrap_or(10);
+    let limit = arg_usize(&args, "--limit").unwrap_or(usize::MAX);
 
     let entries = match zip_entries(&zip_url) {
         Some(e) => e,

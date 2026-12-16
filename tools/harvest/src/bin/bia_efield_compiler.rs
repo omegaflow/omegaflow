@@ -345,7 +345,11 @@ fn harvest_day(
             continue;
         };
         outcome.rows += 1;
-        let bucket = (t_unix / decimate_s).floor() as u64;
+        let bucket = if decimate_s > 0.0 {
+            (t_unix / decimate_s).floor() as u64
+        } else {
+            t_unix.to_bits()
+        };
         let entry = buckets.entry(bucket).or_default();
         let mut taken = 0usize;
         if let Some(ex) = vals.get(0) {
@@ -371,7 +375,11 @@ fn harvest_day(
     }
     let mut day_records: Vec<(f64, f64, u32)> = Vec::new();
     for (bucket, (ey, ez)) in &mut buckets {
-        let t = *bucket as f64 * decimate_s + decimate_s * 0.5;
+        let t = if decimate_s > 0.0 {
+            *bucket as f64 * decimate_s + decimate_s * 0.5
+        } else {
+            f64::from_bits(*bucket)
+        };
         if !ey.is_empty() {
             if let Some(tdb) = lsk.unix_to_tdb(t) {
                 day_records.push((tdb, median(ey), COMP_EY));
@@ -402,10 +410,15 @@ fn main() {
         Some(p) => p,
         None => "rpw_efield_lira.bin".to_string(),
     };
-    let decimate_min: f64 = match arg_value(&args, "--decimate-min").and_then(|v| v.parse().ok()) {
-        Some(v) => v,
-        None => 10.0,
-    };
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min").and_then(|v| v.parse().ok());
+    if let Some(m) = decimate_min {
+        let width = m * 60.0;
+        if m < 0.0 || !width.is_finite() {
+            eprintln!("--decimate-min {m} carries no non-negative bucket width");
+            std::process::exit(1);
+        }
+    }
+    let decimate_s = decimate_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
     let jobs: usize = match arg_value(&args, "--jobs").and_then(|v| v.parse().ok()) {
         Some(v) => v,
         None => 4,
@@ -503,7 +516,7 @@ fn main() {
                     harvest_day(
                         day,
                         &path,
-                        decimate_min * 60.0,
+                        decimate_s,
                         lsk_ref,
                         &records,
                         &outcomes,
@@ -599,7 +612,7 @@ fn main() {
         }
     }
     eprintln!(
-        "{}: {} records, {} medians/min buckets",
+        "{}: {} records, decimate {:?} min",
         PREFIX, harvested, decimate_min
     );
     if raw.is_empty() {

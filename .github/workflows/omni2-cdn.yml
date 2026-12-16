@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       decimate-min:
-        description: decimation bucket width in minutes (60 = hourly, 1440 = daily)
+        description: decimation bucket width in minutes (0 = every row, 60 = hourly, 1440 = daily)
         required: true
         type: string
-        default: "1440"
+        default: "0"
       asset:
         description: output asset name on the CDN (netloc ssd.jpl.nasa.gov)
         required: true

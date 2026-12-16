@@ -18,10 +18,10 @@ on:
         type: string
         default: '007'
       limit:
-        description: 'granules to harvest (1..8)'
+        description: 'granules to harvest (empty = every granule of the day)'
         required: false
         type: string
-        default: '2'
+        default: ''
       skip:
         description: 'granules to skip'
         required: false
@@ -46,9 +46,11 @@ jobs:
         run: |
           set -euo pipefail
           DAY="${{ inputs.day }}"; [ -n "$DAY" ] || DAY="$(date -u -d 'yesterday' +%Y.%m.%d)"
-          LIMIT="${{ inputs.limit }}"; [ -n "$LIMIT" ] || LIMIT="2"
+          LIMIT="${{ inputs.limit }}"
           SKIP="${{ inputs.skip }}"; [ -n "$SKIP" ] || SKIP="0"
+          extra=()
+          if [ -n "$LIMIT" ]; then extra+=(--limit "$LIMIT"); fi
           cargo run -p omegaflow-harvest --release --bin icesat2_atl03_compiler -- \
-            --cmr --day "$DAY" --version "${{ inputs.version }}" --limit "$LIMIT" --skip "$SKIP" \
+            --cmr --day "$DAY" --version "${{ inputs.version }}" "${extra[@]}" --skip "$SKIP" \
             --out data/data.nsidc.earthdatacloud.nasa.gov/icesat2_atl03.bin \
             --ci-mode

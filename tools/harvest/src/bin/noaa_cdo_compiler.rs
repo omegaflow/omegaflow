@@ -165,23 +165,26 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let stations_limit: usize = arg_value(&args, "--stations")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(50);
-    if stations_limit == 0 {
-        eprintln!(
-            "--stations {} carries no positive fan-out bound",
-            stations_limit
-        );
-        std::process::exit(1);
-    }
-    let limit: usize = arg_value(&args, "--limit")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(10);
-    if limit == 0 {
-        eprintln!("--limit {} carries no positive per-station bound", limit);
-        std::process::exit(1);
-    }
+    let stations_limit: Option<usize> = match arg_value(&args, "--stations") {
+        Some(v) => match v.parse::<usize>() {
+            Ok(n) if n > 0 => Some(n),
+            _ => {
+                eprintln!("--stations {v} carries no positive fan-out bound");
+                std::process::exit(1);
+            }
+        },
+        None => None,
+    };
+    let limit: Option<usize> = match arg_value(&args, "--limit") {
+        Some(v) => match v.parse::<usize>() {
+            Ok(n) if n > 0 => Some(n),
+            _ => {
+                eprintln!("--limit {v} carries no positive per-station bound");
+                std::process::exit(1);
+            }
+        },
+        None => None,
+    };
     let now_secs = match SystemTime::now().duration_since(UNIX_EPOCH) {
         Ok(d) => d.as_secs(),
         Err(_) => {
@@ -213,40 +216,77 @@ fn main() {
         std::process::exit(1);
     };
 
-    let mut stations_url = format!(
-        "{STATIONS_URL}?datasetid=GHCND&datatypeid={DATATYPE}&sortfield=maxdate&sortorder=desc&limit={stations_limit}"
-    );
-    if let Some(ext) = arg_value(&args, "--extent") {
-        stations_url.push_str(&format!("&extent={ext}"));
+    const PAGE: usize = 1000;
+    let station_page = stations_limit.map_or(PAGE, |n| n.min(PAGE));
+    let mut stations: Vec<(String, f64, f64)> = Vec::new();
+    let mut station_offset = 1usize;
+    loop {
+        let mut stations_url = format!(
+            "{STATIONS_URL}?datasetid=GHCND&datatypeid={DATATYPE}&sortfield=maxdate&sortorder=desc&limit={station_page}&offset={station_offset}"
+        );
+        if let Some(ext) = arg_value(&args, "--extent") {
+            stations_url.push_str(&format!("&extent={ext}"));
+        }
+        let st_bytes = match fetch_raw_bytes_headers(&stations_url, &headers) {
+            Some(b) => b,
+            None => {
+                eprintln!("noaa_cdo_compiler: stations fetch void ({stations_url})");
+                std::process::exit(1);
+            }
+        };
+        let Some(page) = parse_stations(&String::from_utf8_lossy(&st_bytes)) else {
+            if stations.is_empty() {
+                eprintln!("noaa_cdo_compiler: stations parse void — no station records");
+                std::process::exit(1);
+            }
+            break;
+        };
+        let got = page.len();
+        stations.extend(page);
+        if let Some(cap) = stations_limit {
+            if stations.len() >= cap {
+                stations.truncate(cap);
+                break;
+            }
+        }
+        if got < station_page {
+            break;
+        }
+        station_offset = station_offset.saturating_add(got);
     }
-    let st_bytes = match fetch_raw_bytes_headers(&stations_url, &headers) {
-        Some(b) => b,
-        None => {
-            eprintln!("noaa_cdo_compiler: stations fetch void ({stations_url})");
-            std::process::exit(1);
-        }
-    };
-    let stations = match parse_stations(&String::from_utf8_lossy(&st_bytes)) {
-        Some(s) => s,
-        None => {
-            eprintln!("noaa_cdo_compiler: stations parse void — no station records");
-            std::process::exit(1);
-        }
-    };
     eprintln!("noaa_cdo_compiler: {} stations", stations.len());
 
     let mut records: Vec<Obs> = Vec::new();
     let mut void_stations = 0usize;
     for (id, lat, lon) in &stations {
-        let data_url = format!(
-            "{DATA_URL}?datasetid=GHCND&startdate={window_start}&enddate={window_end}&datatypeid={DATATYPE}&stationid={id}&limit={limit}&units=metric"
-        );
-        let Some(db) = fetch_raw_bytes_headers(&data_url, &headers) else {
-            void_stations += 1;
-            continue;
-        };
-        let obs = parse_observations(&String::from_utf8_lossy(&db), *lat, *lon, &lsk);
-        records.extend(obs);
+        let data_page = limit.map_or(PAGE, |n| n.min(PAGE));
+        let mut data_offset = 1usize;
+        let mut station_rows = 0usize;
+        loop {
+            let data_url = format!(
+                "{DATA_URL}?datasetid=GHCND&startdate={window_start}&enddate={window_end}&datatypeid={DATATYPE}&stationid={id}&limit={data_page}&offset={data_offset}&units=metric"
+            );
+            let Some(db) = fetch_raw_bytes_headers(&data_url, &headers) else {
+                void_stations += 1;
+                break;
+            };
+            let text = String::from_utf8_lossy(&db);
+            let got = parse_json(&text)
+                .as_ref()
+                .and_then(results_array)
+                .map_or(0, |a| a.len());
+            records.extend(parse_observations(&text, *lat, *lon, &lsk));
+            station_rows = station_rows.saturating_add(got);
+            if got < data_page {
+                break;
+            }
+            if let Some(cap) = limit {
+                if station_rows >= cap {
+                    break;
+                }
+            }
+            data_offset = data_offset.saturating_add(got);
+        }
     }
     if void_stations > 0 {
         eprintln!(

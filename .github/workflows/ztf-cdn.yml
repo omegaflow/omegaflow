@@ -25,7 +25,6 @@ jobs:
             && cargo run -p omegaflow-harvest --release --bin ztf_lightcurves_compiler -- \
               --catalog dr3_stars.bin \
               --out ztf_lightcurves.bin \
-              --limit 32 \
               --radius 0.02 \
               --ci-mode \
             || { bash .github/workflows/scripts/gh_issue_once.sh omegaflow/omegaflow \

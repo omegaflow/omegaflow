@@ -5,8 +5,8 @@ const CDN_TAG: &str = "ws-uv.canfar.net";
 
 const BASE: &str =
     "https://ws-uv.canfar.net/youcat/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=";
-const SRC_QUERY: &str = "SELECT+TOP+5000+RA_Source,DEC_Source,Total_flux_source,E_Total_flux_source,Peak_flux_source+FROM+cirada.VLASS_Source+WHERE+Total_flux_source+IS+NOT+NULL";
-const CMP_QUERY: &str = "SELECT+TOP+5000+RA,DEC,Total_flux,E_Total_flux,Peak_flux,E_Peak_flux+FROM+cirada.VLASS_Component+WHERE+Total_flux+IS+NOT+NULL";
+const SRC_QUERY: &str = "SELECT+RA_Source,DEC_Source,Total_flux_source,E_Total_flux_source,Peak_flux_source+FROM+cirada.VLASS_Source+WHERE+Total_flux_source+IS+NOT+NULL";
+const CMP_QUERY: &str = "SELECT+RA,DEC,Total_flux,E_Total_flux,Peak_flux,E_Peak_flux+FROM+cirada.VLASS_Component+WHERE+Total_flux+IS+NOT+NULL";
 
 const MAGIC_SRC: [u8; 4] = *b"VLST";
 const MAGIC_CMP: [u8; 4] = *b"VLCT";

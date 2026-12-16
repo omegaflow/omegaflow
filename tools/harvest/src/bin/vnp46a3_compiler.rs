@@ -8,7 +8,7 @@ use omegaflow::lsk::days_from_civil;
 use std::process::Command;
 
 const DEFAULT_NETLOC: &str = "data.laadsdaac.earthdatacloud.nasa.gov";
-const DEFAULT_STRIDE: usize = 8;
+const DEFAULT_STRIDE: usize = 1;
 const FORMAT: &str = "black_marble_vnp46a3_nightlight";
 const TEXT_FORMAT: &str = "vnp46a3_axis_value_text";
 const COMP_NIGHTLIGHT: u32 = 1;

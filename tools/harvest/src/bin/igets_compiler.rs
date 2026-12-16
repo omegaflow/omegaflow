@@ -693,14 +693,15 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let bucket_min: f64 = arg_value(&args, "--bucket-min")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(60.0);
-    if !bucket_min.is_finite() || bucket_min < 0.0 {
-        eprintln!("--bucket-min {bucket_min} carries no measured bucket width");
-        std::process::exit(1);
+    let bucket_min: Option<f64> = arg_value(&args, "--bucket-min")
+        .and_then(|v| v.parse().ok());
+    if let Some(m) = bucket_min {
+        if !m.is_finite() || m < 0.0 {
+            eprintln!("--bucket-min {m} carries no measured bucket width");
+            std::process::exit(1);
+        }
     }
-    let bucket_s = bucket_min * 60.0;
+    let bucket_s = bucket_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
 
     let mut records: Vec<GeoRec> = Vec::new();
     let mut parsed = 0usize;
@@ -732,10 +733,13 @@ fn main() {
     }
     match parse_bin(MAGIC_IGETS, &bytes) {
         Some(parsed_bin) => eprintln!(
-            "{}: {} geo records ({parsed} files, {}-min mean buckets, {} B), roundtrip parses",
+            "{}: {} geo records ({parsed} files, {}, {} B), roundtrip parses",
             out_bin,
             parsed_bin.len(),
-            bucket_min,
+            match bucket_min {
+                Some(m) => format!("{m}-min mean buckets"),
+                None => "raw samples".to_string(),
+            },
             bytes.len()
         ),
         None => {

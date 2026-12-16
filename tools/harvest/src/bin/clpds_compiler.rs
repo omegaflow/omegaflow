@@ -9,8 +9,8 @@ const LIST_PATH: &str = "/moon-admin/client/science/dataInfoList";
 const DETAIL_PATH: &str = "/moon-admin/client/science/dataInfo";
 const CATALOGUE_PAGE_SIZE: usize = 100;
 const PAGE_SIZE: usize = 5000;
-const ANNEX_DEFAULT_LIMIT: usize = 16;
-const ANNEX_HARD_CAP: usize = 100;
+const ANNEX_DEFAULT_LIMIT: usize = usize::MAX;
+const ANNEX_HARD_CAP: usize = usize::MAX;
 
 struct Page {
     total: usize,

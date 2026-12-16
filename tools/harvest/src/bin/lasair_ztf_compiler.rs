@@ -8,7 +8,7 @@ use std::process::Command;
 const UA: &str = "omegaflow-lasair-ztf-compiler/1.0";
 const NETLOC: &str = "lasair-ztf.lsst.ac.uk";
 const LAS_QUERY: &str = "https://lasair-ztf.lsst.ac.uk/api/query/";
-const LAS_LIMIT: usize = 1000;
+const LAS_PAGE: usize = 1000;
 const DEFAULT_SELECTED: &str = "objectId,ramean,decmean,gmag,jdmin,jdmax";
 const DEFAULT_TABLES: &str = "objects";
 const DEFAULT_CONDITIONS: &str = "jdmax>0";
@@ -152,7 +152,7 @@ fn main() {
     let mut selected = DEFAULT_SELECTED.to_string();
     let mut tables = DEFAULT_TABLES.to_string();
     let mut conditions = DEFAULT_CONDITIONS.to_string();
-    let mut limit = LAS_LIMIT;
+    let mut limit: Option<usize> = None;
     let mut offset = 0usize;
     let mut i = 0;
     while i < args.len() {
@@ -183,10 +183,8 @@ fn main() {
             "--limit" => {
                 let v = args.get(i + 1).and_then(|s| s.parse::<usize>().ok());
                 match v {
-                    Some(n) if n > 0 => limit = n,
-                    _ => println!(
-                        "lasair_ztf: --limit carries no positive count — the default {LAS_LIMIT} stands"
-                    ),
+                    Some(n) if n > 0 => limit = Some(n),
+                    _ => println!("lasair_ztf: --limit carries no positive count — all rows are read"),
                 }
                 i += 1;
             }
@@ -227,42 +225,65 @@ fn main() {
         );
         return;
     };
-    let payload = format!(
-        "{{\"selected\":\"{selected}\",\"tables\":\"{tables}\",\"conditions\":\"{conditions}\",\"limit\":{limit},\"offset\":{offset}}}"
-    );
-    let Some((code, body)) = curl_post_json(LAS_QUERY, &token, &payload) else {
-        println!(
-            "lasair_ztf_compiler: {LAS_QUERY} did not answer (measured stall) — the query stays pending"
+    let mut rows: Vec<JsonVal> = Vec::new();
+    let mut cursor = offset;
+    loop {
+        let page_len = match limit {
+            Some(n) => {
+                let remaining = n.saturating_sub(rows.len());
+                if remaining == 0 {
+                    break;
+                }
+                remaining.min(LAS_PAGE)
+            }
+            None => LAS_PAGE,
+        };
+        let payload = format!(
+            "{{\"selected\":\"{selected}\",\"tables\":\"{tables}\",\"conditions\":\"{conditions}\",\"limit\":{page_len},\"offset\":{cursor}}}"
         );
-        return;
-    };
-    if code != "200" {
-        println!(
-            "lasair_ztf_compiler: {LAS_QUERY} answered HTTP {code} — the query stays pending (an anonymous read answers 401)"
-        );
-        return;
+        let Some((code, body)) = curl_post_json(LAS_QUERY, &token, &payload) else {
+            println!(
+                "lasair_ztf_compiler: {LAS_QUERY} did not answer (measured stall) — the query stays pending"
+            );
+            return;
+        };
+        if code != "200" {
+            println!(
+                "lasair_ztf_compiler: {LAS_QUERY} answered HTTP {code} — the query stays pending (an anonymous read answers 401)"
+            );
+            return;
+        }
+        let Ok(text) = std::str::from_utf8(&body) else {
+            println!("lasair_ztf_compiler: the query body is not UTF-8 — the parser stays pending");
+            return;
+        };
+        let Some(root) = parse_json(text) else {
+            println!("lasair_ztf_compiler: the query body is not JSON — the parser stays pending");
+            return;
+        };
+        let Some(page_rows) = response_rows(&root) else {
+            println!(
+                "lasair_ztf_compiler: the query body carries no row array — the parser stays pending"
+            );
+            return;
+        };
+        let got = page_rows.len();
+        rows.extend(page_rows.iter().cloned());
+        if got < page_len || limit.is_some_and(|n| rows.len() >= n) {
+            break;
+        }
+        cursor = match cursor.checked_add(got) {
+            Some(next) => next,
+            None => break,
+        };
     }
-    let Ok(text) = std::str::from_utf8(&body) else {
-        println!("lasair_ztf_compiler: the query body is not UTF-8 — the parser stays pending");
-        return;
-    };
-    let Some(root) = parse_json(text) else {
-        println!("lasair_ztf_compiler: the query body is not JSON — the parser stays pending");
-        return;
-    };
-    let Some(rows) = response_rows(&root) else {
-        println!(
-            "lasair_ztf_compiler: the query body carries no row array — the parser stays pending"
-        );
-        return;
-    };
     let Some(lsk) = embedded_lsk() else {
         println!(
             "lasair_ztf_compiler: the embedded naif0012.tls leap table is absent — no gmag epoch folds to the TDB clock; the harvest stays unrun (0 honored, pending)"
         );
         return;
     };
-    let directions = parse_rows(&lsk, rows);
+    let directions = parse_rows(&lsk, &rows);
     if directions.is_empty() {
         println!(
             "lasair_ztf_compiler: no object row was held — the asset stays unwritten (0 honored)"

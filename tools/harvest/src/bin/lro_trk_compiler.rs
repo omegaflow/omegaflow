@@ -13,7 +13,7 @@ const PREFIX: &str = "lro_trk";
 const DIR: &str = "data/imbrium.mit.edu";
 const ROW_BYTES: usize = 112;
 const MAX_DEPTH: usize = 4;
-const FILE_CAP: usize = 100_000;
+const FILE_CAP: usize = usize::MAX;
 
 fn listing_hrefs(html: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(html);

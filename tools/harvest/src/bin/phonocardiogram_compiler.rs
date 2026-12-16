@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 const BASE: &str = "https://physionet.org/files/circor-heart-sound/1.0.3/";
 const CDN_RELEASE: &str = "physionet.org";
-const DEFAULT_DECIMATE_MIN: f64 = 0.05;
+const DEFAULT_DECIMATE_MIN: f64 = 0.0;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -179,12 +179,23 @@ fn bucket_medians(wav: &[u8], info: &WavInfo, bucket_s: f64) -> Vec<(f64, f64)> 
         let off = info.data_off + i * 2 * nchan;
         let raw = i16::from_le_bytes([wav[off], wav[off + 1]]);
         let epoch = i as f64 / info.sample_rate as f64;
-        let bucket = (epoch / bucket_s).floor() as u64;
+        let bucket = if bucket_s > 0.0 {
+            (epoch / bucket_s).floor() as u64
+        } else {
+            epoch.to_bits()
+        };
         buckets.entry(bucket).or_default().push((raw as f64).abs());
     }
     let mut out: Vec<(f64, f64)> = buckets
         .into_iter()
-        .map(|(b, mut vals)| ((b as f64 + 0.5) * bucket_s, median(&mut vals)))
+        .map(|(b, mut vals)| {
+            let t = if bucket_s > 0.0 {
+                (b as f64 + 0.5) * bucket_s
+            } else {
+                f64::from_bits(b)
+            };
+            (t, median(&mut vals))
+        })
         .collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0));
     out
@@ -245,9 +256,9 @@ fn main() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_DECIMATE_MIN);
     let bucket_s = decimate_min * 60.0;
-    if !(bucket_s > 0.0) || !bucket_s.is_finite() {
+    if decimate_min < 0.0 || !bucket_s.is_finite() {
         eprintln!(
-            "--decimate-min {} carries no positive bucket width",
+            "--decimate-min {} carries no non-negative bucket width",
             decimate_min
         );
         std::process::exit(1);

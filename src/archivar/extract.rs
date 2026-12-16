@@ -1871,8 +1871,6 @@ pub fn kernel_id_of(name: &str) -> Option<u8> {
     }
 }
 
-pub const EDF_CHANNEL_CAP: usize = 4096;
-
 fn edf_force_unit(unit: &str) -> Option<(&'static str, &'static str, f64, f64)> {
     match unit {
         "V" => Some(("electric", "V", 1.0, 0.0)),
@@ -1889,9 +1887,8 @@ pub fn edf_emit_channels(
     position: &Position,
     epoch: f64,
     tau: f64,
-    cap: usize,
 ) -> Vec<(Channel, FieldConfig)> {
-    edf_emit_channels_with_electrodes(bytes, &[], None, position, epoch, tau, cap)
+    edf_emit_channels_with_electrodes(bytes, &[], None, position, epoch, tau)
 }
 
 pub fn edf_emit_channels_with_electrodes(
@@ -1901,11 +1898,7 @@ pub fn edf_emit_channels_with_electrodes(
     position: &Position,
     epoch: f64,
     tau: f64,
-    cap: usize,
 ) -> Vec<(Channel, FieldConfig)> {
-    if cap == 0 {
-        return Vec::new();
-    }
     let Some(header) = crate::archivar::edf::parse_edf(bytes) else {
         return Vec::new();
     };
@@ -1952,8 +1945,7 @@ pub fn edf_emit_channels_with_electrodes(
             },
             None => position.clone(),
         };
-        let stride = samples.len().div_ceil(cap);
-        for k in (0..samples.len()).step_by(stride) {
+        for k in 0..samples.len() {
             let Some(raw) = samples[k] else {
                 continue;
             };
@@ -9131,7 +9123,7 @@ mod edf_arm_tests {
             body_name: "receiver-a".to_string(),
             scale: 1.0,
         };
-        let channels = edf_emit_channels(&bytes, &position, 100.0, 60.0, EDF_CHANNEL_CAP);
+        let channels = edf_emit_channels(&bytes, &position, 100.0, 60.0);
         assert_eq!(channels.len(), 3);
         let (ch, fc) = &channels[2];
         assert_eq!(fc.unit, "V");
@@ -9172,7 +9164,7 @@ mod edf_arm_tests {
                 digital: vec![97, 98],
             },
         ]);
-        let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0, EDF_CHANNEL_CAP);
+        let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0);
         assert_eq!(channels.len(), 3);
         assert!(
             channels
@@ -9192,12 +9184,12 @@ mod edf_arm_tests {
             d_max: 0.0,
             digital: vec![100],
         }]);
-        let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0, EDF_CHANNEL_CAP);
+        let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0);
         assert!(channels.is_empty());
     }
 
     #[test]
-    fn edf_arm_caps_channels_per_signal() {
+    fn edf_arm_emits_every_sample_per_signal() {
         let bytes = synth(&[Sig {
             label: "EEG",
             unit: "V",
@@ -9207,9 +9199,8 @@ mod edf_arm_tests {
             d_max: 20.0,
             digital: (0..20).collect(),
         }]);
-        let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0, 8);
-        assert!(channels.len() <= 8);
-        assert_eq!(channels.len(), 7);
+        let channels = edf_emit_channels(&bytes, &Position::Source, 1.0, 1.0);
+        assert_eq!(channels.len(), 20);
     }
 }
 

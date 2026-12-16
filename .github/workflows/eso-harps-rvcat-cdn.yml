@@ -18,5 +18,5 @@ jobs:
     with:
       harvests: |
         [
-          {"bin":"tap_compiler","netloc":"tapvizier.cds.unistra.fr","asset":"harps_rvcat.json","args":"--root https://archive.eso.org/tap_cat/sync --votable --table safcat.HARPS_RVCAT_V1 --columns 'ra:ra_simbad;dec:dec_simbad;rv:drs_ccf_rvc;plx:plx_simbad' --skip-null rv --skip-null plx --limit 300000 --out harps_rvcat.json"}
+          {"bin":"tap_compiler","netloc":"tapvizier.cds.unistra.fr","asset":"harps_rvcat.json","args":"--root https://archive.eso.org/tap_cat/sync --votable --table safcat.HARPS_RVCAT_V1 --columns 'ra:ra_simbad;dec:dec_simbad;rv:drs_ccf_rvc;plx:plx_simbad' --skip-null rv --skip-null plx --out harps_rvcat.json"}
         ]

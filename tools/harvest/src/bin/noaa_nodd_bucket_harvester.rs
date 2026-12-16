@@ -1483,7 +1483,7 @@ fn main() {
         Some(v) => v,
         None => DEFAULT_PREFIX.to_string(),
     };
-    let cap = arg_usize(&args, "--cap").unwrap_or(3000);
+    let cap = arg_usize(&args, "--cap").unwrap_or(usize::MAX);
     let out = arg_value(&args, "--out");
     let depth = arg_usize(&args, "--depth").unwrap_or(6);
 

@@ -134,7 +134,11 @@ fn harvest_window(
             continue;
         };
         rows += 1;
-        let bucket = (t / decimate_s).floor() as u64;
+        let bucket = if decimate_s > 0.0 {
+            (t / decimate_s).floor() as u64
+        } else {
+            t.to_bits()
+        };
         let entry = buckets.entry(bucket).or_default();
         let mut taken = 0usize;
         if let Ok(ey) = parts[2].parse::<f64>() {
@@ -155,7 +159,11 @@ fn harvest_window(
     }
     let mut window_records: Vec<(f64, f64, u32)> = Vec::new();
     for (bucket, (ey, ez)) in &mut buckets {
-        let t = *bucket as f64 * decimate_s + decimate_s * 0.5;
+        let t = if decimate_s > 0.0 {
+            *bucket as f64 * decimate_s + decimate_s * 0.5
+        } else {
+            f64::from_bits(*bucket)
+        };
         if !ey.is_empty() {
             window_records.push((t, median(ey), COMP_EY));
         }
@@ -187,9 +195,16 @@ fn main() {
         Some(p) => p,
         None => "rpw_efield.bin".to_string(),
     };
-    let decimate_min: f64 = arg_value(&args, "--decimate-min")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(10.0);
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min")
+        .and_then(|v| v.parse().ok());
+    if let Some(m) = decimate_min {
+        let width = m * 60.0;
+        if m < 0.0 || !width.is_finite() {
+            eprintln!("--decimate-min {m} carries no non-negative bucket width");
+            std::process::exit(1);
+        }
+    }
+    let decimate_s = decimate_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
         .unwrap_or(4);
@@ -248,7 +263,7 @@ fn main() {
                     break;
                 }
                 let w_end = (w_start + WINDOW_DAYS - 1).min(end_day);
-                harvest_window(w_start, w_end, decimate_min * 60.0, &records, &day_count);
+                harvest_window(w_start, w_end, decimate_s, &records, &day_count);
             }
         }));
     }
@@ -288,7 +303,7 @@ fn main() {
         }
     };
     eprintln!(
-        "{}: {} days, {} records, {} medians/min window ({} B)",
+        "{}: {} days, {} records, decimate {:?} min ({} B)",
         DATASET,
         days_covered,
         records_tdb.len(),

@@ -5,8 +5,8 @@ use std::process::Command;
 
 const NETLOC: &str = "irsa.ipac.caltech.edu";
 const TAP_SYNC: &str = "https://irsa.ipac.caltech.edu/TAP/sync";
-const QUERY: &str = "SELECT TOP 5000 name,ra,dec,snr FROM planck.com_pccs2_sz_mmf3";
-const UNION_QUERY: &str = "SELECT TOP 5000 name,indx,redshift,msz FROM planck.com_pccs2_sz_union";
+const QUERY: &str = "SELECT name,ra,dec,snr FROM planck.com_pccs2_sz_mmf3";
+const UNION_QUERY: &str = "SELECT name,indx,redshift,msz FROM planck.com_pccs2_sz_union";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()

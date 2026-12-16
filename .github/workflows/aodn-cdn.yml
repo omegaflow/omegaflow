@@ -23,10 +23,10 @@ on:
         type: string
         default: "0"
       count:
-        description: number of observations (default 256)
+        description: number of observations (empty = all observations from start)
         required: false
         type: string
-        default: "256"
+        default: ""
 permissions:
   contents: write
 env:
@@ -48,14 +48,11 @@ jobs:
           fi
       - name: Compile the AODN window and upload to CDN
         run: |
-          cargo run -p omegaflow-harvest --release --bin aodn_compiler -- \
-            --var "${{ inputs.var }}" \
-            --body earth \
-            --url "${{ inputs.url }}" \
-            --start "${{ inputs.start }}" \
-            --count "${{ inputs.count }}" \
-            --out out \
-            --ci-mode
+          args=(--var "${{ inputs.var }}" --body earth --url "${{ inputs.url }}" --start "${{ inputs.start }}" --out out --ci-mode)
+          if [ -n "${{ inputs.count }}" ]; then
+            args+=(--count "${{ inputs.count }}")
+          fi
+          cargo run -p omegaflow-harvest --release --bin aodn_compiler -- "${args[@]}"
   series-manifest:
     needs: [aodn]
     if: always() && needs.aodn.result == 'success'

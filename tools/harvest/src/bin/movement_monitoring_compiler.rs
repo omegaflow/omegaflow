@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 const BASE: &str = "https://physionet.org/files/ltmm/1.0.0/";
 const CDN_RELEASE: &str = "physionet.org";
-const DEFAULT_DECIMATE_MIN: f64 = 1.0;
+const DEFAULT_DECIMATE_MIN: f64 = 0.0;
 const DEFAULT_OUT: &str = "ltmm_movement.bin";
 const NO_OFFSET: usize = 0;
 
@@ -203,12 +203,23 @@ fn bucket_medians(
         }
         n += 1;
         let epoch = i as f64 / sample_rate as f64;
-        let bucket = (epoch / bucket_s).floor() as u64;
+        let bucket = if bucket_s > 0.0 {
+            (epoch / bucket_s).floor() as u64
+        } else {
+            epoch.to_bits()
+        };
         buckets.entry(bucket).or_default().push(phys.abs());
     }
     let mut out: Vec<(f64, f64)> = buckets
         .into_iter()
-        .map(|(b, mut vals)| ((b as f64 + 0.5) * bucket_s, median(&mut vals)))
+        .map(|(b, mut vals)| {
+            let t = if bucket_s > 0.0 {
+                (b as f64 + 0.5) * bucket_s
+            } else {
+                f64::from_bits(b)
+            };
+            (t, median(&mut vals))
+        })
         .collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0));
     let stats = if n == 0 {
@@ -315,9 +326,9 @@ fn main() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_DECIMATE_MIN);
     let bucket_s = decimate_min * 60.0;
-    if !(bucket_s > 0.0) || !bucket_s.is_finite() {
+    if decimate_min < 0.0 || !bucket_s.is_finite() {
         eprintln!(
-            "--decimate-min {} carries no positive bucket width",
+            "--decimate-min {} carries no non-negative bucket width",
             decimate_min
         );
         std::process::exit(1);

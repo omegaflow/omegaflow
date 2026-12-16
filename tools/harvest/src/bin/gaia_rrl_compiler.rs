@@ -9,7 +9,7 @@ const CDN_RELEASE: &str = "gea.esac.esa.int";
 const DEFAULT_OUT: &str = "sources/gea.esac.esa.int/gaia_rrl.bin";
 const USER_AGENT: &str = "omegaflow-gaia-rrl-compiler/1.0";
 
-pub const RRL_ADQL: &str = "SELECT TOP 500 g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.parallax, g.bp_rp, v.best_class_name FROM gaiadr3.vari_classifier_result AS v JOIN gaiadr3.gaia_source AS g ON g.source_id = v.source_id WHERE v.best_class_name = 'RR'";
+pub const RRL_ADQL: &str = "SELECT g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.parallax, g.bp_rp, v.best_class_name FROM gaiadr3.vari_classifier_result AS v JOIN gaiadr3.gaia_source AS g ON g.source_id = v.source_id WHERE v.best_class_name = 'RR'";
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct RrlRecord {

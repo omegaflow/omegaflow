@@ -25,4 +25,4 @@ jobs:
         run: |
           cargo build -p omegaflow-harvest --release --bin cdn_mirror_compiler
           ./target/release/cdn_mirror_compiler --ci-mode \
-            --url 'http://voparis-tap-planeto.obspm.fr/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+5000+target_name,c1min,c1max,c2min,c2max,diameter+FROM+mars_craters.epn_core+WHERE+diameter+IS+NOT+NULL'
+            --url 'http://voparis-tap-planeto.obspm.fr/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+target_name,c1min,c1max,c2min,c2max,diameter+FROM+mars_craters.epn_core+WHERE+diameter+IS+NOT+NULL'

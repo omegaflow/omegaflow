@@ -24,8 +24,8 @@ const MAGIC: [u8; 4] = *b"AT31";
 const REC_FIELDS: usize = 7;
 const REC_BYTES: usize = REC_FIELDS * 8;
 const PREFIX_WINDOW: u64 = 1 << 9;
-const REC_CAP: usize = 1 << 13;
-const HARVEST_WINDOW_MAX: usize = 1 << 9;
+const REC_CAP: usize = usize::MAX;
+const HARVEST_WINDOW_MAX: usize = 1 << 20;
 const CMR_PAGE_MAX: usize = 1 << 7;
 const S3_PAGE_MAX: u32 = 1 << 7;
 const LIST_MAX_T_S: u64 = 1 << 7;
@@ -743,21 +743,21 @@ struct Chosen {
 
 fn run_harvest(args: &[String]) {
     let out_path = arg_value(args, "--out").unwrap_or(DEFAULT_OUT.to_string());
-    let limit = match parse_usize_arg(args, "--limit") {
-        Ok(Some(n)) if (1..=8).contains(&n) => n,
-        Ok(Some(n)) => {
-            eprintln!("icesat2-atl03: --limit {n} lies outside 1..=8 — refused");
-            std::process::exit(2);
-        }
-        Ok(None) => 2,
+    let skip = match parse_usize_arg(args, "--skip") {
+        Ok(Some(n)) => n,
+        Ok(None) => SKIP_FIRST,
         Err(m) => {
             eprintln!("icesat2-atl03: {m}");
             std::process::exit(2);
         }
     };
-    let skip = match parse_usize_arg(args, "--skip") {
-        Ok(Some(n)) => n,
-        Ok(None) => SKIP_FIRST,
+    let limit = match parse_usize_arg(args, "--limit") {
+        Ok(Some(n)) if n >= 1 => n,
+        Ok(Some(n)) => {
+            eprintln!("icesat2-atl03: --limit {n} carries no positive count — refused");
+            std::process::exit(2);
+        }
+        Ok(None) => HARVEST_WINDOW_MAX.saturating_sub(skip),
         Err(m) => {
             eprintln!("icesat2-atl03: {m}");
             std::process::exit(2);

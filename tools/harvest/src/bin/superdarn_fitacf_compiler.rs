@@ -1849,7 +1849,7 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = env::args().skip(1).collect();
     let out = arg_value(&args, "--out");
-    let limit = arg_usize(&args, "--limit").unwrap_or(8);
+    let limit = arg_usize(&args, "--limit").unwrap_or(usize::MAX);
     let mode = match arg_value(&args, "--mode") {
         Some(m) => m,
         None => "fitacf".to_string(),

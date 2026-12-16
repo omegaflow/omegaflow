@@ -12,7 +12,7 @@ const COMPILER: &str = "tools/harvest/src/bin/glofas_ewds_compiler.rs";
 const CATALOG_URL: &str = "https://ewds.climate.copernicus.eu/api/catalogue/v1/collections";
 const DEFAULT_PREFIX: &str = "cems-glofas";
 const MANIFEST_NAME: &str = "glofas_ewds_coverage.manifest";
-const MAX_ENTRIES: usize = 1_000;
+const MAX_ENTRIES: usize = usize::MAX;
 const KEY_NAME: &str = "EWDS_API_TOKEN";
 const EXECUTION_URL: &str =
     "https://ewds.climate.copernicus.eu/api/retrieve/v1/processes/cems-glofas-historical/execution";

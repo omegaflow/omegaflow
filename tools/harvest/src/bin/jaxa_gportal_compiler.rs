@@ -1296,17 +1296,18 @@ fn main() {
     };
     let pages: u64 = match arg_value(&args, "--pages") {
         Some(v) => match v.parse() {
-            Ok(n) if n >= 1 => n,
-            _ => {
-                eprintln!("jaxa_gportal_compiler: --pages carries no page count >= 1 — refused");
+            Ok(0) | Ok(1) => u64::MAX,
+            Ok(n) => n,
+            Err(_) => {
+                eprintln!("jaxa_gportal_compiler: --pages carries no number — refused");
                 std::process::exit(2);
             }
         },
-        None => 1,
+        None => u64::MAX,
     };
 
     let dump_raw = args.iter().any(|a| a == "--catalog-raw");
-    let use_csw = pages > 1 || args.iter().any(|a| a == "--csw");
+    let use_csw = pages != 1 || args.iter().any(|a| a == "--csw");
     let Some(catalog) = catalog_pages(
         &jar, &dataset, &from, &to, count, pages, &out_dir, dump_raw, use_csw,
     ) else {
@@ -1375,7 +1376,7 @@ fn main() {
                     std::process::exit(2);
                 }
             },
-            None => 1,
+            None => u64::MAX,
         };
         let mut orderable: Vec<&Record> = Vec::new();
         let mut skipped = 0usize;

@@ -38,7 +38,6 @@ jobs:
                 --skip-null jmag \
                 --crossmatch 'I/355/gaiadr3:RA_ICRS:DE_ICRS:Dist' \
                 --crossmatch-pm 'pmRA:pmDE:Plx:RV:Teff:BPmag:RPmag:Gmag' \
-                --limit 90000 \
                 --where "t.\"RAJ2000\" >= ${lo} AND t.\"RAJ2000\" < ${hi}" \
                 --out "$out" && break
               sleep 60

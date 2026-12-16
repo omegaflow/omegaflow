@@ -17,7 +17,6 @@ const DODS_BASE: &str = "https://thredds.aodn.org.au/thredds/dodsC/";
 const COMPILER: &str = "tools/harvest/src/bin/aodn_compiler.rs";
 const MAGIC: [u8; 4] = *b"AODN";
 const REC_BYTES: usize = 26 * 8;
-const DEFAULT_COUNT: usize = 256;
 const SURFACE_ALT: f64 = 0.0;
 const FIRST_OBSERVATION: usize = 0;
 
@@ -429,12 +428,13 @@ fn run(args: &[String]) -> Result<(), String> {
         None => FIRST_OBSERVATION,
     };
     let want = match arg_value(args, "--count") {
-        Some(v) => v
-            .parse::<usize>()
-            .map_err(|_| format!("--count '{v}' is not a count"))?,
-        None => DEFAULT_COUNT,
+        Some(v) => Some(
+            v.parse::<usize>()
+                .map_err(|_| format!("--count '{v}' is not a count"))?,
+        ),
+        None => None,
     };
-    if want == 0 {
+    if want == Some(0) {
         return Err("--count 0 carries no observation".to_string());
     }
 
@@ -451,7 +451,10 @@ fn run(args: &[String]) -> Result<(), String> {
             "--start {start} lies beyond the {obs_len} observations"
         ));
     }
-    let count = want.min(obs_len - start);
+    let count = match want {
+        Some(n) => n.min(obs_len - start),
+        None => obs_len - start,
+    };
     let last = start + count - 1;
 
     let depth_name = if is_1d(&schema, "DEPTH") {

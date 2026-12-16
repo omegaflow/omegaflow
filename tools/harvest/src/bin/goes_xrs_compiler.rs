@@ -163,7 +163,11 @@ fn parse_nc(
         if day < start_day || day > end_day {
             continue;
         }
-        let bucket = (t_unix / decimate_s).floor() as u64;
+        let bucket = if decimate_s > 0.0 {
+            (t_unix / decimate_s).floor() as u64
+        } else {
+            t_unix.to_bits()
+        };
         let fa = u16::from_le_bytes([flag_a[i * 2], flag_a[i * 2 + 1]]);
         if fa == 0 {
             let va = decode_f32(&flux_a, i * 4, Endian::Le).unwrap_or(f32::NAN) as f64;
@@ -251,17 +255,20 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let decimate_min: f64 = arg_value(&args, "--decimate-min")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(60.0);
-    let decimate_s = decimate_min * 60.0;
-    if !(decimate_s > 0.0) || !decimate_s.is_finite() {
-        eprintln!(
-            "--decimate-min {} carries no positive bucket width",
-            decimate_min
-        );
-        std::process::exit(1);
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min")
+        .and_then(|v| v.parse().ok());
+    if let Some(m) = decimate_min {
+        let width = m * 60.0;
+        if m < 0.0 || !width.is_finite() {
+            eprintln!("--decimate-min {m} carries no non-negative bucket width");
+            std::process::exit(1);
+        }
     }
+    let decimate_s = decimate_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
+    let decimate_label = match decimate_min {
+        Some(m) => format!("{m} min"),
+        None => "raw".to_string(),
+    };
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
         .unwrap_or(4);
@@ -396,7 +403,11 @@ fn main() {
         if vals.is_empty() {
             continue;
         }
-        let mid_unix = (bucket as f64 + 0.5) * decimate_s;
+        let mid_unix = if decimate_s > 0.0 {
+            (bucket as f64 + 0.5) * decimate_s
+        } else {
+            f64::from_bits(bucket)
+        };
         let Some(tdb) = lsk.unix_to_tdb(mid_unix) else {
             continue;
         };
@@ -408,10 +419,10 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!(
-        "{}: {} bucket medians ({} min buckets), {} B",
+        "{}: {} records ({}), {} B",
         out,
         raw.len(),
-        decimate_min,
+        decimate_label,
         raw.len() * 20 + 8
     );
     let bytes = write_bin(&raw);

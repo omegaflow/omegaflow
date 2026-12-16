@@ -178,13 +178,17 @@ fn collect_day(text: &str, buckets: &mut HashMap<i64, (f64, f64, f64)>, bucket_s
         }
         samples += 1;
         let t = base + hh as f64 * 3600.0 + mm as f64 * 60.0 + ss as f64;
-        let bucket = (t / bucket_s).floor() as i64;
-        let a = v.abs();
-        let cur = buckets
-            .entry(bucket)
-            .or_insert_with(|| (f64::NEG_INFINITY, 0.0, 0.0));
-        if a > cur.0 {
-            *cur = (a, v, t);
+        if bucket_s > 0.0 {
+            let bucket = (t / bucket_s).floor() as i64;
+            let a = v.abs();
+            let cur = buckets
+                .entry(bucket)
+                .or_insert_with(|| (f64::NEG_INFINITY, 0.0, 0.0));
+            if a > cur.0 {
+                *cur = (a, v, t);
+            }
+        } else {
+            buckets.insert(t as i64, (v.abs(), v, t));
         }
     }
     samples
@@ -250,26 +254,22 @@ fn main() {
         Some(v) => v,
         None => "hour".to_string(),
     };
-    let (grain_bucket_min, comp) = match grain.as_str() {
-        "hour" => (60.0, COMP_GIC_A),
-        "minute" => (1.0, COMP_GIC_1MIN_A),
+    let comp = match grain.as_str() {
+        "hour" => COMP_GIC_A,
+        "minute" => COMP_GIC_1MIN_A,
         other => {
             eprintln!("--grain {other} names no known grain (hour|minute)");
             std::process::exit(1);
         }
     };
-    let bucket_min: f64 = match arg_value(&args, "--bucket-min").and_then(|v| v.parse().ok()) {
-        Some(v) => v,
-        None => grain_bucket_min,
-    };
-    if !(bucket_min > 0.0) || !bucket_min.is_finite() {
-        eprintln!(
-            "--bucket-min {} carries no positive bucket width",
-            bucket_min
-        );
-        std::process::exit(1);
+    let bucket_min: Option<f64> = arg_value(&args, "--bucket-min").and_then(|v| v.parse().ok());
+    if let Some(m) = bucket_min {
+        if m < 0.0 || !(m * 60.0).is_finite() {
+            eprintln!("--bucket-min {m} carries no non-negative bucket width");
+            std::process::exit(1);
+        }
     }
-    let bucket_s = bucket_min * 60.0;
+    let bucket_s = bucket_min.map_or(f64::NEG_INFINITY, |m| m * 60.0);
     let limit: Option<usize> = arg_value(&args, "--limit").and_then(|v| v.parse().ok());
     let year_arg = arg_value(&args, "--year");
     let url_arg = arg_value(&args, "--url");
@@ -319,7 +319,7 @@ fn main() {
             lon: LON,
             alt: ALT,
             freq: 0.0,
-            bin_width: bucket_s,
+            bin_width: if bucket_s > 0.0 { bucket_s } else { 0.0 },
             val,
             comp,
             station: 0,
@@ -342,11 +342,14 @@ fn main() {
     }
     match parse_bin(MAGIC_GIC, &bytes) {
         Some(parsed) => eprintln!(
-            "{}: {} geo records ({} measured Ampere samples → {}-min peak-magnitude buckets, {:.1} B), roundtrip parses",
+            "{}: {} geo records ({} measured Ampere samples → {} peak-magnitude buckets, {:.1} B), roundtrip parses",
             out_bin,
             parsed.len(),
             samples,
-            bucket_min,
+            match bucket_min {
+                Some(m) => format!("{m}-min"),
+                None => "raw".to_string(),
+            },
             bytes.len() as f64
         ),
         None => {

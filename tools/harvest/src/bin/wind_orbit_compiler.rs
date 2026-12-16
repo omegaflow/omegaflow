@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 const PRE_BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/wind/orbit/pre_or/";
 const DEF_BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/wind/orbit/def_or/";
 const CDN_RELEASE: &str = "spdf.gsfc.nasa.gov";
-const RECORDS_PER_DAY_CAP: usize = 288;
+const RECORDS_PER_DAY_CAP: usize = usize::MAX;
 const DEFAULT_OUT: &str = "wind_orbit.bin";
 
 fn lock_carried<'a, T>(m: &'a Mutex<T>, what: &str) -> std::sync::MutexGuard<'a, T> {

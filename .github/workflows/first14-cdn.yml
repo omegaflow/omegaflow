@@ -18,5 +18,5 @@ jobs:
     with:
       harvests: |
         [
-          {"bin":"tap_compiler","netloc":"ssd.jpl.nasa.gov","asset":"first14.json","args":"--root https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync --table \"VIII/92/first14\" --columns 'name:FIRST;ra:RAJ2000;dec:DEJ2000;fpeak:Fpeak;fint:Fint' --crossmatch-z 'V/154/sdss16:RA_ICRS:DE_ICRS:zsp' --skip-null fint --skip-null z --async 9000 --limit 1100000 --out first14.json"}
+          {"bin":"tap_compiler","netloc":"ssd.jpl.nasa.gov","asset":"first14.json","args":"--root https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync --table \"VIII/92/first14\" --columns 'name:FIRST;ra:RAJ2000;dec:DEJ2000;fpeak:Fpeak;fint:Fint' --crossmatch-z 'V/154/sdss16:RA_ICRS:DE_ICRS:zsp' --skip-null fint --skip-null z --async 9000 --out first14.json"}
         ]

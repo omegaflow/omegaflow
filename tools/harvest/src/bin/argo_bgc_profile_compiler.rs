@@ -607,7 +607,7 @@ fn run_emit_bin(args: &[String], bgc: &[IndexRow], out_path: &str, ci: bool) {
         std::process::exit(1);
     };
     let wmo = arg_value(args, "--wmo");
-    let max = arg_usize(args, "--max-profiles").unwrap_or(300);
+    let max = arg_usize(args, "--max-profiles").unwrap_or(usize::MAX);
     let selected: Vec<&IndexRow> = bgc
         .iter()
         .filter(|row| match &wmo {

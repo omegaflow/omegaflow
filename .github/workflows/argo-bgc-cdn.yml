@@ -37,4 +37,4 @@ jobs:
             https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
           cargo run -p omegaflow-harvest --release --bin argo_bgc_profile_compiler -- \
             --out-bin argo_bgc.bin --lsk kernels/naif0012.tls \
-            --max-profiles 1500 --ci-mode
+            --ci-mode
