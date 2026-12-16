@@ -1,4 +1,4 @@
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_raw_bytes_headers;
 use omegaflow::cdn::upload_release;
 use omegaflow::inflate::gunzip;
 use omegaflow::json::parse_json;
@@ -8,6 +8,39 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .position(|a| a == name)
         .and_then(|i| args.get(i + 1))
         .cloned()
+}
+
+fn arg_values(args: &[String], name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 1 < args.len() {
+        if args[i] == name {
+            out.push(args[i + 1].clone());
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn resolve_secret_markers(text: &str) -> Result<String, String> {
+    let mut out = text.to_string();
+    loop {
+        let Some(start) = out.find('{') else {
+            break;
+        };
+        let Some(rel) = out[start + 1..].find('}') else {
+            return Err(format!("unclosed marker in {text}"));
+        };
+        let end = start + 1 + rel;
+        let key = out[start + 1..end].to_string();
+        let Some(value) = secret(&key) else {
+            return Err(format!("secret {{{key}}} absent — pending"));
+        };
+        out.replace_range(start..=end, &value);
+    }
+    Ok(out)
 }
 
 fn civil_from_days(z: i64) -> (i64, i64, i64) {
@@ -115,6 +148,10 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
             bytes.starts_with(&[0x1f, 0x8b])
                 && gunzip(bytes).is_some_and(|text| !text.is_empty())
         }
+        "tar_gz_yaml" => {
+            bytes.starts_with(&[0x1f, 0x8b])
+                && gunzip(bytes).is_some_and(|text| !text.is_empty())
+        }
         "json" => {
             let text = String::from_utf8_lossy(bytes);
             let trimmed = text.trim_start_matches('\u{feff}').trim();
@@ -147,7 +184,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!(
-            "usage: url_fetch_compiler --url <url> --out <path> --format <json|csv|csv_gz|asu-tsv|text> [--ci-mode]\n\
+            "usage: url_fetch_compiler --url <url> --out <path> --format <json|csv|csv_gz|asu-tsv|tar_gz_yaml|text> [--header 'Name: value']... [--ci-mode]\n\
              Fetches one concrete HTTP(S) body, validates it for the named reader and writes the raw bytes."
         );
         return;
@@ -170,7 +207,27 @@ fn main() {
         None => "url_fetch.bin".to_string(),
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let Some(bytes) = fetch_raw_bytes(&url) else {
+    let mut headers: Vec<(String, String)> = Vec::new();
+    for raw in arg_values(&args, "--header") {
+        let Some((name, value)) = raw.split_once(':') else {
+            eprintln!("url_fetch: --header '{raw}': colon absent");
+            std::process::exit(2);
+        };
+        let name = name.trim();
+        if name.is_empty() {
+            eprintln!("url_fetch: --header '{raw}': name absent");
+            std::process::exit(2);
+        }
+        let value = match resolve_secret_markers(value.trim()) {
+            Ok(v) => v,
+            Err(msg) => {
+                eprintln!("url_fetch: --header {name}: {msg}");
+                std::process::exit(2);
+            }
+        };
+        headers.push((name.to_string(), value));
+    }
+    let Some(bytes) = fetch_raw_bytes_headers(&url, &headers) else {
         eprintln!("url_fetch: fetch void ({url})");
         std::process::exit(1);
     };
