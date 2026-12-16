@@ -1089,6 +1089,9 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
 }
 
 pub fn geo_series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<crate::geo::GeoRec>> {
+    if format == "edgar_v81_so2_emission" {
+        return crate::geo::parse_bin(*b"EDG1", bytes);
+    }
     let magic = crate::geo::magic_of(format)?;
     crate::geo::parse_bin(magic, bytes)
 }
@@ -1107,6 +1110,10 @@ pub fn geo_series_component_name(format: &str, comp: u32) -> Option<&'static str
         "hfrnet_rtv" => hfrnet_rtv::component_name(comp),
         "emodnet_hfr" => emodnet_hfr::component_name(comp),
         "decaps_dr2_stars" => crate::decaps::component_name(comp),
+        "edgar_v81_so2_emission" => match comp {
+            1 => Some("edgar_v81_so2_emission_kg_m2_s"),
+            _ => None,
+        },
         "toar_surface_o3" => match comp {
             crate::geo::COMP_TOAR_O3 => Some("toar_surface_o3_ppb"),
             _ => None,
