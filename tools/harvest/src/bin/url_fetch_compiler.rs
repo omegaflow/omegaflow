@@ -63,6 +63,8 @@ fn resolve_url(url: &str) -> String {
             sod % 60
         );
         let yday = date_from_days(days - 1);
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        let prev_mon = months[(m as usize + 10) % 12];
         out = out
             .replace("{today}", &today)
             .replace("{tomorrow}", &date_from_days(days + 1))
@@ -74,7 +76,8 @@ fn resolve_url(url: &str) -> String {
             .replace("{year}", &format!("{}", y))
             .replace("{prev_year}", &format!("{}", y - 1))
             .replace("{month}", &format!("{:02}", m))
-            .replace("{day}", &format!("{:02}", d));
+            .replace("{day}", &format!("{:02}", d))
+            .replace("{prev_Mon}", prev_mon);
     }
     loop {
         let Some(start) = out.find('{') else {
