@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes_headers;
 use omegaflow::archivar::parquet::parse_parquet;
 use omegaflow::cdn::upload_release;
 use omegaflow::inflate::gunzip;
-use omegaflow::json::parse_json;
+use omegaflow::json::{JsonVal, parse_json};
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -159,6 +159,11 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
             let trimmed = text.trim_start_matches('\u{feff}').trim();
             !trimmed.is_empty() && parse_json(trimmed).is_some()
         }
+        "geojson" => {
+            let text = String::from_utf8_lossy(bytes);
+            let trimmed = text.trim_start_matches('\u{feff}').trim();
+            matches!(parse_json(trimmed), Some(JsonVal::Obj(map)) if map.contains_key("features"))
+        }
         "asu-tsv" => {
             let text = String::from_utf8_lossy(bytes);
             !text.trim().is_empty() && text.contains('\t')
@@ -186,7 +191,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!(
-            "usage: url_fetch_compiler --url <url> --out <path> --format <json|csv|csv_gz|asu-tsv|tar_gz_yaml|text> [--header 'Name: value']... [--ci-mode]\n\
+            "usage: url_fetch_compiler --url <url> --out <path> --format <json|geojson|csv|csv_gz|asu-tsv|tar_gz_yaml|text> [--header 'Name: value']... [--ci-mode]\n\
              Fetches one concrete HTTP(S) body, validates it for the named reader and writes the raw bytes."
         );
         return;
