@@ -1,4 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes_headers;
+use omegaflow::archivar::parquet::parse_parquet;
 use omegaflow::cdn::upload_release;
 use omegaflow::inflate::gunzip;
 use omegaflow::json::parse_json;
@@ -152,6 +153,7 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
             bytes.starts_with(&[0x1f, 0x8b])
                 && gunzip(bytes).is_some_and(|text| !text.is_empty())
         }
+        "eea_aq_parquet" => parse_parquet(bytes).is_some(),
         "json" => {
             let text = String::from_utf8_lossy(bytes);
             let trimmed = text.trim_start_matches('\u{feff}').trim();
