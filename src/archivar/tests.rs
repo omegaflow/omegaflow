@@ -8147,7 +8147,7 @@ fn cdn_env_guard() -> std::sync::MutexGuard<'static, ()> {
 }
 
 #[test]
-fn test_fetch_one_serves_stale_cdn_asset_when_live_voids() {
+fn test_fetch_one_voids_without_cdn_when_live_voids() {
     let _env = cdn_env_guard();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -8167,10 +8167,9 @@ fn test_fetch_one_serves_stale_cdn_asset_when_live_voids() {
         std::env::remove_var("OMEGAFLOW_ZUSTAND");
     }
     handle.join().unwrap();
-    assert_eq!(
-        body.as_deref(),
-        Some("{\"real\":true}"),
-        "a real stale CDN asset is served when the live path voids — 0 honored only where the CDN is truly absent"
+    assert!(
+        body.is_none(),
+        "the live path voids without a CDN fallback"
     );
 }
 
@@ -8236,7 +8235,7 @@ fn test_url_has_fixed_window_distinguishes_static_from_live() {
 }
 
 #[test]
-fn test_fetch_one_with_age_carries_the_cdn_age_on_fallback() {
+fn test_fetch_one_with_age_voids_when_live_voids() {
     let _env = cdn_env_guard();
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -8250,19 +8249,13 @@ fn test_fetch_one_with_age_carries_the_cdn_age_on_fallback() {
         std::env::set_var("OMEGAFLOW_CDN_BASE", &server);
     }
     let live = format!("{}/live-void.json", server);
-    let (body, age) = super::fetch_one_with_age(&live, None, &[], 60, Some(1.0e9), false).unwrap();
+    let result = super::fetch_one_with_age(&live, None, &[], 60, Some(1.0e9), false);
     unsafe {
         std::env::remove_var("OMEGAFLOW_CDN_BASE");
         std::env::remove_var("OMEGAFLOW_ZUSTAND");
     }
     handle.join().unwrap();
-    assert_eq!(body.as_str(), "{\"real\":true}");
-    let age = age.expect("the served CDN body carries its measured age");
-    assert!(
-        (86400..=86400 + 5).contains(&age),
-        "the served asset is one day stale (age {})",
-        age
-    );
+    assert!(result.is_none(), "the live path voids without a CDN fallback");
 }
 
 fn set_cache_mtime(path: &str, unix_secs: u64) {

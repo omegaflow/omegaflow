@@ -1710,13 +1710,10 @@ pub fn fetch_one_with_age(
     headers: &[(String, String)],
     ttl: u64,
     now: Option<f64>,
-    live_only: bool,
+    _live_only: bool,
 ) -> Option<(String, Option<u64>)> {
     let bounded = hapi_dataset_url(url, now.map(|n| n.max(0.0) as u64));
     let url = bounded.as_str();
-    if live_only {
-        return fetch_raw(url, body, headers).map(|l| (l, None));
-    }
     let manifest = cdn_manifest_map();
     let asset_name = |u: &str| -> String {
         match manifest.get(u) {
@@ -1735,40 +1732,9 @@ pub fn fetch_one_with_age(
             {
                 return Some((cached, None));
             }
-            let cdn_url = format!("{}/{}/{}.json", crate::cdn::cdn_base(), netloc, name);
-            if let Some(age) = cdn_fresh_age(&cdn_url, ttl)
-                && let Some(cdn_body) = fetch_raw(&cdn_url, None, &[])
-            {
-                if let Some(parent) = std::path::Path::new(&cache_path).parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                match std::fs::write(&cache_path, cdn_body.as_bytes()) {
-                    Ok(()) => {
-                        if let Some(n) = now {
-                            write_epoch_stamp(&cache_path, n);
-                        }
-                    }
-                    Err(_) => {
-                        eprintln!("cache {}: write void — refetch next cycle", cache_path)
-                    }
-                }
-                return Some((cdn_body, Some(age)));
-            }
         }
     }
     let live = fetch_raw(url, body, headers);
-    if live.is_none()
-        && !url.starts_with("https://github.com/omegaflow/sources")
-        && let Some(netloc) = extract_netloc(url)
-    {
-        let name = asset_name(url);
-        if !name.is_empty() {
-            let cdn_url = format!("{}/{}/{}.json", crate::cdn::cdn_base(), netloc, name);
-            if let Some(cdn_body) = fetch_raw(&cdn_url, None, &[]) {
-                return Some((cdn_body, cdn_last_modified_age(&cdn_url)));
-            }
-        }
-    }
     if let Some(ref r) = live
         && let Some(netloc) = extract_netloc(url)
     {
