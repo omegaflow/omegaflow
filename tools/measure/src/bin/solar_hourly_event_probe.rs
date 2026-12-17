@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800};
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
@@ -7,9 +7,9 @@ use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
 const GOES_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/goes_xrs.bin";
+    "ssd.jpl.nasa.gov/goes_xrs.bin";
 const OMNI2_1H_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/omni2_serie_1h.bin";
+    "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
 const GOES13_DIR: &str = "sources/ncei.noaa.gov/goes15_2013";
 const GOES14_DIR: &str = "sources/ncei.noaa.gov/goes15";
 const GOES15_DIR: &str = "sources/ncei.noaa.gov/goes15_2015";
@@ -56,7 +56,7 @@ fn load_bin(kind: &str, url: &str, path: Option<String>) -> Option<Vec<u8>> {
             }
         }
     }
-    match fetch_raw_bytes(url) {
+    match fetch_asset_bytes(url) {
         Some(bytes) => Some(bytes),
         None => {
             eprintln!("{kind}: {url} carries no asset — the channel stays unmeasured (0 honored)");

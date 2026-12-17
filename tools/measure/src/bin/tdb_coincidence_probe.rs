@@ -1,7 +1,7 @@
 use omegaflow::archivar::C_LIGHT;
 use omegaflow::archivar::{
     BodyEphemeris, J2000_UNIX_OFFSET, LeapSeconds, body_barycenter_position, content_dir,
-    embedded_lsk, fetch_raw_bytes, parse_ephemeris_binary,
+    embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
 };
 use omegaflow::jwst::mjd_to_unix;
 use omegaflow::kepler::AU_M;
@@ -16,9 +16,9 @@ fn eph_key(path: &str) -> &str {
 const SUN_EPH_LOCAL: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.bin";
 const EARTH_EPH_LOCAL: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
 const SUN_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_sun.bin";
+    "ssd.jpl.nasa.gov/ephemeris_sun.bin";
 const EARTH_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 
 const JD_UNIX_OFFSET: f64 = 2440587.5;
 const DAY_S: f64 = 86400.0;
@@ -409,7 +409,7 @@ fn ephemeris_cache_bytes(name: &str, local: &str, url: &str) -> Option<Vec<u8>> 
     if let Ok(b) = std::fs::read(&path) {
         return Some(b);
     }
-    let b = fetch_raw_bytes(url)?;
+    let b = fetch_asset_bytes(url)?;
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }

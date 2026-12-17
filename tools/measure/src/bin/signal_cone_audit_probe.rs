@@ -1,6 +1,6 @@
 use omegaflow::archivar::euvs::{self, COMP_LYA1216};
 use omegaflow::archivar::f107;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800, COMP_V1800};
 use omegaflow::archivar::{
@@ -13,21 +13,21 @@ use omegaflow::wind_orbit;
 use std::collections::HashMap;
 
 const GOES_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/goes_xrs.bin";
+    "ssd.jpl.nasa.gov/goes_xrs.bin";
 const F107_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/f107_penticton.bin";
+    "ssd.jpl.nasa.gov/f107_penticton.bin";
 const OMNI2_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/cdaweb.gsfc.nasa.gov/omni2_serie.bin";
+    "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
 const EUVS_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/goes_euvs.bin";
+    "ssd.jpl.nasa.gov/goes_euvs.bin";
 const WIND_WAVES_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/spdf.gsfc.nasa.gov/wind_waves.bin";
+    "spdf.gsfc.nasa.gov/wind_waves.bin";
 const SUN_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_sun.bin";
+    "ssd.jpl.nasa.gov/ephemeris_sun.bin";
 const WIND_ORBIT_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/spdf.gsfc.nasa.gov/wind_orbit.bin";
+    "spdf.gsfc.nasa.gov/wind_orbit.bin";
 const EARTH_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const AU: f64 = 1.495978707e11;
@@ -97,7 +97,7 @@ fn load_bytes(kind: &str, url: &str, cache_name: &str, path: Option<String>) -> 
     if let Ok(bytes) = std::fs::read(&cache_path) {
         return Some(bytes);
     }
-    match fetch_raw_bytes(url) {
+    match fetch_asset_bytes(url) {
         Some(bytes) => {
             if let Some(parent) = std::path::Path::new(&cache_path).parent() {
                 let _ = std::fs::create_dir_all(parent);

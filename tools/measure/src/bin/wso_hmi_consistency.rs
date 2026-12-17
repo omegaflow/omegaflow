@@ -1,12 +1,12 @@
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::hmi_polar::parse_bin as parse_hmi;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::wso_polar::parse_bin as parse_wso;
 
 const WSO_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/wso_polar.bin";
+    "ssd.jpl.nasa.gov/wso_polar.bin";
 const HMI_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/hmi_polar.bin";
+    "ssd.jpl.nasa.gov/hmi_polar.bin";
 const STRIDE_DAYS: i64 = 30;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -19,7 +19,7 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 fn load_wso(args: &[String]) -> Option<Vec<(i64, f64, f64, f64)>> {
     match arg_value(args, "--wso-bin") {
         Some(p) => parse_wso(&std::fs::read(p).ok()?),
-        None => parse_wso(&fetch_raw_bytes(WSO_CDN)?),
+        None => parse_wso(&fetch_asset_bytes(WSO_CDN)?),
     }
 }
 
@@ -27,7 +27,7 @@ fn load_hmi(args: &[String]) -> Option<Vec<(i64, f64, f64, f64)>> {
     match arg_value(args, "--hmi-bin") {
         Some(p) => parse_hmi(&std::fs::read(p).ok()?),
         None => parse_hmi(&std::fs::read("hmi_polar.bin").ok()?)
-            .or_else(|| parse_hmi(&fetch_raw_bytes(HMI_CDN)?)),
+            .or_else(|| parse_hmi(&fetch_asset_bytes(HMI_CDN)?)),
     }
 }
 

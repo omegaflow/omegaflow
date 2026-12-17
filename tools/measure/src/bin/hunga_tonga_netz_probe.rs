@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch::{load_env, resolve_secret};
 use omegaflow::archivar::geo::{COMP_BGR_AZIM, COMP_BGR_VAPP, MAGIC_BGR, parse_bin};
 use omegaflow::archivar::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::archivar::tle::RADIUS_EARTH_KM;
-use omegaflow::archivar::{angular_distance_deg, embedded_lsk, fetch_raw_bytes};
+use omegaflow::archivar::{angular_distance_deg, embedded_lsk, fetch_asset_bytes};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
 use omegaflow_measure::miniseed::decode_body;
@@ -13,7 +13,7 @@ const TONGA_LON: f64 = -175.382;
 const LAMB_SPEED_KM_S: f64 = 0.306;
 const EVENT_DAY: &str = "2022-01-15";
 const QUIET_DAY: &str = "2022-01-13";
-const BGR_CDN: &str = "https://github.com/omegaflow/sources/releases/download/download.bgr.de/bgr_infrasound_IS52_2022.bin";
+const BGR_CDN: &str = "download.bgr.de/bgr_infrasound_IS52_2022.bin";
 const EVENT_FDCF: &str = "https://noaa-goes17.s3.amazonaws.com/ABI-L2-FDCF/2022/015/04/OR_ABI-L2-FDCF-M6_G17_s20220150410320_e20220150419387_c20220150419494.nc";
 const NULL_FDCF: &str = "https://noaa-goes17.s3.amazonaws.com/ABI-L2-FDCF/2022/013/04/OR_ABI-L2-FDCF-M6_G17_s20220130410320_e20220130419387_c20220130419504.nc";
 const EVENT_C07: &str = "https://noaa-goes17.s3.amazonaws.com/ABI-L2-CMIPF/2022/015/04/OR_ABI-L2-CMIPF-M6C07_G17_s20220150410320_e20220150419398_c20220150419449.nc";
@@ -338,7 +338,7 @@ fn seismic_day(day: &str, label: &str) -> Vec<(f64, f64, String)> {
         let url = format!(
             "https://service.earthscope.org/fdsnws/dataselect/1/query?network={net}&station={sta}&channel=BHZ&starttime={day}T02:15:00&endtime={day}T06:15:00&format=miniseed"
         );
-        let Some(bytes) = fetch_raw_bytes(&url) else {
+        let Some(bytes) = fetch_asset_bytes(&url) else {
             println!("{net}.{sta:<9} absent: dataselect route void");
             continue;
         };
@@ -471,7 +471,7 @@ fn coops_series(
     let url = format!(
         "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date={begin}&end_date={end}&station={station}&product={product}&units=metric&time_zone=gmt&interval=6&format=csv&application=omegaflow{extra}"
     );
-    let bytes = fetch_raw_bytes(&url)?;
+    let bytes = fetch_asset_bytes(&url)?;
     let text = String::from_utf8_lossy(&bytes);
     let mut out = Vec::new();
     for line in text.lines() {
@@ -731,7 +731,7 @@ fn tec_day(day: &str) -> Vec<TecSample> {
     let url = format!(
         "https://cdaweb.gsfc.nasa.gov/hapi/data?id=GPS_TEC15MIN_IGS&time.min={day}T00:00:00Z&time.max={day}T12:00:00Z&parameters=tecUQRM3"
     );
-    let Some(bytes) = fetch_raw_bytes(&url) else {
+    let Some(bytes) = fetch_asset_bytes(&url) else {
         return Vec::new();
     };
     let text = String::from_utf8_lossy(&bytes);
@@ -915,7 +915,7 @@ fn tec_section(quiet_days: &[&str]) {
 fn s3_keys(prefix: &str) -> Vec<String> {
     let url =
         format!("https://noaa-goes17.s3.amazonaws.com/?list-type=2&prefix={prefix}&max-keys=1000");
-    let Some(bytes) = fetch_raw_bytes(&url) else {
+    let Some(bytes) = fetch_asset_bytes(&url) else {
         return Vec::new();
     };
     let text = String::from_utf8_lossy(&bytes);
@@ -1134,7 +1134,7 @@ fn glm_window(day: &str, doy: u32, label: &str, every: usize) -> Vec<GlmSummary>
     let mut fetched = 0usize;
     for key in &selected {
         let url = format!("https://noaa-goes17.s3.amazonaws.com/{key}");
-        let Some(bytes) = fetch_raw_bytes(&url) else {
+        let Some(bytes) = fetch_asset_bytes(&url) else {
             continue;
         };
         let Ok(file) = Hdf5File::parse(&bytes) else {
@@ -1223,7 +1223,7 @@ fn glm_window(day: &str, doy: u32, label: &str, every: usize) -> Vec<GlmSummary>
 
 fn bgr_section() {
     println!("--- Infrasound: BGR IS52 PMCC detections, 2022 ---");
-    let Some(bytes) = fetch_raw_bytes(BGR_CDN) else {
+    let Some(bytes) = fetch_asset_bytes(BGR_CDN) else {
         println!("BGR IS52: absent (house-release route void)");
         println!();
         return;
@@ -1434,7 +1434,7 @@ fn c07_section() {
         ("event 2022-01-15 04:10-04:19", EVENT_C07),
         ("NULL  2022-01-13 04:10-04:19", NULL_C07),
     ] {
-        let Some(bytes) = fetch_raw_bytes(url) else {
+        let Some(bytes) = fetch_asset_bytes(url) else {
             println!("{label}: fetch void");
             continue;
         };
@@ -1456,7 +1456,7 @@ fn goes_thermal_section() {
         ("event 2022-01-15 04:10-04:19", EVENT_FDCF),
         ("NULL  2022-01-13 04:10-04:19", NULL_FDCF),
     ] {
-        let Some(bytes) = fetch_raw_bytes(url) else {
+        let Some(bytes) = fetch_asset_bytes(url) else {
             println!("{label}: absent (fetch void)");
             continue;
         };
@@ -1492,7 +1492,7 @@ fn firms_section() {
     let env = load_env();
     for day in [EVENT_DAY, QUIET_DAY] {
         let url = resolve_secret(&format!("{FIRMS_AREA}{day}"), &env);
-        let Some(bytes) = fetch_raw_bytes(&url) else {
+        let Some(bytes) = fetch_asset_bytes(&url) else {
             println!("FIRMS {day}: fetch void");
             continue;
         };
@@ -1545,7 +1545,7 @@ fn latest_key(bucket: &str, product: &str) -> Option<String> {
     let url = format!(
         "https://{bucket}.s3.amazonaws.com/?list-type=2&prefix={product}/{year:04}/{doy:03}/&max-keys=1000"
     );
-    let bytes = fetch_raw_bytes(&url)?;
+    let bytes = fetch_asset_bytes(&url)?;
     let text = String::from_utf8_lossy(&bytes);
     let mut last = None;
     for chunk in text.split("<Key>").skip(1) {
@@ -1564,7 +1564,7 @@ fn live_section() {
             continue;
         };
         let url = format!("https://noaa-goes18.s3.amazonaws.com/{key}");
-        let Some(bytes) = fetch_raw_bytes(&url) else {
+        let Some(bytes) = fetch_asset_bytes(&url) else {
             println!("{label}: fetch void for {key}");
             continue;
         };

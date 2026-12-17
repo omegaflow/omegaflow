@@ -1,7 +1,7 @@
 use omegaflow::archivar::C_LIGHT;
 use omegaflow::archivar::{
     BodyEphemeris, LeapSeconds, body_barycenter_position, body_fixed_to_icrs_smooth, cache_root,
-    content_dir, embedded_lsk, fetch_raw_bytes, parse_ephemeris_binary,
+    content_dir, embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
 };
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::jwst::mjd_to_unix;
@@ -67,9 +67,9 @@ const OBJECT_PAUSE_MS: u64 = 250;
 const CONE_PAUSE_MS: u64 = 1000;
 
 const SUN_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_sun.bin";
+    "ssd.jpl.nasa.gov/ephemeris_sun.bin";
 const EARTH_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 const CERRO_PACHON_LAT_DEG: f64 = -30.24464;
 const CERRO_PACHON_LON_DEG: f64 = -70.74942;
 const CERRO_PACHON_ALT_M: f64 = 2682.0;
@@ -216,7 +216,7 @@ fn ephemeris_cache_bytes(name: &str, url: &str) -> Option<Vec<u8>> {
     if let Ok(b) = std::fs::read(&path) {
         return Some(b);
     }
-    let b = fetch_raw_bytes(url)?;
+    let b = fetch_asset_bytes(url)?;
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }

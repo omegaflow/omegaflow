@@ -1,14 +1,14 @@
 use omegaflow::archivar::f107::parse_bin as parse_f107;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::hmi_polar::parse_bin as parse_hmi;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
 const HMI_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/hmi_polar.bin";
+    "ssd.jpl.nasa.gov/hmi_polar.bin";
 const F107_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/f107_penticton.bin";
+    "ssd.jpl.nasa.gov/f107_penticton.bin";
 const STRIDE_DAYS: i64 = 30;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;
@@ -37,7 +37,7 @@ fn load_bin(args: &[String], arg: &str, cdn: &str) -> Option<Vec<u8>> {
             ""
         })
         .ok()
-        .or_else(|| fetch_raw_bytes(cdn)),
+        .or_else(|| fetch_asset_bytes(cdn)),
     }
 }
 

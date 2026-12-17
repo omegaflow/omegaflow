@@ -330,6 +330,67 @@ pub fn fetch_raw_bytes(url: &str) -> Option<Vec<u8>> {
     fetch_raw_bytes_with(url, RetryPolicy::Transient, TRANSFER_BOUND_S)
 }
 
+pub fn register_asset_url(asset: &str) -> Option<String> {
+    let filename = asset.rsplit('/').next()?;
+    if let Ok(content) = std::fs::read_to_string("phi/sources.tsv") {
+        let mut fallback: Option<String> = None;
+        for block in content.split("\n\n") {
+            let Some(title) = block
+                .lines()
+                .find_map(|l| l.strip_prefix("title ").map(str::trim))
+            else {
+                continue;
+            };
+            if title.is_empty() {
+                continue;
+            }
+            let Some(url) = block
+                .lines()
+                .find_map(|l| l.strip_prefix("accessURL ").map(|s| s.trim().to_string()))
+            else {
+                continue;
+            };
+            if title == asset {
+                return Some(url);
+            }
+            if fallback.is_none() && title.rsplit('/').next() == Some(filename) {
+                fallback = Some(url);
+            }
+        }
+        if fallback.is_some() {
+            return fallback;
+        }
+    }
+    let eph = std::fs::read_to_string("phi/ephemerides.tsv").ok()?;
+    for block in eph.split("\n\n") {
+        let Some(dist) = block
+            .lines()
+            .find_map(|l| l.strip_prefix("distribution ").map(str::trim))
+        else {
+            continue;
+        };
+        if dist.ends_with(asset) || dist.rsplit('/').next() == Some(filename) {
+            return Some(dist.to_string());
+        }
+    }
+    None
+}
+
+pub fn fetch_asset_bytes(asset: &str) -> Option<Vec<u8>> {
+    if asset.starts_with("http://") || asset.starts_with("https://") {
+        return fetch_raw_bytes(asset);
+    }
+    let filename = asset.rsplit('/').next()?;
+    let cached = content_dir().join(filename);
+    if let Ok(bytes) = std::fs::read(&cached)
+        && !bytes.is_empty()
+    {
+        return Some(bytes);
+    }
+    let url = register_asset_url(asset)?;
+    fetch_raw_bytes(&url)
+}
+
 pub fn fetch_release_or_parts(url: &str) -> Option<Vec<u8>> {
     if let Some(body) = fetch_raw_bytes(url) {
         return Some(body);

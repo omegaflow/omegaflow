@@ -2,9 +2,8 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::camera_angles::{CameraAngleFrame, parse_camera_angles};
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_ephemeris_binary,
 };
-use omegaflow::cdn::body_url;
 
 const DEFAULT_ANGLES: &str = "sources/ser.im-ldi.com/mariner_m10_camera_angles.txt";
 const J2000_EPOCH: f64 = 2451545.0;
@@ -66,8 +65,8 @@ fn load_named(name: &str, explicit: Option<&str>, candidates: &[&str]) -> Option
             return Some(e);
         }
     }
-    let url = body_url(name);
-    let bytes = match fetch_raw_bytes(&url) {
+    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+    let bytes = match fetch_asset_bytes(&url) {
         Some(b) => b,
         None => {
             eprintln!("{name}: {url} fetch void — {name} stays absent");

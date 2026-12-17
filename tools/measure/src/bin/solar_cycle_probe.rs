@@ -1,16 +1,16 @@
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
 };
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 use std::collections::HashMap;
 
 const F107_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/f107_penticton.bin";
+    "ssd.jpl.nasa.gov/f107_penticton.bin";
 const JUPITER_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_jupiter.bin";
+    "ssd.jpl.nasa.gov/ephemeris_jupiter.bin";
 const SATURN_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_saturn.bin";
+    "ssd.jpl.nasa.gov/ephemeris_saturn.bin";
 const GM_J: f64 = 1.26686534e17;
 const GM_S: f64 = 3.7931187e16;
 const DAY: f64 = 86400.0;
@@ -56,7 +56,7 @@ fn load_ephemerides(args: &[String]) -> HashMap<String, BodyEphemeris> {
         };
         let bytes = match arg_value(args, arg) {
             Some(p) => std::fs::read(&p).ok(),
-            None => fetch_raw_bytes(url),
+            None => fetch_asset_bytes(url),
         };
         if let Some(b) = bytes
             && let Some(e) = parse_ephemeris_binary(&b)
@@ -88,7 +88,7 @@ fn main() {
     };
     let mut f107 = read_f107(&f107_path);
     if f107.is_empty()
-        && let Some(bytes) = fetch_raw_bytes(F107_CDN)
+        && let Some(bytes) = fetch_asset_bytes(F107_CDN)
         && bytes.len() >= 8
         && bytes[0..4] == *b"F107"
     {

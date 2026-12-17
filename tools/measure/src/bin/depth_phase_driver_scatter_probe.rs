@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::geo::{GbcoRec, parse_slab2};
 use omegaflow::volume::Volume;
 use omegaflow_measure::depthphase as dp;
@@ -14,9 +14,9 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SLAB2_CDN_URL: &str =
-    "https://github.com/omegaflow/sources/releases/download/sciencebase.gov/slab2_depth.bin";
+    "sciencebase.gov/slab2_depth.bin";
 const SLAB2_LOCAL_PATH: &str = "data/www.sciencebase.gov/slab2_depth.bin";
-const VOLUME_CDN_URL: &str = "https://github.com/omegaflow/sources/releases/download/media.githubusercontent.com/LLNL_G3D_JPS.volume.bin";
+const VOLUME_CDN_URL: &str = "media.githubusercontent.com/LLNL_G3D_JPS.volume.bin";
 const VOLUME_LOCAL_PATH: &str = "data/LLNL_G3D_JPS.volume.bin";
 const SLAB_NEAR_RADIUS_DEG: f64 = 0.5;
 const N_PERMS_DEFAULT: usize = 1000;
@@ -433,7 +433,7 @@ fn load_bytes(local: &str, cdn: &str) -> Option<Vec<u8>> {
             println!("{local}: {} bytes read from the local file", bytes.len());
             Some(bytes)
         }
-        _ => match fetch_raw_bytes(cdn) {
+        _ => match fetch_asset_bytes(cdn) {
             Some(bytes) => {
                 println!(
                     "{local}: absent locally — {} bytes fetched from the CDN",

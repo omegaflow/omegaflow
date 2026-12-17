@@ -1,4 +1,4 @@
-use omegaflow::archivar::{fetch_raw_bytes, geo, omni2};
+use omegaflow::archivar::{fetch_asset_bytes, geo, omni2};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use std::collections::BTreeMap;
@@ -11,9 +11,9 @@ const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const GIC_URL: &str =
-    "https://github.com/omegaflow/sources/releases/download/space.fmi.fi/fmi_gic.bin";
+    "space.fmi.fi/fmi_gic.bin";
 const OMNI_URL: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/omni2_serie_1h.bin";
+    "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
 
 fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
@@ -26,7 +26,7 @@ fn read_asset(path: &str, url: &str) -> Option<Vec<u8>> {
     if let Ok(bytes) = std::fs::read(path) {
         return Some(bytes);
     }
-    let bytes = fetch_raw_bytes(url)?;
+    let bytes = fetch_asset_bytes(url)?;
     let _ = std::fs::write(path, &bytes);
     Some(bytes)
 }

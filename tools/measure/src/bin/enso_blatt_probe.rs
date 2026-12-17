@@ -1,6 +1,6 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::extract::geo_series_parse_bin;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec};
 use omegaflow::archivar::omni_hro::{COMP_IMF_BZ_GSM, parse_bin};
 use omegaflow::archivar::usgs_comcat::{COMP_RATE, parse_bin as parse_comcat_bin};
@@ -13,15 +13,15 @@ use omegaflow::te::{
 use std::collections::HashMap;
 
 const OMNI_HRO_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/cdaweb.gsfc.nasa.gov/omni_hro_1min.bin";
-const ERSSTV5_CDN: &str = "https://github.com/omegaflow/sources/releases/download/coastwatch.pfeg.noaa.gov/ersstv5_nino34.bin";
+    "cdaweb.gsfc.nasa.gov/omni_hro_1min.bin";
+const ERSSTV5_CDN: &str = "coastwatch.pfeg.noaa.gov/ersstv5_nino34.bin";
 const TAO_WND_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/data.pmel.noaa.gov/tao_wnd_zonal.csv";
-const USGS_COMCAT_CDN: &str = "https://github.com/omegaflow/sources/releases/download/earthquake.usgs.gov/usgs_comcat_m45.bin";
+    "data.pmel.noaa.gov/tao_wnd_zonal.csv";
+const USGS_COMCAT_CDN: &str = "earthquake.usgs.gov/usgs_comcat_m45.bin";
 const QBO_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/cpc.ncep.noaa.gov/qbo_30hpa.csv";
+    "cpc.ncep.noaa.gov/qbo_30hpa.csv";
 const D20_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/data.pmel.noaa.gov/d20_thermocline.csv";
+    "data.pmel.noaa.gov/d20_thermocline.csv";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const N_SURR: usize = 100;
 const MAX_LAG_MONTHS: usize = 12;
@@ -58,7 +58,7 @@ fn load_local_or_fetch(name: &str, url: &str) -> Option<Vec<u8>> {
     {
         return Some(b);
     }
-    fetch_raw_bytes(url)
+    fetch_asset_bytes(url)
 }
 
 fn iso_to_tdb(lsk: &LeapSeconds, iso: &str) -> Option<f64> {

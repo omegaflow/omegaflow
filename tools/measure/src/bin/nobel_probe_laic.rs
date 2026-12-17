@@ -1,8 +1,8 @@
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::te::{PcmciParams, TeEstimator, TeNull, pcmci_links};
 
 const LAIC_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/laic.bin";
+    "ssd.jpl.nasa.gov/laic.bin";
 const BIN_MAGIC: u32 = 0x4C41_4943;
 const WINDOW_S: f64 = 259200.0;
 const CELL_S: f64 = 3600.0;
@@ -126,7 +126,7 @@ fn bin_mean(series: &[(f64, f64)], t0: f64, cell: f64, n: usize) -> Vec<Option<f
 
 fn main() {
     println!("=== Nobel-DAG LAIC probe — the common-cause control ===");
-    let Some(bytes) = fetch_raw_bytes(LAIC_CDN) else {
+    let Some(bytes) = fetch_asset_bytes(LAIC_CDN) else {
         eprintln!("laic.bin carries no asset — the run stays unmeasured");
         return;
     };

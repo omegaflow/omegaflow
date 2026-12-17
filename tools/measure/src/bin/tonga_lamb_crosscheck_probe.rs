@@ -1,5 +1,5 @@
 use omegaflow::archivar::geo::{COMP_BGR_AZIM, COMP_BGR_VAPP, MAGIC_BGR, parse_bin};
-use omegaflow::archivar::{angular_distance_deg, embedded_lsk, fetch_raw_bytes};
+use omegaflow::archivar::{angular_distance_deg, embedded_lsk, fetch_asset_bytes};
 use omegaflow::inflate::inflate;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::odp::dsn_host;
@@ -24,7 +24,7 @@ const KYOTO_DAY_MEMBER: &str = "data/220115.txt";
 const KYOTO_BASELINE_BEGIN_UNIX: f64 = 1642231971.0;
 const KYOTO_BASELINE_END_UNIX: f64 = 1642239171.0;
 const ZENODO_ARCHIVE_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/zenodo.org/data.zip";
+    "zenodo.org/data.zip";
 const ZENODO_ARCHIVE_LIVE: &str = "https://zenodo.org/records/8098323/files/data.zip";
 const COOPS_BEGIN: &str = "20220114";
 const COOPS_END: &str = "20220117";
@@ -37,7 +37,7 @@ struct PressureSample {
 }
 
 fn load_pressure_archive() -> Option<Vec<u8>> {
-    fetch_raw_bytes(ZENODO_ARCHIVE_CDN).or_else(|| fetch_raw_bytes(ZENODO_ARCHIVE_LIVE))
+    fetch_asset_bytes(ZENODO_ARCHIVE_CDN).or_else(|| fetch_asset_bytes(ZENODO_ARCHIVE_LIVE))
 }
 
 fn zip_member(data: &[u8], member: &str) -> Option<Vec<u8>> {
@@ -338,12 +338,12 @@ fn mean_over(series: &[PressureSample], lo: f64, hi: f64) -> Option<f64> {
 }
 
 fn ear_section(station_id: &str, lat: f64, lon: f64, label: &str) {
-    let Some(ap_bytes) = fetch_raw_bytes(&coops_url(station_id, "air_pressure", "")) else {
+    let Some(ap_bytes) = fetch_asset_bytes(&coops_url(station_id, "air_pressure", "")) else {
         println!("{label} ear: air_pressure route absent — cross-check pending");
         println!();
         return;
     };
-    let Some(wl_bytes) = fetch_raw_bytes(&coops_url(station_id, "water_level", "&datum=MSL"))
+    let Some(wl_bytes) = fetch_asset_bytes(&coops_url(station_id, "water_level", "&datum=MSL"))
     else {
         println!("{label} ear: water_level route absent — cross-check pending");
         println!();

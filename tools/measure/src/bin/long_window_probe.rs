@@ -1,13 +1,13 @@
 use omegaflow::archivar::f107;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::te::{surrogate_stats, surrogate_stats_phase, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
 const GOES_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/goes_xrs.bin";
+    "ssd.jpl.nasa.gov/goes_xrs.bin";
 const F107_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/f107_penticton.bin";
+    "ssd.jpl.nasa.gov/f107_penticton.bin";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const LAGS: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -30,7 +30,7 @@ fn load_bin(kind: &str, url: &str, path: Option<String>) -> Option<Vec<u8>> {
             }
         }
     }
-    match fetch_raw_bytes(url) {
+    match fetch_asset_bytes(url) {
         Some(bytes) => Some(bytes),
         None => {
             eprintln!(

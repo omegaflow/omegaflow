@@ -1,12 +1,12 @@
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::omni2::{
     COMP_AE, COMP_BX, COMP_BY, COMP_BZ, COMP_DST, COMP_N1800, COMP_SYMH, COMP_V1800, parse_bin,
 };
 use omegaflow::lsk::days_from_civil;
 
-const OMNI2_1H_CDN: &str = "https://github.com/omegaflow/sources/releases/download/cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
+const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
 const OMNI2_INDICES_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/omni2_indices.bin";
+    "ssd.jpl.nasa.gov/omni2_indices.bin";
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const CARRINGTON_DAY: f64 = 27.2753;
@@ -32,7 +32,7 @@ fn load_solar_wind() -> Option<Vec<(f64, f64, u32)>> {
         Ok(b) => b,
         Err(_) => {
             eprintln!("omni2_serie_1h.bin absent locally — fetching the CDN asset");
-            fetch_raw_bytes(OMNI2_1H_CDN)?
+            fetch_asset_bytes(OMNI2_1H_CDN)?
         }
     };
     parse_bin(&bytes)
@@ -47,7 +47,7 @@ fn load_indices() -> Option<Vec<(f64, f64, u32)>> {
         Ok(b) => b,
         Err(_) => {
             eprintln!("omni2_indices.bin absent locally — fetching the CDN asset");
-            fetch_raw_bytes(OMNI2_INDICES_CDN)?
+            fetch_asset_bytes(OMNI2_INDICES_CDN)?
         }
     };
     parse_bin(&bytes)

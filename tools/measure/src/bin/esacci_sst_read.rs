@@ -1,10 +1,9 @@
 use omegaflow::archivar::extract::{geo_series_component_name, geo_series_parse_bin};
 use omegaflow::archivar::geo::magic_of;
 use omegaflow::archivar::sha256::sha256_hex;
-use std::process::Command;
 
 const FORMAT: &str = "esacci_sst_l4_cdr3";
-const DEFAULT_URL: &str = "https://github.com/omegaflow/sources/releases/download/data.ceda.ac.uk-eocis-sst/esacci_sst.bin";
+const DEFAULT_URL: &str = "data.ceda.ac.uk-eocis-sst/esacci_sst.bin";
 
 fn arg_value(args: &[String], key: &str) -> Option<String> {
     args.iter()
@@ -14,21 +13,7 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
 }
 
 fn fetch(url: &str) -> Option<Vec<u8>> {
-    let out = Command::new("curl")
-        .arg("-sSfL")
-        .arg("--retry")
-        .arg("2")
-        .arg("--max-time")
-        .arg("600")
-        .arg(url)
-        .output()
-        .ok()?;
-    if out.status.success() {
-        Some(out.stdout)
-    } else {
-        eprintln!("asset {url}: curl exit {}", out.status);
-        None
-    }
+    omegaflow::archivar::fetch_asset_bytes(url)
 }
 
 fn finite_range(values: impl Iterator<Item = f64>) -> Option<(f64, f64)> {

@@ -1,8 +1,8 @@
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::rixs::{SpinBin, parse_spin_bin};
 
 const RIXS_SPIN_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/crystallography.net/rixs_spin.bin";
+    "crystallography.net/rixs_spin.bin";
 const MIN_N: usize = 30;
 const CHANNELS: [&str; 3] = ["Spin", "Lattice", "Supercurrent"];
 
@@ -37,7 +37,7 @@ fn load_spin(path: Option<String>) -> Option<SpinBin> {
             }
         }
     }
-    match fetch_raw_bytes(RIXS_SPIN_CDN) {
+    match fetch_asset_bytes(RIXS_SPIN_CDN) {
         Some(bytes) => match parse_spin_bin(&bytes) {
             Some(bin) => Some(bin),
             None => {

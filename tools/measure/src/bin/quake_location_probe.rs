@@ -1,6 +1,6 @@
 use omegaflow::ak135::p_travel_depth;
 use omegaflow::archivar::{
-    BodyEphemeris, body_fixed_to_icrs, content_cache, embedded_lsk, fetch_raw_bytes,
+    BodyEphemeris, body_fixed_to_icrs, content_cache, embedded_lsk, fetch_asset_bytes,
     parse_ephemeris_binary,
 };
 use omegaflow_measure::miniseed::decode_body;
@@ -15,7 +15,7 @@ const START: &str = "2026-08-14T21:58:21";
 const END: &str = "2026-08-14T22:58:21";
 const ROUTE: &str = "https://service.earthscope.org/fdsnws/dataselect/1/query";
 const EARTH_EPH_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 
 const R_EARTH_M: f64 = 6371000.0;
 const PI: f64 = std::f64::consts::PI;
@@ -85,7 +85,7 @@ fn ephemeris_cache_bytes(name: &str, url: &str) -> Option<Vec<u8>> {
     if let Ok(b) = std::fs::read(&path) {
         return Some(b);
     }
-    let b = fetch_raw_bytes(url)?;
+    let b = fetch_asset_bytes(url)?;
     if let Some(parent) = std::path::Path::new(&path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

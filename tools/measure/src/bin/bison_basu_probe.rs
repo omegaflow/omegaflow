@@ -1,14 +1,14 @@
 use omegaflow::archivar::f107::parse_bin as parse_f107;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::bison_basu::parse_bin as parse_basu;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
 const BASU_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/bison_basu.bin";
+    "ssd.jpl.nasa.gov/bison_basu.bin";
 const F107_CDN: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/f107_penticton.bin";
+    "ssd.jpl.nasa.gov/f107_penticton.bin";
 const HALF_WINDOW: i64 = 45;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;
@@ -31,7 +31,7 @@ fn span(days: i64) -> String {
 fn load_bin(args: &[String], arg: &str, cdn: &str) -> Option<Vec<u8>> {
     match arg_value(args, arg) {
         Some(p) => std::fs::read(&p).ok(),
-        None => fetch_raw_bytes(cdn),
+        None => fetch_asset_bytes(cdn),
     }
 }
 

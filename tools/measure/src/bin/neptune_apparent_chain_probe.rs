@@ -443,8 +443,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
-    let bytes = omegaflow::archivar::fetch_raw_bytes(&url)?;
+    let url = format!("{netloc}/{asset}");
+    let bytes = omegaflow::archivar::fetch_asset_bytes(&url)?;
     if let Some(parent) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

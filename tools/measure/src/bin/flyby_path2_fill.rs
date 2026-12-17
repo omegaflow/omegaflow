@@ -1,9 +1,8 @@
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, NAIF_LSK_EMBEDDED, SourceConfig, VerdictWord,
-    body_barycenter_position, download_ephemeris_batch, fetch_raw_bytes, load_sources,
+    body_barycenter_position, download_ephemeris_batch, fetch_asset_bytes, load_sources,
     parse_ephemeris_binary,
 };
-use omegaflow::cdn::body_url;
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 use omegaflow::sha256::sha256_hex;
@@ -617,7 +616,7 @@ fn load_rtsw_mag(dir: &Option<String>) -> (Vec<RtswMag>, bool) {
         }
     }
     let mut live_ok = false;
-    if let Some(bytes) = fetch_raw_bytes(RTSW_MAG_URL) {
+    if let Some(bytes) = fetch_asset_bytes(RTSW_MAG_URL) {
         readings.extend(parse_rtsw_mag(&String::from_utf8_lossy(&bytes)));
         live_ok = true;
         if let Some(d) = dir {
@@ -643,7 +642,7 @@ fn load_rtsw_wind(dir: &Option<String>) -> (Vec<RtswWind>, bool) {
         }
     }
     let mut live_ok = false;
-    if let Some(bytes) = fetch_raw_bytes(RTSW_WIND_URL) {
+    if let Some(bytes) = fetch_asset_bytes(RTSW_WIND_URL) {
         readings.extend(parse_rtsw_wind(&String::from_utf8_lossy(&bytes)));
         live_ok = true;
         if let Some(d) = dir {
@@ -1038,7 +1037,7 @@ fn main() {
 
     let mut bytes = std::fs::read(&arc_path).ok();
     if bytes.is_none() {
-        bytes = fetch_raw_bytes(&body_url("juice"));
+        bytes = fetch_asset_bytes(&"ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.bin");
         if let Some(b) = &bytes {
             std::fs::write(&arc_path, b).ok();
         }
@@ -1047,7 +1046,7 @@ fn main() {
         eprintln!(
             "juice arc: local and CDN carry no bin ({} and {})",
             arc_path,
-            body_url("juice")
+            "ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.bin"
         );
         std::process::exit(2);
     };
@@ -1156,7 +1155,7 @@ fn main() {
             let start = date_of((u_lo / DAY).floor() as i64 - 1);
             let end = date_of((u_hi / DAY).ceil() as i64 + 1);
             let url = KP_GFZ_URL.replace("{start}", &start).replace("{end}", &end);
-            let mut rows = match fetch_raw_bytes(&url) {
+            let mut rows = match fetch_asset_bytes(&url) {
                 Some(bytes) => parse_kp(&String::from_utf8_lossy(&bytes)),
                 None => Vec::new(),
             };
@@ -1181,7 +1180,7 @@ fn main() {
                         let url = SWARM_HAPI_URL
                             .replace("{start}", &iso_utc(u_lo))
                             .replace("{stop}", &iso_utc(u_stop));
-                        match fetch_raw_bytes(&url) {
+                        match fetch_asset_bytes(&url) {
                             Some(bytes) => parse_swarm_csv(&String::from_utf8_lossy(&bytes)),
                             None => Vec::new(),
                         }
@@ -1206,7 +1205,7 @@ fn main() {
             let url = OMNI2_HAPI_URL
                 .replace("{start}", &start)
                 .replace("{end}", &end);
-            let (bz_rows, p_rows) = match fetch_raw_bytes(&url) {
+            let (bz_rows, p_rows) = match fetch_asset_bytes(&url) {
                 Some(bytes) => parse_omni2_csv(&String::from_utf8_lossy(&bytes)),
                 None => (Vec::new(), Vec::new()),
             };
@@ -1221,7 +1220,7 @@ fn main() {
         ),
     };
 
-    let ace_bt_cells = match fetch_raw_bytes(ACE_MAG_URL) {
+    let ace_bt_cells = match fetch_asset_bytes(ACE_MAG_URL) {
         Some(bytes) => fill_plain(
             &parse_ace_mag(&String::from_utf8_lossy(&bytes)),
             t0,
@@ -1230,7 +1229,7 @@ fn main() {
         ),
         None => vec![PlainAgg::fresh(); n_hours],
     };
-    let (ace_speed_cells, ace_dens_cells) = match fetch_raw_bytes(ACE_SWEPAM_URL) {
+    let (ace_speed_cells, ace_dens_cells) = match fetch_asset_bytes(ACE_SWEPAM_URL) {
         Some(bytes) => {
             let (speed_rows, dens_rows) = parse_ace_swepam(&String::from_utf8_lossy(&bytes));
             (

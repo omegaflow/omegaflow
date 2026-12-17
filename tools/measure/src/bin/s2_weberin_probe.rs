@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::{
     BodyEphemeris, ExtractResult, Frame, J2000_EPOCH, SourceConfig, body_barycenter_position,
-    embedded_lsk, extract, fetch_raw_bytes, load_sources,
+    embedded_lsk, extract, fetch_asset_bytes, load_sources,
 };
 use omegaflow::mathematikerin::{S2_LMAX, S2_OSC_CAP, S2Osc};
 
@@ -20,7 +20,10 @@ fn date_of(tdb: f64) -> String {
 }
 
 fn local_path(url: &str) -> Option<String> {
-    let rest = url.split("/releases/download/").nth(1)?;
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or(url);
     let (netloc, asset) = rest.split_once('/')?;
     Some(format!("data/{netloc}/{asset}"))
 }
@@ -30,7 +33,7 @@ fn ensure_bin(url: &str) -> Option<Vec<u8>> {
     if let Ok(bytes) = std::fs::read(&path) {
         return Some(bytes);
     }
-    let bytes = fetch_raw_bytes(url)?;
+    let bytes = fetch_asset_bytes(url)?;
     if let Some(parent) = std::path::Path::new(&path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::cache_root;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::omni2::{COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
 use omegaflow::mathematikerin::wy_max_t::*;
 use omegaflow::te::{kde_n_eff, transfer_entropy_lag};
@@ -11,9 +11,9 @@ const MINUTE: f64 = 60.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const OMNI2_BIN: &str = "omni2_serie_1h.bin";
 const OMNI2_CDN_BASE: &str =
-    "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov";
+    "ssd.jpl.nasa.gov";
 const IMAG_CDN_BASE: &str =
-    "https://github.com/omegaflow/sources/releases/download/imag-data.bgs.ac.uk";
+    "imag-data.bgs.ac.uk";
 const STATION_WORD: &str = "ABK";
 const HOUR_START_WORD: &str = "2024-01-01";
 const HOUR_END_WORD: &str = "2024-12-31";
@@ -129,7 +129,7 @@ fn load_omni2(path: &str) -> Vec<(f64, f64, u32)> {
         }
     };
     let url = format!("{OMNI2_CDN_BASE}/{name}");
-    let Some(bytes) = fetch_raw_bytes(&url) else {
+    let Some(bytes) = fetch_asset_bytes(&url) else {
         eprintln!("{url} fetch stays pending — the top series stays unmeasured");
         return Vec::new();
     };
@@ -148,7 +148,7 @@ fn load_cdn_station_dbdt(station: &str) -> Option<Vec<(f64, f64)>> {
     let local = disk_cache(&asset);
     let bytes = std::fs::read(&local).ok().or_else(|| {
         let url = format!("{IMAG_CDN_BASE}/{asset}");
-        match fetch_raw_bytes(&url) {
+        match fetch_asset_bytes(&url) {
             Some(b) => {
                 let _ = std::fs::write(&local, &b);
                 Some(b)

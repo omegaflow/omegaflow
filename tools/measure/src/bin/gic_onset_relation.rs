@@ -1,5 +1,5 @@
 use omegaflow::archivar::bpa_gic;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::geo::{GeoRec, MAGIC_GIC, parse_bin as parse_geo};
 use omegaflow::archivar::mcon_event::{parse_bin as parse_mcon, unix_from_jd};
 use std::collections::BTreeMap;
@@ -12,9 +12,9 @@ fn default_mcon() -> &'static str {
     omegaflow::temp_path("mcpherron_onsets.bin")
 }
 const DEFAULT_GIC: &str =
-    "https://github.com/omegaflow/sources/releases/download/space.fmi.fi/fmi_gic_1min.bin";
+    "space.fmi.fi/fmi_gic_1min.bin";
 const DEFAULT_GIC2: &str =
-    "https://github.com/omegaflow/sources/releases/download/transmission.bpa.gov/bpa_gic.bin";
+    "transmission.bpa.gov/bpa_gic.bin";
 const SURROGATE_OFFSETS_H: [f64; 10] = [-24.0, -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0, 24.0];
 
 fn civil_from_days(z: i64) -> (i64, i64, i64) {
@@ -50,7 +50,7 @@ fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
 
 fn read_bytes(path_or_url: &str) -> Option<Vec<u8>> {
     if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
-        fetch_raw_bytes(path_or_url)
+        fetch_asset_bytes(path_or_url)
     } else {
         std::fs::read(path_or_url).ok()
     }

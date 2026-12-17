@@ -2,9 +2,8 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_ephemeris_binary,
 };
-use omegaflow::cdn::body_url;
 
 const J2000_EPOCH: f64 = 2451545.0;
 
@@ -40,8 +39,8 @@ fn load(name: &str, explicit: Option<&str>) -> Option<(BodyEphemeris, String)> {
     {
         return Some((e, local));
     }
-    let url = body_url(name);
-    let bytes = match fetch_raw_bytes(&url) {
+    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+    let bytes = match fetch_asset_bytes(&url) {
         Some(b) => b,
         None => {
             eprintln!("{name}: {url} fetch void — {name} stays absent");

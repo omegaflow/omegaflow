@@ -1,13 +1,12 @@
 use omegaflow::archivar::mariner_m10_edr;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_ephemeris_binary,
 };
-use omegaflow::cdn::body_url;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 const EDR_URL: &str =
-    "https://github.com/omegaflow/sources/releases/download/ser.im-ldi.com/mariner_m10_edr.bin";
+    "ser.im-ldi.com/mariner_m10_edr.bin";
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 
 const R_VENUS_M: f64 = 6_051_800.0;
@@ -114,8 +113,8 @@ fn load_named(name: &str, explicit: Option<&str>, candidates: &[&str]) -> Option
             return Some(e);
         }
     }
-    let url = body_url(name);
-    let bytes = match fetch_raw_bytes(&url) {
+    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+    let bytes = match fetch_asset_bytes(&url) {
         Some(b) => b,
         None => {
             eprintln!("{name}: {url} fetch void — {name} stays absent");
@@ -166,7 +165,7 @@ fn main() {
                 std::process::exit(1);
             }
         },
-        None => match fetch_raw_bytes(EDR_URL) {
+        None => match fetch_asset_bytes(EDR_URL) {
             Some(b) => b,
             None => {
                 eprintln!(
