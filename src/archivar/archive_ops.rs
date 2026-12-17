@@ -367,7 +367,7 @@ pub fn download_ephemeris_batch(items: &[(usize, SourceConfig, String)]) {
         }
     };
     if output.status.success() {
-        for (i, part, tmp_path) in &pending {
+        for (_, part, tmp_path) in &pending {
             if std::fs::rename(part, tmp_path).is_err() {
                 let _ = std::fs::remove_file(part);
             }

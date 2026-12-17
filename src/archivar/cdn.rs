@@ -1,12 +1,7 @@
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
-use std::process::{Command, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
-use crate::archivar::{date_str, hour_str, load_env, sha256};
-
-const R2_REGION: &str = "auto";
-const R2_MIRROR_MAX_BYTES: u64 = 16 * 1024 * 1024;
+use crate::archivar::sha256;
 
 pub const GITHUB_RELEASE_ASSET_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -68,17 +63,6 @@ pub fn parse_parts_manifest(text: &str) -> Option<PartsManifest> {
     })
 }
 
-fn r2_mirror_cap() -> u64 {
-    std::env::var("OMEGAFLOW_R2_MIRROR_MAX_BYTES")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(R2_MIRROR_MAX_BYTES)
-}
-
-fn r2_mirror_within_cap(size: u64) -> bool {
-    size <= r2_mirror_cap()
-}
-
 pub const EPHEMERIS_TAG: &str = "ssd.jpl.nasa.gov-ephemeris";
 pub const CAPPED_RELEASE: &str = "ssd.jpl.nasa.gov";
 pub const CDN_REPO: &str = "local";
@@ -123,25 +107,6 @@ pub fn cdn_base() -> String {
         return base;
     }
     CDN_BASE.to_string()
-}
-
-static VERIFIED_RELEASES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-
-fn verified_releases() -> &'static Mutex<HashSet<String>> {
-    VERIFIED_RELEASES.get_or_init(|| Mutex::new(HashSet::new()))
-}
-
-fn release_verified(tag: &str) -> bool {
-    verified_releases()
-        .lock()
-        .map(|set| set.contains(tag))
-        .unwrap_or(false)
-}
-
-fn mark_release_verified(tag: &str) {
-    if let Ok(mut set) = verified_releases().lock() {
-        set.insert(tag.to_string());
-    }
 }
 
 fn netloc_of(url: &str) -> Option<&str> {
@@ -331,10 +296,6 @@ pub fn body_props(name: &str) -> Result<crate::archivar::motion::BodyProperties,
     let eph = body_ephemeris(name)?;
     eph.props
         .ok_or_else(|| format!("{name} ephemeris carries no body properties"))
-}
-
-fn cdn_writes_frozen() -> bool {
-    true
 }
 
 pub fn keep_local(_tag: &str, _path: &str) -> bool {

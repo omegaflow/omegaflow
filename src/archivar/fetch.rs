@@ -1918,12 +1918,6 @@ pub fn cache_fresh_cdn(path: &str, ttl: u64, _url: &str) -> bool {
     cache_fresh(path, ttl)
 }
 
-fn touch_mtime(path: &str) {
-    if let Ok(file) = std::fs::File::options().write(true).open(path) {
-        let _ = file.set_modified(std::time::SystemTime::now());
-    }
-}
-
 pub fn machine_now_tdb() -> Option<f64> {
     embedded_lsk().and_then(|l| l.system_now_tdb())
 }
