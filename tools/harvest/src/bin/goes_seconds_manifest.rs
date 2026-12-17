@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f64};
 use std::process::Command;
 
@@ -375,7 +375,7 @@ fn harvest_mode(args: &[String]) {
         }
         if has_flag(args, "--ci-mode") {
             eprintln!("upload {} -> cdn tag {}", tar_path, CDN_TAG);
-            if !upload_release(CDN_TAG, &tar_path) {
+            if !keep_local(CDN_TAG, &tar_path) {
                 eprintln!("upload {} void", tar_path);
                 std::process::exit(1);
             }

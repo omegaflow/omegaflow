@@ -85,7 +85,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !omegaflow::cdn::upload_release("transmission.bpa.gov", &out) {
+    if ci_mode && !omegaflow::cdn::keep_local("transmission.bpa.gov", &out) {
         std::process::exit(1);
     }
 }

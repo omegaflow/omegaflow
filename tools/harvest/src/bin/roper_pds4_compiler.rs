@@ -4,7 +4,7 @@ use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::pds4::{XElem, parse_xml};
 use omegaflow::archivar::pds4_binary::{self, Pds4BinaryColumn, Pds4BinaryRow, Pds4BinaryTable};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const DEFAULT_NETLOC: &str = "zenodo.org";
 const ASSET_PREFIX: &str = "gras_2c_roper_";
@@ -332,11 +332,11 @@ fn compile(
         raw.len(),
         sha256_hex(&raw)
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{record_asset}");
+    println!("url local/{netloc}/{record_asset}");
     println!("format pds4_binary");
     println!("ttl 604800");
     println!();
-    if ci_mode && !upload_release(netloc, &out_record) {
+    if ci_mode && !keep_local(netloc, &out_record) {
         eprintln!("{record_asset}: CDN upload returned void");
         return None;
     }
@@ -351,11 +351,11 @@ fn compile(
         sha256_hex(&bin),
         group.repetitions,
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
+    println!("url local/{netloc}/{asset}");
     println!("format gras_2c");
     println!("ttl 604800");
     println!();
-    if ci_mode && !upload_release(netloc, &out_path) {
+    if ci_mode && !keep_local(netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

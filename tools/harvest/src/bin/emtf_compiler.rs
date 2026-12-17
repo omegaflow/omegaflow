@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const MAGIC: &[u8; 4] = b"EMTF";
 const HEADER_BYTES: usize = 16;
@@ -215,7 +215,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

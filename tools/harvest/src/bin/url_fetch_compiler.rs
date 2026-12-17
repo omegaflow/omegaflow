@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes_headers;
 use omegaflow::archivar::inflate::zip_members;
 use omegaflow::archivar::parquet::parse_parquet;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::json::{JsonVal, parse_json};
 
@@ -253,8 +253,8 @@ fn main() {
     }
     eprintln!("url_fetch: {} B {format} → {out}", bytes.len());
     let netloc = host_of(&url);
-    if ci_mode && (netloc.is_empty() || !upload_release(&netloc, &out)) {
-        eprintln!("url_fetch: upload_release returned void ({out})");
+    if ci_mode && (netloc.is_empty() || !keep_local(&netloc, &out)) {
+        eprintln!("url_fetch: keep_local returned void ({out})");
         std::process::exit(1);
     }
 }

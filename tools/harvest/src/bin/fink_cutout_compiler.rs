@@ -6,7 +6,7 @@ use omegaflow::archivar::fink_cutout::{
 };
 use omegaflow::archivar::fits::{FitsHeader, FitsImage, FitsWcs};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const CUTOUT_ENDPOINT: &str = "https://api.lsst.fink-portal.org/api/v1/cutouts";
@@ -305,7 +305,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len(),
         sha256_hex(&bin),
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{CDN_TAG}/{ASSET}");
+    println!("url local/{CDN_TAG}/{ASSET}");
     println!("format fink_cutout");
     println!("origin {CUTOUT_ENDPOINT}");
     println!("ttl {}", TTL_S as u64);
@@ -313,7 +313,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "field fink_cutout_flux_njy fink_cutout_flux_njy inverse-square em nJy {} 0.0 0.0",
         TTL_S as u64
     );
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

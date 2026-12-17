@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::odp::{dsn_host, dsn_station};
 use omegaflow::archivar::{
-    BodyEphemeris, Motion, body_barycenter_position, fetch_raw_bytes, light_time_worldline,
+    BodyEphemeris, Motion, body_barycenter_position, fetch_asset_bytes, light_time_worldline,
     parse_ephemeris_binary,
 };
-use omegaflow::cdn::{CDN_BASE, EPHEMERIS_TAG};
+use omegaflow::cdn::{EPHEMERIS_TAG};
 
 const DSN_DEFAULT_S1: i64 = 63;
 const DSN_DEFAULT_S2: i64 = 43;
@@ -76,8 +76,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("{}/{}/{}", CDN_BASE, netloc, asset);
-    let bytes = fetch_raw_bytes(&url)?;
+    let url = format!("{}/{}", netloc, asset);
+    let bytes = fetch_asset_bytes(&url)?;
     if let Some(parent) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

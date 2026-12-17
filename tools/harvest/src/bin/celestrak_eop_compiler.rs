@@ -1,7 +1,7 @@
 use omegaflow::archivar::celestrak_eop::{
     COMP_LOD, COMP_PMX, COMP_PMY, COMP_UT1_UTC, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 use std::process::Command;
 
@@ -177,7 +177,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_bin) {
+    if ci_mode && !keep_local(NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

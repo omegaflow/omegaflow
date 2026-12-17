@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::stac::{StacAsset, StacItem, parse_items};
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 
 const STAC_ROOT: &str = "https://data.inpe.br/bdc/stac/v1";
@@ -240,7 +240,7 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     std::fs::write(&out, &bin).map_err(|e| format!("write {out} void: {e}"))?;
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     println!("origin {}", asset.href);
     println!("compiler tools/harvest/src/bin/inpe_stac_compiler.rs");
     println!("format {FORMAT}");
@@ -253,7 +253,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len()
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())

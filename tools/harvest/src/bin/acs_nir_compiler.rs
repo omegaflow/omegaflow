@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const DEFAULT_NETLOC: &str = "archives.esac.esa.int";
 const DEFAULT_TAB: &str = "https://archives.esac.esa.int/psa/ftp/ExoMars2016/em16_tgo_acs/data_raw/Science_Phase/Orbit_Range_4100_4199/Orbit_4140/acs_raw_sc_nir_20181027T221352-20181027T223353-4140-1-1-EC__4_0.tab";
@@ -55,10 +55,10 @@ fn main() {
         "{out_path}: {} byte(s), sha256 {sha} — the raw EC asset stands",
         bytes.len()
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
+    println!("url local/{netloc}/{asset}");
     println!("format pds4_acs_nir");
     println!("ttl 604800");
-    if ci_mode && !upload_release(&netloc, &out_path) {
+    if ci_mode && !keep_local(&netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         std::process::exit(1);
     }

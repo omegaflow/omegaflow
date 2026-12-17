@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::process::Command;
 
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
 
 const BYPARAMS_ENDPOINT: &str = "https://ned.ipac.caltech.edu/byparams";
@@ -794,7 +794,7 @@ fn main() {
                 skipped,
                 out_path
             );
-            if ci_mode && !upload_release(CDN_TAG, &out_path) {
+            if ci_mode && !keep_local(CDN_TAG, &out_path) {
                 std::process::exit(1);
             }
         }

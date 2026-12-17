@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::atdf::{self, Field, LOGICAL_RECORD, Tracking, extract, tracking_record};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 
 const BASE: &str = "https://pds-ppi.igpp.ucla.edu/annex/";
@@ -338,7 +338,7 @@ fn main() {
             eprintln!("{out}: roundtrip parse void — the series stays unverified");
         }
     }
-    if ci_mode && !upload_release("pds-ppi.igpp.ucla.edu", &out) {
+    if ci_mode && !keep_local("pds-ppi.igpp.ucla.edu", &out) {
         std::process::exit(1);
     }
 }

@@ -1,6 +1,6 @@
 use omegaflow::archivar::dl3::{Dl3Event, parse_events, reduce_grid};
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::{gunzip, tar_members};
 use omegaflow::skymap::{
     HEADER_LEN, KIND_GAMMA, REC_BYTES, SkymapRecord, decode_rec, encode_rec, parse_header,
@@ -217,7 +217,7 @@ fn main() {
         records.len(),
         bytes_written
     );
-    if ci_mode && !upload_release(netloc, &out) {
+    if ci_mode && !keep_local(netloc, &out) {
         eprintln!("upload: {out} did not reach the CDN");
         std::process::exit(1);
     }

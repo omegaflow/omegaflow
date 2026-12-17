@@ -1,5 +1,5 @@
 use omegaflow::archivar::{fetch_raw_bytes, ia2_tap};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::skymap::{
     HEADER_LEN, REC_BYTES, SkymapRecord, decode_rec, encode_rec, parse_header, write_header,
 };
@@ -102,7 +102,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

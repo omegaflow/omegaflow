@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::voyager_occlt::{
     pack_many, parse_mediumband, parse_narrowband, parse_packed, parse_series,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "spdf.gsfc.nasa.gov";
 
@@ -157,7 +157,7 @@ fn main() {
         bin.len(),
         rows.len()
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

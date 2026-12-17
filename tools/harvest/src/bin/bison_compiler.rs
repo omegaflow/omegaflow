@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::bison_velocity::{parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::FitsHeader;
 use omegaflow::inflate::gunzip;
 
@@ -90,7 +90,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("bison.ph.bham.ac.uk", &out) {
+    if ci_mode && !keep_local("bison.ph.bham.ac.uk", &out) {
         std::process::exit(1);
     }
 }

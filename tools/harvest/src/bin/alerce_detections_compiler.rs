@@ -1,6 +1,6 @@
 use omegaflow::archivar::alerce_ztf::{COLUMN_NAMES, MAGIC};
 use omegaflow::archivar::{JsonVal, parse_json, scalar_of};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow_harvest::table::{Table, arg_or, emit, has_flag, load_source, stat};
 
 const NETLOC: &str = "api.alerce.online";
@@ -72,7 +72,7 @@ fn main() {
     if !emit(&src, &out, &table, MAGIC, &netloc, FORMAT, COMPILER) {
         std::process::exit(1);
     }
-    if has_flag(&args, "--ci-mode") && !upload_release(&netloc, &out) {
+    if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }
 }

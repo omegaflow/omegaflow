@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::{gunzip, gunzip_stream, gunzip_tar_members};
 use omegaflow::sha256::sha256_hex;
 use std::process::exit;
@@ -378,7 +378,7 @@ fn run(path: &str, pair: (&str, &str), out: Option<&str>, ci_mode: bool) {
         pair.0,
         pair.1
     );
-    if ci_mode && !upload_release(NETLOC, out_path) {
+    if ci_mode && !keep_local(NETLOC, out_path) {
         exit(1);
     }
 }

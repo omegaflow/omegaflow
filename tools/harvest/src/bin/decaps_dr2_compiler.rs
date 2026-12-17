@@ -1,6 +1,6 @@
 use omegaflow::archivar::fits::FitsHeader;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip_stream;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 
@@ -661,7 +661,7 @@ fn compile(args: &[String]) -> Result<(), String> {
         census.present_mini,
         mean_g
     );
-    if ci_mode && !upload_release("dataverse.harvard.edu", &out_path) {
+    if ci_mode && !keep_local("dataverse.harvard.edu", &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

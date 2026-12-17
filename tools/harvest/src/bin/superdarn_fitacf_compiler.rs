@@ -1,7 +1,7 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{COMP_SDARN_V, GeoRec, MAGIC_SDARN, parse_bin, write_bin};
 use omegaflow::archivar::json::{JsonVal, jstr, parse_json};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File};
 use omegaflow::inflate::inflate;
 use omegaflow::jwst::mjd_to_unix;
@@ -969,7 +969,7 @@ fn emit_fitacf_bin(
             std::process::exit(1);
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         std::process::exit(1);
     }
 }
@@ -1708,7 +1708,7 @@ fn emit_dmap_fitacf_bin(
             std::process::exit(1);
         }
     }
-    if ci && !upload_release(NETLOC, bin_path) {
+    if ci && !keep_local(NETLOC, bin_path) {
         std::process::exit(1);
     }
 }

@@ -1,7 +1,7 @@
 use omegaflow::archivar::bc_mpo_mag::{FIELDS_PER_RECORD, parse_bin, write_bin};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::unzip;
 use omegaflow::lsk::days_from_civil;
 
@@ -156,7 +156,7 @@ fn main() {
         bin.len(),
         sha256_hex(&bin)
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

@@ -4,7 +4,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::parse_ephemeris_binary;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::json::{JsonVal, parse_json};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -790,7 +790,7 @@ fn run(args: &[String]) -> Result<(), String> {
     for line in &riss_lines {
         eprintln!("radnet {line}");
     }
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

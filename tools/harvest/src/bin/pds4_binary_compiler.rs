@@ -7,7 +7,7 @@ use omegaflow::archivar::pds4_binary::{
     Pds4BinaryRow, Pds4BinaryTable, decode_rows, pack, parse_label, parse_table,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const DEFAULT_NETLOC: &str = "archives.esac.esa.int";
 const DEFAULT_ROUTE: &str = "https://archives.esac.esa.int/psa/ftp/ExoMars2016/em16_tgo_acs/data_raw/Science_Phase/Orbit_Range_6200_6299/Orbit_6200/";
@@ -53,7 +53,7 @@ fn asset_name(label_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str, netloc: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
+    println!("url local/{netloc}/{asset}");
     println!("format pds4_binary");
     println!("ttl 604800");
     println!();
@@ -92,7 +92,7 @@ fn text_asset_name(spec: &str) -> String {
 }
 
 fn print_text_register_lines(asset: &str, netloc: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
+    println!("url local/{netloc}/{asset}");
     println!("format pds4_fixed_width");
     println!("ttl 604800");
     println!();
@@ -184,7 +184,7 @@ fn compile_text_pair(
         decode_skipped + assemble_skipped,
     );
     print_text_register_lines(&asset, netloc);
-    if ci_mode && !upload_release(netloc, &out_path) {
+    if ci_mode && !keep_local(netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }
@@ -288,7 +288,7 @@ fn compile_pair(
     };
     eprintln!("{asset}: target {target}, instrument {instrument}");
     print_register_lines(&asset, netloc);
-    if ci_mode && !upload_release(netloc, &out_path) {
+    if ci_mode && !keep_local(netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

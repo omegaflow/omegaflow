@@ -129,7 +129,7 @@ pub fn far_flow_distance_m(z: f64) -> Option<f64> {
     }
 }
 
-pub const COSMICFLOWS_CDN_URL: &str = "https://github.com/omegaflow/sources/releases/download/tapvizier.cds.unistra.fr/cosmicflows_cf4.json";
+pub const COSMICFLOWS_CDN_URL: &str = "local/tapvizier.cds.unistra.fr/cosmicflows_cf4.json";
 
 pub const COSMICFLOWS_MATCH_RADIUS_ARCSEC: f64 = 30.0;
 

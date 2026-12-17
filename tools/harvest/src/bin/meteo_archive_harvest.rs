@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const CDN_RELEASE: &str = "archive-api.open-meteo.com";
@@ -411,7 +411,7 @@ fn main() {
             let p = f.unwrap().path();
             let pstr = p.to_string_lossy().to_string();
             eprintln!("upload {pstr} -> cdn tag {CDN_RELEASE}");
-            if !upload_release(CDN_RELEASE, &pstr) {
+            if !keep_local(CDN_RELEASE, &pstr) {
                 eprintln!("upload failed: {pstr}");
                 std::process::exit(1);
             }

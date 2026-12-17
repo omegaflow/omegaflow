@@ -1,5 +1,5 @@
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::skydirection::{SkyBandSeries, SkyDirection, SkySample, parse_bin, write_bin};
@@ -227,7 +227,7 @@ fn main() {
         eprintln!("gaia_alerts: flush {} returned void", out_path);
         return;
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("gaia_alerts: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

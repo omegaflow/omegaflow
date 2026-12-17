@@ -2,7 +2,7 @@ use omegaflow::archivar::cdf2::Cdf2File;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{GeoRec, MAGIC_CHAMPM, write_bin};
 use omegaflow::archivar::units::days_to_ymd;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::SPECTRAL_NO_BAND;
 
@@ -114,8 +114,6 @@ fn ingest_cdf(bytes: &[u8]) -> Vec<GeoRec> {
 }
 
 fn selftest() {
-    // A synthetic CDF 2.6 header is not a small fixture; the reader is checked
-    // against its own magic rules here and against a real GFZ file by --input.
     assert!(Cdf2File::parse(b"CDF30001\x00\x00\xff\xff").is_err());
     assert_eq!(MAGIC_CHAMPM, *b"CHM1");
     println!("champ_mag_compiler selftest: foreign magic refused, bin magic CHM1");
@@ -226,16 +224,16 @@ fn main() {
     }
     records.sort_by(|a, b| a.t.total_cmp(&b.t));
     let bytes = write_bin(MAGIC_CHAMPM, &records);
-    std::fs::write(&out, &bytes).unwrap_or_else(|e| {
+    if let Err(e) = std::fs::write(&out, &bytes) {
         eprintln!("champ_mag_compiler: write {out}: {e}");
         std::process::exit(1);
-    });
+    }
     eprintln!(
         "champ_mag_compiler: {fetched} file(s), {skipped} absent, {} records, {} bytes",
         records.len(),
         bytes.len()
     );
     if ci_mode {
-        upload_release(NETLOC, &out);
+        keep_local(NETLOC, &out);
     }
 }

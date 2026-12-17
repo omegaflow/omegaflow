@@ -274,7 +274,7 @@ pub fn emit(
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{out_name}");
+    println!("url local/{netloc}/{out_name}");
     println!("origin {src}");
     println!("compiler {compiler}");
     println!("sha256 {}", sha256_hex(&bytes_out));

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const ERDDAP_URL: &str = "https://data.pmel.noaa.gov/pmel/erddap/tabledap/pmelTaoDyIso.csv?time,longitude,latitude,station,ISO_6,QI_5006&latitude>=-2&latitude<=2&longitude>=200&longitude<=280&time>={d_start}&time<={d_end}";
 const COASTWATCH_URL: &str = "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/pmelTaoDyIso.csv?time%2Clongitude%2Clatitude%2Cstation%2CISO_6%2CQI_5006&latitude%3E=-2&latitude%3C=2&longitude%3E=200&longitude%3C=280&time%3E={d_start}&time%3C={d_end}";
@@ -123,8 +123,8 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("d20 harvested {} station-days → {}", rows.len(), out);
-    if ci_mode && !upload_release("data.pmel.noaa.gov", &out) {
-        eprintln!("upload_release for {} returned void", out);
+    if ci_mode && !keep_local("data.pmel.noaa.gov", &out) {
+        eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
 }

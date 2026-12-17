@@ -2,7 +2,7 @@ use omegaflow::archivar::llnl_g3d::{
     COORD_FILE, MAGIC, NLAYERS, NODES, ZIP_SHA256, ZIP_URL, compile_zip, parse_coordinates,
     parse_surface, read_bin, surface_index, write_bin, zip_entries, zip_entry_bytes,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
 use std::process::Command;
 
@@ -215,7 +215,7 @@ fn run(args: &[String]) -> Result<(), String> {
         omegaflow::archivar::llnl_g3d::RECORD_BYTES,
         asset.len()
     );
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

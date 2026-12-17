@@ -1,6 +1,6 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsTable};
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::days_from_civil;
@@ -239,7 +239,7 @@ fn main() {
         t0,
         t1
     );
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         std::process::exit(1);
     }
 }

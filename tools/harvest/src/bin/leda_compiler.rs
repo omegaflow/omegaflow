@@ -1,5 +1,5 @@
 use omegaflow::archivar::asset_path::compiled;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5CompoundMember, Hdf5Datatype, Hdf5File, decode_f32, decode_f64};
 use omegaflow::spectral::{parse_spectral_bin, write_spectral_bin};
 
@@ -244,7 +244,7 @@ fn run(
         }
         None => return Err(format!("{out}: roundtrip parse void")),
     }
-    if ci && !upload_release(NETLOC, out) {
+    if ci && !keep_local(NETLOC, out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(bins.len())

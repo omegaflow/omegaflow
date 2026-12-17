@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsTable};
 use omegaflow::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
 use omegaflow::jwst::{
@@ -797,7 +797,7 @@ fn main() {
             return;
         }
     }
-    if ci_mode && !upload_release("exoplanetarchive.ipac.caltech.edu", &out_path) {
+    if ci_mode && !keep_local("exoplanetarchive.ipac.caltech.edu", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

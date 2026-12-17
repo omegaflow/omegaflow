@@ -1,5 +1,5 @@
 use omegaflow::archivar::{allwise, uws};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "irsa.ipac.caltech.edu";
 const DEFAULT_ASYNC_BASE: &str = "https://irsa.ipac.caltech.edu/TAP/async";
@@ -157,7 +157,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("allwise_tap_compiler: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

@@ -4,7 +4,7 @@ use omegaflow::archivar::range::{
     fetch_edl_range, fetch_range, fetch_s3_range, sigv4_headers,
 };
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{
     Endian, Hdf5Access, Hdf5Datatype, Hdf5Layout, Hdf5Object, LazyHdf5, decode_f32, decode_f64,
 };
@@ -970,7 +970,7 @@ fn run_harvest(args: &[String]) {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         std::process::exit(1);
     }
 }

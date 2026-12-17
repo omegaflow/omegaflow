@@ -2,7 +2,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::motion::body_fixed_to_icrs;
 use omegaflow::archivar::parse_ephemeris_binary;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::las::las_series::{HEADER_BYTES, LasSample, REC_BYTES, parse_series, write_bin};
 use omegaflow::las::{LasCrs, LasHeader, LazDecoder, has_laszip_vlr, projection_crs};
 use std::collections::HashMap;
@@ -519,7 +519,7 @@ fn main() {
         }
     }
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

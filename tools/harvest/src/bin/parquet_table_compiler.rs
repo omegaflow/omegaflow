@@ -1,5 +1,5 @@
 use omegaflow::archivar::parquet::{ParquetValue, parse_parquet};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow_harvest::table::{Table, arg_or, cell_num, emit, has_flag, load_source, stat};
 
 const MAGIC: [u8; 4] = *b"PRQT";
@@ -72,7 +72,7 @@ fn main() {
     if !emit(&src, &out, &table, MAGIC, &netloc, FORMAT, COMPILER) {
         std::process::exit(1);
     }
-    if has_flag(&args, "--ci-mode") && !upload_release(&netloc, &out) {
+    if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }
 }

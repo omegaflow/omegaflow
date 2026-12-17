@@ -1,6 +1,6 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::archivar::inflate::gunzip_tar_members;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
@@ -682,7 +682,7 @@ fn run(args: &[String]) -> Result<(), String> {
             Some(v) => v,
             None => DEFAULT_NETLOC.to_string(),
         };
-        if !upload_release(&netloc, &out) {
+        if !keep_local(&netloc, &out) {
             return Err(format!("{out}: CDN upload returned void"));
         }
     }

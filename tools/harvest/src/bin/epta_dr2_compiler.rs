@@ -2,11 +2,11 @@ use omegaflow::archivar::inflate::zip_members;
 use omegaflow::archivar::skymap::{
     KIND_GENERIC, REC_BYTES, SkymapRecord, encode_rec, write_header,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const TAG: &str = "zenodo.org";
 const DEFAULT_URL: &str =
-    "https://github.com/omegaflow/sources/releases/download/zenodo.org/epta_dr2.zip";
+    "local/zenodo.org/epta_dr2.zip";
 const OBLIQUITY_J2000_DEG: f64 = 23.4392911;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -182,7 +182,7 @@ fn run(args: &[String]) -> Result<(), String> {
         records.len(),
         buf.len()
     );
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, fetch_raw_bytes_headers, fetch_raw_with};
-use omegaflow::cdn::{CDN_BASE, upload_release};
+use omegaflow::cdn::{CDN_BASE, keep_local};
 use std::env;
 use std::path::Path;
 
@@ -299,7 +299,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("compiler tools/harvest/src/bin/noaa_nos_coverage.rs");
     println!("format noaa_nos_coverage");
 
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

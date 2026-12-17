@@ -1,7 +1,7 @@
 use omegaflow::archivar::agrav::{AgravRecord, parse_records, plausible_gravity, write_bin};
 use omegaflow::archivar::json::{JsonVal, jstr, parse_json};
 use omegaflow::archivar::{LeapSeconds, cache_root, embedded_lsk, parse_iso_tdb};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::path::Path;
 use std::process::Command;
 
@@ -190,7 +190,7 @@ fn main() {
         eprintln!("agrav: write {out} returned void — the asset stays unwritten");
         std::process::exit(1);
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!(
             "agrav: {out} did not reach the CDN — the local asset stands, the manifest is pending"
         );

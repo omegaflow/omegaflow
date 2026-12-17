@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 use omegaflow::netcdf::{NetcdfFile, NetcdfFormat, NetcdfType, nc4_group};
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
@@ -594,7 +594,7 @@ fn run(args: &[String]) -> Result<(), String> {
     write_asset(&out_path, &records)?;
     verify_asset(&out_path, records.len())?;
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

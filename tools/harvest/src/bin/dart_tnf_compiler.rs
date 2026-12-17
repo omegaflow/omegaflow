@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/";
@@ -100,7 +100,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         std::process::exit(1);
     }
 }

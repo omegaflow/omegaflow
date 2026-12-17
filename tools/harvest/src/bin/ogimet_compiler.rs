@@ -3,7 +3,7 @@ use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::geo::{
     COMP_OGM_DEWP, COMP_OGM_SLP, COMP_OGM_TEMP, COMP_OGM_WSPD, MAGIC_OGM, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 
 const NETLOC: &str = "ogimet.com";
@@ -220,7 +220,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: roundtrip parse void — the asset stays unverified"
         )),
     }?;
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

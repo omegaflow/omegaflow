@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::json::{JsonVal, jnum, jstr, parse_json};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const CDN_TAG: &str = "data.kasi.re.kr";
 
@@ -199,7 +199,7 @@ fn main() {
             records.len(),
             json.len()
         );
-        if ci_mode && !upload_release(CDN_TAG, &out_path) {
+        if ci_mode && !keep_local(CDN_TAG, &out_path) {
             eprintln!("{asset}: CDN upload returned void");
             continue;
         }

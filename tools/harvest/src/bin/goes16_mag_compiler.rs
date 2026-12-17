@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 
 const NETLOC: &str = "cdaweb.gsfc.nasa.gov";
@@ -280,7 +280,7 @@ fn main() {
                 orbit_bin.len(),
                 first
             );
-            if ci_mode && !upload_release(NETLOC, &orbit_out) {
+            if ci_mode && !keep_local(NETLOC, &orbit_out) {
                 std::process::exit(1);
             }
         }
@@ -288,7 +288,7 @@ fn main() {
             eprintln!("{source}: orbit_llr_geo or time_orbit unread — no position written");
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

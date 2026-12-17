@@ -16,7 +16,7 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub const DEFAULT_URL: &str = "https://github.com/omegaflow/sources/releases/download/data-argo.ifremer.fr/argo_bgc_synthetic_profile_index.txt";
+pub const DEFAULT_URL: &str = "local/data-argo.ifremer.fr/argo_bgc_synthetic_profile_index.txt";
 pub const ORIGIN: &str = "https://data-argo.ifremer.fr/argo_synthetic-profile_index.txt";
 
 #[derive(Clone, Debug, PartialEq)]

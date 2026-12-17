@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 
 const ROUTE: &str = "http://download.isc.ac.uk/isc-ehb";
@@ -398,7 +398,7 @@ fn run(args: &[String]) -> Result<(), String> {
             None => "absent".to_string(),
         }
     );
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

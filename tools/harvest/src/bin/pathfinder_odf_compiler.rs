@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/";
@@ -172,7 +172,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release("pds-geosciences.wustl.edu", out) {
+    if ci_mode && !keep_local("pds-geosciences.wustl.edu", out) {
         std::process::exit(1);
     }
 }

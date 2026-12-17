@@ -1,5 +1,5 @@
 use omegaflow::archivar::{fetch_raw, fetch_raw_bytes_headers};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::BTreeSet;
 use std::io::Write;
 
@@ -278,21 +278,21 @@ fn main() {
     }
     if ci_mode {
         if let Some(path) = emit_ids.as_deref() {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 eprintln!("upload: {path} did not reach the CDN");
                 std::process::exit(1);
             }
         }
     }
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{MANIFEST_NAME}");
+    println!("url local/{NETLOC}/{MANIFEST_NAME}");
     println!("origin {BASE}/?list-type=2&prefix={prefix}");
     println!("compiler {COMPILER}");
     println!("format open_lidar_data_coverage");
     println!("countries {}", countries.len());
     println!("objects {}", urls.len());
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

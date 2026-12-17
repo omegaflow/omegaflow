@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::geo::{MAGIC_DCDB, parse_bin, write_bin};
 use omegaflow::archivar::noaa_nodd::parse_dcdb;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 
 const NETLOC: &str = "noaa-dcdb-bathymetry-pds.s3.amazonaws.com";
@@ -159,7 +159,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

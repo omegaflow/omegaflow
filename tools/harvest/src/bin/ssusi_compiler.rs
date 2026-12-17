@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::netcdf::nc4_group;
@@ -209,7 +209,7 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, skipped: usize, out: &str) {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {ORIGIN}");
     println!("compiler {COMPILER}");
     println!("sha256 {}", sha256_hex(&bytes_out));
@@ -265,7 +265,7 @@ fn main() {
         }
     }
     emit(&mut records, skipped, &out);
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

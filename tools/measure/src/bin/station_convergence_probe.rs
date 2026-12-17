@@ -3,7 +3,7 @@ use omegaflow::archivar::{
     embedded_lsk, encode_weberin_verdicts, fetch_raw, load_sources, parse_json,
     parse_weberin_verdicts, source_name_from_url,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::intermagnet;
 use omegaflow::weberin::{StationLine, WitnessLine};
 use std::path::PathBuf;
@@ -835,7 +835,7 @@ fn main() {
                         eprintln!(
                             "station verdict: {out} was not written — the manifest to ssd.jpl.nasa.gov-weberin is pending"
                         );
-                    } else if ci_mode && !upload_release("ssd.jpl.nasa.gov-weberin", &out) {
+                    } else if ci_mode && !keep_local("ssd.jpl.nasa.gov-weberin", &out) {
                         eprintln!(
                             "station verdict: {out} did not reach the CDN release ssd.jpl.nasa.gov-weberin — the station bin stands local, the manifest is pending"
                         );

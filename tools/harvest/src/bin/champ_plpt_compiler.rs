@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{COMP_CHAMP_DENS, GeoRec, MAGIC_CHAMP, verify_bin, write_bin};
 use omegaflow::archivar::units::days_to_ymd;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::unzip;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::rinex::{ecef_to_geodetic, receiver_ellipsoid_for_compiler};
@@ -275,7 +275,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("champ_plpt_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

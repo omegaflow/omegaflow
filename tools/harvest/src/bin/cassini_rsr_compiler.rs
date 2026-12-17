@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use omegaflow::archivar::cassini_rsr;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const DATA: &str = "https://atmos.nmsu.edu/pdsd/archive/data/";
 const NETLOC: &str = "atmos.nmsu.edu";
@@ -260,7 +260,7 @@ fn main() {
 
     if multi {
         for name in &names {
-            println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+            println!("url local/{NETLOC}/{name}");
             println!("format {PREFIX}");
             println!("origin procedure: {DATA} (Live-Listing co-ss-rss-1-* Volumes /rsr/)");
             println!("compiler tools/harvest/src/bin/cassini_rsr_compiler.rs");
@@ -273,7 +273,7 @@ fn main() {
 
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }

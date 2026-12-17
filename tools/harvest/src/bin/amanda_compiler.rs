@@ -4,7 +4,7 @@ use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::s2event::{
     REC_BYTES, ROOT_NEUTRINO, S2EventRecord, encode_rec, write_header,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
 
 const TAG: &str = "icecube.wisc.edu";
@@ -190,7 +190,7 @@ fn main() {
         records.len(),
         out.len()
     );
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         eprintln!("{out_path}: CDN upload returned void");
         std::process::exit(1);
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::geo::{COMP_LISOTD_FLASH_RAD, GeoRec, MAGIC_LISOTD, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf4::{DFTAG_VH, Hdf4, field_value, field_values};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 use omegaflow::lzw::uncompress_z;
@@ -223,7 +223,7 @@ fn run(out_path: &str, granules: &[String], lsk: &LeapSeconds, ci: bool) -> Resu
             ));
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

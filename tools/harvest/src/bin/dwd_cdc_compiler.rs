@@ -5,7 +5,7 @@ use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::inflate::inflate;
 use std::collections::HashMap;
 
@@ -583,7 +583,7 @@ fn run(args: &[String]) -> Result<(), String> {
             clock_void,
             frame_void
         );
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format dwd_cdc");
         if let Some(src) = &origin {
             println!("origin {src}");
@@ -601,7 +601,7 @@ fn run(args: &[String]) -> Result<(), String> {
             CADENCE_S as u64
         );
         println!("sha256 {}", sha256_hex(&bin));
-        if ci_mode && !upload_release(NETLOC, &path) {
+        if ci_mode && !keep_local(NETLOC, &path) {
             return Err(format!("{path}: CDN upload returned void"));
         }
     }

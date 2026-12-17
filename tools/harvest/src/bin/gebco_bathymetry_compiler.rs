@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{jpath, parse_json};
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -135,7 +135,7 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     eprintln!("{out_path}: {} depth records, roundtrip verified", n);
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

@@ -3,9 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use omegaflow::archivar::{
     BodyEphemeris, ExtractResult, J2000_EPOCH, LeapSeconds, SourceConfig, body_barycenter_position,
-    embedded_lsk, extract, fetch_raw_bytes, load_sources, parse_ephemeris_binary, system_now,
+    embedded_lsk, extract, fetch_asset_bytes, load_sources, parse_ephemeris_binary, system_now,
 };
-use omegaflow::cdn::CDN_BASE;
 use omegaflow::cometels::parse_catalog;
 use omegaflow::dastcom::{
     AsteroidRec, COMET_RECORD_BYTES, CometRec, RECORD_STRIDE, parse_comet_record, parse_record,
@@ -27,8 +26,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("{}/{}/{}", CDN_BASE, netloc, asset);
-    let bytes = fetch_raw_bytes(&url)?;
+    let url = format!("{}/{}", netloc, asset);
+    let bytes = fetch_asset_bytes(&url)?;
     if let Some(parent) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -52,7 +51,7 @@ fn usage() {
 }
 
 fn cdn_parts(url: &str) -> Option<(String, String)> {
-    let rest = url.strip_prefix(CDN_BASE)?.strip_prefix('/')?;
+    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).unwrap_or(url);
     let (netloc, asset) = rest.split_once('/')?;
     Some((netloc.to_string(), asset.to_string()))
 }

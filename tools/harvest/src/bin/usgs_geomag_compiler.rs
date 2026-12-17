@@ -1,5 +1,5 @@
 use omegaflow::archivar::json::{JsonVal, parse_json, scalar_of};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
 
@@ -292,7 +292,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("geomag.usgs.gov", &out) {
+    if ci_mode && !keep_local("geomag.usgs.gov", &out) {
         std::process::exit(1);
     }
 }

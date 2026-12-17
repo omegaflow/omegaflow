@@ -2,7 +2,7 @@ use omegaflow::archivar::astrometry_series::{
     AstroSample, AstroSeries, jd_utc_to_tdb, parse_bin, write_bin,
 };
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
 
 const DEFAULT_NETLOC: &str = "vizier.cfa.harvard.edu";
@@ -1043,7 +1043,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(DEFAULT_NETLOC, &out) {
+    if ci_mode && !keep_local(DEFAULT_NETLOC, &out) {
         std::process::exit(1);
     }
 }

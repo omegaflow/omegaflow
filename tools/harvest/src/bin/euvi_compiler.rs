@@ -1,7 +1,7 @@
 use omegaflow::archivar::asset_path::{compiled, raw};
 use omegaflow::archivar::euvi::{comp_of_wavelength, parse_bin, write_bin};
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 
@@ -394,7 +394,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("{out}: CDN upload returned void");
         std::process::exit(1);
     }

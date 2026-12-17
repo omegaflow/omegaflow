@@ -3,7 +3,7 @@ use omegaflow::archivar::pds4::{
     Pds4Meta, Pds4Table, assemble, axis_of, decode_rows, pack, parse_label_for_file, parse_table,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "sbnarchive.psi.edu";
 const CDR_ROUTE: &str = "https://sbnarchive.psi.edu/pds4/hayabusa/hay.lidar/data_calibrated/";
@@ -53,7 +53,7 @@ fn asset_name(dat_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format pds4_fixed_width");
     println!("ttl 604800");
     println!();
@@ -176,7 +176,7 @@ fn compile_entry(
         trailing,
     );
     print_register_lines(&asset);
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

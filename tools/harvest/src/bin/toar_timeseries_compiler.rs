@@ -3,7 +3,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{COMP_TOAR_O3, GeoRec, MAGIC_TOAR, parse_bin, write_bin};
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::lsk::days_from_civil;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 
 const NETLOC: &str = "toar-data.fz-juelich.de";
@@ -375,7 +375,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_bin) {
+    if ci_mode && !keep_local(NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

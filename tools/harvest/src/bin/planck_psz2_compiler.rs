@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
 use std::collections::HashMap;
 use std::process::Command;
@@ -324,7 +324,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("planck_psz2_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

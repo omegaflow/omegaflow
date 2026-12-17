@@ -1,7 +1,7 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::session::fetch_superdarn_ascii;
 use omegaflow::archivar::units::ymd_to_days;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::geo::{COMP_SDARN_V, GeoRec, MAGIC_SDARN, parse_bin, write_bin};
 use omegaflow::json::{JsonVal, parse_json, scalar_of};
 use std::process::Command;
@@ -435,7 +435,7 @@ fn main() {
         eprintln!("superdarn_compiler: {e}");
         std::process::exit(1);
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

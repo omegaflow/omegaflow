@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::fixed_19_hist;
 use omegaflow::archivar::fixed_19_met;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -88,8 +88,8 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("fixed_19: {} points → {}", records.len(), out);
-    if ci_mode && !upload_release("ndbc.noaa.gov", &out) {
-        eprintln!("fixed_19: upload_release returned void ({out})");
+    if ci_mode && !keep_local("ndbc.noaa.gov", &out) {
+        eprintln!("fixed_19: keep_local returned void ({out})");
         std::process::exit(1);
     }
 }

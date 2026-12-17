@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{GbcoRec, MAGIC_GMR, parse_gmr, write_gmr};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
 
 const NETLOC: &str = "erddap.riddc.brown.edu";
@@ -146,7 +146,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let written = write_asset(&recs, &out_path)?;
     eprintln!("{out_path}: {written} bathymetry records, roundtrip parses");
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

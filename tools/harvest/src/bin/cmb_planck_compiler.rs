@@ -586,7 +586,7 @@ fn main() {
         } else {
             "irsa.ipac.caltech.edu"
         };
-        let _ = omegaflow::cdn::upload_release(host, &out);
+        let _ = omegaflow::cdn::keep_local(host, &out);
     }
 }
 

@@ -1,8 +1,7 @@
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, SourceConfig, body_barycenter_position, download_ephemeris_batch,
-    fetch_raw_bytes, load_sources, parse_ephemeris_binary,
+    fetch_asset_bytes, load_sources, parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow::weberin::{planetary_bodies, woven_major_bodies};
 use std::collections::HashMap;
@@ -159,8 +158,8 @@ fn load_probe_daily(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> boo
     let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{key}.bin");
     if !std::path::Path::new(&path).exists() {
         std::fs::create_dir_all("data").ok();
-        let url = format!("{}/ssd.jpl.nasa.gov/ephemeris_{key}.bin", CDN_BASE);
-        match fetch_raw_bytes(&url) {
+        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{key}.bin");
+        match fetch_asset_bytes(&url) {
             Some(bytes) => {
                 if std::fs::write(&path, &bytes).is_err() {
                     eprintln!("{name}: daily-bin write void");
@@ -484,8 +483,8 @@ fn load_arc(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
     let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
     if !std::path::Path::new(&path).exists() {
         std::fs::create_dir_all("data").ok();
-        let url = format!("{}/ssd.jpl.nasa.gov/ephemeris_{name}.bin", CDN_BASE);
-        match fetch_raw_bytes(&url) {
+        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+        match fetch_asset_bytes(&url) {
             Some(bytes) => {
                 if std::fs::write(&path, &bytes).is_err() {
                     eprintln!("{name}: arc write void");

@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{GeoRec, MAGIC_OOI, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::spectral::SPECTRAL_NO_BAND;
 
 const NETLOC: &str = "erddap.dataexplorer.oceanobservatories.org";
@@ -15,7 +15,6 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-/// ERDDAP CSV: a name row, a unit row, then data. The time column is ISO 8601.
 fn parse_csv(text: &str) -> Vec<GeoRec> {
     let mut header: Option<Vec<String>> = None;
     let mut out = Vec::new();
@@ -32,7 +31,6 @@ fn parse_csv(text: &str) -> Vec<GeoRec> {
         let Some(names) = header.as_ref() else {
             continue;
         };
-        // the unit row carries the same width and no parseable timestamp
         let Some(ti) = names.iter().position(|n| n == "time") else {
             continue;
         };
@@ -84,7 +82,6 @@ fn parse_csv(text: &str) -> Vec<GeoRec> {
 }
 
 fn parse_time(s: &str) -> Option<f64> {
-    // 2024-01-01T00:00:00Z
     if s.len() < 19 {
         return None;
     }
@@ -122,7 +119,10 @@ fn main() {
     }
     omegaflow::archivar::cdn::require_ci();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let url = arg_value(&args, "--url").unwrap_or_else(|| DEFAULT_URL.to_string());
+    let url = match arg_value(&args, "--url") {
+        Some(u) => u,
+        None => DEFAULT_URL.to_string(),
+    };
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => "ooi_pco2.bin".to_string(),
@@ -138,16 +138,16 @@ fn main() {
         std::process::exit(1);
     }
     let bytes = write_bin(MAGIC_OOI, &records);
-    std::fs::write(&out, &bytes).unwrap_or_else(|e| {
+    if let Err(e) = std::fs::write(&out, &bytes) {
         eprintln!("ooi_pco2_compiler: write {out}: {e}");
         std::process::exit(1);
-    });
+    }
     eprintln!(
         "ooi_pco2_compiler: {} samples, {} bytes",
         records.len(),
         bytes.len()
     );
     if ci_mode {
-        upload_release(NETLOC, &out);
+        keep_local(NETLOC, &out);
     }
 }

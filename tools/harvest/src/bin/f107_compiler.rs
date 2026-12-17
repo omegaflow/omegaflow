@@ -1,6 +1,6 @@
 use omegaflow::archivar::f107::{parse_bin, write_bin};
 use omegaflow::archivar::fetch_raw;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
 
@@ -119,7 +119,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("ngdc.noaa.gov", &out) {
+    if ci_mode && !keep_local("ngdc.noaa.gov", &out) {
         std::process::exit(1);
     }
 }

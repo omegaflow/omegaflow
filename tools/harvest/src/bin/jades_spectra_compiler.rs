@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage, FitsTable};
 use omegaflow::jwst::{
     JWST_HOST_BYTES, JWST_LEDGER, JWST_OBSID_BYTES, JWST_REDSHIFT_ABSENT, JWST_Z_ABSENT,
@@ -553,7 +553,7 @@ fn main() {
             return;
         }
     }
-    if ci_mode && !upload_release(JADES_ORIGIN, &out_path) {
+    if ci_mode && !keep_local(JADES_ORIGIN, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

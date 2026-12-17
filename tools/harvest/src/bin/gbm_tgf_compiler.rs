@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const URL: &str = "https://fermi.gsfc.nasa.gov/ssc/data/access/gbm/tgf/gbm_tgf_catalog_offline.csv";
 const NETLOC: &str = "fermi.gsfc.nasa.gov";
@@ -114,8 +114,8 @@ fn main() {
         "gbm_tgf: read {} rows with an ISO epoch ({skipped} skipped) -> {}",
         records, out
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
-        eprintln!("upload_release for {} returned void", out);
+    if ci_mode && !keep_local(NETLOC, &out) {
+        eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
 }

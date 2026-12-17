@@ -3,7 +3,7 @@ use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, parse_iso_tdb, pds4_img, vnrd};
 use omegaflow::cdn::{
     CDN_PART_MAX_BYTES, GITHUB_RELEASE_ASSET_MAX_BYTES, format_parts_manifest, part_name,
-    parts_manifest_name, upload_release,
+    parts_manifest_name, keep_local,
 };
 use std::path::{Path, PathBuf};
 
@@ -159,7 +159,7 @@ fn upload_vnrd(tag: &str, path: &str, bytes: &[u8]) -> Result<(), String> {
         .and_then(|name| name.to_str())
         .ok_or_else(|| format!("{path}: name is not utf-8 — the upload stays unraised"))?;
     if bytes.len() as u64 <= GITHUB_RELEASE_ASSET_MAX_BYTES {
-        if !upload_release(tag, path) {
+        if !keep_local(tag, path) {
             return Err(format!("{tag}/{asset}: the CDN upload returned void"));
         }
         return Ok(());
@@ -186,7 +186,7 @@ fn upload_vnrd(tag: &str, path: &str, bytes: &[u8]) -> Result<(), String> {
                 ppath.display()
             )
         })?;
-        if !upload_release(tag, pstr) {
+        if !keep_local(tag, pstr) {
             return Err(format!("{tag}/{pname}: the CDN part upload returned void"));
         }
         parts.push((pname, sha256_hex(chunk), chunk.len() as u64));
@@ -201,7 +201,7 @@ fn upload_vnrd(tag: &str, path: &str, bytes: &[u8]) -> Result<(), String> {
             mpath.display()
         )
     })?;
-    if !upload_release(tag, mstr) {
+    if !keep_local(tag, mstr) {
         return Err(format!(
             "{tag}/{asset}: the CDN manifest upload returned void"
         ));

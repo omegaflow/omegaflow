@@ -1,6 +1,6 @@
 use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec, MAGIC_ERSSTV5, parse_bin, write_bin};
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 
 const NETLOC: &str = "coastwatch.pfeg.noaa.gov";
@@ -152,7 +152,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: roundtrip parse void — the asset stays unverified"
         )),
     }?;
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

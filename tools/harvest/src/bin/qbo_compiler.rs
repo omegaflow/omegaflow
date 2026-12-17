@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const QBO_URL: &str = "https://www.cpc.ncep.noaa.gov/data/indices/qbo.u30.index";
 
@@ -71,8 +71,8 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("qbo transposed {} cells → {}", rows.len(), out);
-    if ci_mode && !upload_release("cpc.ncep.noaa.gov", &out) {
-        eprintln!("upload_release for {} returned void", out);
+    if ci_mode && !keep_local("cpc.ncep.noaa.gov", &out) {
+        eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
 }

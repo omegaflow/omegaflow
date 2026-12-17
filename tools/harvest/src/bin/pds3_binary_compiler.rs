@@ -4,7 +4,7 @@ use omegaflow::archivar::pds3_binary::{
     parse_table,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "data.darts.isas.jaxa.jp";
 const LRS_SAMPLE_LABEL: &str = "https://data.darts.isas.jaxa.jp/pub/pds3/sln-l-lrs-2-sndr-waveform-high-v1.0/20071120/data/LRS_SW_WF_00N_007080E.lbl";
@@ -139,7 +139,7 @@ fn asset_name(dat_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format pds3_binary");
     println!("ttl 604800");
     println!();
@@ -265,7 +265,7 @@ fn compile_entry(
         trailing,
     );
     print_register_lines(&asset);
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

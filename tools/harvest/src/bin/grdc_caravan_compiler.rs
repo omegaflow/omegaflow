@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch::{RetryPolicy, fetch_raw_to_file_with};
 use omegaflow::archivar::odf::PODF_SHARD_BUDGET;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Attribute, Hdf5File};
 use omegaflow::lsk::days_from_civil;
 use std::collections::HashMap;
@@ -376,7 +376,7 @@ fn print_register(path: &str, records: &[[f64; FIELDS]], bytes_out: &[u8]) {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or(OUT_PATH);
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {ORIGIN}");
     println!("compiler {COMPILER}");
     println!("sha256 {}", sha256_hex(bytes_out));
@@ -541,7 +541,7 @@ fn main() {
     let paths = emit(&mut records, &out);
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }

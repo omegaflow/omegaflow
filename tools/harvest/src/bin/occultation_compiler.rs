@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
 
 const API: &str = "http://occultations.ct.utfpr.edu.br/api/events";
@@ -304,7 +304,7 @@ fn main() {
         stats.dec_void,
         stats.delta_void,
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("upload: {} did not reach the CDN", out);
         std::process::exit(1);
     }

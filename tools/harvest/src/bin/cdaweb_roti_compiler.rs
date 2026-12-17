@@ -262,7 +262,7 @@ fn emit_records(records: &[[f64; FIELDS]], out: &str, origin: Option<&str>, void
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     if let Some(src) = origin {
         println!("origin {src}");
     }
@@ -429,7 +429,7 @@ fn main() {
         );
         std::process::exit(2);
     }
-    if ci_mode && !omegaflow::cdn::upload_release(NETLOC, &out) {
+    if ci_mode && !omegaflow::cdn::keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

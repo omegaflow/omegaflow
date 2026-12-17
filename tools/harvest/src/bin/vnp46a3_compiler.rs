@@ -2,7 +2,7 @@ use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{GeoRec, magic_of, parse_bin, write_bin};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5Attribute, Hdf5File, decode_f32, decode_f64};
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
@@ -537,7 +537,7 @@ fn emit_axis_value(
     ensure_parent(out)?;
     std::fs::write(out, text.as_bytes()).map_err(|e| format!("write {out} void: {e}"))?;
     println!(
-        "url https://github.com/omegaflow/sources/releases/download/{netloc}/{}",
+        "url local/{netloc}/{}",
         last_seg(out)
     );
     println!("origin {source}");
@@ -545,7 +545,7 @@ fn emit_axis_value(
     println!("format {TEXT_FORMAT}");
     println!("sha256 {}", sha256_hex(text.as_bytes()));
     eprintln!("{out}: {kept} axis-value pairs written");
-    if ci_mode && !upload_release(netloc, out) {
+    if ci_mode && !keep_local(netloc, out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));
@@ -758,7 +758,7 @@ fn run(args: &[String]) -> Result<(), String> {
     match parse_bin(magic, &bytes) {
         Some(parsed) if parsed.len() == records.len() => {
             println!(
-                "url https://github.com/omegaflow/sources/releases/download/{netloc}/{}",
+                "url local/{netloc}/{}",
                 last_seg(&out)
             );
             println!("origin {source}");
@@ -784,7 +784,7 @@ fn run(args: &[String]) -> Result<(), String> {
             ));
         }
     }
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));

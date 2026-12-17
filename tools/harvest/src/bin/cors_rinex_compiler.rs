@@ -6,7 +6,7 @@ use omegaflow::archivar::rinex::{
     RinexFileType, ecef_to_geodetic, parse_rinex_header, parse_rinex_nav_gps, parse_rinex_nav_gps3,
     parse_rinex_obs, receiver_ellipsoid_for_compiler,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::parse as parse_lsk;
 use std::collections::BTreeSet;
@@ -251,7 +251,7 @@ fn run(args: &[String]) -> Result<(), String> {
         skipped_lsk
     );
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

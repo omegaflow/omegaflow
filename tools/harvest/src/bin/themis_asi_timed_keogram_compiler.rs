@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::themis_asi;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
@@ -319,7 +319,7 @@ fn write_tkdg(frames: &[Frame]) -> Vec<u8> {
 }
 
 fn emit(name: &str, origin: &str, sha: &str, station: &themis_asi::AsiStation, alt_m: f64) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+    println!("url local/{NETLOC}/{name}");
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -445,7 +445,7 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => out.as_str(),
     };
     emit(asset, origin_template(), &sha, st, alt_m);
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

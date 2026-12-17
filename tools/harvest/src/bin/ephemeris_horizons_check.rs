@@ -9,7 +9,7 @@ use omegaflow::archivar::motion::{
 };
 use omegaflow::bsp_reader::spk::SpkFile;
 
-const CDN_BASE: &str = "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov";
+const CDN_BASE: &str = "local/ssd.jpl.nasa.gov";
 const HORIZONS_API: &str = "https://ssd.jpl.nasa.gov/api/horizons.api";
 const HALLEY_SOLUTION_EPOCH_JD: f64 = 2439875.5;
 

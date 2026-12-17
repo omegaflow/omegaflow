@@ -2,7 +2,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{
     COMP_ASCAT_WDIR, COMP_ASCAT_WSPD, GeoRec, MAGIC_ASCAT, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{
     Endian, Hdf5Attribute, Hdf5Datatype, Hdf5File, Hdf5Object, decode_f32, decode_f64,
 };
@@ -590,7 +590,7 @@ fn run(args: &[String]) -> Result<(), String> {
             ));
         }
     }
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsColumn, FitsHeader, FitsTable};
 use omegaflow::inflate::gunzip;
 use omegaflow_harvest::table::{Table, arg_or, emit, has_flag, load_source, stat};
@@ -100,7 +100,7 @@ fn main() {
     if !emit(&src, &out, &out_table, MAGIC, &netloc, FORMAT, COMPILER) {
         std::process::exit(1);
     }
-    if has_flag(&args, "--ci-mode") && !upload_release(&netloc, &out) {
+    if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }
 }

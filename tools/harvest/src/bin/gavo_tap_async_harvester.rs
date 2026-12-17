@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 use std::process::Command;
 
@@ -572,7 +572,7 @@ fn run(root: &str, adql: &str, poll_secs: u64, out: &str, ci_mode: bool, respons
         rows.len(),
         json.len()
     );
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         std::process::exit(1);
     }
 }

@@ -4,7 +4,7 @@ use std::time::Duration;
 use omegaflow::archivar::{
     JsonVal, fetch_raw_bytes_headers, jpath_val, load_env, parse_json, scalar_of,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const USAGE: &str = "usage: station_fanout_compiler --url <template> --stations-url <url> --stations-path <path> --stations-id <field> --items-path <path> --out <file> [--stations-lat <field>] [--stations-lon <field>] [--header 'Name: value']... [--fanout <n>] [--fanout-delay <secs>] [--netloc <host>] [--ci-mode]\n\
 Fetches the station list, fetches each station JSON body with {station} substituted, and writes one combined JSON object that keeps the block reader's array path intact.";
@@ -452,7 +452,7 @@ fn run_with(
         if netloc.is_empty() {
             return Err("--netloc absent and URL carries no host — upload stays void".to_string());
         }
-        if !upload_release(&netloc, out) {
+        if !keep_local(&netloc, out) {
             return Err(format!("{out}: CDN upload returned void"));
         }
     }

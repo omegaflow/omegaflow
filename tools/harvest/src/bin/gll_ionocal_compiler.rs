@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::ionocal::{PackedIonocalFile, parse_bin, parse_records, write_bin};
 
 const BASE: &str =
@@ -219,7 +219,7 @@ fn main() {
         files.len(),
         total_bytes
     );
-    if ci_mode && !upload_release("pds-rings.seti.org", &out) {
+    if ci_mode && !keep_local("pds-rings.seti.org", &out) {
         std::process::exit(1);
     }
 }

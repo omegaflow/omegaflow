@@ -276,12 +276,12 @@ fn main() {
         sha256_hex(&bin)
     );
     println!("mainshock_set {} of {}", events.len(), items.len());
-    println!("url https://github.com/omegaflow/sources/releases/download/{CDN_TAG}/{asset}");
+    println!("url local/{CDN_TAG}/{asset}");
     println!("format quake_ptevent");
     println!("ttl 604800");
     println!();
     println!("filter {where_url}");
-    if ci_mode && !omegaflow::cdn::upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !omegaflow::cdn::keep_local(CDN_TAG, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
     }
 }

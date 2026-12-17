@@ -3,7 +3,7 @@ use omegaflow::archivar::geo::{
     COMP_WOD_DOXY, COMP_WOD_PSAL, COMP_WOD_TEMP, GeoRec, MAGIC_WOD, parse_bin, write_bin,
 };
 use omegaflow::archivar::lsk::{self, days_from_civil};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 use omegaflow::netcdf::{nc4_group, nc4_ragged_f64};
 
@@ -386,7 +386,7 @@ fn run_loop(args: &[String]) -> i32 {
                 void += 1;
                 continue;
             }
-            if ci_mode && !upload_release(NETLOC, &out_path) {
+            if ci_mode && !keep_local(NETLOC, &out_path) {
                 void += 1;
                 continue;
             }
@@ -456,7 +456,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if flag(&args, "--ci-mode") && !upload_release(NETLOC, &out_path) {
+    if flag(&args, "--ci-mode") && !keep_local(NETLOC, &out_path) {
         std::process::exit(1);
     }
 }

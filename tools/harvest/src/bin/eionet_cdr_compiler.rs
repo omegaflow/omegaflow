@@ -3,7 +3,7 @@ use omegaflow::archivar::eionet_cdr::{
 };
 use omegaflow::archivar::geo::{magic_of, parse_bin, write_bin};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const FORMAT: &str = "eionet_cdr";
@@ -135,7 +135,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len()
     );
 
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {CDN_TAG} release"
         ));

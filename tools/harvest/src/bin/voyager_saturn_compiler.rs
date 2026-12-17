@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::voyager_saturn;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const ROUTES: [&str; 2] = [
     "https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_encounter_data/",
@@ -151,7 +151,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release("spdf.gsfc.nasa.gov", out) {
+    if ci_mode && !keep_local("spdf.gsfc.nasa.gov", out) {
         std::process::exit(1);
     }
 }

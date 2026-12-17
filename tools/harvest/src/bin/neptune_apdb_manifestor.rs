@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, TRANSFER_BOUND_S, curl_base};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::fs::{self, File};
 use std::process::Stdio;
 
@@ -151,7 +151,7 @@ fn main() {
     }
     for path in &staged {
         eprintln!("upload {path} -> cdn tag {GEOAZUR_NETLOC}");
-        if !upload_release(GEOAZUR_NETLOC, path) {
+        if !keep_local(GEOAZUR_NETLOC, path) {
             eprintln!("upload {path} returned void");
             std::process::exit(1);
         }

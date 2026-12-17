@@ -1,5 +1,5 @@
 use omegaflow::archivar::{JsonVal, cache_root, fetch_raw, parse_json, scalar_of};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::intermagnet::{parse_xyz_bin, write_xyz_bin};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -254,7 +254,7 @@ fn main() {
     if cache != std::path::Path::new(&out) {
         let _ = std::fs::copy(&out, &cache);
     }
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         std::process::exit(1);
     }
     eprintln!("{station}: {} xyz samples ({sy}..{ey}) written", all.len());

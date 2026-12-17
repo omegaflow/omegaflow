@@ -5,7 +5,7 @@ use omegaflow::archivar::quake_event::{
     decode_rec, encode_rec, parse_header, write_header,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 
 const CDN_TAG: &str = "quake-ptevent";
@@ -309,11 +309,11 @@ fn main() {
             bin.len(),
             sha256_hex(&bin)
         );
-        println!("url https://github.com/omegaflow/sources/releases/download/{CDN_TAG}/{asset}");
+        println!("url local/{CDN_TAG}/{asset}");
         println!("format quake_ptevent");
         println!("ttl 604800");
         println!();
-        if ci_mode && !upload_release(CDN_TAG, &out_path) {
+        if ci_mode && !keep_local(CDN_TAG, &out_path) {
             eprintln!("{asset}: CDN upload returned void");
         }
         written += 1;

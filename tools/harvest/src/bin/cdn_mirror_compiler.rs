@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch::{fetch_raw_bytes, live_markers};
 use omegaflow::archivar::naming::{cdn_manifest_map, extract_netloc, source_name_from_url};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::parse_json;
 
 fn mirror_name(url: &str) -> String {
@@ -86,7 +86,7 @@ fn main() {
             voids += 1;
             continue;
         }
-        if ci_mode && !upload_release(netloc, &path) {
+        if ci_mode && !keep_local(netloc, &path) {
             eprintln!("cdn_mirror {netloc}/{name}: release upload void");
             voids += 1;
             continue;

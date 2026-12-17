@@ -6,7 +6,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{CDN_BASE, upload_release};
+use omegaflow::cdn::{CDN_BASE, keep_local};
 use std::path::Path;
 
 const NETLOC: &str = "vizier.cfa.harvard.edu";
@@ -252,7 +252,7 @@ fn main() {
         series.len()
     );
 
-    if ci && !upload_release(NETLOC, &out) {
+    if ci && !keep_local(NETLOC, &out) {
         eprintln!("vizier_astrometry_compiler: CDN upload returned void for {out}");
         std::process::exit(1);
     }

@@ -1,7 +1,7 @@
 use omegaflow::archivar::geo::{
     COMP_GLML1B_FLASH_ENERGY, GeoRec, MAGIC_GLML1B, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 use std::process::Command;
@@ -306,7 +306,7 @@ fn run(out_path: &str, granules: &[String], lsk: &LeapSeconds, ci: bool) -> Resu
             ));
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

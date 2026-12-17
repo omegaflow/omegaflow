@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 
 const UNIX_JD_OFFSET: f64 = 2440587.5;
 const TAU: f64 = std::f64::consts::TAU;
@@ -23,8 +22,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("{}/{}/{}", CDN_BASE, netloc, asset);
-    let bytes = fetch_raw_bytes(&url)?;
+    let url = format!("{}/{}", netloc, asset);
+    let bytes = fetch_asset_bytes(&url)?;
     if let Some(parent) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

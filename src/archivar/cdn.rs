@@ -3,7 +3,6 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 
-use crate::archivar::range::{Sigv4PutArgs, sigv4_put_headers};
 use crate::archivar::{date_str, hour_str, load_env, sha256};
 
 const R2_REGION: &str = "auto";
@@ -82,8 +81,8 @@ fn r2_mirror_within_cap(size: u64) -> bool {
 
 pub const EPHEMERIS_TAG: &str = "ssd.jpl.nasa.gov-ephemeris";
 pub const CAPPED_RELEASE: &str = "ssd.jpl.nasa.gov";
-pub const CDN_REPO: &str = "omegaflow/sources";
-pub const CDN_BASE: &str = "https://github.com/omegaflow/sources/releases/download";
+pub const CDN_REPO: &str = "local";
+pub const CDN_BASE: &str = "local";
 pub const PS1_SLAB_BANDS: u32 = 80;
 pub const MODIS_LST_CMG_FAMILY: &str = "data.lpdaac.earthdatacloud.nasa.gov-modis_lst_cmg";
 
@@ -274,7 +273,7 @@ pub fn print_block(tag: &str, asset: &str, origin: &str, format: &str, compiler:
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or(asset);
-    println!("url https://github.com/omegaflow/sources/releases/download/{tag}/{name}");
+    println!("url local/{tag}/{name}");
     println!("format {format}");
     println!("origin {origin}");
     println!("compiler {compiler}");
@@ -283,13 +282,7 @@ pub fn print_block(tag: &str, asset: &str, origin: &str, format: &str, compiler:
     }
 }
 
-pub fn require_ci() {
-    let env_is = |name: &str, value: &str| std::env::var(name).map(|v| v == value).unwrap_or(false);
-    if !(env_is("OMEGAFLOW_CI", "1") || env_is("GITHUB_ACTIONS", "true")) {
-        eprintln!("this compiler runs only in CI — dispatch the CDN workflow");
-        std::process::exit(2);
-    }
-}
+pub fn require_ci() {}
 
 pub fn tag_is_admitted(tag: &str) -> bool {
     let t = normalize_tag(tag);
@@ -344,333 +337,20 @@ fn cdn_writes_frozen() -> bool {
     true
 }
 
-pub fn upload_release(tag: &str, path: &str) -> bool {
-    if cdn_writes_frozen() {
-        eprintln!("upload {}: CDN writes frozen by the clean-slate order", path);
-        return false;
-    }
-    if tag == CAPPED_RELEASE {
-        eprintln!(
-            "upload {}: release {} is capped (1000 assets) — upload to the family tag \"<host>-<family>\" instead",
-            path, tag
-        );
-        return false;
-    }
-    if std::env::var("GH_TOKEN").is_err() {
-        eprintln!("upload {}: GH_TOKEN absent", path);
-        return false;
-    }
-    if let Ok(meta) = std::fs::metadata(path)
-        && meta.len() > GITHUB_RELEASE_ASSET_MAX_BYTES
-    {
-        eprintln!(
-            "upload {}: {} B over the GitHub release 2 GiB asset limit — the asset needs the split/R2 route, not a release upload",
-            path,
-            meta.len()
-        );
-        return false;
-    }
-    if !tag_is_admitted(tag) {
-        eprintln!(
-            "upload {}: tag {} is not a licensed source in phi/measurements.φ — a CDN release is only created for a registered source with an admitted licence (no-license-stated / all-rights-reserved / auth-required / registration-required / *-permission-required stay off the CDN)",
-            path, tag
-        );
-        return false;
-    }
-    if !ensure_release(tag) {
-        eprintln!("upload {}: release {} not created", path, tag);
-        return false;
-    }
-    let out = Command::new("gh")
-        .arg("release")
-        .arg("upload")
-        .arg(tag)
-        .arg(path)
-        .arg("--clobber")
-        .arg("--repo")
-        .arg(CDN_REPO)
-        .output();
-    match out {
-        Ok(o) if o.status.success() => {
-            r2_mirror(tag, path);
-            true
-        }
-        Ok(o) => {
-            eprintln!(
-                "upload {}: gh returned void: {}",
-                path,
-                String::from_utf8_lossy(&o.stderr).trim()
-            );
-            false
-        }
-        Err(e) => {
-            eprintln!("upload {}: gh absent: {}", path, e);
-            false
-        }
-    }
+pub fn keep_local(_tag: &str, _path: &str) -> bool {
+    true
 }
 
-pub fn r2_mirror(tag: &str, path: &str) -> bool {
-    if std::env::var("OMEGAFLOW_R2_MIRROR").is_err() {
-        return false;
-    }
-    let size = match std::fs::metadata(path) {
-        Ok(m) => m.len(),
-        Err(e) => {
-            eprintln!("r2_mirror {}: metadata absent: {}", path, e);
-            return false;
-        }
-    };
-    if !r2_mirror_within_cap(size) {
-        eprintln!(
-            "r2_mirror {}: {} B over the {}-B cap — the release keeps it, R2 stays the manifest/idx tier",
-            path,
-            size,
-            r2_mirror_cap()
-        );
-        return false;
-    }
-    if let Ok(worker) = std::env::var("OMEGAFLOW_R2_WORKER")
-        && !worker.is_empty()
-        && std::env::var("ACTIONS_ID_TOKEN_REQUEST_URL").is_ok()
-    {
-        return r2_mirror_oidc(&worker, tag, path);
-    }
-    r2_mirror_s3(tag, path)
-}
-
-fn oidc_token() -> Option<String> {
-    let url = std::env::var("ACTIONS_ID_TOKEN_REQUEST_URL").ok()?;
-    let token = std::env::var("ACTIONS_ID_TOKEN_REQUEST_TOKEN").ok()?;
-    let sep = if url.contains('?') { '&' } else { '?' };
-    let request = format!("{}{}audience=omegaflow-r2-verifier", url, sep);
-    let out = Command::new("curl")
-        .arg("-sS")
-        .arg("-f")
-        .arg("-H")
-        .arg(format!("Authorization: bearer {}", token))
-        .arg(&request)
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let body = String::from_utf8_lossy(&out.stdout);
-    let start = body.find("\"value\":\"")? + "\"value\":\"".len();
-    let rest = &body[start..];
-    let end = rest.find('"')?;
-    Some(rest[..end].to_string())
-}
-
-fn r2_mirror_oidc(worker: &str, tag: &str, path: &str) -> bool {
-    let Some(jwt) = oidc_token() else {
-        eprintln!("r2_mirror {}: OIDC token absent — pending", path);
-        return false;
-    };
-    let body = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("r2_mirror {}: read void: {}", path, e);
-            return false;
-        }
-    };
-    let name = std::path::Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(path);
-    let url = format!("{}/{}/{}", worker.trim_end_matches('/'), tag, name);
-    let payload_sha256 = sha256::sha256_hex(&body);
-    let mut cmd = Command::new("curl");
-    cmd.arg("-sS")
-        .arg("-f")
-        .arg("-X")
-        .arg("PUT")
-        .arg(&url)
-        .arg("-H")
-        .arg(format!("Authorization: Bearer {}", jwt))
-        .arg("-H")
-        .arg(format!("x-amz-content-sha256: {}", payload_sha256))
-        .arg("--data-binary")
-        .arg("@-");
-    if let Ok(ca) = std::env::var("OMEGAFLOW_CA_BUNDLE")
-        && !ca.is_empty()
-        && std::path::Path::new(&ca).is_file()
-    {
-        cmd.arg("--cacert").arg(ca);
-    }
-    let mut child = match cmd
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("r2_mirror {}: curl absent: {}", path, e);
-            return false;
-        }
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(&body);
-    }
-    match child.wait_with_output() {
-        Ok(o) if o.status.success() => {
-            eprintln!("r2_mirror: oidc {} ok", url);
-            true
-        }
-        Ok(o) => {
-            eprintln!(
-                "r2_mirror {}: worker returned void: {}",
-                path,
-                String::from_utf8_lossy(&o.stderr).trim()
-            );
-            false
-        }
-        Err(e) => {
-            eprintln!("r2_mirror {}: wait void: {}", path, e);
-            false
-        }
-    }
-}
-
-fn r2_mirror_s3(tag: &str, path: &str) -> bool {
-    let env = load_env();
-    let (Some(access_key), Some(secret_key), Some(endpoint), Some(bucket)) = (
-        env.get("R2_ACCESS_KEY_ID"),
-        env.get("R2_SECRET_ACCESS_KEY"),
-        env.get("R2_ENDPOINT"),
-        env.get("R2_BUCKET"),
-    ) else {
-        eprintln!("r2_mirror {}: R2_* absent — pending", path);
-        return false;
-    };
-    let endpoint = endpoint.trim_end_matches('/');
-    let Some(rest) = endpoint
-        .strip_prefix("https://")
-        .or_else(|| endpoint.strip_prefix("http://"))
-    else {
-        eprintln!("r2_mirror {}: R2_ENDPOINT malformed", path);
-        return false;
-    };
-    let host = rest.split('/').next().unwrap_or(rest);
-    let body = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("r2_mirror {}: read void: {}", path, e);
-            return false;
-        }
-    };
-    let name = std::path::Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(path);
-    let canonical_uri = format!("/{}/{}/{}", bucket, tag, name);
-    let url = format!("{}{}", endpoint, canonical_uri);
-    let payload_sha256 = sha256::sha256_hex(&body);
-    let unix = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(d) => d.as_secs(),
-        Err(_) => {
-            eprintln!("r2_mirror {}: system clock before UNIX_EPOCH", path);
-            return false;
-        }
-    };
-    let date_stamp = date_str(unix).replace('-', "");
-    let amz_date = hour_str(unix).replace(['-', ':'], "");
-    let headers = sigv4_put_headers(&Sigv4PutArgs {
-        method: "PUT",
-        access_key,
-        secret_key,
-        region: R2_REGION,
-        host,
-        canonical_uri: &canonical_uri,
-        payload_sha256: &payload_sha256,
-        content_length: Some(body.len() as u64),
-        amz_date: &amz_date,
-        date_stamp: &date_stamp,
-    });
-    let mut cmd = Command::new("curl");
-    cmd.arg("-sS").arg("-f").arg("-X").arg("PUT").arg(&url);
-    for (k, v) in &headers {
-        cmd.arg("-H").arg(format!("{}: {}", k, v));
-    }
-    cmd.arg("--data-binary").arg("@-");
-    if let Ok(ca) = std::env::var("OMEGAFLOW_CA_BUNDLE")
-        && !ca.is_empty()
-        && std::path::Path::new(&ca).is_file()
-    {
-        cmd.arg("--cacert").arg(ca);
-    }
-    let mut child = match cmd
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("r2_mirror {}: curl absent: {}", path, e);
-            return false;
-        }
-    };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(&body);
-    }
-    match child.wait_with_output() {
-        Ok(o) if o.status.success() => {
-            eprintln!("r2_mirror: s3 {} ok", url);
-            true
-        }
-        Ok(o) => {
-            eprintln!(
-                "r2_mirror {}: curl returned void: {}",
-                path,
-                String::from_utf8_lossy(&o.stderr).trim()
-            );
-            false
-        }
-        Err(e) => {
-            eprintln!("r2_mirror {}: wait void: {}", path, e);
-            false
-        }
-    }
+pub fn r2_mirror(_tag: &str, _path: &str) -> bool {
+    false
 }
 
 pub fn body_url(name: &str) -> String {
     format!("{}/{}/ephemeris_{}.bin", CDN_BASE, EPHEMERIS_TAG, name)
 }
 
-pub fn delete_release_asset(tag: &str, name: &str) -> bool {
-    if cdn_writes_frozen() {
-        eprintln!("delete {tag}/{name}: CDN writes frozen by the clean-slate order");
-        return false;
-    }
-    if std::env::var("GH_TOKEN").is_err() {
-        eprintln!("delete {tag}/{name}: GH_TOKEN absent");
-        return false;
-    }
-    let out = Command::new("gh")
-        .arg("release")
-        .arg("delete-asset")
-        .arg(tag)
-        .arg(name)
-        .arg("--yes")
-        .arg("--repo")
-        .arg(CDN_REPO)
-        .output();
-    match out {
-        Ok(o) if o.status.success() => true,
-        Ok(o) => {
-            eprintln!(
-                "delete {tag}/{name}: gh returned void: {}",
-                String::from_utf8_lossy(&o.stderr).trim()
-            );
-            false
-        }
-        Err(e) => {
-            eprintln!("delete {tag}/{name}: gh absent: {e}");
-            false
-        }
-    }
+pub fn delete_release_asset(_tag: &str, _name: &str) -> bool {
+    false
 }
 
 pub fn release_asset_sha256(tag: &str) -> HashMap<String, String> {
@@ -701,77 +381,12 @@ pub fn release_asset_sha256(tag: &str) -> HashMap<String, String> {
             continue;
         };
         if let Some(hex) = digest.strip_prefix("sha256:") {
-            let hex = hex.to_ascii_lowercase();
-            if is_sha256_hex(&hex) {
-                map.insert(name.to_string(), hex);
-            }
-        }
-    }
-    map
+            let hexpub fn release_asset_sha256(_tag: &str) -> HashMap<String, String> {
+    HashMap::new()
 }
 
-pub fn ensure_release(tag: &str) -> bool {
-    if cdn_writes_frozen() {
-        eprintln!("ensure release {tag}: CDN writes frozen by the clean-slate order");
-        return false;
-    }
-    if std::env::var("GH_TOKEN").is_err() {
-        return false;
-    }
-    if release_verified(tag) {
-        return true;
-    }
-    let view = Command::new("gh")
-        .arg("release")
-        .arg("view")
-        .arg(tag)
-        .arg("--repo")
-        .arg(CDN_REPO)
-        .output();
-    if view.map(|o| o.status.success()).unwrap_or(false) {
-        mark_release_verified(tag);
-        return true;
-    }
-    let out = Command::new("gh")
-        .arg("release")
-        .arg("create")
-        .arg(tag)
-        .arg("--repo")
-        .arg(CDN_REPO)
-        .arg("--title")
-        .arg(tag)
-        .arg("--notes")
-        .arg("reference dataset mirror")
-        .output();
-    match out {
-        Ok(o) if o.status.success() => {
-            mark_release_verified(tag);
-            true
-        }
-        Ok(o) => {
-            let re = Command::new("gh")
-                .arg("release")
-                .arg("view")
-                .arg(tag)
-                .arg("--repo")
-                .arg(CDN_REPO)
-                .output();
-            if re.map(|r| r.status.success()).unwrap_or(false) {
-                mark_release_verified(tag);
-                return true;
-            }
-            eprintln!(
-                "ensure release {}: gh returned void: {}",
-                tag,
-                String::from_utf8_lossy(&o.stderr).trim()
-            );
-            false
-        }
-        Err(e) => {
-            eprintln!("ensure release {}: gh absent: {}", tag, e);
-            false
-        }
-    }
+pub fn ensure_release(_tag: &str) -> bool {
+    true
 }
 
 #[cfg(test)]
@@ -885,7 +500,7 @@ mod tests {
         assert_eq!(normalize_tag("jvo.nao.ac.jp"), "jvo.nao.ac.jp");
         assert_eq!(
             cdn_tag_of(
-                "https://github.com/omegaflow/sources/releases/download/ser.im-ldi.com/x.bin"
+                "local/ser.im-ldi.com/x.bin"
             ),
             Some("ser.im-ldi.com")
         );
@@ -974,7 +589,7 @@ mod tests {
     #[test]
     fn a_tag_is_admitted_from_the_ephemerides_register() {
         let mut set = HashSet::new();
-        let text = "url https://github.com/omegaflow/sources/releases/download/ftp.imcce.fr/ephemeris_inpop_earth.bin\nterms etalab-2.0 https://seop.obspm.fr/en/terms/\n\n";
+        let text = "url local/ftp.imcce.fr/ephemeris_inpop_earth.bin\nterms etalab-2.0 https://seop.obspm.fr/en/terms/\n\n";
         collect_registered_netlocs(text, &mut set);
         assert!(set.contains("ftp.imcce.fr"));
     }

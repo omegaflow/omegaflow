@@ -1,5 +1,5 @@
 use omegaflow::cdf::{CdfFile, value_present};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use omegaflow::wind::{
     RECEIVER_RAD1, RECEIVER_RAD2, RECEIVER_TNR, parse_bin, receiver_name, write_bin,
@@ -553,7 +553,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
 }

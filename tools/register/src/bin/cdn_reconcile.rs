@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::env;
 use std::process::Command;
 
-const CDN_REPO: &str = "omegaflow/sources";
+const CDN_REPO: &str = "local-cdn";
 
 const COMPILER_NETLOCS: &[&str] = &[
     "ssd.jpl.nasa.gov",
@@ -36,7 +36,7 @@ fn release_tag_netloc(tag: &str) -> (&str, bool) {
 }
 
 fn cdn_tag_from_url(url: &str) -> Option<&str> {
-    let rest = url.strip_prefix("https://github.com/omegaflow/sources/releases/download/")?;
+    let rest = url.strip_prefix("local/")?;
     let tag = rest.split('/').next()?;
     if tag.is_empty() { None } else { Some(tag) }
 }
@@ -464,7 +464,7 @@ fn main() {
     for s in &sources {
         let is_cdn = s
             .url
-            .starts_with("https://github.com/omegaflow/sources/releases/download/");
+            .starts_with("local/");
         let name = if s.format == "reference" || is_cdn {
             reference_name_from_url(&s.url)
         } else {
@@ -800,13 +800,13 @@ mod tests {
     fn cdn_tag_from_url_extracts_the_release_tag() {
         assert_eq!(
             cdn_tag_from_url(
-                "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440_earth.bin"
+                "local/ssd.jpl.nasa.gov-de/ephemeris_de440_earth.bin"
             ),
             Some("ssd.jpl.nasa.gov-de")
         );
         assert_eq!(
             cdn_tag_from_url(
-                "https://github.com/omegaflow/sources/releases/download/noaa-goes18/glm_l2.bin"
+                "local/noaa-goes18/glm_l2.bin"
             ),
             Some("noaa-goes18")
         );
@@ -819,7 +819,7 @@ mod tests {
             None
         );
         assert_eq!(
-            cdn_tag_from_url("https://github.com/omegaflow/sources/releases/download//x.bin"),
+            cdn_tag_from_url("local//x.bin"),
             None
         );
     }
@@ -827,7 +827,7 @@ mod tests {
     #[test]
     fn register_hosts_raw_binds_ttl_less_cdn_blocks() {
         let content = "\
-url https://github.com/omegaflow/sources/releases/download/www2.census.gov/zcta_gazetteer.bin
+url local/www2.census.gov/zcta_gazetteer.bin
 origin https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_zcta_national.zip
 compiler tools/harvest/src/bin/zcta_gazetteer_compiler.rs
 format zcta_gazetteer
@@ -881,7 +881,7 @@ no-sampling
     #[test]
     fn raw_cdn_urls_binds_blocks_the_parser_drops() {
         let content = "\
-url https://github.com/omegaflow/sources/releases/download/zenodo.org/a.tif
+url local/zenodo.org/a.tif
 compiler tools/harvest/src/bin/raw_mirror.rs
 sha256 00
 no-sampling
@@ -895,7 +895,7 @@ origin https://example.com/origin-only
         assert_eq!(urls.len(), 1);
         assert!(
             urls.contains(
-                "https://github.com/omegaflow/sources/releases/download/zenodo.org/a.tif"
+                "local/zenodo.org/a.tif"
             )
         );
     }

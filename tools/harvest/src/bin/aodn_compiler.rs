@@ -8,7 +8,7 @@ use omegaflow::archivar::opendap::{
 };
 use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::mathematikerin::force::force_id_of;
 use std::collections::HashMap;
 
@@ -583,7 +583,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let roundtrip = read_bin(&bin)
         .ok_or_else(|| format!("{path}: roundtrip parse void — the asset stays unverified"))?;
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format aodn");
     println!("origin {base}");
     println!("compiler {COMPILER}");
@@ -604,7 +604,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "aodn_compiler: {source} {} observations -> {path} (roundtrip {roundtrip}); cadence {cadence:.1} s; clock_void {clock_void}, frame_void {frame_void}",
         records.len()
     );
-    if ci_mode && !upload_release(NETLOC, &path) {
+    if ci_mode && !keep_local(NETLOC, &path) {
         return Err(format!("{path}: CDN upload returned void"));
     }
     Ok(())

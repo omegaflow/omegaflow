@@ -6,7 +6,7 @@ use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::tiff::{GeoTransform, TiffImage, parse_tiff};
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use omegaflow::inflate::zip_members;
 use std::collections::HashMap;
@@ -586,7 +586,7 @@ fn run(args: &[String]) -> Result<(), String> {
             compiled.clock_void,
             compiled.frame_void
         );
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format {FORMAT}");
         println!("origin {origin}");
         println!("compiler {COMPILER}");
@@ -594,7 +594,7 @@ fn run(args: &[String]) -> Result<(), String> {
         println!("ttl {}", TTL_S as u64);
         println!("{}", field_line(variable));
         println!("sha256 {}", sha256_hex(&bin));
-        if ci_mode && !upload_release(NETLOC, &path) {
+        if ci_mode && !keep_local(NETLOC, &path) {
             return Err(format!("{path}: CDN upload returned void"));
         }
     }

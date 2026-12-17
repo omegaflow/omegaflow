@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::doppler::{parse_bin, parse_pnav_bin, write_bin, write_pnav_bin};
 use omegaflow::inflate::gunzip;
 use omegaflow::spectral::civil_from_days;
@@ -158,7 +158,7 @@ fn main() {
                 continue;
             }
         }
-        if ci_mode && !upload_release("spdf.gsfc.nasa.gov", &out) {
+        if ci_mode && !keep_local("spdf.gsfc.nasa.gov", &out) {
             std::process::exit(1);
         }
 
@@ -193,7 +193,7 @@ fn main() {
                 continue;
             }
         }
-        if ci_mode && !upload_release("spdf.gsfc.nasa.gov", &out_nav) {
+        if ci_mode && !keep_local("spdf.gsfc.nasa.gov", &out_nav) {
             std::process::exit(1);
         }
     }

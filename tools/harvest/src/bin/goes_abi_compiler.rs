@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::goes_abi::{
     self, CALIB_GSICS_PENDING, HEADER_BYTES, REC_BYTES, calib_name, parse_granule, parse_gsics_txt,
 };
@@ -154,7 +154,7 @@ fn main() {
         HEADER_BYTES + parsed.len() * REC_BYTES,
         out_path
     );
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("upload {}: did not reach the CDN", out_path);
         std::process::exit(1);
     }

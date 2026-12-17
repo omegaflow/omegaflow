@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::waldo_ab::{decode, to_csv};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 
 const NETLOC: &str = "craam-files-bucket.s3.amazonaws.com";
@@ -96,7 +96,7 @@ fn main() {
             None => String::from("absent"),
         },
     );
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!(
             "waldo_ab: {out_path} did not reach the CDN — the local asset stands, the manifest is pending"
         );

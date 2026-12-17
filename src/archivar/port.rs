@@ -3187,7 +3187,7 @@ pub fn ci_mode(dir: &str, shard: Option<(usize, usize)>) -> i32 {
     let clock_path = content_cache("origin_clock.φ");
     let mut clock = load_origin_clock(&clock_path);
     for src in shard_sources {
-        if src.url.starts_with("https://github.com/omegaflow/sources")
+        if src.url.starts_with("https://github.com/local-cdn")
             || src.format == "ephemeris_binary"
             || src.format == "spk"
             || src.format == "catalog_dastcom"
@@ -3245,7 +3245,7 @@ pub fn ci_mode(dir: &str, shard: Option<(usize, usize)>) -> i32 {
             let tmp_path = format!("{}/{}", std::env::temp_dir().display(), file_name);
             let _ = crate::cdn::ensure_release(netloc);
             if std::fs::write(&tmp_path, &bytes).is_ok()
-                && crate::cdn::upload_release(netloc, &tmp_path)
+                && crate::cdn::keep_local(netloc, &tmp_path)
             {
                 mirrored += 1;
                 reachable += 1;
@@ -3372,7 +3372,7 @@ pub fn ci_mode(dir: &str, shard: Option<(usize, usize)>) -> i32 {
                     };
                     let tmp_path = cache_path_for(netloc, &name);
                     if std::fs::write(&tmp_path, &raw).is_ok()
-                        && crate::cdn::upload_release(netloc, &tmp_path)
+                        && crate::cdn::keep_local(netloc, &tmp_path)
                     {
                         mirrored += 1;
                     }
@@ -3519,7 +3519,7 @@ pub fn mirror_stations(
                     let _ = std::fs::create_dir_all(parent);
                 }
                 if std::fs::write(&cache_path, &raw).is_ok()
-                    && crate::cdn::upload_release(netloc, &cache_path)
+                    && crate::cdn::keep_local(netloc, &cache_path)
                 {
                     *mirrored += 1;
                 }

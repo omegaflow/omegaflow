@@ -1,5 +1,5 @@
 use omegaflow::archivar::geo::{COMP_NRS_PSD, GeoRec, MAGIC_NRS, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, Hdf5Object};
 use omegaflow::lsk::parse as parse_lsk;
 use std::env;
@@ -1466,7 +1466,7 @@ fn run_emit_bin(args: &[String], bucket: &str, prefix: &str, out_path: &str, ci:
             std::process::exit(1);
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         std::process::exit(1);
     }
     recs.len()

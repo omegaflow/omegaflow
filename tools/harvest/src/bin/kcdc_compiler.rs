@@ -2,7 +2,7 @@ use omegaflow::archivar::kcdc::{
     MAGIC, Table, array_comp, calorimeter_comp, general_comp, grande_comp, is_log10, lopes_comp,
     mapped_times, own_gt_times, parse_bin, parse_row_mapping, plausible, read_table, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, parse as parse_lsk};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -409,7 +409,7 @@ fn compile(src: &Path, out_path: &str, lsk: &LeapSeconds, ci: bool) -> Result<()
             ));
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

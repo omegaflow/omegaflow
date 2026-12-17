@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::pds4_fits::{band_means, parse_bintable_series, parse_image};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-geosciences.wustl.edu";
 const DATA_ROUTE: &str =
@@ -48,7 +48,7 @@ fn asset_name(spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format pds4_fits");
     println!("ttl 604800");
     println!();
@@ -125,7 +125,7 @@ fn compile_entry(spec: &str, out_dir: Option<&str>, ci_mode: bool) -> Option<Str
     );
     eprintln!("{asset}: series names [{}]", names.join(", "));
     print_register_lines(&asset);
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

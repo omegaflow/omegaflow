@@ -1,5 +1,5 @@
 use omegaflow::archivar::ossos::{MJD_TO_JD, OssosRec, encode_record};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const CDN_TAG: &str = "cdsarc.cds.unistra.fr";
 const RECORD_BYTES: usize = 268;
@@ -126,7 +126,7 @@ fn main() {
         }
     };
     let (written, _) = compile_catalog(&input, &out_path);
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("ossos: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

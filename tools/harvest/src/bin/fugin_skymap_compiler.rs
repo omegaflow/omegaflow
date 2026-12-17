@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::fugin::{FuginPixel, parse_fugin_cube};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::skymap::{
     HEADER_LEN, KIND_GENERIC, REC_BYTES, SkymapRecord, decode_rec, encode_rec, parse_header,
     write_header,
@@ -154,7 +154,7 @@ fn main() {
         records.len(),
         bytes_written
     );
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         eprintln!("fugin_skymap_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -625,7 +625,7 @@ fn main() {
             buf.len(),
             out_path
         );
-        if ci_mode && !upload_release("gea.esac.esa.int", &out_path) {
+        if ci_mode && !keep_local("gea.esac.esa.int", &out_path) {
             eprintln!("upload: {} did not reach the CDN", out_path);
             std::process::exit(1);
         }
@@ -965,7 +965,7 @@ fn main() {
         buf.len(),
         out_path
     );
-    if ci_mode && !upload_release("gea.esac.esa.int", &out_path) {
+    if ci_mode && !keep_local("gea.esac.esa.int", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

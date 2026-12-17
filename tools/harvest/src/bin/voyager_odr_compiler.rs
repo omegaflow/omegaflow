@@ -4,7 +4,7 @@ use omegaflow::archivar::voyager_odr::{
     RECORD_BYTES, SHARD_BUDGET, SHARD_LIMIT, pack, pack_many, parse_odr, parse_packed, shard_name,
     shard_ranges, split_records,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-ppi.igpp.ucla.edu";
 
@@ -156,7 +156,7 @@ fn run_index(args: &[String]) {
             total_bytes,
             trailing_total
         );
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
         std::process::exit(0);
@@ -184,7 +184,7 @@ fn run_index(args: &[String]) {
     }
     for name in &names {
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/pds-ppi.igpp.ucla.edu/{name}"
+            "url local/pds-ppi.igpp.ucla.edu/{name}"
         );
         println!("format voyager_odr");
         println!("ttl 604800");
@@ -193,7 +193,7 @@ fn run_index(args: &[String]) {
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }
@@ -299,7 +299,7 @@ fn main() {
         decoded.len(),
         sha256_hex(raw)
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

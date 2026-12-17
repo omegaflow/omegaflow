@@ -1,5 +1,5 @@
 use omegaflow::archivar::asset_path::compiled;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Datatype, Hdf5Layout, LazyHdf5, decode_f64};
 use omegaflow::spectral::{parse_spectral_bin, write_spectral_bin};
 use std::cell::Cell;
@@ -585,7 +585,7 @@ fn main() {
         eprintln!("{msg}");
         std::process::exit(1);
     }
-    if ci && !upload_release(NETLOC, &out) {
+    if ci && !keep_local(NETLOC, &out) {
         eprintln!("{out}: CDN upload returned void");
         std::process::exit(1);
     }

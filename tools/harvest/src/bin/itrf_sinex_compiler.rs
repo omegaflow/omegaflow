@@ -1,7 +1,7 @@
 use omegaflow::archivar::inflate::gunzip;
 use omegaflow::archivar::itrf_sinex::{self, Station};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "itrf.ign.fr";
 const COMPILER: &str = "tools/harvest/src/bin/itrf_sinex_compiler.rs";
@@ -95,7 +95,7 @@ fn run(args: &[String]) -> Result<(), String> {
         .filter(|s| s.vx_m_y.is_some() && s.vy_m_y.is_some() && s.vz_m_y.is_some())
         .count();
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     println!("origin {input}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -106,7 +106,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len()
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())

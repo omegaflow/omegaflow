@@ -1,7 +1,6 @@
 use omegaflow::archivar::{
-    JsonVal, fetch_raw, fetch_raw_bytes, parse_json, scalar_of, ymd_to_days,
+    JsonVal, fetch_raw, fetch_asset_bytes, parse_json, scalar_of, ymd_to_days,
 };
-use omegaflow::cdn::{CDN_BASE, upload_release};
 use omegaflow::inflate::{gunzip, unzip};
 use omegaflow::lzw::uncompress_z;
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag_h};
@@ -435,7 +434,7 @@ fn harvest_tec(dir: &str, t0: f64, lat: f64, lon: f64) -> Vec<(f64, f64)> {
             let url = GIM_TEMPLATE
                 .replace("{year}", &format!("{y:04}"))
                 .replace("{doy}", &format!("{doy:03}"));
-            bytes = fetch_raw_bytes(&url);
+            bytes = fetch_asset_bytes(&url);
             if let Some(b) = &bytes {
                 let _ = std::fs::write(&path, b);
             }
@@ -454,7 +453,7 @@ fn harvest_tec(dir: &str, t0: f64, lat: f64, lon: f64) -> Vec<(f64, f64)> {
                     .replace("{year}", &format!("{y:04}"))
                     .replace("{doy}", &format!("{doy:03}"))
                     .replace("{yy}", &yy);
-                rb = fetch_raw_bytes(&url);
+                rb = fetch_asset_bytes(&url);
                 if let Some(b) = &rb {
                     let _ = std::fs::write(&rpath, b);
                 }
@@ -596,7 +595,7 @@ fn harvest_champ(dir: &str, t0: f64, lat: f64, lon: f64) -> Vec<(f64, f64, f64, 
             let url = CHAMP_TEMPLATE
                 .replace("{year}", &format!("{y:04}"))
                 .replace("{date}", &date);
-            bytes = fetch_raw_bytes(&url);
+            bytes = fetch_asset_bytes(&url);
             if let Some(b) = &bytes {
                 let _ = std::fs::write(&path, b);
             }
@@ -680,7 +679,7 @@ fn harvest_mseed(dir: &str, t0: f64, lat: f64, lon: f64) -> (String, Vec<(f64, f
                 .replace("{cha}", cha)
                 .replace("{start}", &start)
                 .replace("{end}", &stop);
-            let Some(bytes) = fetch_raw_bytes(&ds_url) else {
+            let Some(bytes) = fetch_asset_bytes(&ds_url) else {
                 continue;
             };
             let Some((samples, _)) = decode_body(&bytes) else {
@@ -2335,7 +2334,7 @@ fn compile_main(dir: &str, asset: &str, ci_mode: bool) {
         gr = global_rate.len()
     );
     if ci_mode {
-        upload_release("ssd.jpl.nasa.gov-laic", &path);
+        keep_local("ssd.jpl.nasa.gov-laic", &path);
     }
 }
 
@@ -3094,7 +3093,7 @@ fn analyze_main(args: &[String]) {
     let bin_path: Option<String> = match arg_value(args, "--cdn") {
         Some(name) => {
             let url = format!("{}/{}/{}.bin", CDN_BASE, LAIC_TAG, name);
-            match fetch_raw_bytes(&url) {
+            match fetch_asset_bytes(&url) {
                 Some(bytes) => {
                     let path = format!("tmp/{name}.bin");
                     std::fs::write(&path, &bytes).ok();

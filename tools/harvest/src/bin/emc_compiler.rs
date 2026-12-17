@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::emc::{EmcSeries, encode_emc_bin, parse_idv_csv};
 use std::process::Command;
 
@@ -148,7 +148,7 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("emc_compiler: wrote {} ({} bytes)", out_path, bytes.len());
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("emc_compiler: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

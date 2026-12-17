@@ -4,7 +4,7 @@ use omegaflow::archivar::pds3_img::{
 };
 use omegaflow::archivar::pds3_table::odl_kv;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-geosciences.wustl.edu";
 const COMPILER: &str = "tools/harvest/src/bin/pds3_bip_radar_compiler.rs";
@@ -93,7 +93,7 @@ fn print_register_lines(
     sha: &str,
     raster: &ImgRaster,
 ) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("terms PD https://pds-geosciences.wustl.edu/");
     println!("format {FORMAT}");
     println!("origin {label_spec}");
@@ -174,7 +174,7 @@ fn compile(
         bin.len()
     );
     print_register_lines(&asset, label_spec, img_spec, &sha, &raster);
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: the CDN upload returned void"));
     }
     Ok(())

@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch::civil_date;
 use omegaflow::archivar::geo::{COMP_CEIN_BDF, GeoRec, MAGIC_CEIN, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 use std::collections::HashMap;
 use std::env;
@@ -777,7 +777,7 @@ fn main() {
         time_absent
     );
 
-    if ci_mode && !upload_release(NETLOC, &out_bin) {
+    if ci_mode && !keep_local(NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

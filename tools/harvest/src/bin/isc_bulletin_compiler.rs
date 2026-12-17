@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch::fetch_raw;
 use omegaflow::archivar::quakeml::{QuakeMlEvent, parse_quakeml};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const ROUTE: &str = "https://www.isc.ac.uk/fdsnws/event/1/query";
 const NETLOC: &str = "isc.ac.uk";
@@ -295,7 +295,7 @@ fn run(args: &[String]) -> Result<(), String> {
     eprintln!(
         "census: {position_rejected} position-rejected, {magnitude_absent} magnitude-absent, {mag_type_absent} mag-type-absent"
     );
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

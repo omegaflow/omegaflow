@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::BTreeMap;
 use std::process::Command;
 
@@ -195,7 +195,7 @@ fn run(args: &[String]) -> Result<(), String> {
         buckets.len(),
         body.len()
     );
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

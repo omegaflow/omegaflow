@@ -5,9 +5,8 @@ use std::path::Path;
 
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, body_barycenter_position, body_fixed_to_icrs, embedded_lsk,
-    fetch_raw_bytes, icrs_to_body_surface, light_time_worldline, parse_ephemeris_binary,
+    fetch_asset_bytes, icrs_to_body_surface, light_time_worldline, parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 use omegaflow::odp::{dsn_host, dsn_station};
 use omegaflow::weberin::frame_origin_name;
 
@@ -101,8 +100,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("{CDN_BASE}/{netloc}/{asset}");
-    let bytes = fetch_raw_bytes(&url)?;
+    let url = format!("{netloc}/{asset}");
+    let bytes = fetch_asset_bytes(&url)?;
     if let Some(parent) = Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

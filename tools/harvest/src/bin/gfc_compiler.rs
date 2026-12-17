@@ -6,7 +6,7 @@ use omegaflow::archivar::gfc::{
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::types::NO_CADENCE;
 use omegaflow::archivar::{embedded_lsk, parse_iso_tdb};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use std::path::Path;
 
@@ -241,7 +241,7 @@ fn compile(
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| format!("{out}: carries no file name"))?;
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+    println!("url local/{NETLOC}/{name}");
     println!("terms CC-BY-4.0 https://doi.org/10.5880/ICGEM.2019.007");
     println!("format {FORMAT}");
     println!("origin {origin}");
@@ -270,7 +270,7 @@ fn compile(
         );
     }
 
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

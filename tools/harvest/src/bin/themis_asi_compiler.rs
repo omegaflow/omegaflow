@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdf::{CdfFile, type_size, value_present};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 
 const NETLOC: &str = "themis.ssl.berkeley.edu";
@@ -232,7 +232,7 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
         pixels,
         bin.len()
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     if let Some(src) = source {
         println!("origin {src}");
     }
@@ -373,7 +373,7 @@ fn main() {
     } else {
         compile_url(URL, &out);
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

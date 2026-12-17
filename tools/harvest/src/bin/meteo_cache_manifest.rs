@@ -1,5 +1,5 @@
 use omegaflow::archivar::naming::source_name_from_url;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
 use std::process::Command;
 
@@ -176,7 +176,7 @@ fn main() {
     if ci_mode {
         for path in &uploads {
             eprintln!("upload {path} -> cdn tag {}", e.cdn);
-            if !upload_release(&e.cdn, path) {
+            if !keep_local(&e.cdn, path) {
                 eprintln!("upload {path} void");
                 std::process::exit(1);
             }

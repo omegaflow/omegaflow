@@ -3,7 +3,7 @@ use omegaflow::archivar::pds3_ring_occ::{
     PACK_ENTRY_BYTES, PACK_RECORD_BYTES, RingOccSample, pack_many, parse_packed, parse_series,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-rings.seti.org";
 const SHARD_BUDGET: usize = 1 << 30;
@@ -254,7 +254,7 @@ fn shard_ranges(data_bytes: &[usize], budget: usize) -> Vec<(usize, usize)> {
 
 fn print_register_line(ord: usize) {
     println!(
-        "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/pds3_ring_occ_s{ord}.bin"
+        "url local/{NETLOC}/pds3_ring_occ_s{ord}.bin"
     );
     println!("format pds3_ring_occ");
     println!("ttl 604800");
@@ -413,7 +413,7 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
         return;
@@ -428,7 +428,7 @@ fn main() {
             hi - lo,
             bin.len()
         );
-        if ci_mode && !upload_release(NETLOC, &path) {
+        if ci_mode && !keep_local(NETLOC, &path) {
             std::process::exit(1);
         }
     }

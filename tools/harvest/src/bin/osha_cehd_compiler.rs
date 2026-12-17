@@ -1,7 +1,7 @@
 use omegaflow::archivar::quaoar_occlt::{ZipEntry, zip_entries, zip_extract};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::zcta;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
 
@@ -609,7 +609,7 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::write(&out, text.as_bytes()).map_err(|e| format!("write {out} void: {e}"))?;
 
     println!(
-        "url https://github.com/omegaflow/sources/releases/download/{netloc}/{}",
+        "url local/{netloc}/{}",
         last_seg(&out)
     );
     println!("origin {source}");
@@ -628,7 +628,7 @@ fn run(args: &[String]) -> Result<(), String> {
         counts.zip_absent,
         text.len()
     );
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));

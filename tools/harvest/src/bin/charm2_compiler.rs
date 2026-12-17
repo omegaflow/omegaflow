@@ -1,5 +1,5 @@
 use omegaflow::archivar::charm2;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const NETLOC: &str = "tapvizier.cds.unistra.fr";
@@ -111,7 +111,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("charm2_compiler: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

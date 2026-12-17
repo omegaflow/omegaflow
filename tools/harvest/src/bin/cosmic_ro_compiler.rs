@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::geo::{
     COMP_COSMIC_PRES, COMP_COSMIC_REFRACT, COMP_COSMIC_TEMP, GeoRec, MAGIC_COSMIC, parse_bin,
     write_bin,
@@ -833,7 +833,7 @@ fn run_out_bin(args: &[String]) -> Result<(), String> {
         ),
         None => return Err(format!("{out_path}: roundtrip parse returned void")),
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

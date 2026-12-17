@@ -1,5 +1,5 @@
 use omegaflow::archivar::mitdb::{comp_of_lead, decode_212, parse_bin, parse_hea, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
@@ -306,7 +306,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
 }

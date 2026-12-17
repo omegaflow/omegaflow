@@ -2,9 +2,8 @@ use omegaflow::archivar::astrometry::delta_t_espenak_meeus;
 use omegaflow::archivar::eop::delta_t_unix;
 use omegaflow::archivar::{
     BodyEphemeris, LeapSeconds, body_barycenter_position, body_fixed_to_icrs_smooth, embedded_lsk,
-    fetch_raw_bytes, light_time_worldline, orientation_angles_at, parse_ephemeris_binary,
+    fetch_asset_bytes, light_time_worldline, orientation_angles_at, parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -151,8 +150,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("{CDN_BASE}/{netloc}/{asset}");
-    let bytes = fetch_raw_bytes(&url)?;
+    let url = format!("{netloc}/{asset}");
+    let bytes = fetch_asset_bytes(&url)?;
     if let Some(parent) = Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

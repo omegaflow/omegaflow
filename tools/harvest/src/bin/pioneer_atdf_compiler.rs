@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::atdf::{S_BAND_REF_HI, S_BAND_REF_LO, parse_bin, reduce_skyfreq, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const LISTING: &str = "https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer10/radio/Data/ATDF_Data-Files_CMarkwardt_Readable/";
 const NETLOC: &str = "spdf.gsfc.nasa.gov";
@@ -120,7 +120,7 @@ fn main() {
             eprintln!("{out}: roundtrip parse void — the series stays unverified");
         }
     }
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         std::process::exit(1);
     }
 }

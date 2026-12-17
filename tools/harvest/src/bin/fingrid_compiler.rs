@@ -1,5 +1,5 @@
 use omegaflow::cdn::print_block;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::env;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -169,7 +169,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 "{out_path}: {} bytes, {count} record(s) for dataset {dataset} ({start} .. {stop})",
                 bytes.len()
             );
-            if ci_mode && !upload_release(TAG, &out_path) {
+            if ci_mode && !keep_local(TAG, &out_path) {
                 return Err(format!("{out_path}: CDN upload returned void"));
             }
             return Ok(());
@@ -192,7 +192,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bytes.len()
     );
 
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

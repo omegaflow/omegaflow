@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const CDN_REPO: &str = "omegaflow/sources";
-const CDN_PREFIX: &str = "https://github.com/omegaflow/sources/releases/download/";
+const CDN_REPO: &str = "local-cdn";
+const CDN_PREFIX: &str = "local/";
 const COMPILED_SUFFIXES: &[&str] = &[
     "bin", "json", "gbco", "sky1", "s2e1", "pao1", "amn1", "be19", "vlde",
 ];
@@ -129,7 +129,7 @@ fn usage() -> ! {
         "usage: area_reconcile [--root <dir>] [--sources <path>] [--json] [--full] [--limit <n>]"
     );
     eprintln!(
-        "       reconciles the four asset areas: CDN (omegaflow/sources), data/, cache/, phi/measurements.φ"
+        "       reconciles the four asset areas: CDN (local-cdn), data/, cache/, phi/measurements.φ"
     );
     eprintln!("       --json emits the whole reconciliation as one JSON object");
     eprintln!(
@@ -686,7 +686,7 @@ mod tests {
 
     #[test]
     fn cdn_line_parts_extracts_tag_and_asset() {
-        let url = "https://github.com/omegaflow/sources/releases/download/data-argo.ifremer.fr/argo_bgc.bin";
+        let url = "local/data-argo.ifremer.fr/argo_bgc.bin";
         let (tag, asset) = cdn_line_parts(url).expect("registered cdn line");
         assert_eq!(tag, "data-argo.ifremer.fr");
         assert_eq!(asset, "argo_bgc.bin");
@@ -696,10 +696,10 @@ mod tests {
     fn non_cdn_urls_carry_no_line_parts() {
         assert!(cdn_line_parts("https://api.wolfx.jp/jma_eew.json").is_none());
         assert!(
-            cdn_line_parts("https://github.com/omegaflow/sources/releases/download/").is_none()
+            cdn_line_parts("local/").is_none()
         );
         assert!(
-            cdn_line_parts("https://github.com/omegaflow/sources/releases/download/x.y/a/b.bin")
+            cdn_line_parts("local/x.y/a/b.bin")
                 .is_none()
         );
     }

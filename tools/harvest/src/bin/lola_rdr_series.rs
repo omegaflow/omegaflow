@@ -1,6 +1,6 @@
 use omegaflow::archivar::pds3_table::{TableColumn, TableMeta, decode_rows};
 use omegaflow::archivar::{fetch_raw_bytes, sha256::sha256_hex};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -300,7 +300,7 @@ fn main() {
         "{out_path}: shard {shard} ({read_products} products, {valid_spots} valid spots, {} B) sha256 {digest}",
         out.len()
     );
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         eprintln!("{out_path}: CDN upload returned void");
         std::process::exit(1);
     }

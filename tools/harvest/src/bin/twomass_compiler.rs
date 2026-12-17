@@ -1,5 +1,5 @@
 use omegaflow::archivar::membrane::MAX_SAMPLES;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::twomass::{
     MAGIC, RECORD_BYTES, Selection, file_list, parse_psc_row, read_bin, row_record,
@@ -284,7 +284,7 @@ fn finalize(rows_path: &str, out: &str, ci: bool) -> Result<(), String> {
         "{out}: {count} sources, jmag {jmin:.3}..{jmax:.3}, {} B — roundtrip parses",
         bin.len()
     );
-    if ci && !upload_release(NETLOC, out) {
+    if ci && !keep_local(NETLOC, out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

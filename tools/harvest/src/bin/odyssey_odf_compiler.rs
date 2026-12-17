@@ -1,5 +1,5 @@
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, fetch_raw_bytes, http_code};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -248,7 +248,7 @@ fn main() {
             }
             None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
         }
-        if ci_mode && !upload_release("pds-geosciences.wustl.edu", &out) {
+        if ci_mode && !keep_local("pds-geosciences.wustl.edu", &out) {
             std::process::exit(1);
         }
         return;
@@ -290,7 +290,7 @@ fn main() {
     }
     for name in &names {
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/pds-geosciences.wustl.edu/{name}"
+            "url local/pds-geosciences.wustl.edu/{name}"
         );
         println!("format {PREFIX}");
         println!("ttl 604800");
@@ -299,7 +299,7 @@ fn main() {
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release("pds-geosciences.wustl.edu", path) {
+            if !keep_local("pds-geosciences.wustl.edu", path) {
                 std::process::exit(1);
             }
         }

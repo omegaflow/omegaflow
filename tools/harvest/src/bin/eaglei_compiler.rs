@@ -2,7 +2,7 @@ use omegaflow::archivar::geo::{
     COMP_EAGLEI_CUSTOMERS_OUT, GeoRec, MAGIC_EAGLEI, parse_bin, write_bin,
 };
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::zip_members;
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 use std::collections::HashMap;
@@ -215,7 +215,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.clone(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("sha256 {sha}");
@@ -226,7 +226,7 @@ fn run(args: &[String]) -> Result<(), String> {
         SAMPLE_TAU_S as u64
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

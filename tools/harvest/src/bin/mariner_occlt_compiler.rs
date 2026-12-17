@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::mariner_occlt;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/mariner/mariner10/celestial_mechanics_and_radio_science/red_tele_signal_data_venus_occlt/";
 
@@ -113,7 +113,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release("spdf.gsfc.nasa.gov", out) {
+    if ci_mode && !keep_local("spdf.gsfc.nasa.gov", out) {
         std::process::exit(1);
     }
 }

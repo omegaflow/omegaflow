@@ -2,7 +2,7 @@ use omegaflow::archivar::astrometry::fk4_b1950_to_fk5_j2000;
 use omegaflow::archivar::bsp_reader::daf::{DafFile, Summary};
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::ephemeris::{
     CHEBYSHEV_DEGREE, GRANULE_DAYS, J2000_EPOCH, N_SAMPLES, chebyshev_fit, chebyshev_nodes,
     write_binary,
@@ -634,7 +634,7 @@ fn run(args: &[String]) -> Result<(), String> {
         max_at_et / 86400.0 + J2000_EPOCH
     );
     eprintln!("CDN asset: {}", body_url(MARINER10_NAME));
-    if ci_mode && !upload_release("ssd.jpl.nasa.gov-ephemeris", &out) {
+    if ci_mode && !keep_local("ssd.jpl.nasa.gov-ephemeris", &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

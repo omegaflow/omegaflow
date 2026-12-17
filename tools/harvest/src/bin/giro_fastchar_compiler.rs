@@ -1,5 +1,5 @@
 use omegaflow::archivar::giro_fastchar::{parse_bin, parse_text, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hapi_csv::parse_iso_seconds;
 
 const BASE: &str = "https://lgdc.uml.edu/fastchar/getbest";
@@ -117,7 +117,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("lgdc.uml.edu", &out) {
+    if ci_mode && !keep_local("lgdc.uml.edu", &out) {
         std::process::exit(1);
     }
 }

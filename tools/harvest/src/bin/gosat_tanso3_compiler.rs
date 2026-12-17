@@ -1,6 +1,6 @@
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, parse_iso_tdb};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Attribute, Hdf5File, Hdf5Layout, decode_f32, decode_f64};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
@@ -1301,7 +1301,7 @@ fn run(args: &[String]) {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         std::process::exit(1);
     }
 }

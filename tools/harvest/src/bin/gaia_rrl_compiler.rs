@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const MAGIC: [u8; 4] = *b"GRRL";
@@ -376,7 +376,7 @@ fn main() {
         println!("gaia_rrl: write {out_path} returned void — the asset stays unwritten");
         std::process::exit(1);
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out_path) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out_path) {
         println!(
             "gaia_rrl: {out_path} did not reach the CDN — the local asset stands, the manifest is pending"
         );

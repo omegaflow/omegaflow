@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::json::{JsonVal, jnum, jstr, parse_json};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const CDN_TAG: &str = "clpds.bao.ac.cn";
 const HOST: &str = "https://clpds.bao.ac.cn";
@@ -543,7 +543,7 @@ fn run_annex(args: &[String], out_dir: &str, ci_mode: bool) {
         without_size,
         body.len()
     );
-    if ci_mode && !upload_release(CDN_TAG, &path) {
+    if ci_mode && !keep_local(CDN_TAG, &path) {
         eprintln!("clpds_annex.jsonl: CDN upload returned void");
         std::process::exit(1);
     }
@@ -695,11 +695,11 @@ fn main() {
     eprintln!("{}: {} files, {} B", files_path, files.len(), body.len());
 
     if ci_mode {
-        if !upload_release(CDN_TAG, &cat_path) {
+        if !keep_local(CDN_TAG, &cat_path) {
             eprintln!("clpds_catalogue.json: CDN upload returned void");
             std::process::exit(1);
         }
-        if !upload_release(CDN_TAG, &files_path) {
+        if !keep_local(CDN_TAG, &files_path) {
             eprintln!("clpds_files.jsonl: CDN upload returned void");
             std::process::exit(1);
         }

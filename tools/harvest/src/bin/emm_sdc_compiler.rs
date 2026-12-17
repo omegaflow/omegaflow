@@ -3,7 +3,7 @@ use omegaflow::archivar::inflate::{gunzip, tar_members, zip_members};
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::load_env;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::{BTreeMap, HashMap};
 use std::process::Command;
 
@@ -845,7 +845,7 @@ fn main() {
     );
     report_archive(&bytes, kind);
 
-    if ci && !upload_release(NETLOC, &out) {
+    if ci && !keep_local(NETLOC, &out) {
         eprintln!("emm_sdc_compiler: CDN upload returned void for {out}");
         std::process::exit(1);
     }

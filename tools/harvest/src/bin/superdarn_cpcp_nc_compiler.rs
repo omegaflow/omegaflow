@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Attribute, Hdf5File};
 use omegaflow::lsk::days_from_civil;
 use std::path::{Path, PathBuf};
@@ -306,7 +306,7 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, out: &str) {
         }
     }
     println!(
-        "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/superdarn_cpcp_nc.bin"
+        "url local/{NETLOC}/superdarn_cpcp_nc.bin"
     );
     println!("origin {ORIGIN}");
     println!("compiler {COMPILER}");
@@ -445,7 +445,7 @@ fn main() {
         std::process::exit(1);
     }
     emit(&mut records, &out);
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

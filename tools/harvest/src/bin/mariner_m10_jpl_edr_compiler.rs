@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::mariner_m10_edr;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "planetarydata.jpl.nasa.gov";
 const SHARD_PREFIX: &str = "mariner_m10_jpl_edr";
@@ -242,7 +242,7 @@ fn run(args: &[String]) -> Result<(), String> {
             bin.len(),
             sha256_hex(&bin)
         );
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             return Err(format!("{out}: CDN upload returned void"));
         }
         return Ok(());
@@ -267,13 +267,13 @@ fn run(args: &[String]) -> Result<(), String> {
         shards.push((name, path));
     }
     for (name, _) in &shards {
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format mariner_m10_edr");
         println!();
     }
     if ci_mode {
         for (_, path) in &shards {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 return Err(format!("{path}: CDN upload returned void"));
             }
         }

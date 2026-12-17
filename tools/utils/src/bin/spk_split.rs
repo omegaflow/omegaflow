@@ -4,7 +4,7 @@ use std::io::{BufReader, Read};
 
 use omegaflow::bsp_reader::daf::{DafFile, RECORD_BYTES};
 use omegaflow::bsp_reader::spk::SpkFile;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::ephemeris::{
     ASTEROID_GRANULE_DAYS, J2000_EPOCH, body_table, chebyshev_polys, extract_granules,
     state_ssb_multi, write_binary,
@@ -658,7 +658,7 @@ impl Splitter {
                 ));
             }
         }
-        if self.ci_mode && !upload_release("ssd.jpl.nasa.gov-spk", &path) {
+        if self.ci_mode && !keep_local("ssd.jpl.nasa.gov-spk", &path) {
             fail(format!("target {}: {} did not reach the CDN", target, path));
         }
         self.processed.insert(target);

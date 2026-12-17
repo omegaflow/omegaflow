@@ -2,7 +2,7 @@ use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{COMP_SDARN_POWER, GeoRec, MAGIC_SDRAW, parse_bin, write_bin};
 use omegaflow::archivar::units::ymd_to_days;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::sha256::sha256_hex;
 use std::env;
 use std::fs;
@@ -706,7 +706,7 @@ fn main() {
     }
     println!("{} sha256 {}", out_bin, sha256_hex(&out));
 
-    if args.iter().any(|a| a == "--ci-mode") && !upload_release(NETLOC, &out_bin) {
+    if args.iter().any(|a| a == "--ci-mode") && !keep_local(NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

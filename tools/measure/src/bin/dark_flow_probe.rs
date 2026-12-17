@@ -1,5 +1,4 @@
-use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::CDN_BASE;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::healpix::{ang2pix_nest, icrs_to_galactic};
 use omegaflow::json::{JsonVal, jnum, parse_json};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
@@ -24,8 +23,8 @@ fn fetch_cached(name: &str, release: &str) -> Option<Vec<u8>> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).ok();
         }
-        let url = format!("{CDN_BASE}/{release}/{name}");
-        let bytes = fetch_raw_bytes(&url)?;
+        let url = format!("{release}/{name}");
+        let bytes = fetch_asset_bytes(&url)?;
         if std::fs::write(&path, &bytes).is_err() {
             return None;
         }

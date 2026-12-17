@@ -1,5 +1,5 @@
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, fetch_raw_bytes, http_code};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/";
@@ -211,14 +211,14 @@ fn main() {
             std::process::exit(1);
         }
         paths[0] = single;
-        if ci_mode && !upload_release("pds-geosciences.wustl.edu", &paths[0]) {
+        if ci_mode && !keep_local("pds-geosciences.wustl.edu", &paths[0]) {
             std::process::exit(1);
         }
         return;
     }
     for name in &names {
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/pds-geosciences.wustl.edu/{name}"
+            "url local/pds-geosciences.wustl.edu/{name}"
         );
         println!("format {PREFIX}");
         println!("ttl 604800");
@@ -227,7 +227,7 @@ fn main() {
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release("pds-geosciences.wustl.edu", path) {
+            if !keep_local("pds-geosciences.wustl.edu", path) {
                 std::process::exit(1);
             }
         }

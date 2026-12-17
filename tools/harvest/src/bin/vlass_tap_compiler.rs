@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const CDN_TAG: &str = "ws-uv.canfar.net";
 
@@ -371,7 +371,7 @@ fn main() {
             }
         }
     }
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("vlass_tap_compiler: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

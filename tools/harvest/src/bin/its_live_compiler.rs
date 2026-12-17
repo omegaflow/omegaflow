@@ -6,7 +6,7 @@ use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::body_url;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use omegaflow::hdf5::Hdf5File;
 use omegaflow::json::{JsonVal, parse_json};
@@ -701,7 +701,7 @@ fn run(args: &[String]) -> Result<(), String> {
         ));
     }
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     println!("origin {items_src}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -715,7 +715,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len()
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

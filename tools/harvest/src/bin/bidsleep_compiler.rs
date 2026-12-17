@@ -1,6 +1,6 @@
 use omegaflow::archivar::bidsleep::{COMP_IHR, COMP_MX, COMP_MY, COMP_MZ, parse_bin, write_bin};
 use omegaflow::archivar::membrane::embedded_lsk;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
 use std::collections::HashMap;
 use std::process::Command;
@@ -389,7 +389,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
 }
@@ -439,7 +439,7 @@ fn merge_chunks(args: &[String]) {
         merged.len(),
         chunk_paths.len()
     );
-    if args.iter().any(|a| a == "--ci-mode") && !upload_release(CDN_RELEASE, &out) {
+    if args.iter().any(|a| a == "--ci-mode") && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
 }

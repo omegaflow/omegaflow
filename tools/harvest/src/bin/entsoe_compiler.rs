@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::env;
 use std::path::PathBuf;
@@ -834,7 +834,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(TAG, &out_bin) {
+    if ci_mode && !keep_local(TAG, &out_bin) {
         std::process::exit(1);
     }
 }

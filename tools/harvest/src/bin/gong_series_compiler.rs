@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::gong_series::{parse_bin, write_bin};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::lzw::uncompress_z;
@@ -251,7 +251,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("gong2.nso.edu", &out) {
+    if ci_mode && !keep_local("gong2.nso.edu", &out) {
         std::process::exit(1);
     }
 }

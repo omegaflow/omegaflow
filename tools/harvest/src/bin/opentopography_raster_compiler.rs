@@ -1,7 +1,7 @@
 use omegaflow::archivar::geo::GbcoRec;
 use omegaflow::archivar::range::fetch_range;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Layout, LazyHdf5};
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
 use std::env;
@@ -305,7 +305,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len()
     );
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+    println!("url local/{NETLOC}/{name}");
     println!("witness gestalt");
     println!("record srtm");
     println!("origin {url}");
@@ -313,7 +313,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("sha256 {}", sha256_hex(&bin));
     println!("no-sampling");
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

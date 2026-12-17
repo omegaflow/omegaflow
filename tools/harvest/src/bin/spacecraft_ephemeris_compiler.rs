@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use omegaflow::archivar::motion::{body_barycenter_position, parse_ephemeris_binary};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::bsp_reader::spk::SpkFile;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::ephemeris::{
     GRANULE_DAYS, J2000_EPOCH, extract_granules, state_ssb_multi, write_binary,
 };
@@ -185,7 +185,7 @@ fn main() {
         max_delta_m
     );
     eprintln!("CDN asset: {}", body_url(&name));
-    if ci_mode && !upload_release(CDN_RELEASE, &out) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out) {
         eprintln!("spacecraft: upload of {out} returned void");
         std::process::exit(1);
     }

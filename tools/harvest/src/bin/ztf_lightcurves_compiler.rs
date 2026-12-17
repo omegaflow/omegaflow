@@ -1,5 +1,5 @@
 use omegaflow::archivar::{STAR_RECORD_BYTES, embedded_lsk, parse_star_record, star_stride};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::ztf::{
     ZtfCurve, band_freq_width, flux_from_mag, hjd_to_unix, parse_csv, write_ztf_bin,
 };
@@ -273,7 +273,7 @@ fn main() {
         eprintln!("write {}: void", out_path);
         return;
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out_path) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

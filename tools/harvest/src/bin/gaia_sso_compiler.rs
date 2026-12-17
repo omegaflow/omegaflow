@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::gaia_sso::{
     GAIA_SSO_TABLE, GAIA_TAP_SYNC, GaiaBody, parse_bin, parse_observation_csv, tno_table, write_bin,
 };
@@ -163,7 +163,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out_path) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out_path) {
         eprintln!("gaia_sso: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, fetch_raw_with};
-use omegaflow::cdn::{CDN_BASE, upload_release};
+use omegaflow::cdn::{CDN_BASE, keep_local};
 use std::env;
 use std::path::Path;
 
@@ -261,7 +261,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("compiler {COMPILER}");
     println!("format noaa_eri");
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

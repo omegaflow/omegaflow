@@ -196,7 +196,7 @@
     ],
     [
       "upload_asset(",
-      "upload_asset is the deleted tagless upload — it collapsed every asset onto the capped release ssd.jpl.nasa.gov (1000 assets); every uploader names its family tag via upload_release(tag, path)"
+      "upload_asset is the deleted tagless upload — it collapsed every asset onto the capped release ssd.jpl.nasa.gov (1000 assets); every uploader names its family tag via keep_local(tag, path)"
     ],
     [
       "JsonVal::Arr(Vec::new())",
@@ -275,8 +275,8 @@
       "the sensor.community v2 mirror's sensordatavalues[] order varies per sensor type (SDS011 [P1,P2] vs BME280 [humidity,pressure,temperature,...]), so a positional selector names a place, not a quantity and mislabels the physical field — the mirror selects by value_type (keyed selector `value_type=P1`), never by position"
     ],
     [
-      "releases/download/www.",
-      "a prefixed CDN download path fabricates the netloc — the canonical path is releases/download/<bare-host>/...; the redundant prefix is drift, not identity (naming.rs extract_netloc strips it)"
+      "local/www.",
+      "a prefixed CDN download path fabricates the netloc — the canonical path is local/<bare-host>/...; the redundant prefix is drift, not identity (naming.rs extract_netloc strips it)"
     ],
     [
       "(lon_sum_normalized / n, lat_sum / n)",

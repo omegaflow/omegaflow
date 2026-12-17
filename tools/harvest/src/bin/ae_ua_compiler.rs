@@ -2,7 +2,7 @@ use std::fs;
 
 use omegaflow::archivar::ae_ua::{parse, samples, write_bin};
 use omegaflow::archivar::fetch::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "spdf.gsfc.nasa.gov";
 
@@ -73,7 +73,7 @@ fn main() {
         day.year_day,
         rows.len()
     );
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("ae_ua_compiler: upload of {out_path} refused — quota or network");
         std::process::exit(3);
     }

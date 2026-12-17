@@ -4,7 +4,7 @@ use omegaflow::archivar::geo::{
     COMP_MWO_DP_VLOS, COMP_MWO_MP_BLOS, GeoRec, MAGIC_MWO_MAP, parse_bin as parse_geo_bin,
     write_bin as write_geo_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 
@@ -459,7 +459,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

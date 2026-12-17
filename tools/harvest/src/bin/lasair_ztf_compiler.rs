@@ -1,5 +1,5 @@
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, load_env};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::skydirection::{SkyBandSeries, SkyDirection, SkySample, parse_bin, write_bin};
 use std::collections::HashMap;
@@ -315,7 +315,7 @@ fn main() {
         println!("lasair_ztf_compiler: write {out} returned void — the asset stays unwritten");
         return;
     }
-    if ci && !upload_release(NETLOC, &out) {
+    if ci && !keep_local(NETLOC, &out) {
         println!(
             "lasair_ztf_compiler: {out} did not reach the CDN — the local asset stands, the manifest is pending"
         );

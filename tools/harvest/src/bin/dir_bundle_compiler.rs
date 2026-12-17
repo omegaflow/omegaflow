@@ -1,5 +1,5 @@
 use omegaflow::archivar::cdn::require_ci;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 use std::process::Command;
 
@@ -70,7 +70,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut file = std::fs::File::create(&out).map_err(|e| format!("create {out}: {e}"))?;
     file.write_all(&buf).map_err(|e| format!("write {out}: {e}"))?;
     eprintln!("{base}: {} files, {} bytes -> {out}", names.len(), buf.len());
-    if ci_mode && !upload_release(&tag, &out) {
+    if ci_mode && !keep_local(&tag, &out) {
         return Err(format!("{out}: upload returned void"));
     }
     Ok(())

@@ -2,7 +2,7 @@ use omegaflow::archivar::geo::{GeoRec, MAGIC_IAGA, parse_bin, verify_bin, write_
 use omegaflow::archivar::iaga::{parse_text, to_geo_rows};
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::quaoar_occlt::{zip_entries, zip_extract};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
 use std::process::Command;
 
@@ -141,7 +141,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

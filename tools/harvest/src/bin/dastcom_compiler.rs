@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::dastcom::{RECORD_STRIDE, encode_record, parse_db_record, state_at};
 use std::collections::HashMap;
 use std::fs::File;
@@ -274,7 +274,7 @@ fn main() {
     }
     eprintln!("dastcom join: {} gm, {} diameters", gm.len(), diam.len());
     compile_catalog(&input, &out_path, &gm, &diam);
-    if ci_mode && !upload_release("ssd.jpl.nasa.gov-dastcom", &out_path) {
+    if ci_mode && !keep_local("ssd.jpl.nasa.gov-dastcom", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

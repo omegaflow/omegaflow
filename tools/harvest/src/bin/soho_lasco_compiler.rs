@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::soho_lasco::{parse_bin, parse_text, write_bin};
 
 const BASE: &str = "https://cdaw.gsfc.nasa.gov/CME_list/UNIVERSAL_ver2/text_ver";
@@ -91,7 +91,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("cdaw.gsfc.nasa.gov", &out) {
+    if ci_mode && !keep_local("cdaw.gsfc.nasa.gov", &out) {
         std::process::exit(1);
     }
 }

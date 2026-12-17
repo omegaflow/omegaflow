@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::redr::{self, RECORD_BYTES};
 use omegaflow::archivar::voyager_odr::{SHARD_BUDGET, SHARD_LIMIT, shard_ranges};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-rings.seti.org";
 
@@ -108,11 +108,11 @@ fn main() {
     eprintln!(
         "{out}: {complete} REDR record(s) of {RECORD_BYTES} bytes packed ({trailing} trailing byte(s) dropped), roundtrip holds"
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out}");
+    println!("url local/{NETLOC}/{out}");
     println!("format redr");
     println!("ttl 604800");
     println!("field sample redr_sample_count inverse-square em count 604800 0.0 0.0");
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

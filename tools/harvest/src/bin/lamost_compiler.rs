@@ -1,5 +1,5 @@
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const MAGIC: &[u8; 4] = b"LMST";
@@ -303,7 +303,7 @@ fn emit(src: &str, out: &str, table: &Table) {
             std::process::exit(1);
         }
     }
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     println!("origin {src}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -382,7 +382,7 @@ fn main() {
         table.rows.len()
     );
     emit(&root, &out, &table);
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("{out}: CDN upload returned void");
         std::process::exit(1);
     }

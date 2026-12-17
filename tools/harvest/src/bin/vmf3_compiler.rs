@@ -1,6 +1,6 @@
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::vmf3::{self, SiteMf};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::BTreeSet;
 
 const NETLOC: &str = "vmf.geo.tuwien.ac.at";
@@ -34,7 +34,7 @@ fn write_out(out: &str, bin: &[u8]) -> Result<(), String> {
 }
 
 fn print_sources(input: &str, stem: &str, bin: &[u8]) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{stem}.bin");
+    println!("url local/{NETLOC}/{stem}.bin");
     println!("origin {input}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -76,7 +76,7 @@ fn run_site(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), S
         bin.len()
     );
 
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())
@@ -114,7 +114,7 @@ fn run_grid(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), S
         ),
     }
 
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())

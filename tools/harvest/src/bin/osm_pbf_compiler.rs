@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{COMP_OSM_PBF_NODE, GeoRec, MAGIC_OSM_PBF, parse_bin, write_bin};
 use omegaflow::archivar::osm_pbf::{FORMAT, parse_nodes, parse_timestamp};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::witness::{FieldIdentity, magic_identity};
 
 const NETLOC: &str = "download.geofabrik.de";
@@ -129,7 +129,7 @@ fn run(args: &[String]) -> Result<(), String> {
     match parse_bin(MAGIC_OSM_PBF, &data) {
         Some(parsed) if parsed.len() == records.len() => {
             println!(
-                "url https://github.com/omegaflow/sources/releases/download/{netloc}/{}",
+                "url local/{netloc}/{}",
                 last_seg(&out)
             );
             println!("origin {source}");
@@ -155,7 +155,7 @@ fn run(args: &[String]) -> Result<(), String> {
             ));
         }
     }
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));

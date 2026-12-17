@@ -1,6 +1,6 @@
 use omegaflow::archivar::voyager_merged;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "spdf.gsfc.nasa.gov";
 const BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/voyager";
@@ -79,7 +79,7 @@ fn main() {
             std::process::exit(2);
         }
         for (_, out) in HOUSES {
-            if !upload_release(NETLOC, out) {
+            if !keep_local(NETLOC, out) {
                 std::process::exit(2);
             }
         }

@@ -264,7 +264,7 @@ fn host_of(url: &str) -> Option<String> {
         .unwrap_or(host);
     if host == "github.com"
         && let Some(tag) = rest
-            .strip_prefix("github.com/omegaflow/sources/releases/download/")
+            .strip_prefix("local/")
             .and_then(|p| p.split('/').next())
         && !tag.is_empty()
     {
@@ -808,7 +808,7 @@ fn main() {
             .and_then(|s| s.split_whitespace().next())
             .or_else(|| {
                 let url = field_of(&block, "url").and_then(|p| p.get(1).copied())?;
-                (!url.starts_with("https://github.com/omegaflow/sources/releases/download/"))
+                (!url.starts_with("local/"))
                     .then_some(url)
             });
         let block_host = origin_url.and_then(host_of);

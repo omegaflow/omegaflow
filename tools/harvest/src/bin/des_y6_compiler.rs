@@ -1,5 +1,5 @@
 use omegaflow::archivar::des_y6::{AU_M, AU_YR_TO_M_S, DES_Y6_EPOCH_JD, DesY6Rec, encode_record};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const CDN_TAG: &str = "cdsarc.cds.unistra.fr";
 const RECORD_BYTES: usize = 611;
@@ -128,7 +128,7 @@ fn main() {
         }
     };
     let (written, _) = compile_catalog(&input, &out_path);
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("des_y6: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

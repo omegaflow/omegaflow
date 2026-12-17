@@ -15,7 +15,7 @@ use omegaflow::archivar::parse_json;
 use omegaflow::archivar::render_headers;
 use omegaflow::archivar::secret_resolves_void;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::netcdf::NetcdfFile;
 use std::collections::HashMap;
 
@@ -674,7 +674,7 @@ fn write_assets(
             recs.len(),
             bin.len()
         );
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format knmi");
         if let Some(src) = origin {
             println!("origin {src}");
@@ -692,7 +692,7 @@ fn write_assets(
             CADENCE_S as u64
         );
         println!("sha256 {}", sha256_hex(&bin));
-        if ci_mode && !upload_release(NETLOC, &path) {
+        if ci_mode && !keep_local(NETLOC, &path) {
             return Err(format!("{path}: CDN upload returned void"));
         }
     }

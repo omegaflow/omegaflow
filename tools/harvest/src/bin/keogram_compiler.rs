@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::keogram::{brightness_columns, parse_bin, write_bin};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
@@ -247,7 +247,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(HOST, &out) {
+    if ci_mode && !keep_local(HOST, &out) {
         std::process::exit(1);
     }
 }

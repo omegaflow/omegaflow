@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::maxi::{
     BAND_2_4, BAND_2_20, BAND_4_10, BAND_10_20, MaxiCurve, MaxiSample, band_freq_width, mjd_to_tdb,
     parse_bin, parse_dat, write_bin,
@@ -127,7 +127,7 @@ fn run(args: &[String]) -> Result<(), String> {
             f.flux, f.t_tdb, l.flux, l.t_tdb
         );
     }
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

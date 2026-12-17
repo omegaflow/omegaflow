@@ -5,7 +5,7 @@ use std::process::Command;
 use omegaflow::archivar::motion::parse_ephemeris_binary;
 use omegaflow::bpc::BpcFile;
 use omegaflow::bsp_reader::spk::SpkFile;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::ephemeris::{GRANULE_DAYS, extract_granules, pck_id_of, write_binary};
 use omegaflow::fk::FkFile;
 use omegaflow::pck::{self, PckBody};
@@ -357,7 +357,7 @@ fn main() {
             }
         }
         written += 1;
-        if ci_mode && upload_release(&netloc, &path) {
+        if ci_mode && keep_local(&netloc, &path) {
             uploaded += 1;
         }
     }

@@ -1,5 +1,5 @@
 use omegaflow::bison_shift::{parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const SHIFT_URL: &str = "https://edata.bham.ac.uk/1572/1/bison_7day_2025paper.txt";
@@ -115,7 +115,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("edata.bham.ac.uk", &out) {
+    if ci_mode && !keep_local("edata.bham.ac.uk", &out) {
         std::process::exit(1);
     }
 }

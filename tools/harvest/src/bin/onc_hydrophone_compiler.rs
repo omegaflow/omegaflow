@@ -1,5 +1,5 @@
 use omegaflow::archivar::geo::{COMP_ONC_PSD, GeoRec, MAGIC_ONC, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 use omegaflow::matfile::{MatArray, MatData, MatField, parse_mat};
 use std::env;
@@ -294,7 +294,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

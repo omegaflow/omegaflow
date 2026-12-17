@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::skymap::{
     HEADER_LEN, KIND_GAMMA, REC_BYTES, SkymapRecord, decode_rec, encode_rec, parse_header,
     write_header,
@@ -241,7 +241,7 @@ fn main() {
         bytes,
         out_path
     );
-    if ci_mode && !upload_release("data.hawc-observatory.org", &out_path) {
+    if ci_mode && !keep_local("data.hawc-observatory.org", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

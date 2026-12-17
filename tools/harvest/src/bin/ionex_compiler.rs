@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::ionex::{parse_gim, parse_gim_bin, write_gim_bin};
 use omegaflow::lzw::uncompress_z;
@@ -133,7 +133,7 @@ fn run(out_path: &str, raw: Vec<u8>, label: &str, ci: bool) -> Result<(), String
             ));
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

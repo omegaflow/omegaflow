@@ -1,7 +1,7 @@
 use omegaflow::archivar::movement_monitoring::{
     COMP_AP, COMP_ML, COMP_PITCH, COMP_ROLL, COMP_V, COMP_YAW, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::process::Command;
@@ -444,7 +444,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_RELEASE, &out) {
+    if ci_mode && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
 }
@@ -491,7 +491,7 @@ fn merge_chunks(args: &[String]) {
         merged.len(),
         chunk_paths.len()
     );
-    if args.iter().any(|a| a == "--ci-mode") && !upload_release(CDN_RELEASE, &out) {
+    if args.iter().any(|a| a == "--ci-mode") && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
 }

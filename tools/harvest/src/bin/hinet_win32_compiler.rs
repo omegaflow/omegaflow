@@ -2,7 +2,7 @@ use omegaflow::archivar::geo::{
     COMP_HINET_E, COMP_HINET_N, COMP_HINET_U, GeoRec, MAGIC_HINET, parse_bin, write_bin,
 };
 use omegaflow::archivar::win32::{WinSensitivity, parse_win32, station_of, velocity_m_s};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, parse as parse_lsk};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -743,7 +743,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(HINET_NETLOC, &out_bin) {
+    if ci_mode && !keep_local(HINET_NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

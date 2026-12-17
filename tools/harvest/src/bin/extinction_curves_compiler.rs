@@ -160,7 +160,7 @@ fn main() {
         out
     );
     if ci {
-        let ok = omegaflow::cdn::upload_release("vizier.cds.unistra.fr", &out);
+        let ok = omegaflow::cdn::keep_local("vizier.cds.unistra.fr", &out);
         eprintln!("upload {}: {}", out, ok);
     }
 }

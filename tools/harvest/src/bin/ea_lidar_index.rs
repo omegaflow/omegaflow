@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, TRANSFER_BOUND_S, fetch_raw_with, http_code};
-use omegaflow::cdn::{CDN_BASE, upload_release};
+use omegaflow::cdn::{CDN_BASE, keep_local};
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -489,7 +489,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("compiler {COMPILER}");
     println!("format ea_lidar_index");
 
-    if ci_mode && !upload_release("environment.data.gov.uk", &out) {
+    if ci_mode && !keep_local("environment.data.gov.uk", &out) {
         return Err(format!("{out} did not reach the CDN"));
     }
     Ok(())

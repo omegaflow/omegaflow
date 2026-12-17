@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5Attribute, Hdf5Datatype, Hdf5Note, Hdf5Object, LazyHdf5};
 use omegaflow::sha256::sha256_hex;
 use std::io::Write;
@@ -889,7 +889,7 @@ fn execute(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             let _ = writeln!(err, "--ci-mode needs --out <file>");
             return 2;
         };
-        if !upload_release(TAG, &path) {
+        if !keep_local(TAG, &path) {
             return 2;
         }
     }

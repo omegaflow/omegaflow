@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdf::{CdfFile, value_present};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const MAGIC: &[u8; 4] = b"CTEC";
 const FIELDS: usize = 4;
@@ -273,7 +273,7 @@ fn finish(mut records: Vec<[f64; FIELDS]>, out: &str, origin: Option<&str>) {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     if let Some(src) = origin {
         println!("origin {src}");
     }
@@ -332,7 +332,7 @@ fn main() {
         urls.first().map(String::as_str)
     };
     finish(records, &out, origin);
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

@@ -63,7 +63,7 @@ fn main() {
     if !emit(&src, &out, &out_table, MAGIC, &netloc, FORMAT, COMPILER) {
         std::process::exit(1);
     }
-    if has_flag(&args, "--ci-mode") && !omegaflow::cdn::upload_release(&netloc, &out) {
+    if has_flag(&args, "--ci-mode") && !omegaflow::cdn::keep_local(&netloc, &out) {
         std::process::exit(1);
     }
 }

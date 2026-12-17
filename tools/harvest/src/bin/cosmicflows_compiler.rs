@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
 use std::process::Command;
 
@@ -202,7 +202,7 @@ fn main() {
         }
     }
     if ci_mode {
-        let _ = upload_release("tapvizier.cds.unistra.fr", &out);
+        let _ = keep_local("tapvizier.cds.unistra.fr", &out);
     }
 }
 

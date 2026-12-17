@@ -1,7 +1,7 @@
 use omegaflow::archivar::bzip2;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::hsd::{AhiSegment, HsdFile, parse_hsd, parse_segment, write_segment};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::geostationary_lat_lon;
 use omegaflow::lsk::days_from_civil;
 use std::env;
@@ -538,7 +538,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

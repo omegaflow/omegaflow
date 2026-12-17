@@ -3,7 +3,7 @@ use std::env;
 use omegaflow::archivar::ephemeris_slice::{
     chain_pairs, slice_kernel, write_container,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -97,7 +97,7 @@ fn main() {
 
     if args.iter().any(|a| a == "--upload") {
         let tag = required(&args, "--tag");
-        if upload_release(&tag, &out) {
+        if keep_local(&tag, &out) {
             println!("de_slice: {out} uploaded to {tag}");
         } else {
             eprintln!("de_slice: {out} not uploaded");

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::suprastrom::{SuprastromBin, SuprastromPoint, SuprastromSeries};
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -257,7 +257,7 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("srd62_compiler: wrote {} ({} points)", out_path, n_points);
-    if ci_mode && !upload_release("srdata.nist.gov", &out_path) {
+    if ci_mode && !keep_local("srdata.nist.gov", &out_path) {
         eprintln!("srd62_compiler: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

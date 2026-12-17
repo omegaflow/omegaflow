@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch::civil_date;
 use omegaflow::archivar::geo::{
     COMP_FDSN_BDF, COMP_FDSN_BHZ, GeoRec, MAGIC_FDSN, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 use std::collections::HashMap;
 use std::env;
@@ -991,7 +991,7 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        if ci_mode && !upload_release(netloc, path) {
+        if ci_mode && !keep_local(netloc, path) {
             std::process::exit(1);
         }
     }

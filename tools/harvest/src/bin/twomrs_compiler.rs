@@ -1,5 +1,5 @@
 use omegaflow::archivar::membrane::MAX_SAMPLES;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::twomrs::{read_bin, record, row_record, write_bin};
 use std::process::Command;
@@ -183,7 +183,7 @@ fn main() {
         parsed.len(),
         bin.len()
     );
-    if ci && !upload_release(NETLOC, &out) {
+    if ci && !keep_local(NETLOC, &out) {
         eprintln!("{out}: CDN upload returned void");
         std::process::exit(1);
     }

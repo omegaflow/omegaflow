@@ -280,7 +280,7 @@ fn run_sibling(name: &str, args: &[String]) {
 
 fn jwst() {
     let asset =
-        "https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/jwst_spectra.bin";
+        "local/ssd.jpl.nasa.gov/jwst_spectra.bin";
     let out = Command::new("curl")
         .args([
             "-sL",

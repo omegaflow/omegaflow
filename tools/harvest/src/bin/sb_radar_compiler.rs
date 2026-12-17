@@ -2,7 +2,7 @@ use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::BTreeSet;
 
 const BASE: &str = "https://ssd-api.jpl.nasa.gov/sb_radar.api";
@@ -250,11 +250,11 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             eprintln!("sb_radar_compiler: {out} upload void — the asset stays local");
             std::process::exit(1);
         }
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{ASSET}");
+        println!("url local/{NETLOC}/{ASSET}");
         println!("origin {url}");
         println!("compiler {COMPILER}");
         println!("format {FORMAT}");

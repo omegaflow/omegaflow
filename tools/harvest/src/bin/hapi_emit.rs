@@ -1,6 +1,6 @@
 use omegaflow::archivar::hapi_csv::{HapiParam, write_bin};
 use omegaflow::archivar::json::{JsonVal, jpath_val, parse_json, scalar_of};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 fn fetch_text(url: &str) -> Option<String> {
     let out = std::process::Command::new("curl")
@@ -179,7 +179,7 @@ fn parse_time(s: &str) -> Option<f64> {
     let mut p = rest.split(':');
     let h: i64 = p.next()?.parse().ok()?;
     let mi: i64 = p.next()?.parse().ok()?;
-    let se: i64 = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+    let se: i64 = p.next()?.parse().ok()?;
     let days = omegaflow::lsk::days_from_civil(y, mo, da)?;
     Some(days as f64 * 86400.0 + (h * 3600 + mi * 60 + se) as f64)
 }
@@ -222,7 +222,9 @@ fn set_param(url: &str, key: &str, value: &str) -> String {
 }
 
 fn with_window(url: &str, stop: &str) -> String {
-    let t = parse_time(stop).unwrap_or(0.0);
+    let Some(t) = parse_time(stop) else {
+        return url.to_string();
+    };
     let start = iso_of(t - 3600.0);
     let out = set_param(url, "time.min", &start);
     let out = set_param(&out, "time.max", stop);
@@ -265,12 +267,24 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let out = arg_value(&args, "--out").unwrap_or_else(|| "hapi.bin".to_string());
-    let netloc = arg_value(&args, "--netloc").unwrap_or_default();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs_f64())
-        .unwrap_or(0.0);
+    let out = match arg_value(&args, "--out") {
+        Some(v) => v,
+        None => {
+            eprintln!("hapi_emit: --out absent");
+            std::process::exit(2);
+        }
+    };
+    let netloc = match arg_value(&args, "--netloc") {
+        Some(v) => v,
+        None => String::new(),
+    };
+    let now = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => d.as_secs_f64(),
+        Err(_) => {
+            eprintln!("hapi_emit: system clock before UNIX_EPOCH");
+            std::process::exit(1);
+        }
+    };
     let route = resolve(&url, now);
     let Some(body) = fetch_text(&route) else {
         eprintln!("hapi_emit: fetch void ({route})");
@@ -326,10 +340,10 @@ fn main() {
         std::process::exit(1);
     }
     let bytes = write_bin(cols.len() as u32, &recs);
-    std::fs::write(&out, &bytes).unwrap_or_else(|e| {
+    if let Err(e) = std::fs::write(&out, &bytes) {
         eprintln!("hapi_emit: write {out}: {e}");
         std::process::exit(1);
-    });
+    }
     eprintln!(
         "hapi_emit: {} values, {} channels, {} bytes",
         recs.len(),
@@ -337,6 +351,6 @@ fn main() {
         bytes.len()
     );
     if ci_mode && !netloc.is_empty() {
-        upload_release(&netloc, &out);
+        keep_local(&netloc, &out);
     }
 }

@@ -4,7 +4,7 @@ use omegaflow::archivar::geo::{GbcoRec, MAGIC_OCS, parse_ocs, write_ocs};
 use omegaflow::archivar::gpkg::{SqliteDb, SqliteValue};
 use omegaflow::archivar::json::{JsonVal, jpath_val, jstr, parse_json};
 use omegaflow::archivar::tiff::parse_tiff;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
 
 const NETLOC: &str = "noaa-ocs-hydrodata-pds.s3.amazonaws.com";
@@ -435,7 +435,7 @@ fn run(args: &[String]) -> Result<(), String> {
                         match write_records(&path, &recs) {
                             Ok(n) => {
                                 eprintln!("{item_url}: {n} depth records written to {path}");
-                                if ci_mode && !upload_release(NETLOC, &path) {
+                                if ci_mode && !keep_local(NETLOC, &path) {
                                     return Err(format!("{path}: CDN upload returned void"));
                                 }
                                 written += 1;
@@ -513,7 +513,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: roundtrip parse void — the asset stays unverified"
         )),
     }?;
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

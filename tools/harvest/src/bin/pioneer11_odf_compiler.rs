@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/DOPPLER";
@@ -200,7 +200,7 @@ fn main() {
         if !verified {
             std::process::exit(1);
         }
-        if !upload_release("spdf.gsfc.nasa.gov", out) {
+        if !keep_local("spdf.gsfc.nasa.gov", out) {
             std::process::exit(1);
         }
     }

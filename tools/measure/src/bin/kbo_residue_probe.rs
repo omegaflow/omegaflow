@@ -1,9 +1,8 @@
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, J2000_EPOCH, SourceConfig, body_barycenter_position,
-    body_barycenter_velocity, download_ephemeris_batch, fetch_raw, fetch_raw_bytes, load_sources,
+    body_barycenter_velocity, download_ephemeris_batch, fetch_raw, fetch_asset_bytes, load_sources,
     parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::kbo::{FAM_CLASSICAL, KboRec, family_name, rec_from_row, state_at};
 use omegaflow::te::{surrogate_stats_phase, transfer_entropy_lag};
@@ -642,8 +641,8 @@ fn main() {
         let path = format!("kernels/ephemeris_{long}.bin");
         if !std::path::Path::new(&path).exists() {
             std::fs::create_dir_all("kernels").ok();
-            let url = format!("{}/ssd.jpl.nasa.gov/ephemeris_{long}.bin", CDN_BASE);
-            match fetch_raw_bytes(&url) {
+            let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{long}.bin");
+            match fetch_asset_bytes(&url) {
                 Some(bytes) => {
                     if std::fs::write(&path, &bytes).is_err() {
                         println!("probe {name:<12} long-bin write void");

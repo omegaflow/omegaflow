@@ -1,5 +1,5 @@
 use omegaflow::archivar::pds3_table::{TableColumn, TableMeta, decode_rows};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -241,7 +241,7 @@ fn main() {
         rows.len(),
         out.len()
     );
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         eprintln!("{out_path}: CDN upload returned void");
         std::process::exit(1);
     }

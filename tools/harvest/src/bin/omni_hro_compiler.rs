@@ -3,7 +3,7 @@ use omegaflow::archivar::omni_hro::{
     COMP_IMF_BX_GSE, COMP_IMF_BY_GSM, COMP_IMF_BZ_GSM, COMP_IMF_F, COMP_SW_DENSITY,
     COMP_SW_FLOW_SPEED, COMP_SW_PRESSURE, COMP_SW_TEMP, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use std::collections::HashMap;
 use std::process::Command;
@@ -520,7 +520,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("cdaweb.gsfc.nasa.gov", &out) {
+    if ci_mode && !keep_local("cdaweb.gsfc.nasa.gov", &out) {
         std::process::exit(1);
     }
 }

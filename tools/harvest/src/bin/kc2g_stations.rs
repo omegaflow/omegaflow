@@ -1,5 +1,5 @@
 use omegaflow::archivar::{JsonVal, fetch_raw_bytes, jnum, jstr, parse_json};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 
 const NETLOC: &str = "prop.kc2g.com";
@@ -152,8 +152,8 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("kc2g harvested {} ionospheric stations -> {}", records, out);
-    if ci_mode && !upload_release(NETLOC, &out) {
-        eprintln!("upload_release for {} returned void", out);
+    if ci_mode && !keep_local(NETLOC, &out) {
+        eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
 }

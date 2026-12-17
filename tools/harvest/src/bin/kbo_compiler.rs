@@ -565,7 +565,7 @@ fn main() {
         }
     }
 
-    if ci_mode && !omegaflow::cdn::upload_release("ssd-api.jpl.nasa.gov", &out) {
+    if ci_mode && !omegaflow::cdn::keep_local("ssd-api.jpl.nasa.gov", &out) {
         eprintln!("ci upload void (GH_TOKEN absent)");
     }
 }

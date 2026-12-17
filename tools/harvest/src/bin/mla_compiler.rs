@@ -4,7 +4,7 @@ use omegaflow::archivar::pds3_table::{
     parse_table,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-geosciences.wustl.edu";
 const RDR_ROUTE: &str = "https://pds-geosciences.wustl.edu/messenger/mess-e_v_h-mla-3_4-cdr_rdr-data-v1/messmla_2001/rdr_radr/";
@@ -105,7 +105,7 @@ fn asset_name(dat_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format pds3_fixed_width");
     println!("ttl 604800");
     println!();
@@ -250,7 +250,7 @@ fn compile_entry(
         trailing,
     );
     print_register_lines(&asset);
-    if ci_mode && !upload_release(netloc, &out_path) {
+    if ci_mode && !keep_local(netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsColumn, FitsHeader, FitsTable};
 
 const URL: &str = "https://ws.cadc-ccda.hia-iha.nrc-cnrc.gc.ca/files/vault/cirada/continuum/vlass_data/sources_se.fits";
@@ -418,7 +418,7 @@ fn main() {
             }
         }
     }
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("vlass_compiler: upload {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

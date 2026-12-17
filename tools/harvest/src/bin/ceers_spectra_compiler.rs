@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage, FitsTable};
 use omegaflow::jwst::{
     JWST_REDSHIFT_ABSENT, JWST_Z_ABSENT, JWST_Z_SPEC, JwstSpectrum, bins_from_jwst_rows,
@@ -728,7 +728,7 @@ fn main() {
             return;
         }
     }
-    if ci_mode && !upload_release(CEERS_ORIGIN, &out_path) {
+    if ci_mode && !keep_local(CEERS_ORIGIN, &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

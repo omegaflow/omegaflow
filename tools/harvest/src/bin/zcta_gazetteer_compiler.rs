@@ -1,7 +1,7 @@
 use omegaflow::archivar::quaoar_occlt::{zip_entries, zip_extract};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::zcta::{self, FORMAT, NETLOC};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const ZIP_URL: &str = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_zcta_national.zip";
@@ -105,12 +105,12 @@ fn run(args: &[String]) -> Result<(), String> {
         present.len(),
         bin.len()
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{ASSET}");
+    println!("url local/{NETLOC}/{ASSET}");
     println!("origin {source}");
     println!("compiler tools/harvest/src/bin/zcta_gazetteer_compiler.rs");
     println!("format {FORMAT}");
     println!("sha256 {}", sha256_hex(&bin));
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {NETLOC} release"
         ));

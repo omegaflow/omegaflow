@@ -1,5 +1,4 @@
-use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::CDN_BASE;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::te::{phase_randomized_surrogate, silverman, transfer_entropy_lag};
 
@@ -19,8 +18,8 @@ fn load_harvest(path: Option<String>) -> Option<Vec<JsonVal>> {
             match local {
                 Some(b) => Some(b),
                 None => {
-                    let url = format!("{CDN_BASE}/{CDN_RELEASE}/{CDN_ASSET}");
-                    fetch_raw_bytes(&url)
+                    let url = format!("{CDN_RELEASE}/{CDN_ASSET}");
+                    fetch_asset_bytes(&url)
                 }
             }
         }

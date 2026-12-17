@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::path::Path;
 use std::process::Command;
 
@@ -244,7 +244,7 @@ fn run(args: &[String]) -> Result<(), String> {
         entries.len(),
         text.len()
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

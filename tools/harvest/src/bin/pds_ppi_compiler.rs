@@ -5,7 +5,7 @@ use omegaflow::archivar::pds4::{
 };
 use omegaflow::archivar::quantity_kind_for_unit;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::force::quantity_kind_name;
 use omegaflow::json::{JsonVal, parse_json};
 use std::collections::{BTreeSet, HashMap};
@@ -191,7 +191,7 @@ fn asset_name(dat_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format pds4_fixed_width");
     println!("ttl 604800");
 }
@@ -301,7 +301,7 @@ fn write_manifest(
         return false;
     }
     eprintln!("{family}: {} shard(s) listed", shards.len());
-    if ci_mode && !upload_release(NETLOC, &path) {
+    if ci_mode && !keep_local(NETLOC, &path) {
         eprintln!("{family}: CDN upload returned void");
         return false;
     }
@@ -387,7 +387,7 @@ fn compile_entry(
     print_register_lines(&asset);
     print_quantity_lines(&table);
     println!();
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

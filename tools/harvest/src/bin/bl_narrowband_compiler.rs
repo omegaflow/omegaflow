@@ -1,5 +1,5 @@
 use omegaflow::bl_narrowband::{BlNarrowbandEvent, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor};
@@ -301,7 +301,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("blpd0.ssl.berkeley.edu", &out) {
+    if ci_mode && !keep_local("blpd0.ssl.berkeley.edu", &out) {
         eprintln!("{}: CDN upload returned void", out);
         std::process::exit(1);
     }

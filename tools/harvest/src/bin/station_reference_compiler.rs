@@ -309,7 +309,7 @@ fn main() {
             eprintln!("station_reference: --out is not a UTF-8 path");
             std::process::exit(1);
         };
-        if !omegaflow::cdn::upload_release(CDN_TAG, text) {
+        if !omegaflow::cdn::keep_local(CDN_TAG, text) {
             eprintln!(
                 "station_reference: {} did not reach the CDN",
                 path.display()

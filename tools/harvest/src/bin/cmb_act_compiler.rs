@@ -806,7 +806,7 @@ fn main() {
         }
     }
     if ci_mode {
-        let _ = omegaflow::cdn::upload_release("lambda.gsfc.nasa.gov", &out);
+        let _ = omegaflow::cdn::keep_local("lambda.gsfc.nasa.gov", &out);
     }
 }
 

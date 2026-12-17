@@ -4,7 +4,7 @@ use omegaflow::archivar::jaxa_gpm_ku::{
 use omegaflow::archivar::json::{JsonVal, jnum, jpath_val, json_num, jstr, parse_json, scalar_of};
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 use std::collections::HashSet;
 use std::env;
@@ -1230,7 +1230,7 @@ fn main() {
             GPM_KU_MAGIC[1]
         );
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{GPM_KU_ASSET}"
+            "url local/{NETLOC}/{GPM_KU_ASSET}"
         );
         println!("format {GPM_KU_FORMAT}");
         println!("origin {CATALOG_URL}");
@@ -1239,7 +1239,7 @@ fn main() {
             "field jaxa_gpm_ku_echo_power_w jaxa_gpm_ku_echo_power_w inverse-square em W {} 0.0 0.0",
             TTL_S as u64
         );
-        if args.iter().any(|a| a == "--ci-mode") && !upload_release(NETLOC, &out) {
+        if args.iter().any(|a| a == "--ci-mode") && !keep_local(NETLOC, &out) {
             eprintln!("jaxa_gpm_ku: CDN upload returned void");
             std::process::exit(1);
         }
@@ -1463,7 +1463,7 @@ fn main() {
         }
     }
 
-    if args.iter().any(|a| a == "--ci-mode") && !upload_release(NETLOC, &manifest) {
+    if args.iter().any(|a| a == "--ci-mode") && !keep_local(NETLOC, &manifest) {
         eprintln!("jaxa_gportal_compiler: CDN upload returned void");
         std::process::exit(1);
     }

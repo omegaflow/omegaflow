@@ -305,7 +305,7 @@ fn redistribution_violations(content: &str) -> Vec<String> {
         }
         for line in &block {
             if let Some(url) = line.strip_prefix("url ")
-                && url.contains("github.com/omegaflow/sources/releases/")
+                && url.contains("github.com/local-cdn/releases/")
             {
                 out.push(url.to_string());
             }
@@ -385,11 +385,11 @@ mod tests {
 
     #[test]
     fn drift_classifies_unmeasured_and_stale() {
-        let src = "url https://github.com/omegaflow/sources/releases/download/a.org/x.bin\n\
+        let src = "url local/a.org/x.bin\n\
                    terms CC0 https://a\n\n\
-                   url https://github.com/omegaflow/sources/releases/download/b.org/y.bin\n\
+                   url local/b.org/y.bin\n\
                    terms MIT https://b\n\n\
-                   url https://github.com/omegaflow/sources/releases/download/x.org/z.bin\n\
+                   url local/x.org/z.bin\n\
                    foo terms X https://c\n";
         let tsv = "# key\tclass\tterms-url\tmeasured\n\
                    x.bin\tCC0\thttps://a\t2026-10-07\n\
@@ -469,16 +469,16 @@ mod tests {
 
     #[test]
     fn redistribution_flags_only_mirrored_restricted_blocks() {
-        let src = "url https://github.com/omegaflow/sources/releases/download/a.org/x.bin\n\
+        let src = "url local/a.org/x.bin\n\
                    terms no-license https://a\n\n\
                    url https://direct.example/y.bin\n\
                    terms no-license https://b\n\n\
-                   url https://github.com/omegaflow/sources/releases/download/c.org/z.bin\n\
+                   url local/c.org/z.bin\n\
                    terms CC-BY-4.0 https://c\n";
         let v = redistribution_violations(src);
         assert_eq!(
             v,
-            vec!["https://github.com/omegaflow/sources/releases/download/a.org/x.bin".to_string()],
+            vec!["local/a.org/x.bin".to_string()],
             "{:?}",
             v
         );

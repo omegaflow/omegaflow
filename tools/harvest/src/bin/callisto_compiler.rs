@@ -3,7 +3,7 @@ use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::callisto::{
     BACKGROUND_HALF_MIN, BAND_COUNT, BandRecord, band_index, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage, FitsTable};
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::days_from_civil;
@@ -430,7 +430,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         std::process::exit(1);
     }
 }

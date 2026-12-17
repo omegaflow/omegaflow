@@ -488,7 +488,7 @@ fn main() {
         let rh = host_of(&b.terms_ref);
         let is_cdn = b
             .url
-            .starts_with("https://github.com/omegaflow/sources/releases/download/");
+            .starts_with("local/");
         let host = if oh_is {
             oh.clone()
         } else if is_cdn && is_hostname(&rh) {

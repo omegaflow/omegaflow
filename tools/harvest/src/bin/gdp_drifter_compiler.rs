@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::zarr::{Blosc, blosc_decompress_with};
 use omegaflow::archivar::{JsonVal, jpath_val, json_num, jstr, parse_json};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 use std::io::{BufWriter, Write};
 
@@ -578,7 +578,7 @@ fn main() {
         }
     }
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use omegaflow::archivar::cdn::CDN_BASE;
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::spatial::{
     STAR_RECORD_BYTES, parse_star_record, star_position_at, star_stride,
 };
@@ -324,7 +324,7 @@ fn main() {
                 std::process::exit(2);
             }
         },
-        None => match fetch_raw_bytes(&cdn_url) {
+        None => match fetch_asset_bytes(&cdn_url) {
             Some(b) => (cdn_url.clone(), b),
             None => {
                 eprintln!("dr3_stars.bin: the CDN release {cdn_url} carried no bytes");

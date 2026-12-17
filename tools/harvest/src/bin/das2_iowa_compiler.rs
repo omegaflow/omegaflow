@@ -4,7 +4,7 @@ use omegaflow::archivar::hapi_csv::{
 };
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::membrane::embedded_lsk;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 use std::collections::HashMap;
 use std::process::Command;
@@ -399,7 +399,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("planet.physics.uiowa.edu", &out) {
+    if ci_mode && !keep_local("planet.physics.uiowa.edu", &out) {
         std::process::exit(1);
     }
 }

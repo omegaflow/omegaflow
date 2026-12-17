@@ -3,7 +3,7 @@ use omegaflow::archivar::geo::{MAGIC_USCRN, parse_bin, write_bin};
 use omegaflow::archivar::noaa_nodd::{
     filter_window, parse_uscrn, parse_uscrn_stations, tdb_window, uscrn_wban,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 
 const NETLOC: &str = "ncei.noaa.gov";
@@ -119,7 +119,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

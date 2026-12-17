@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, TRANSFER_BOUND_S, fetch_raw_with};
-use omegaflow::cdn::{CDN_BASE, upload_release};
+use omegaflow::cdn::{CDN_BASE, keep_local};
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -476,7 +476,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("compiler {COMPILER}");
     println!("format lola_coverage");
 
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!("{out} did not reach the CDN"));
     }
     Ok(())

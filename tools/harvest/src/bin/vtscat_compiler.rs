@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::vtscat;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::skymap::{
     HEADER_LEN, KIND_GAMMA, REC_BYTES, SkymapRecord, decode_rec, encode_rec, parse_header,
     write_header,
@@ -266,7 +266,7 @@ fn main() {
         HEADER_LEN + records.len() * REC_BYTES,
         out
     );
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         eprintln!("upload: {} did not reach the CDN", out);
         std::process::exit(1);
     }

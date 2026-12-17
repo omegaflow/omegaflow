@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::http_code;
 use omegaflow::archivar::ifms_agc::{parse_ifms_agc, parse_series, write_series};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -257,7 +257,7 @@ fn main() {
             std::process::exit(1);
         }
         paths[0] = single;
-        if ci_mode && !upload_release("archives.esac.esa.int", &paths[0]) {
+        if ci_mode && !keep_local("archives.esac.esa.int", &paths[0]) {
             std::process::exit(1);
         }
         return;
@@ -265,7 +265,7 @@ fn main() {
 
     for name in &names {
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/archives.esac.esa.int/{name}"
+            "url local/archives.esac.esa.int/{name}"
         );
         println!("format {PREFIX}");
         println!("ttl 604800");
@@ -280,7 +280,7 @@ fn main() {
 
     if ci_mode {
         for path in &paths {
-            if !upload_release("archives.esac.esa.int", path) {
+            if !keep_local("archives.esac.esa.int", path) {
                 std::process::exit(1);
             }
         }

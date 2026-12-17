@@ -1,7 +1,7 @@
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{RetryPolicy, TRANSFER_BOUND_S, fetch_raw_with};
-use omegaflow::cdn::{CDN_BASE, upload_release};
+use omegaflow::cdn::{CDN_BASE, keep_local};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -389,7 +389,7 @@ fn retrieve_and_save(token: &str, job: &str, out: &str, ci_mode: bool) -> Result
         .ok_or_else(|| format!("results: the response carries no href — {resp_body}"))?;
     let declared_size = json_number_field(&resp_body, "file:size");
     download_href(&href, out, declared_size)?;
-    if ci_mode && !upload_release(EWDS_NETLOC, out) {
+    if ci_mode && !keep_local(EWDS_NETLOC, out) {
         return Err(format!("{out} did not reach the CDN"));
     }
     Ok(())
@@ -641,7 +641,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("compiler {COMPILER}");
     println!("format coverage_manifest");
 
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!("{out} did not reach the CDN"));
     }
     Ok(())

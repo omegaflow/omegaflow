@@ -3,7 +3,7 @@ use omegaflow::archivar::pds4::{
     Pds4Column, Pds4Row, Pds4Table, XElem, pack, parse_table, parse_xml,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "sbnarchive.psi.edu";
 const OLA_ROUTE: &str = "https://sbnarchive.psi.edu/pds4/orex/orex.ola/data_calibrated/orbit_a/";
@@ -231,7 +231,7 @@ fn asset_name(dat_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format pds4_fixed_width");
     println!("ttl 604800");
     println!();
@@ -342,7 +342,7 @@ fn compile_entry(
     );
     print_inventory(&asset, &table, &label, skipped, trailing);
     print_register_lines(&asset);
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

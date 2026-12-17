@@ -1,7 +1,7 @@
 use omegaflow::archivar::json::{JsonVal, jpath_val, parse_json};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, parse_iso_tdb};
-use omegaflow::cdn::{CDN_REPO, upload_release};
+use omegaflow::cdn::{CDN_REPO, keep_local};
 use omegaflow::hdf4::{Hdf4, read_num, type_size};
 use omegaflow::odf::PODF_SHARD_LIMIT;
 use std::collections::HashMap;
@@ -683,7 +683,7 @@ fn run_series(
         }
         lines.push((name.clone(), sha));
         if ci_mode {
-            if !upload_release(&tag, &path) {
+            if !keep_local(&tag, &path) {
                 pending += 1;
                 continue;
             }
@@ -713,7 +713,7 @@ fn run_series(
             );
             std::process::exit(1);
         }
-        if !upload_release(&tag, &manifest_path) {
+        if !keep_local(&tag, &manifest_path) {
             std::process::exit(1);
         }
         if fs::remove_file(&manifest_path).is_err() {
@@ -801,7 +801,7 @@ fn run_out(granules: &[Granule], out_path: &str, ci_mode: bool, token: &str, lsk
             );
             std::process::exit(1);
         }
-        if !upload_release(&netloc(), out_path) {
+        if !keep_local(&netloc(), out_path) {
             std::process::exit(1);
         }
     }

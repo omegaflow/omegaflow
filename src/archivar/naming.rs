@@ -121,7 +121,7 @@ pub fn cdn_manifest_for(urls: impl Iterator<Item = String>) -> HashMap<String, S
     let mut map = HashMap::new();
     let mut seen: HashMap<String, u32> = HashMap::new();
     for url in urls {
-        if url.starts_with("https://github.com/omegaflow/sources") {
+        if url.starts_with("https://github.com/local-cdn") {
             continue;
         }
         let name = source_name_from_url(&url);

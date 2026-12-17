@@ -2,7 +2,7 @@ use omegaflow::archivar::cf_time_unix_seconds;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::opendap::{AsciiVar, parse_ascii};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "psl.noaa.gov";
 const DEFAULT_YEAR: u32 = 2024;
@@ -197,7 +197,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let path = format!("{out_dir}/{asset}");
     std::fs::write(&path, out_text.as_bytes()).map_err(|e| format!("write {path} returned {e}"))?;
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format godas_pottmp_axis_value_text");
     println!("origin {}", base_endpoint(year));
     println!("compiler tools/harvest/src/bin/godas_pottmp_compiler.rs");
@@ -210,7 +210,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "godas_pottmp_compiler: {} potential-temperature steps written to {path} ({url})",
         pairs.len()
     );
-    if ci_mode && !upload_release(NETLOC, &path) {
+    if ci_mode && !keep_local(NETLOC, &path) {
         return Err(format!("{path}: CDN upload did not reach the release"));
     }
     Ok(())

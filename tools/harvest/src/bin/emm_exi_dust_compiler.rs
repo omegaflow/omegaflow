@@ -31,7 +31,7 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub const DEFAULT_URL: &str = "https://github.com/omegaflow/sources/releases/download/zenodo.org/DustStormDatabaseEXI_MY36_V1.xlsx";
+pub const DEFAULT_URL: &str = "local/zenodo.org/DustStormDatabaseEXI_MY36_V1.xlsx";
 pub const ORIGIN: &str =
     "https://zenodo.org/api/records/10275974/files/DustStormDatabaseEXI_MY36_V1.xlsx/content";
 

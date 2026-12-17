@@ -1,5 +1,5 @@
 use omegaflow::archivar::tiff::apply_predictor;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::witness::{FieldIdentity, WitnessKind, magic_identity};
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -669,7 +669,7 @@ fn run(args: &[String]) -> Result<(), String> {
     write_bin(&out_path, &dem)?;
     verify_bin(&out_path, &dem)?;
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

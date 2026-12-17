@@ -4,7 +4,7 @@ use omegaflow::archivar::pds3_table::{
     parse_table, unix_of_iso,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const DEFAULT_NETLOC: &str = "pds-smallbodies.astro.umd.edu";
 const KRFM_ROUTE: &str =
@@ -208,7 +208,7 @@ fn asset_name(dat_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str, netloc: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
+    println!("url local/{netloc}/{asset}");
     println!("format pds3_fixed_width");
     println!("ttl 604800");
     println!();
@@ -360,7 +360,7 @@ fn compile_entry(
         trailing,
     );
     print_register_lines(&asset, netloc);
-    if ci_mode && !upload_release(netloc, &out_path) {
+    if ci_mode && !keep_local(netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const UNIX_1950_OFFSET: f64 = 631152000.0;
@@ -177,7 +177,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release("sbnarchive.psi.edu", out) {
+    if ci_mode && !keep_local("sbnarchive.psi.edu", out) {
         std::process::exit(1);
     }
 }

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hapi_csv::parse_iso_seconds;
 use omegaflow::wdc_ae::{WdcRecord, parse_bin, parse_text, write_bin};
 
@@ -145,7 +145,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("wdc.kugi.kyoto-u.ac.jp", &out) {
+    if ci_mode && !keep_local("wdc.kugi.kyoto-u.ac.jp", &out) {
         std::process::exit(1);
     }
 }

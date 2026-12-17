@@ -4,7 +4,7 @@ use omegaflow::archivar::oe417::{
 };
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{PRESENCE_FLAG_QUANTITY, embedded_lsk};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::path::Path;
 
@@ -231,7 +231,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.clone(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("sha256 {sha}");
@@ -246,7 +246,7 @@ fn run(args: &[String]) -> Result<(), String> {
         SAMPLE_TAU_S as u64
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

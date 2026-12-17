@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
 use omegaflow::volume::{Axis, AxisKind, Volume};
 
@@ -180,7 +180,7 @@ fn main() {
         absent,
         bin.len()
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+    println!("url local/{NETLOC}/{asset}");
     println!("format volume");
     println!("origin {source}");
     println!("compiler {COMPILER}");
@@ -192,7 +192,7 @@ fn main() {
             "cfa_co: `at <body>` absent — the anchor and the force/field mapping are the line owner's decision; no at/field line printed (0 honored)"
         ),
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("cfa_co_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

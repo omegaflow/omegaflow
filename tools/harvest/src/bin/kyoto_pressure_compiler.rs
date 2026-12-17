@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::geo::{COMP_KYOTO_PRESSURE, GeoRec, MAGIC_KYOTO, parse_bin, write_bin};
 use omegaflow::inflate::inflate;
 use omegaflow::lsk::days_from_civil;
@@ -8,7 +8,7 @@ use std::fs;
 
 const NETLOC: &str = "zenodo.org";
 const LIVE_ZIP: &str = "https://zenodo.org/records/8098323/files/data.zip";
-const CDN_ZIP: &str = "https://github.com/omegaflow/sources/releases/download/zenodo.org/data.zip";
+const CDN_ZIP: &str = "local/zenodo.org/data.zip";
 const KYOTO_LAT: f64 = 35.02938;
 const KYOTO_LON: f64 = 135.78347;
 const KYOTO_ALT: f64 = 60.82;
@@ -214,7 +214,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_bin) {
+    if ci_mode && !keep_local(NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::atdf::{parse_bin, reduce_uly_skyfreq, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 use omegaflow::spectral::civil_from_days;
 
@@ -86,7 +86,7 @@ fn manifest_family(
     if ranges.len() == 1 {
         let out = format!("{DIR}/{prefix}.bin");
         write_and_verify(records, &out);
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
         return;
@@ -115,7 +115,7 @@ fn manifest_family(
         paths.push(path);
     }
     for name in &names {
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format {prefix}");
         println!("ttl 604800");
         println!("field {field_key} {component} inverse-square em Hz 3600 0.0 0.0");
@@ -123,7 +123,7 @@ fn manifest_family(
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }

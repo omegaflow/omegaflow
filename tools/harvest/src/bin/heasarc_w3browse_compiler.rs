@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::tdat::parse_tdat;
 use std::io::Write;
@@ -232,13 +232,13 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(n) => n,
         None => return Err(format!("{out_path}: carries no file name")),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+    println!("url local/{NETLOC}/{name}");
     println!("format heasarc_w3browse");
     println!("origin {url}");
     println!("compiler tools/harvest/src/bin/heasarc_w3browse_compiler.rs");
     println!("sha256 {}", sha256_hex(&bytes));
     println!("ttl 604800");
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

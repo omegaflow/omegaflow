@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::days_from_civil;
 
@@ -208,7 +208,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("downloads.sws.bom.gov.au", &out) {
+    if ci_mode && !keep_local("downloads.sws.bom.gov.au", &out) {
         std::process::exit(1);
     }
 }

@@ -3,7 +3,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{COMP_GHSL_BUILT, GeoRec, magic_of, parse_bin, write_bin};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::tiff::{GeoTransform, TiffImage, parse_tiff};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::inflate;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
@@ -1004,7 +1004,7 @@ fn emit(args: &[String], records: &[GeoRec], source: &str, ci_mode: bool) -> Res
     match parse_bin(magic, &bytes) {
         Some(parsed) if parsed.len() == records.len() => {
             println!(
-                "url https://github.com/omegaflow/sources/releases/download/{netloc}/{}",
+                "url local/{netloc}/{}",
                 last_seg(&out)
             );
             println!("origin {source}");
@@ -1030,7 +1030,7 @@ fn emit(args: &[String], records: &[GeoRec], source: &str, ci_mode: bool) -> Res
             ));
         }
     }
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));

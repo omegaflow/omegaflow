@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 use std::process::Command;
 
@@ -351,7 +351,7 @@ fn main() {
     } else {
         "datacenter.iers.org"
     };
-    if ci_mode && !upload_release(netloc, &out) {
+    if ci_mode && !keep_local(netloc, &out) {
         eprintln!("upload: {} did not reach the CDN", out);
         std::process::exit(1);
     }

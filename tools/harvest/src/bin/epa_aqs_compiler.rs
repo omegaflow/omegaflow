@@ -3,7 +3,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{COMP_EPA_AQS_PM25, GeoRec, magic_of, parse_bin, write_bin};
 use omegaflow::archivar::quaoar_occlt::{ZipEntry, zip_entries, zip_extract};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
 
@@ -307,7 +307,7 @@ fn run(args: &[String]) -> Result<(), String> {
     match parse_bin(magic, &bytes) {
         Some(parsed) if parsed.len() == records.len() => {
             println!(
-                "url https://github.com/omegaflow/sources/releases/download/{netloc}/{}",
+                "url local/{netloc}/{}",
                 last_seg(&out)
             );
             println!("origin {zip_source}");
@@ -333,7 +333,7 @@ fn run(args: &[String]) -> Result<(), String> {
             ));
         }
     }
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!(
             "{out}: CDN upload did not reach the {netloc} release"
         ));

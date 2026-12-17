@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::tdat::{
     self, AMS02_KIND_ENERGY, AMS02_KIND_RIGIDITY, AMS02_ROW_HIGH, AMS02_ROW_KIND, AMS02_ROW_LOW,
@@ -148,7 +148,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

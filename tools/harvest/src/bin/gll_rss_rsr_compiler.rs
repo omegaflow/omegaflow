@@ -1,6 +1,6 @@
 use omegaflow::archivar::cassini_rsr;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const BASE: &str = "https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_0159_sci/";
 const NETLOC: &str = "pds-rings.seti.org";
@@ -153,7 +153,7 @@ fn main() {
 
     if multi {
         for name in &names {
-            println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+            println!("url local/{NETLOC}/{name}");
             println!("format {FORMAT}");
             println!("origin procedure: {BASE} (Live-Listing data_0159_sci subdirectories)");
             println!("compiler tools/harvest/src/bin/gll_rss_rsr_compiler.rs");
@@ -166,7 +166,7 @@ fn main() {
 
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }

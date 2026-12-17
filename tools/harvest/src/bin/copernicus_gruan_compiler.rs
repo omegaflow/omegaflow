@@ -1,6 +1,6 @@
 use omegaflow::archivar::copernicus::{parse_cdm_obs, retrieve};
 use omegaflow::archivar::geo::{MAGIC_CDM, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 
 const DATASET: &str = "insitu-observations-gruan-reference-network";
@@ -161,7 +161,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

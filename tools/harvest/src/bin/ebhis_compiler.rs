@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage, FitsTable};
 
 const NETLOC: &str = "cdsarc.cds.unistra.fr";
@@ -245,7 +245,7 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(path) => path,
         None => url,
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{ASSET}");
+    println!("url local/{NETLOC}/{ASSET}");
     println!("origin {origin}");
     println!("compiler tools/harvest/src/bin/ebhis_compiler.rs");
     println!("format {FORMAT}");
@@ -257,7 +257,7 @@ fn run(args: &[String]) -> Result<(), String> {
         total_channels,
         bin.len()
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())

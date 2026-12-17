@@ -1,6 +1,6 @@
 use omegaflow::archivar::viking_text;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const RANGE_URL: &str = "https://ssd.jpl.nasa.gov/dat/planets/vikingrange.txt";
 const DIFFERENCED_URL: &str = "https://ssd.jpl.nasa.gov/dat/planets/vikingdoppler.txt";
@@ -66,7 +66,7 @@ fn main() {
         if !verified {
             std::process::exit(2);
         }
-        if !upload_release(FAMILY_TAG, OUT) {
+        if !keep_local(FAMILY_TAG, OUT) {
             std::process::exit(2);
         }
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, TRANSFER_BOUND_S, curl_base, fetch_raw};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Read;
@@ -244,7 +244,7 @@ fn main() {
     }
     for path in &staged {
         eprintln!("upload {path} -> cdn tag {NAIF_NETLOC}");
-        if !upload_release(NAIF_NETLOC, path) {
+        if !keep_local(NAIF_NETLOC, path) {
             eprintln!("upload {path} returned void");
             std::process::exit(1);
         }

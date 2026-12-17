@@ -1,11 +1,11 @@
 use omegaflow::archivar::fetch::{RetryPolicy, curl_base, fetch_raw_to_file_with};
 use omegaflow::archivar::md5::Md5;
 use omegaflow::archivar::sha256::{Sha256, sha256_hex};
-use omegaflow::cdn::{delete_release_asset, part_name, parts_manifest_name, upload_release};
+use omegaflow::cdn::{delete_release_asset, part_name, parts_manifest_name, keep_local};
 use std::io::{BufReader, Read, Write};
 use std::process::Command;
 
-const CDN_DOWNLOAD_MARKER: &str = "/releases/download/";
+const CDN_DOWNLOAD_MARKER: &str = "/local/";
 
 const ORIGIN_TRANSFER_BOUND_S: u64 = 3 * 3600;
 
@@ -182,7 +182,7 @@ fn split_streaming(
                     ppath.display()
                 )
             })?;
-            if !upload_release(tag, pstr) {
+            if !keep_local(tag, pstr) {
                 return Err(format!("{tag}/{pname}: the CDN part upload returned void"));
             }
         }
@@ -192,7 +192,7 @@ fn split_streaming(
                 mpath.display()
             )
         })?;
-        if !upload_release(tag, mstr) {
+        if !keep_local(tag, mstr) {
             return Err(format!(
                 "{tag}/{name}.parts: the CDN manifest upload returned void"
             ));
@@ -369,7 +369,7 @@ fn mirror_windows(
                     ppath.display()
                 )
             })?;
-            if !upload_release(tag, pstr) {
+            if !keep_local(tag, pstr) {
                 let _ = std::fs::remove_file(&ppath);
                 return Err(format!("{tag}/{pname}: the CDN part upload returned void"));
             }
@@ -404,7 +404,7 @@ fn mirror_windows(
                 mpath.display()
             )
         })?;
-        if !upload_release(tag, mstr) {
+        if !keep_local(tag, mstr) {
             return Err(format!(
                 "{tag}/{name}.parts: the CDN manifest upload returned void"
             ));
@@ -429,7 +429,7 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let (tag, name) = cdn_release_path(&url).ok_or_else(|| {
         format!(
-            "{url}: carries no /releases/download/<tag>/<asset> — the release path stays unread"
+            "{url}: carries no /local/<tag>/<asset> — the release path stays unread"
         )
     })?;
 
@@ -487,7 +487,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 out.display()
             )
         })?;
-        if !upload_release(&tag, out_str) {
+        if !keep_local(&tag, out_str) {
             return Err(format!("{tag}/{name}: the CDN upload returned void"));
         }
     }
@@ -523,7 +523,7 @@ mod tests {
     fn release_path_splits_tag_and_asset() {
         assert_eq!(
             cdn_release_path(
-                "https://github.com/omegaflow/sources/releases/download/ser.im-ldi.com/mariner_m10_camera_angles.txt"
+                "local/ser.im-ldi.com/mariner_m10_camera_angles.txt"
             ),
             Some((
                 "ser.im-ldi.com".to_string(),
@@ -532,7 +532,7 @@ mod tests {
         );
         assert_eq!(
             cdn_release_path(
-                "https://github.com/omegaflow/sources/releases/download/zenodo.org/jades_early_galaxies.tar"
+                "local/zenodo.org/jades_early_galaxies.tar"
             ),
             Some((
                 "zenodo.org".to_string(),
@@ -548,11 +548,11 @@ mod tests {
             None
         );
         assert_eq!(
-            cdn_release_path("https://github.com/omegaflow/sources/releases/download/tag"),
+            cdn_release_path("local/tag"),
             None
         );
         assert_eq!(
-            cdn_release_path("https://github.com/omegaflow/sources/releases/download/tag/a/b"),
+            cdn_release_path("local/tag/a/b"),
             None
         );
     }

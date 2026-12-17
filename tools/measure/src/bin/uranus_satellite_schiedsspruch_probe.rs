@@ -3,10 +3,9 @@ use std::collections::HashMap;
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_raw_bytes, light_time_worldline,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, light_time_worldline,
     parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 
 const OBS_LAT_DEG: f64 = -22.534444444;
 const OBS_LON_DEG: f64 = -45.5825;
@@ -91,8 +90,8 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     if !path.starts_with("data/") {
         return None;
     }
-    let url = format!("{}/{}/{}", CDN_BASE, netloc, asset);
-    let bytes = fetch_raw_bytes(&url)?;
+    let url = format!("{}/{}", netloc, asset);
+    let bytes = fetch_asset_bytes(&url)?;
     if let Some(parent) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 
 const TIC_RECORD_STRIDE: usize = 44;
@@ -152,7 +152,7 @@ fn main() {
         }
     };
     compile_catalog(&input, &out_path);
-    if ci_mode && !upload_release("archive.stsci.edu", &out_path) {
+    if ci_mode && !keep_local("archive.stsci.edu", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

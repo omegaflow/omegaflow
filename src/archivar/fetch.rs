@@ -160,7 +160,7 @@ pub fn fetch_raw_with(
         && !headers
             .iter()
             .any(|(k, _)| k.eq_ignore_ascii_case("authorization"))
-        && (through_api || url.contains("/releases/download/"))
+        && through_api
     {
         cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
@@ -223,7 +223,7 @@ pub fn fetch_raw_bytes_with(
     let mut cmd = curl_base(retry, transfer_bound_s, 0);
     if let Ok(token) = std::env::var("GH_TOKEN")
         && !token.is_empty()
-        && url.contains("/releases/download/")
+       
     {
         cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
@@ -294,7 +294,7 @@ pub fn fetch_raw_to_file_with(
         let mut cmd = curl_base(retry, transfer_bound_s, 0);
         if let Ok(token) = std::env::var("GH_TOKEN")
             && !token.is_empty()
-            && url.contains("/releases/download/")
+           
         {
             cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
         }
@@ -1358,7 +1358,7 @@ pub fn live_sweep(
     let mut findings: Vec<VoidFinding> = Vec::new();
     let mut budget = limit;
     for s in srcs.iter() {
-        if s.url.starts_with("https://github.com/omegaflow/sources") {
+        if s.url.starts_with("https://github.com/local-cdn") {
             continue;
         }
         if s.fanout_cap > 0
@@ -1914,24 +1914,8 @@ pub fn write_cdn_stamp(path: &str, url: &str) {
     }
 }
 
-pub fn cache_fresh_cdn(path: &str, ttl: u64, url: &str) -> bool {
-    if !url.contains("/releases/download/") {
-        return cache_fresh(path, ttl);
-    }
-    if cache_fresh(path, ttl) {
-        return true;
-    }
-    let Some(current) = cdn_last_modified(url) else {
-        return false;
-    };
-    if std::fs::read_to_string(cdn_stamp_path(path))
-        .map(|stamp| stamp.trim() == current.trim())
-        .unwrap_or(false)
-    {
-        touch_mtime(path);
-        return true;
-    }
-    false
+pub fn cache_fresh_cdn(path: &str, ttl: u64, _url: &str) -> bool {
+    cache_fresh(path, ttl)
 }
 
 fn touch_mtime(path: &str) {

@@ -4,7 +4,7 @@ use omegaflow::archivar::pvo_orse::{
     record_count, shard_name, shard_ranges,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-ppi.igpp.ucla.edu";
 const SHARD_PREFIX: &str = "pvo_orse_odr";
@@ -169,7 +169,7 @@ fn run_index(args: &[String]) {
             "{out}: {} ODR file(s) packed ({total_records} records, {total_bytes} bytes, {trailing_total} trailing byte(s) dropped), roundtrip holds",
             entries.len()
         );
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
         std::process::exit(0);
@@ -197,7 +197,7 @@ fn run_index(args: &[String]) {
     }
     for name in &names {
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/pds-ppi.igpp.ucla.edu/{name}"
+            "url local/pds-ppi.igpp.ucla.edu/{name}"
         );
         println!("format pvo_orse");
         println!("ttl 604800");
@@ -205,7 +205,7 @@ fn run_index(args: &[String]) {
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }
@@ -313,7 +313,7 @@ fn main() {
         bytes.len() - complete,
         sha256_hex(raw)
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

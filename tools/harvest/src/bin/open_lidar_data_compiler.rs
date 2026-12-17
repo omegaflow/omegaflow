@@ -3,7 +3,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::motion::body_fixed_to_icrs;
 use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::las::las_series::{HEADER_BYTES, LasSample, REC_BYTES, parse_series, write_bin};
 use omegaflow::las::{LasCrs, LasHeader, LazDecoder, copc_info, has_laszip_vlr, projection_crs};
 use std::collections::HashMap;
@@ -699,13 +699,13 @@ fn main() {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out_path.clone(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("format las");
     println!("sha256 {}", sha256_hex(&bin));
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

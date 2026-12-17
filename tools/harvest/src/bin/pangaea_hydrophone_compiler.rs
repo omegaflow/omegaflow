@@ -24,7 +24,7 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
 }
 
 pub const DEFAULT_URL: &str =
-    "https://github.com/omegaflow/sources/releases/download/doi.pangaea.de/pangaea_967167.json";
+    "local/doi.pangaea.de/pangaea_967167.json";
 pub const ORIGIN: &str = "https://doi.pangaea.de/10.1594/PANGAEA.967167?format=textfile";
 
 #[derive(Clone, Debug, PartialEq)]

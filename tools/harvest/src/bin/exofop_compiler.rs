@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const PIPE_URL: &str = "https://exofop.ipac.caltech.edu/tess/download_toi.php?sort=toi&output=pipe";
@@ -168,7 +168,7 @@ fn main() {
         std::process::exit(2);
     };
     compile(&body, &out_path);
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

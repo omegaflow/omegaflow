@@ -1,6 +1,6 @@
 use omegaflow::archivar::netcdf::NetcdfFile;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::inflate;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
@@ -354,7 +354,7 @@ fn emit(nc: &[u8], out: &str, source: Option<&str>) {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     if let Some(src) = source {
         println!("origin {src}");
     }
@@ -440,7 +440,7 @@ fn main() {
             None => compile_url(DEFAULT_URL, &out),
         },
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

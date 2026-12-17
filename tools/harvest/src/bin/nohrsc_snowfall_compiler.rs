@@ -1,6 +1,6 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{COMP_NOHR_SNOWFALL, GeoRec, MAGIC_NOHR, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
@@ -151,7 +151,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: roundtrip parse void — the asset stays unverified"
         )),
     }?;
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

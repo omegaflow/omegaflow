@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::nexrad::{
     NexradMoment, NexradSite, NexradVolume, nexrad_site, parse_nexrad,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::{BufWriter, Write};
 
 const NETLOC: &str = "unidata-nexrad-level2.s3.amazonaws.com";
@@ -413,7 +413,7 @@ fn main() {
         }
     }
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

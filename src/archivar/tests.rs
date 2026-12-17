@@ -2884,7 +2884,7 @@ fn test_extract_catalog_allwise_psd_binds_the_six_field_channels() {
     let bin = allwise::write_bin(&records);
     let path = std::env::temp_dir().join("omegaflow_allwise_consumer_test.bin");
     std::fs::write(&path, &bin).unwrap();
-    let phi = "url https://github.com/omegaflow/sources/releases/download/irsa.ipac.caltech.edu/allwise_psd.bin\n\
+    let phi = "url local/irsa.ipac.caltech.edu/allwise_psd.bin\n\
 format catalog_allwise_psd\n\
 ttl 31536000\n\
 at sun\n\
@@ -8286,14 +8286,14 @@ fn test_cache_fresh_cdn_stamp_equality_and_release_branch() {
     let lm = rfc1123_from_unix(now - 500);
     set_cache_mtime(&path, stale);
     let (server, handle) = local_http_head(lm.clone(), 1);
-    let release_url = format!("{}/releases/download/v1/asset.json", server);
+    let release_url = format!("{}/local/v1/asset.json", server);
     assert!(
         !super::cache_fresh_cdn(&path, 3600, &release_url),
         "a stale release-URL cache without a cdn stamp is not fresh"
     );
     handle.join().unwrap();
     let (server2, handle2) = local_http_head(lm, 2);
-    let release_url2 = format!("{}/releases/download/v1/asset.json", server2);
+    let release_url2 = format!("{}/local/v1/asset.json", server2);
     super::write_cdn_stamp(&path, &release_url2);
     set_cache_mtime(&path, stale);
     assert!(
@@ -8302,7 +8302,7 @@ fn test_cache_fresh_cdn_stamp_equality_and_release_branch() {
     );
     handle2.join().unwrap();
     let (server3, handle3) = local_http_head(rfc1123_from_unix(now - 400), 1);
-    let release_url3 = format!("{}/releases/download/v1/asset.json", server3);
+    let release_url3 = format!("{}/local/v1/asset.json", server3);
     set_cache_mtime(&path, stale);
     assert!(
         !super::cache_fresh_cdn(&path, 3600, &release_url3),
@@ -8746,7 +8746,7 @@ field 4 co2_ppm_weekly gaussian-inverse-square diffusion ppm 3600.0 0.0 0.0
     let qbo_csv = transpose_qbo_table(&qbo_body);
     assert!(!qbo_csv.is_empty(), "qbo transposition must produce rows");
     let qbo_block =
-        "url https://github.com/omegaflow/sources/releases/download/cpc.ncep.noaa.gov/qbo_30hpa.csv
+        "url local/cpc.ncep.noaa.gov/qbo_30hpa.csv
 ttl 3600
 format text
 on earth 1.35 103.99 0
@@ -8829,7 +8829,7 @@ field 1 oulu_neutron_corr_for_eff inverse-square em cpm 3600.0 0.0 0.0
         d20_body.lines().any(|l| l.starts_with("20")),
         "d20 body must carry data lines"
     );
-    let d20_block = "url https://github.com/omegaflow/sources/releases/download/data.pmel.noaa.gov/d20_thermocline.csv
+    let d20_block = "url local/data.pmel.noaa.gov/d20_thermocline.csv
 ttl 3600
 format text
 on earth 0.0 -120.0 0
@@ -9528,7 +9528,7 @@ fn test_map_vel_unit_and_tau_key_override() {
 
 #[test]
 fn test_parse_spectral_block() {
-    let block = "url https://github.com/omegaflow/sources/releases/download/ssd.jpl.nasa.gov/spectra.bin\nformat spectral\non earth 19.82 -155.47 0\nttl 86400\nfield irradiance spectral_irradiance_W_m2_Hz inverse-square em W/m2/Hz 2628000 0.0 0.0\n";
+    let block = "url local/ssd.jpl.nasa.gov/spectra.bin\nformat spectral\non earth 19.82 -155.47 0\nttl 86400\nfield irradiance spectral_irradiance_W_m2_Hz inverse-square em W/m2/Hz 2628000 0.0 0.0\n";
     let srcs = super::parse_sources(block);
     assert_eq!(srcs.len(), 1);
     assert_eq!(srcs[0].format, "spectral");
@@ -9571,7 +9571,7 @@ fn test_parse_sky1_cdn_asset_block() {
     ];
     for (name, unit) in blocks {
         let block = format!(
-            "url https://github.com/omegaflow/sources/releases/download/tag/{name}.sky1\nformat sky1\nat sun\nttl 31536000\nfield {name} {name} inverse-square em {unit} 31536000 0.0 0.0\n"
+            "url local/tag/{name}.sky1\nformat sky1\nat sun\nttl 31536000\nfield {name} {name} inverse-square em {unit} 31536000 0.0 0.0\n"
         );
         let srcs = super::parse_sources(&block);
         assert_eq!(

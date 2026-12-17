@@ -4,7 +4,7 @@ use omegaflow::archivar::pds3_img::{
     parse_label,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const MINIRF_NETLOC: &str = "pds-geosciences.wustl.edu";
 const M3_NETLOC: &str = "pds-imaging.jpl.nasa.gov";
@@ -36,7 +36,7 @@ fn asset_name(img_spec: &str) -> String {
 }
 
 fn print_register_lines(asset: &str, netloc: &str) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{asset}");
+    println!("url local/{netloc}/{asset}");
     println!("format pds3_img");
     println!("ttl 604800");
     println!();
@@ -98,7 +98,7 @@ fn write_asset(
         sha256_hex(&bin)
     );
     print_register_lines(asset, netloc);
-    if ci_mode && !upload_release(netloc, &out_path) {
+    if ci_mode && !keep_local(netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;
     }

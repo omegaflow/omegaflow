@@ -429,7 +429,7 @@ fn main() {
             eprintln!("volume_builder: --ci-mode needs --tag <netloc>");
             std::process::exit(2);
         };
-        if !omegaflow::cdn::upload_release(&tag, &out_path) {
+        if !omegaflow::cdn::keep_local(&tag, &out_path) {
             eprintln!("volume_builder: {out_path} to {tag} manifests not");
             std::process::exit(1);
         }

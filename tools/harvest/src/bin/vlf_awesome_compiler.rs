@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::mat4::{Mat4Data, Mat4Var, parse_mat4};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 
 const NETLOC: &str = "craam-files-bucket.s3.amazonaws.com";
@@ -216,8 +216,8 @@ fn main() {
         "vlf_awesome compiled {} sample(s) ({station}{call}) -> {out_path}",
         records
     );
-    if ci_mode && !upload_release(NETLOC, &out_path) {
-        eprintln!("upload_release for {} returned void", out_path);
+    if ci_mode && !keep_local(NETLOC, &out_path) {
+        eprintln!("keep_local for {} returned void", out_path);
         std::process::exit(1);
     }
 }

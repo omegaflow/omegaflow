@@ -2,7 +2,7 @@ use omegaflow::archivar::{
     JsonVal, LeapSeconds, days_to_ymd, embedded_lsk, fetch_raw_bytes_headers, jnum, jstr, load_env,
     parse_json, render_headers,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -326,7 +326,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("noaa_cdo_compiler: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -254,7 +254,7 @@ fn main() {
         })
         .count();
     eprintln!("{out}: {rows} data rows");
-    if ci_mode && !upload_release("cdaweb.gsfc.nasa.gov", &out) {
+    if ci_mode && !keep_local("cdaweb.gsfc.nasa.gov", &out) {
         std::process::exit(1);
     }
 }

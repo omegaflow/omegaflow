@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::goes_abi::s3::S3Key;
 use omegaflow::goes_abi::{self, CALIB_GSICS_PENDING, calib_name, parse_granule, parse_gsics_txt};
 
@@ -145,7 +145,7 @@ fn main() {
         last.t,
         bin.len()
     );
-    if ci_mode && !upload_release(CDN_TAG, out) {
+    if ci_mode && !keep_local(CDN_TAG, out) {
         eprintln!("upload {out}: did not reach the CDN");
         std::process::exit(1);
     }

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
 use std::io::Write;
 
@@ -458,7 +458,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("exofop.ipac.caltech.edu", &out_path) {
+    if ci_mode && !keep_local("exofop.ipac.caltech.edu", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::hdf5::{Endian, Hdf5File};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 
 const URL: &str =
@@ -242,8 +242,8 @@ fn main() {
         "wglc harvested {} daily global stroke-rate rows ({} positive) -> {}",
         records, positive, out
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
-        eprintln!("upload_release for {} returned void", out);
+    if ci_mode && !keep_local(NETLOC, &out) {
+        eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
 }

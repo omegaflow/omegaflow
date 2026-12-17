@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::galileo_odr::{HEADER_BYTES, header, record, record_stride, stride_split};
 
 const BASE: &str = "https://pds-ppi.igpp.ucla.edu/annex/";
@@ -349,7 +349,7 @@ fn main() {
         files.len(),
         total_bytes
     );
-    if ci_mode && !upload_release("pds-ppi.igpp.ucla.edu", &out) {
+    if ci_mode && !keep_local("pds-ppi.igpp.ucla.edu", &out) {
         std::process::exit(1);
     }
 }

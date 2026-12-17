@@ -1,5 +1,5 @@
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, fetch_raw_bytes, http_code};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -254,7 +254,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release("archives.esac.esa.int", out) {
+    if ci_mode && !keep_local("archives.esac.esa.int", out) {
         std::process::exit(1);
     }
 }

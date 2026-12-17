@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::themis_asi;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
 
@@ -106,7 +106,7 @@ fn label_for(station: &str, d: Date) -> Option<String> {
 }
 
 fn emit(name: &str, origin: &str, sha: &str, station: &themis_asi::AsiStation, alt_m: f64) {
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+    println!("url local/{NETLOC}/{name}");
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -208,7 +208,7 @@ fn run(args: &[String]) -> Result<(), String> {
             let sha = sha256_hex(&bytes);
             eprintln!("{name}: {} B, sha256 {sha}", bytes.len());
             emit(&name, &url, &sha, st, alt_m);
-            if ci_mode && !upload_release(NETLOC, &path) {
+            if ci_mode && !keep_local(NETLOC, &path) {
                 return Err(format!("{path}: CDN upload returned void"));
             }
             written += 1;

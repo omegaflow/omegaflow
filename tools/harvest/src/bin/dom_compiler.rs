@@ -1,6 +1,6 @@
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::tiff::apply_predictor;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::process::Command;
@@ -616,14 +616,14 @@ fn run(args: &[String]) -> Result<(), String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .ok_or_else(|| format!("{out_path}: no file name"))?;
-    println!("url https://github.com/omegaflow/sources/releases/download/{host}/{out_name}");
+    println!("url local/{host}/{out_name}");
     println!("format {FORMAT}");
     println!("origin {url}");
     println!("compiler {COMPILER}");
     println!("at {body}");
     println!("sha256 {}", sha256_hex(&bin));
 
-    if ci_mode && !upload_release(&host, &out_path) {
+    if ci_mode && !keep_local(&host, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

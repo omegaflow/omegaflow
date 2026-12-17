@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::skydirection::{SkyDirection, parse_bin, write_bin};
 use std::process::Command;
@@ -208,7 +208,7 @@ fn main() {
         println!("antares_loci_compiler: write {out} returned void — the asset stays unwritten");
         return;
     }
-    if ci && !upload_release(NETLOC, &out) {
+    if ci && !keep_local(NETLOC, &out) {
         println!(
             "antares_loci_compiler: {out} did not reach the CDN — the local asset stands, the manifest is pending"
         );

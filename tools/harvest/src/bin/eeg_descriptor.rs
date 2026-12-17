@@ -29,7 +29,7 @@ pub fn asset_ref(url: &str) -> Result<(String, usize), String> {
     let parts: Vec<&str> = rest.split('/').collect();
     if parts.len() != 6 || parts[2] != "releases" || parts[3] != "download" {
         return Err(format!(
-            "{url} is not of the form owner/repo/releases/download/tag/name"
+            "{url} is not of the form owner/repo/local/tag/name"
         ));
     }
     let (owner, repo, tag, name) = (parts[0], parts[1], parts[4], parts[5]);

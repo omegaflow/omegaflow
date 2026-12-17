@@ -1,6 +1,6 @@
 use omegaflow::archivar::ccor::{COMP_INTENSITY, parse_bin, write_bin};
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsTable, rice_decompress};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 
@@ -189,7 +189,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

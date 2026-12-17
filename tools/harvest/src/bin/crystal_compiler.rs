@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::cif::{Crystal, parse_cif};
 use omegaflow::eels::{EelsBin, EelsProfile, encode_eels_bin};
 use omegaflow::matfile::{MatData, parse_mat};
@@ -403,7 +403,7 @@ fn main() {
             path,
         );
         if ci_mode {
-            let _ = upload_release("crystallography.net", &path);
+            let _ = keep_local("crystallography.net", &path);
         }
         compiled += 1;
     }
@@ -432,7 +432,7 @@ fn main() {
             path,
         );
         if ci_mode {
-            let _ = upload_release("crystallography.net", &path);
+            let _ = keep_local("crystallography.net", &path);
         }
         compiled += 1;
     }
@@ -475,7 +475,7 @@ fn main() {
             path,
         );
         if ci_mode {
-            let _ = upload_release("crystallography.net", &path);
+            let _ = keep_local("crystallography.net", &path);
         }
         compiled += 1;
     }
@@ -515,7 +515,7 @@ fn main() {
             path,
         );
         if ci_mode {
-            let _ = upload_release("crystallography.net", &path);
+            let _ = keep_local("crystallography.net", &path);
         }
         compiled += 1;
     }

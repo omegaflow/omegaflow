@@ -1,6 +1,6 @@
 use omegaflow::archivar::llr::{self, NormalPoint};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::collections::BTreeSet;
 
 const NETLOC: &str = "zenodo.org";
@@ -91,7 +91,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let stations: BTreeSet<u32> = named.iter().map(|r| r.station).collect();
     let marked = named.iter().filter(|r| r.flags != 0).count();
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     println!("origin {input}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -102,7 +102,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bin.len()
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())

@@ -1,5 +1,5 @@
 use omegaflow::archivar::mitdb::parse_atr;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -141,7 +141,7 @@ fn main() {
     );
 
     if args.iter().any(|a| a == "--ci-mode") {
-        let ok = upload_release(CDN_RELEASE, &out_path);
+        let ok = keep_local(CDN_RELEASE, &out_path);
         eprintln!(
             "CDN physionet.org: {}",
             if ok { "hochgeladen" } else { "upload void" }

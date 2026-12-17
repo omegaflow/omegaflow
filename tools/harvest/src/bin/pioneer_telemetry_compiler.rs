@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, parse as parse_lsk};
 use omegaflow::pioneer_telemetry::{FILES, parse_bin, parse_series, write_bin};
 use std::process::Command;
@@ -106,7 +106,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("spdf.gsfc.nasa.gov", &out) {
+    if ci_mode && !keep_local("spdf.gsfc.nasa.gov", &out) {
         std::process::exit(1);
     }
 }

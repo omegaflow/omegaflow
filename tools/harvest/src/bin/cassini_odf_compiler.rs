@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const DATA: &str = "https://atmos.nmsu.edu/pdsd/archive/data/";
@@ -268,7 +268,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release(NETLOC, out) {
+    if ci_mode && !keep_local(NETLOC, out) {
         std::process::exit(1);
     }
 }

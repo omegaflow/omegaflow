@@ -1,6 +1,6 @@
 use omegaflow::archivar::drs_fits::{parse_series, write_bin};
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::drs_series;
 
 const CDN_TAG: &str = "heasarc.gsfc.nasa.gov";
@@ -105,7 +105,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(CDN_TAG, &out) {
+    if ci_mode && !keep_local(CDN_TAG, &out) {
         eprintln!("drs_fits_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

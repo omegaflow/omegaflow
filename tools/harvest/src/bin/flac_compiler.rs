@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::flac::{decode, parse_series, write_series};
 use omegaflow::archivar::units::ymd_to_days;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "storage.googleapis.com";
 
@@ -141,7 +141,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("flac_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

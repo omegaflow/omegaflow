@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::harvest_table::{Table, parse_bin, write_bin};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const NETLOC: &str = "data.mendeley.com";
@@ -132,7 +132,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
     std::fs::write(&out, &bin).map_err(|e| format!("write {out} void: {e}"))?;
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.bin");
     println!("origin {ORIGIN_URL}");
     println!("compiler tools/harvest/src/bin/class_xrf_compiler.rs");
     println!("format {FORMAT}");
@@ -143,7 +143,7 @@ fn run(args: &[String]) -> Result<(), String> {
         kev_per_channel,
         bin.len()
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
     Ok(())

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jpath_val, jstr, parse_json};
 use omegaflow::snirf::{
     Geometry, Samples, SnirfBin, SnirfExtract, TimeBase, parse_bin, parse_snirf, write_bin,
@@ -334,7 +334,7 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     for path in &staged {
         eprintln!("upload {path} -> cdn tag {NETLOC}");
-        if !upload_release(NETLOC, path) {
+        if !keep_local(NETLOC, path) {
             return Err(format!("upload {path} returned void"));
         }
     }

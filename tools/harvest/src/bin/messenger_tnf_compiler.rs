@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-tnf/";
@@ -149,7 +149,7 @@ fn main() {
     if ranges.len() == 1 {
         let out = format!("{DIR}/{PREFIX}.bin");
         write_and_verify(&merged, &bands, &out);
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
         return;
@@ -178,7 +178,7 @@ fn main() {
         paths.push(path);
     }
     for name in &names {
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format {PREFIX}");
         println!("ttl 604800");
         println!(
@@ -188,7 +188,7 @@ fn main() {
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }

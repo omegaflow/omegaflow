@@ -3,7 +3,7 @@ use omegaflow::archivar::pds3_table::{
     Pds3Table, TableColumn, TableRow, decode_rows, pack, parse_label, parse_table,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-geosciences.wustl.edu";
 const LABEL_URL: &str = "https://pds-geosciences.wustl.edu/premgn/mg_1001/vikgrav/vmar001l.lbl";
@@ -149,10 +149,10 @@ fn main() {
         bin.len(),
         sha256_hex(&bin),
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{ASSET}");
+    println!("url local/{NETLOC}/{ASSET}");
     println!("format viking_grav");
     println!("ttl 604800");
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!(
             "viking_grav: {out_path} did not reach the CDN — the local asset stands, the manifest is pending"
         );

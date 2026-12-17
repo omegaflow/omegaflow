@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 fn curl_bytes(url: &str) -> Option<Vec<u8>> {
@@ -560,7 +560,7 @@ fn main() {
             let p = f.unwrap().path();
             let pstr = p.to_string_lossy().to_string();
             eprintln!("upload {pstr} -> cdn tag {}", e.cdn);
-            if !upload_release(&e.cdn, &pstr) {
+            if !keep_local(&e.cdn, &pstr) {
                 eprintln!("upload failed: {pstr}");
                 std::process::exit(1);
             }

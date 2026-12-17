@@ -36,7 +36,7 @@ fn host_of(url: &str) -> Option<String> {
 }
 
 fn netloc_of(url: &str, origin: &str) -> Option<String> {
-    if let Some(rest) = url.split_once("/releases/download/") {
+    if let Some(rest) = url.split_once("/local/") {
         let tag = rest.1.split('/').next()?;
         if !tag.is_empty() {
             return Some(tag.to_string());
@@ -214,7 +214,7 @@ mod tests {
     fn netloc_from_github_release() {
         assert_eq!(
             netloc_of(
-                "https://github.com/omegaflow/sources/releases/download/wso.stanford.edu/wso_polar.bin",
+                "local/wso.stanford.edu/wso_polar.bin",
                 ""
             )
             .as_deref(),

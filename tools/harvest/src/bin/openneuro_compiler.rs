@@ -1,5 +1,5 @@
 use omegaflow::archivar::edf::{parse_edf, signal_samples};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jpath_val, jstr, parse_json};
 use omegaflow::matfile::{MatArray, MatData, MatField, parse_mat};
 use omegaflow::openneuro_eeg::{EegEvent, Events, OpenNeuroEeg, Samples, parse_bin, write_bin};
@@ -449,7 +449,7 @@ fn register_block(
     ttl: u64,
 ) -> String {
     format!(
-        "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{basename}\n\
+        "url local/{NETLOC}/{basename}\n\
          format {format}\n\
          origin {GRAPHQL} (snapshot {dataset} tag {snapshot_tag} {hexsha})\n\
          compiler {compiler}\n\
@@ -659,7 +659,7 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     for path in &staged {
         eprintln!("upload {path} -> cdn tag {NETLOC}");
-        if !upload_release(NETLOC, path) {
+        if !keep_local(NETLOC, path) {
             return Err(format!("upload {path} returned void"));
         }
         print_register_block(path, &format_name, &dataset, &snapshot_tag, &hexsha)?;

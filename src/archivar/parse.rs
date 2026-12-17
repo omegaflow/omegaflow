@@ -3967,7 +3967,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
                         missing.push(url.clone());
                     }
                     url = words.next().map_or(String::new(), str::to_string);
-                    cdn = url.contains("/releases/download/");
+                    cdn = url.contains("/local/");
                     origin = false;
                     compiler = false;
                     format = false;

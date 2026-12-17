@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hapi_csv::parse_iso_seconds;
 use omegaflow::swpc_efield::{COMP_EX, COMP_EY, parse_bin, parse_frame, write_bin};
 
@@ -153,7 +153,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release("services.swpc.noaa.gov", &out) {
+    if ci_mode && !keep_local("services.swpc.noaa.gov", &out) {
         std::process::exit(1);
     }
 }

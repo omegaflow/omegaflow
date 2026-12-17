@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jpath_val, parse_json, scalar_of};
 
 const VEDUR_URL: &str = "https://api.vedur.is/quakes/events";
@@ -212,8 +212,8 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!("seismic harvested {} rows → {}", rows.len(), out);
-    if ci_mode && !upload_release("service.iris.edu", &out) {
-        eprintln!("upload_release for {} returned void", out);
+    if ci_mode && !keep_local("service.iris.edu", &out) {
+        eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
 }

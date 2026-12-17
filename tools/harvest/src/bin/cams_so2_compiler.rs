@@ -26,7 +26,7 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-const DEFAULT_URL: &str = "https://github.com/omegaflow/sources/releases/download/ads.atmosphere.copernicus.eu/cams_so2_emission.nc";
+const DEFAULT_URL: &str = "local/ads.atmosphere.copernicus.eu/cams_so2_emission.nc";
 const ORIGIN: &str = "https://ads.atmosphere.copernicus.eu/api/";
 
 fn is_so2(name: &str) -> bool {

@@ -168,7 +168,7 @@ fn main() {
             eprintln!("{out}: roundtrip row count differs — the bin stays unverified");
             std::process::exit(1);
         }
-        if !omegaflow::cdn::upload_release(NETLOC, &out) {
+        if !omegaflow::cdn::keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
     }

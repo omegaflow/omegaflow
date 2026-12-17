@@ -1,6 +1,6 @@
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
 use omegaflow::archivar::json::{JsonVal, jpath_val, parse_json, scalar_of};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow_harvest::table::{Table, arg_or, emit, has_flag, load_source, sanitize_name, stat};
 
 const MAGIC: [u8; 4] = *b"OMET";
@@ -120,7 +120,7 @@ fn main() {
     if !emit(&src, &out, &table, MAGIC, &netloc, FORMAT, COMPILER) {
         std::process::exit(1);
     }
-    if has_flag(&args, "--ci-mode") && !upload_release(&netloc, &out) {
+    if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }
 }

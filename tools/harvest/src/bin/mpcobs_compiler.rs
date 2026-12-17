@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip_stream;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
@@ -367,7 +367,7 @@ fn main() {
         );
         if ci_mode {
             for name in &set.done {
-                if !upload_release("minorplanetcenter.net", name) {
+                if !keep_local("minorplanetcenter.net", name) {
                     eprintln!("upload: {} did not reach the CDN", name);
                     std::process::exit(1);
                 }
@@ -403,7 +403,7 @@ fn main() {
         "mpcobs: {} records, {} skipped, {} B -> {}",
         total_written, total_skipped, bytes, out_path
     );
-    if ci_mode && !upload_release("minorplanetcenter.net", &out_path) {
+    if ci_mode && !keep_local("minorplanetcenter.net", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

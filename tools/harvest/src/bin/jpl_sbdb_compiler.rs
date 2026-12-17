@@ -1,5 +1,5 @@
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::mpcorb::{
     DESIG_BYTES, FLAG_G_PRESENT, FLAG_H_PRESENT, FLAG_NUMBER_PRESENT, MpcorbRec, RECORD_STRIDE,
@@ -319,13 +319,13 @@ fn main() {
             std::process::exit(1);
         }
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{CDN_TAG}/{name}");
+    println!("url local/{CDN_TAG}/{name}");
     println!("format catalog_mpcorb");
     println!("origin {BASE_URL}");
     println!("compiler tools/harvest/src/bin/jpl_sbdb_compiler.rs");
     println!("sha256 {}", sha256_hex(&buf));
     println!("ttl 86400");
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("jpl_sbdb: upload {out_path} did not reach the CDN");
         std::process::exit(1);
     }

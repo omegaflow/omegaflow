@@ -1,9 +1,8 @@
 use omegaflow::archivar::{
     BodyEphemeris, NAIF_LSK_EMBEDDED, SourceConfig, body_barycenter_position,
-    body_barycenter_velocity, download_ephemeris_batch, fetch_raw_bytes, load_sources,
+    body_barycenter_velocity, download_ephemeris_batch, fetch_asset_bytes, load_sources,
     parse_ephemeris_binary,
 };
-use omegaflow::cdn::CDN_BASE;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use omegaflow::odp::{PointMass, dsn_host, integrate_leg};
 use omegaflow::te::{surrogate_stats_phase, transfer_entropy_lag};
@@ -148,8 +147,8 @@ fn load_flyby_arc(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool 
     let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
     if !std::path::Path::new(&path).exists() {
         std::fs::create_dir_all("data").ok();
-        let url = format!("{}/ssd.jpl.nasa.gov/ephemeris_{name}.bin", CDN_BASE);
-        match fetch_raw_bytes(&url) {
+        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+        match fetch_asset_bytes(&url) {
             Some(bytes) => {
                 if std::fs::write(&path, &bytes).is_err() {
                     eprintln!("{name}: arc bin write void");

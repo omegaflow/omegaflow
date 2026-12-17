@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::mariner_rst;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::{gunzip, tar_members};
 use omegaflow::lsk::days_from_civil;
 
@@ -268,7 +268,7 @@ fn run(args: &[String]) -> Result<(), String> {
         rows.len(),
         sha256_hex(&bin)
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

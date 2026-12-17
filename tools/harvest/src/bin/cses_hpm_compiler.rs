@@ -6,7 +6,7 @@ use omegaflow::archivar::geo::{
 use omegaflow::archivar::hdf5::Hdf5File;
 use omegaflow::archivar::rinex::{ecef_to_geodetic, receiver_ellipsoid_for_compiler};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::SPECTRAL_NO_BAND;
 
@@ -283,7 +283,7 @@ fn main() {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),
     };
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {source}");
     println!("compiler {COMPILER}");
     println!("sha256 {}", sha256_hex(&bin));
@@ -301,7 +301,7 @@ fn main() {
         "field FG2_Z cses_hpm_fg2_z_nt inverse-square em nT {} 0.0 0.0",
         FIELD_TAU_S as u64
     );
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("cses_hpm_compiler: upload {out} did not reach the CDN");
         std::process::exit(1);
     }

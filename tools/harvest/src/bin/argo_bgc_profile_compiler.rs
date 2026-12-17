@@ -3,7 +3,7 @@ use omegaflow::archivar::geo::{
     COMP_ARGO_BBP700, COMP_ARGO_CHLA, COMP_ARGO_DOXY, COMP_ARGO_NITRATE, COMP_ARGO_PH_TOTAL,
     GeoRec, MAGIC_ARGO, parse_bin, write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5File, decode_f32, decode_f64};
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::parse as parse_lsk;
@@ -686,7 +686,7 @@ fn run_emit_bin(args: &[String], bgc: &[IndexRow], out_path: &str, ci: bool) {
             std::process::exit(1);
         }
     }
-    if ci && !upload_release(NETLOC, out_path) {
+    if ci && !keep_local(NETLOC, out_path) {
         std::process::exit(1);
     }
 }

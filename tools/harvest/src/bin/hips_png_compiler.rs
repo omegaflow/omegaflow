@@ -10,7 +10,7 @@ use omegaflow::archivar::hips::{
     parse_properties, tile_from_url, tile_url, write_bin,
 };
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "alasky.cds.unistra.fr";
 const FLUSH_EVERY: usize = 256;
@@ -371,7 +371,7 @@ fn harvest_tiles(
     );
     if ci_mode {
         let tag = format!("{NETLOC}-{tree}");
-        if !upload_release(&tag, out_path) {
+        if !keep_local(&tag, out_path) {
             return Err(format!("{out_path}: CDN upload returned void"));
         }
     }
@@ -554,7 +554,7 @@ fn run(args: &[String]) -> Result<(), String> {
         eprintln!("series: {series:?}");
     }
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

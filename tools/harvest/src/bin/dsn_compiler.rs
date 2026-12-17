@@ -1,6 +1,6 @@
 use omegaflow::archivar::dsn;
 use omegaflow::archivar::{embedded_lsk, fetch_raw};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
 
 const NETLOC: &str = "eyes.nasa.gov";
@@ -75,7 +75,7 @@ fn run(args: &[String]) -> Result<(), String> {
         bytes.len()
     );
 
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

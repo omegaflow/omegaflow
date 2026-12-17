@@ -5,7 +5,7 @@ use omegaflow::archivar::hdf5::{Hdf5Attribute, Hdf5File, Hdf5Note, Endian};
 use omegaflow::archivar::inflate::zip_members;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::units::cf_time_unix_seconds;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 
 const NETLOC: &str = "jeodpp.jrc.ec.europa.eu";
@@ -641,13 +641,13 @@ fn run(args: &[String]) -> Result<(), String> {
         times.len(),
         bytes.len()
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{netloc}/{out_name}");
+    println!("url local/{netloc}/{out_name}");
     println!("origin {src}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
     println!("sha256 {}", sha256_hex(&bytes));
     println!("cells {}", records.len());
-    if ci_mode && !upload_release(&netloc, &out) {
+    if ci_mode && !keep_local(&netloc, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

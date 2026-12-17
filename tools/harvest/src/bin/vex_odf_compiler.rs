@@ -1,5 +1,5 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://atmos.nmsu.edu/PDS/data/";
@@ -158,7 +158,7 @@ fn main() {
         }
         None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
-    if ci_mode && !upload_release("atmos.nmsu.edu", out) {
+    if ci_mode && !keep_local("atmos.nmsu.edu", out) {
         std::process::exit(1);
     }
 }

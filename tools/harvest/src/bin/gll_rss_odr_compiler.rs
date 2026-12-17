@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::galileo_odr::{header, record_stride};
 use omegaflow::odf::{PODF_SHARD_BUDGET, PODF_SHARD_LIMIT};
 
@@ -294,7 +294,7 @@ fn main() {
         std::process::exit(1);
     }
     if ci_mode {
-        if !upload_release(NETLOC, &manifest_path) {
+        if !keep_local(NETLOC, &manifest_path) {
             std::process::exit(1);
         }
         if std::fs::remove_file(&manifest_path).is_err() {
@@ -303,7 +303,7 @@ fn main() {
     }
     if names.len() > 1 {
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{PREFIX}.bin"
+            "url local/{NETLOC}/{PREFIX}.bin"
         );
         println!("format {FORMAT}");
         println!("origin procedure: {BASE} (Live-Listing subdirectories)");
@@ -357,7 +357,7 @@ fn flush_shard(
     shas.push(sha256_hex(&bin));
     names.push(name.clone());
     if ci_mode {
-        if !upload_release(NETLOC, &path) {
+        if !keep_local(NETLOC, &path) {
             return false;
         }
         if std::fs::remove_file(&path).is_err() {

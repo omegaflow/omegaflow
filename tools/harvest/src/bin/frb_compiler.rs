@@ -1,5 +1,5 @@
 use omegaflow::archivar::membrane::embedded_lsk;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::io::Write;
 use std::process::Command;
 
@@ -453,7 +453,7 @@ fn main() {
         stats.repeater,
         stats.flagged,
     );
-    if ci_mode && !upload_release("cdsarc.cds.unistra.fr", &out) {
+    if ci_mode && !keep_local("cdsarc.cds.unistra.fr", &out) {
         eprintln!("upload: {} did not reach the CDN", out);
         std::process::exit(1);
     }

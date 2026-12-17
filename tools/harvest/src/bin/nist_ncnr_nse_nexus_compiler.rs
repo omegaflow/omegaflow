@@ -3,7 +3,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::types::PRESENCE_FLAG_QUANTITY;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5File, Hdf5Layout, Hdf5Note};
 use omegaflow::lsk::days_from_civil;
 use std::path::Path;
@@ -473,13 +473,13 @@ fn run(args: &[String]) -> Result<(), String> {
         compiled.records.len(),
         bytes_out.len()
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{out_name}");
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {origin}");
     println!("compiler {COMPILER}");
     println!("sha256 {sha}");
     println!("format {FORMAT}");
     println!("ttl {}", ttl_s as u64);
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

@@ -1,7 +1,7 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{COMP_IERS_LOD, GeoRec, MAGIC_IERS_LOD, parse_bin, write_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
 
 const NETLOC: &str = "datacenter.iers.org";
@@ -103,7 +103,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: roundtrip parse void — the asset stays unverified"
         )),
     }?;
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

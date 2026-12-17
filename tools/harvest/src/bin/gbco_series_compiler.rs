@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::opendap::{AsciiVar, parse_ascii};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "data.ceda.ac.uk-gebco";
 const DEFAULT_OUT: &str = "data/data.ceda.ac.uk-gebco";
@@ -143,14 +143,14 @@ fn emit(urls: &[String], out_dir: &str, want: &str, ci_mode: bool) -> Result<usi
         let path = format!("{out_dir}/{asset}");
         std::fs::write(&path, series.as_bytes())
             .map_err(|e| format!("write {path} returned {e}"))?;
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{asset}");
+        println!("url local/{NETLOC}/{asset}");
         println!("origin {origin}");
         println!("compiler gbco_series_compiler");
         println!("sha256 {}", sha256_hex(series.as_bytes()));
         println!("format gbco_axis_value_text");
         println!("epoch {epoch}");
         written += 1;
-        if ci_mode && !upload_release(NETLOC, &path) {
+        if ci_mode && !keep_local(NETLOC, &path) {
             return Err(format!("upload {path} returned void"));
         }
     }

@@ -1296,7 +1296,7 @@ impl Gate {
             }
             if path.starts_with("tools/")
                 && path.contains("/src/bin/")
-                && prod.contains("upload_release(")
+                && prod.contains("keep_local(")
             {
                 let mut public = false;
                 let mut rest = prod.as_str();
@@ -2654,7 +2654,7 @@ pub fn unbacked_mirror_violations(added: &[&str]) -> Vec<(usize, String)> {
     let mut i = 0;
     while i < added.len() {
         if !added[i].starts_with("url ")
-            || !added[i].contains("github.com/omegaflow/sources/releases/download/")
+            || !added[i].contains("local/")
         {
             i += 1;
             continue;
@@ -5413,25 +5413,25 @@ mod tests {
 
     #[test]
     fn fp_unbacked_mirror_requires_basis() {
-        let bare = ["url https://github.com/omegaflow/sources/releases/download/tag/a.bin"];
+        let bare = ["url local/tag/a.bin"];
         assert_eq!(unbacked_mirror_violations(&bare).len(), 1);
         let origin = [
-            "url https://github.com/omegaflow/sources/releases/download/tag/a.bin",
+            "url local/tag/a.bin",
             "origin https://example.org/x",
         ];
         assert!(unbacked_mirror_violations(&origin).is_empty());
         let terms = [
-            "url https://github.com/omegaflow/sources/releases/download/tag/b.bin",
+            "url local/tag/b.bin",
             "terms CC BY-NC-SA",
         ];
         assert!(unbacked_mirror_violations(&terms).is_empty());
         let body_bare = [
-            "url https://github.com/omegaflow/sources/releases/download/openneuro.org/x.bin",
+            "url local/openneuro.org/x.bin",
             "origin https://openneuro.org/crn/graphql",
         ];
         assert_eq!(unbacked_mirror_violations(&body_bare).len(), 1);
         let body_ok = [
-            "url https://github.com/omegaflow/sources/releases/download/openneuro.org/x.bin",
+            "url local/openneuro.org/x.bin",
             "origin https://openneuro.org/crn/graphql",
             "terms CC0 https://openneuro.org/datasets/ds005034",
         ];

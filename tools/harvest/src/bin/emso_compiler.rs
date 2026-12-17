@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json, scalar_of};
 
 const NETLOC: &str = "erddap.emso.eu";
@@ -191,8 +191,8 @@ fn main() {
     let first = rows.first().map(|r| r.time.as_str()).unwrap_or("");
     let last = rows.last().map(|r| r.time.as_str()).unwrap_or("");
     eprintln!("emso: {} rows, {first} .. {last} → {out}", rows.len());
-    if ci_mode && !upload_release(NETLOC, &out) {
-        eprintln!("upload_release for {out} returned void");
+    if ci_mode && !keep_local(NETLOC, &out) {
+        eprintln!("keep_local for {out} returned void");
         std::process::exit(1);
     }
 }

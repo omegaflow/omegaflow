@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lro_utf::{parse_bin, reduce_lro_trk, write_bin};
 use omegaflow::odf;
 use omegaflow::spectral::civil_from_days;
@@ -179,7 +179,7 @@ fn main() {
     if ranges.len() == 1 {
         let out = format!("{DIR}/{asset_prefix}.bin");
         write_and_verify(&merged, &out);
-        if ci_mode && !upload_release(NETLOC, &out) {
+        if ci_mode && !keep_local(NETLOC, &out) {
             std::process::exit(1);
         }
         return;
@@ -208,7 +208,7 @@ fn main() {
         paths.push(path);
     }
     for name in &names {
-        println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+        println!("url local/{NETLOC}/{name}");
         println!("format {PREFIX}");
         println!("ttl 604800");
         println!("field sky_frequency_hz lro_sky_frequency_hz inverse-square em Hz 3600 0.0 0.0");
@@ -216,7 +216,7 @@ fn main() {
     }
     if ci_mode {
         for path in &paths {
-            if !upload_release(NETLOC, path) {
+            if !keep_local(NETLOC, path) {
                 std::process::exit(1);
             }
         }

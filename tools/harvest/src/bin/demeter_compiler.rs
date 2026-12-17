@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::demeter::{self, parse_bin};
 use std::collections::BTreeMap;
 use std::fs;
@@ -131,7 +131,7 @@ fn main() {
                 bytes.len() / 64
             );
             if ci_mode {
-                if upload_release(CDN_TAG, &path) {
+                if keep_local(CDN_TAG, &path) {
                     println!("  uploaded {path} → {CDN_TAG}");
                 } else {
                     eprintln!("  upload {path} void — the asset stays local (0 honored)");

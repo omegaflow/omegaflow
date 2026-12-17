@@ -2,7 +2,7 @@ use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::s2event::{
     REC_BYTES, ROOT_NEUTRINO, S2EventRecord, encode_rec, write_header,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
 use std::path::PathBuf;
 
@@ -183,7 +183,7 @@ fn run(args: &[String]) -> Result<(), String> {
         records.len(),
         bytes.len()
     );
-    if ci_mode && !upload_release(TAG, &out_path) {
+    if ci_mode && !keep_local(TAG, &out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::cometels::{CometelsRec, DESIG_BYTES, write_catalog};
 use omegaflow::inflate::gunzip;
 use omegaflow::json::{JsonVal, parse_json};
@@ -265,7 +265,7 @@ fn main() {
             bytes.len(),
             catalog_path
         );
-        if ci_mode && !upload_release("minorplanetcenter.net", catalog_path) {
+        if ci_mode && !keep_local("minorplanetcenter.net", catalog_path) {
             eprintln!("upload: {} did not reach the CDN", catalog_path);
             std::process::exit(1);
         }
@@ -330,7 +330,7 @@ fn main() {
         buf.len(),
         out_path
     );
-    if ci_mode && !upload_release("minorplanetcenter.net", &out_path) {
+    if ci_mode && !keep_local("minorplanetcenter.net", &out_path) {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
     }

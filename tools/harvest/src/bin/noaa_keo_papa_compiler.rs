@@ -3,7 +3,7 @@ use omegaflow::archivar::geo::{
     COMP_KEO_PSAL, COMP_KEO_TEMP, COMP_KEO_UCUR, COMP_KEO_VCUR, GeoRec, MAGIC_KEO, parse_bin,
     write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::Hdf5File;
 use omegaflow::lsk::parse as parse_lsk;
 use omegaflow::netcdf::{NetcdfFile, NetcdfType};
@@ -373,7 +373,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if args.iter().any(|a| a == "--ci-mode") && !upload_release(NETLOC, &out) {
+    if args.iter().any(|a| a == "--ci-mode") && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

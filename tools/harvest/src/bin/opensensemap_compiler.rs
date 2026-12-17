@@ -4,7 +4,7 @@ use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::geo::{COMP_OSM_TEMP, GeoRec, MAGIC_OSM, parse_bin, write_bin};
 use omegaflow::archivar::json::{JsonVal, jpath_val, jstr, parse_json, scalar_of};
 use omegaflow::archivar::parse_iso_tdb;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::witness::{FieldIdentity, magic_identity};
 
 const NETLOC: &str = "api.opensensemap.org";
@@ -204,7 +204,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: roundtrip parse void — the asset stays unverified"
         )),
     }?;
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
     Ok(())

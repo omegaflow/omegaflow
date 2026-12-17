@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsColumn, FitsHeader, FitsTable};
 
 const URL: &str = "https://fermi.gsfc.nasa.gov/ssc/data/access/lat/4LACDR3/table_4LAC.fits";
@@ -122,7 +122,7 @@ fn main() {
             return;
         }
     }
-    if ci_mode && !upload_release("fermi.gsfc.nasa.gov", &out) {
+    if ci_mode && !keep_local("fermi.gsfc.nasa.gov", &out) {
         std::process::exit(1);
     }
 }

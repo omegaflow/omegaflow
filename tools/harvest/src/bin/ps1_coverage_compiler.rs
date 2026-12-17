@@ -4,7 +4,7 @@ use omegaflow::archivar::footprint::{
     parse_header, write_header,
 };
 use omegaflow::archivar::regrid::ZenithalRegrid;
-use omegaflow::cdn::{ps1_slab_tag, upload_release};
+use omegaflow::cdn::{ps1_slab_tag, keep_local};
 use omegaflow::witness::{FieldIdentity, magic_identity};
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -801,7 +801,7 @@ fn run(args: &[String]) -> Result<(), String> {
         census.measured_pixels,
         census.unmapped_pixels
     );
-    if ci_mode && !upload_release(&slab_tag, &out_path) {
+    if ci_mode && !keep_local(&slab_tag, &out_path) {
         return Err(format!(
             "{out_path}: CDN upload to {slab_tag} returned void"
         ));

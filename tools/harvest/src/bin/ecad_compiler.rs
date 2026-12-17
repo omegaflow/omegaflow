@@ -5,7 +5,7 @@ use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use std::collections::HashMap;
 use std::io::Read;
@@ -474,7 +474,7 @@ fn run(args: &[String]) -> Result<(), String> {
         clock_void,
         frame_void
     );
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{name}");
+    println!("url local/{NETLOC}/{name}");
     println!("format ecad");
     if let Some(src) = &origin {
         println!("origin {src}");
@@ -487,7 +487,7 @@ fn run(args: &[String]) -> Result<(), String> {
         spec.key, spec.key, spec.kernel, spec.force, spec.unit, CADENCE_S as u64
     );
     println!("sha256 {}", sha256_hex(&bin));
-    if ci_mode && !upload_release(NETLOC, &path) {
+    if ci_mode && !keep_local(NETLOC, &path) {
         return Err(format!("{path}: CDN upload returned void"));
     }
     Ok(())

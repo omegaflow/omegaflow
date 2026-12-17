@@ -2,7 +2,7 @@ use omegaflow::archivar::geo::{
     COMP_BGR_AZIM, COMP_BGR_FREQ, COMP_BGR_RMS, COMP_BGR_VAPP, GeoRec, MAGIC_BGR, parse_bin,
     write_bin,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, Hdf5Layout};
 use omegaflow::inflate::inflate;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
@@ -587,7 +587,7 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        if ci_mode && !upload_release(NETLOC, &bin_path) {
+        if ci_mode && !keep_local(NETLOC, &bin_path) {
             std::process::exit(1);
         }
         return;

@@ -1,5 +1,5 @@
 use omegaflow::archivar::{RetryPolicy, TRANSFER_BOUND_S, curl_base};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::fs::{self, File};
 use std::io::Read;
 use std::process::Stdio;
@@ -168,7 +168,7 @@ fn main() {
     }
     for (path, tag) in &staged {
         eprintln!("upload {path} -> cdn tag {tag}");
-        if !upload_release(tag, path) {
+        if !keep_local(tag, path) {
             eprintln!("upload {path} returned void");
             std::process::exit(1);
         }

@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::zip_members;
 use omegaflow::rixs::parse_sw_spin;
 
@@ -83,7 +83,7 @@ fn emit(zip: &[u8], out_dir: &str, ci_mode: bool) -> Result<usize, String> {
         let path = format!("{out_dir}/rixs_spin_{}.txt", sanitize(sample));
         std::fs::write(&path, text.as_bytes()).map_err(|e| format!("write {path} returned {e}"))?;
         println!(
-            "url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{}",
+            "url local/{NETLOC}/{}",
             path.rsplit('/').next().unwrap_or(&path)
         );
         println!("origin {SOURCE}");
@@ -92,7 +92,7 @@ fn emit(zip: &[u8], out_dir: &str, ci_mode: bool) -> Result<usize, String> {
         println!("format rixs_series_text");
         println!("sample {sample}");
         written += 1;
-        if ci_mode && !upload_release(NETLOC, &path) {
+        if ci_mode && !keep_local(NETLOC, &path) {
             return Err(format!("upload {path} returned void"));
         }
     }

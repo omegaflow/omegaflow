@@ -1,7 +1,7 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::inflate::{gunzip, tar_members};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::soho_sem::{Record, parse_bin, write_bin};
 
@@ -136,7 +136,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
 }

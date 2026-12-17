@@ -1,4 +1,4 @@
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{
     Endian, Hdf5Attribute, Hdf5Datatype, Hdf5File, Hdf5Object, decode_f32, decode_f64,
     geostationary_lat_lon,
@@ -881,7 +881,7 @@ fn main() {
         HDR_LEN + REC_BYTES,
         out_path
     );
-    if ci_mode && !upload_release(CDN_TAG, &out_path) {
+    if ci_mode && !keep_local(CDN_TAG, &out_path) {
         eprintln!("upload {}: did not reach the CDN", out_path);
         std::process::exit(1);
     }

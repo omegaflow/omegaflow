@@ -1,6 +1,6 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsCompressedImage, FitsHeader};
 use omegaflow::json::{JsonVal, jnum, parse_json};
 use omegaflow::lsk::days_from_civil;
@@ -581,7 +581,7 @@ fn harvest_mode(args: &[String], lsk: &LeapSeconds) {
         t0,
         t1
     );
-    if has_flag(args, "--ci-mode") && !upload_release(CDN_TAG, &out) {
+    if has_flag(args, "--ci-mode") && !keep_local(CDN_TAG, &out) {
         std::process::exit(1);
     }
 }
@@ -670,7 +670,7 @@ fn merge_mode(args: &[String]) {
         t0,
         t1
     );
-    if has_flag(args, "--ci-mode") && !upload_release(CDN_TAG, &out) {
+    if has_flag(args, "--ci-mode") && !keep_local(CDN_TAG, &out) {
         std::process::exit(1);
     }
 }

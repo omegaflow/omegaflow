@@ -6,7 +6,7 @@ use omegaflow::archivar::rinex::{
     RinexFileType, SBF_SYNC, crx2rnx, ecef_to_geodetic, is_hatanaka, parse_rinex_header,
     parse_rinex_obs, receiver_ellipsoid_for_compiler,
 };
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 
 const NETLOC: &str = "noaa-cors-pds.s3.amazonaws.com";
@@ -298,7 +298,7 @@ fn main() {
         }
     }
 
-    if ci_mode && !upload_release(NETLOC, &out_path) {
+    if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
         std::process::exit(1);
     }

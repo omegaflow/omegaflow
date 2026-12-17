@@ -1,5 +1,5 @@
 use omegaflow::archivar::geo::{GeoRec, MAGIC_IGETS, REC_BYTES, verify_bin};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 use std::fs::File;
@@ -283,7 +283,7 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !upload_release(NETLOC, &out_bin) {
+    if ci_mode && !keep_local(NETLOC, &out_bin) {
         std::process::exit(1);
     }
 }

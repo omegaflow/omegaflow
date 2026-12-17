@@ -3,7 +3,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{COMP_HADISST, GeoRec, MAGIC_HADISST, parse_bin, write_bin};
 use omegaflow::archivar::netcdf::{NetcdfFile, NetcdfType, NetcdfVar};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::lsk::days_from_civil;
 
@@ -323,7 +323,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{ASSET_NAME}");
+    println!("url local/{NETLOC}/{ASSET_NAME}");
     println!("format {FORMAT}");
     println!("origin {url}");
     println!("compiler {COMPILER}");
@@ -331,7 +331,7 @@ fn run(args: &[String]) -> Result<(), String> {
     println!("field {FORMAT} {FORMAT} exponential-decay thermal C {TTL_SECONDS} 0.0 0.0");
     println!("sha256 {}", sha256_hex(&bin));
 
-    if ci_mode && !upload_release(NETLOC, &path) {
+    if ci_mode && !keep_local(NETLOC, &path) {
         return Err(format!("{path}: CDN upload did not reach the release"));
     }
     Ok(())

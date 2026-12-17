@@ -1,5 +1,5 @@
 use omegaflow::archivar::eea_noise::parse_series;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use std::path::Path;
 use std::process::Command;
 
@@ -95,7 +95,7 @@ fn main() {
         eprintln!("eea_noise_compiler: write {out} returned void");
         std::process::exit(1);
     }
-    if ci_mode && !upload_release(NETLOC, &out) {
+    if ci_mode && !keep_local(NETLOC, &out) {
         eprintln!("eea_noise_compiler: CDN upload returned void");
         std::process::exit(1);
     }

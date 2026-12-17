@@ -3,7 +3,7 @@ use std::process::Command;
 
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::{body_url, upload_release};
+use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::ephemeris::{
     GRANULE_DAYS, J2000_EPOCH, extract_granules, state_ssb_multi, write_binary,
 };
@@ -191,7 +191,7 @@ fn compile(kernel_paths: &[String], out: &str, ci_mode: bool) -> Result<(), Stri
     eprintln!("{out}: {} B, sha256 {}", bytes.len(), sha256_hex(&bytes));
     eprintln!("roundtrip: {probes} probes, max granule-vs-source delta {max_delta_m:.1} m");
     eprintln!("CDN asset: {}", body_url(KPLO_NAME));
-    if ci_mode && !upload_release(CDN_TAG, out) {
+    if ci_mode && !keep_local(CDN_TAG, out) {
         return Err(format!("{out}: CDN upload returned void"));
     }
     Ok(())

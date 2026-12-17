@@ -1761,7 +1761,7 @@ fn fill_sha(report_path: Option<&str>, max_bytes: u64) {
             Some(u) => u,
             None => String::new(),
         };
-        let marker = "/releases/download/";
+        let marker = "/local/";
         if !url.contains(marker) {
             out.extend(block);
             out.push(String::new());
@@ -1782,7 +1782,7 @@ fn fill_sha(report_path: Option<&str>, max_bytes: u64) {
             Some(b) => b.clone(),
             None => {
                 let api =
-                    format!("https://api.github.com/repos/omegaflow/sources/releases/tags/{tag}");
+                    format!("https://api.github.com/repos/local-cdn/releases/tags/{tag}");
                 let rel = Command::new("curl")
                     .args(["-sS", "-H", &format!("Authorization: Bearer {token}"), &api])
                     .output();
@@ -1839,7 +1839,7 @@ fn fill_sha(report_path: Option<&str>, max_bytes: u64) {
             && asset_size <= max_bytes
         {
             let dl = format!(
-                "https://api.github.com/repos/omegaflow/sources/releases/assets/{asset_id}"
+                "https://api.github.com/repos/local-cdn/releases/assets/{asset_id}"
             );
             let tmp = std::env::temp_dir().join(format!("omegaflow-sha-{asset_id}"));
             let got = Command::new("curl")
@@ -2138,7 +2138,7 @@ fn suggest_assets(path: &str, out_path: &str) {
             Some(v) => v.clone(),
             None => {
                 let api =
-                    format!("https://api.github.com/repos/omegaflow/sources/releases/tags/{tag}");
+                    format!("https://api.github.com/repos/local-cdn/releases/tags/{tag}");
                 let body = match Command::new("curl")
                     .args(["-sS", "-H", &format!("Authorization: Bearer {token}"), &api])
                     .output()
@@ -2670,7 +2670,7 @@ fn audit_blocks() {
         }
         let origin = or_empty(field(&b, "origin"));
         if let Some(tag) = url
-            .split("/releases/download/")
+            .split("/local/")
             .nth(1)
             .and_then(|r| r.split('/').next())
             && let Some(oh) = origin

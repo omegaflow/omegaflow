@@ -2,7 +2,7 @@ use omegaflow::archivar::cf_time_unix_seconds;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::netcdf::{NetcdfFile, NetcdfVar};
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "data.giss.nasa.gov";
 const URL: &str = "https://data.giss.nasa.gov/modelforce/strataer/data/tau_reff_Sato-Lacis.nc";
@@ -271,7 +271,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let path = format!("{out_dir}/{ASSET_NAME}");
     std::fs::write(&path, text.as_bytes()).map_err(|e| format!("write {path} returned {e}"))?;
 
-    println!("url https://github.com/omegaflow/sources/releases/download/{NETLOC}/{ASSET_NAME}");
+    println!("url local/{NETLOC}/{ASSET_NAME}");
     println!("format gistemp_aod550_axis_value_text");
     println!("origin {url}");
     println!("compiler tools/harvest/src/bin/gistemp_aod_compiler.rs");
@@ -285,7 +285,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "gistemp_aod_compiler: {} AOD months written to {path} ({url})",
         series.len()
     );
-    if ci_mode && !upload_release(NETLOC, &path) {
+    if ci_mode && !keep_local(NETLOC, &path) {
         return Err(format!("{path}: CDN upload did not reach the release"));
     }
     Ok(())

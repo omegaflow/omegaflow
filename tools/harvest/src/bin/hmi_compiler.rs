@@ -1,7 +1,7 @@
 use omegaflow::archivar::hmi::MAGIC;
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::{JsonVal, parse_json};
-use omegaflow::cdn::upload_release;
+use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 use std::process::Command;
 
@@ -206,7 +206,7 @@ fn write_hmi(
         records.len(),
         buf.len()
     );
-    if ci_mode && !upload_release(TAG, out_path) {
+    if ci_mode && !keep_local(TAG, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
     Ok(())

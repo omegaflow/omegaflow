@@ -314,7 +314,7 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => return Err(format!("{out}: roundtrip parse void")),
     }
     if ci_mode {
-        let _ = omegaflow::cdn::upload_release("irsa.ipac.caltech.edu", &out);
+        let _ = omegaflow::cdn::keep_local("irsa.ipac.caltech.edu", &out);
     }
     Ok(())
 }
