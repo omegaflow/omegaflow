@@ -32,7 +32,7 @@ pub fn spawn_ephemeris_bootstrap(
             continue;
         };
         let tmp_path = content_cache(&format!("omegaflow_eph_{body}.bin"));
-        if cache_fresh(&tmp_path, s.ttl, &s.url) {
+        if cache_fresh(&tmp_path, s.ttl) {
             fresh_items.push((i, s.clone(), tmp_path));
             continue;
         }
@@ -3428,7 +3428,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("gebco").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3519,7 +3519,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("slab2").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3610,7 +3610,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("gmrt").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3702,7 +3702,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("bayestar").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_bayestar_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3766,7 +3766,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("volume").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_volume_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3836,7 +3836,7 @@ pub fn main_flow() {
                         .unwrap_or("volume_netcdf")
                         .to_string();
                     let tmp_path = content_cache(&format!("omegaflow_volume_netcdf_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3956,7 +3956,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("series").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {

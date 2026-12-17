@@ -353,35 +353,7 @@ pub fn delete_release_asset(_tag: &str, _name: &str) -> bool {
     false
 }
 
-pub fn release_asset_sha256(tag: &str) -> HashMap<String, String> {
-    let mut map = HashMap::new();
-    if std::env::var("GH_TOKEN").is_err() {
-        return map;
-    }
-    let out = Command::new("gh")
-        .arg("release")
-        .arg("view")
-        .arg(tag)
-        .arg("--repo")
-        .arg(CDN_REPO)
-        .arg("--json")
-        .arg("assets")
-        .arg("--jq")
-        .arg(".assets[] | \"\\(.name) \\(.digest)\"")
-        .output();
-    let Ok(o) = out else {
-        return map;
-    };
-    if !o.status.success() {
-        return map;
-    }
-    for line in String::from_utf8_lossy(&o.stdout).lines() {
-        let mut it = line.split_whitespace();
-        let (Some(name), Some(digest)) = (it.next(), it.next()) else {
-            continue;
-        };
-        if let Some(hex) = digest.strip_prefix("sha256:") {
-            let hexpub fn release_asset_sha256(_tag: &str) -> HashMap<String, String> {
+pub fn release_asset_sha256(_tag: &str) -> HashMap<String, String> {
     HashMap::new()
 }
 
