@@ -8188,7 +8188,7 @@ fn test_live_only_source_skips_the_cdn_fallback_when_live_voids() {
         std::env::set_var("OMEGAFLOW_CDN_BASE", &server);
     }
     let live = format!("{}/live-void.json", server);
-    let result = super::fetch_one_with_age(&live, None, &[], 60, Some(1.0e9), true);
+    let result = super::fetch_one_with_age(&live, None, &[], 60, Some(1.0e9));
     unsafe {
         std::env::remove_var("OMEGAFLOW_CDN_BASE");
         std::env::remove_var("OMEGAFLOW_ZUSTAND");
@@ -8249,7 +8249,7 @@ fn test_fetch_one_with_age_voids_when_live_voids() {
         std::env::set_var("OMEGAFLOW_CDN_BASE", &server);
     }
     let live = format!("{}/live-void.json", server);
-    let result = super::fetch_one_with_age(&live, None, &[], 60, Some(1.0e9), false);
+    let result = super::fetch_one_with_age(&live, None, &[], 60, Some(1.0e9));
     unsafe {
         std::env::remove_var("OMEGAFLOW_CDN_BASE");
         std::env::remove_var("OMEGAFLOW_ZUSTAND");

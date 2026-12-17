@@ -6,7 +6,7 @@ use omegaflow::archivar::PresenceState;
 use omegaflow::archivar::{
     C_LIGHT, MembraneCtx, SampleRecord, anchor_uses, body_barycenter_position, body_in_enclosure,
     body_record_epoch, build_asteroid_samples, build_spatial_hash, build_star_samples,
-    cache_fresh_cdn, catalog_sample_in_enclosure, content_cache, embedded_lsk, enclosure_presences,
+    cache_fresh, catalog_sample_in_enclosure, content_cache, embedded_lsk, enclosure_presences,
     parse_ephemeris_binary, parse_sources, query_hash,
 };
 
@@ -334,7 +334,7 @@ fn main() {
     for s in &eph_sources {
         let body = s.body.as_deref().unwrap_or("");
         let tmp_path = content_cache(&format!("omegaflow_eph_{body}.bin"));
-        if cache_fresh_cdn(&tmp_path, s.ttl, &s.url) {
+        if cache_fresh(&tmp_path, s.ttl) {
             boot_fresh += 1;
         } else if let Some(e) = eph_map.get(body)
             && let (Some(t_r), Some(props)) = (body_record_epoch(e), e.props.as_ref())

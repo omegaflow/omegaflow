@@ -1710,21 +1710,11 @@ pub fn fetch_one_with_age(
     headers: &[(String, String)],
     ttl: u64,
     now: Option<f64>,
-    _live_only: bool,
 ) -> Option<(String, Option<u64>)> {
     let bounded = hapi_dataset_url(url, now.map(|n| n.max(0.0) as u64));
     let url = bounded.as_str();
-    let manifest = cdn_manifest_map();
-    let asset_name = |u: &str| -> String {
-        match manifest.get(u) {
-            Some(name) => name.clone(),
-            None => source_name_from_url(u),
-        }
-    };
-    if !url.starts_with("https://github.com/omegaflow/sources")
-        && let Some(netloc) = extract_netloc(url)
-    {
-        let name = asset_name(url);
+    if let Some(netloc) = extract_netloc(url) {
+        let name = source_name_from_url(url);
         if !name.is_empty() {
             let cache_path = cache_path_for(netloc, &name);
             if now.is_some_and(|n| cache_fresh_at(&cache_path, ttl, n))
@@ -1738,7 +1728,7 @@ pub fn fetch_one_with_age(
     if let Some(ref r) = live
         && let Some(netloc) = extract_netloc(url)
     {
-        let name = asset_name(url);
+        let name = source_name_from_url(url);
         if !name.is_empty() {
             let cache_path = cache_path_for(netloc, &name);
             if let Some(parent) = std::path::Path::new(&cache_path).parent() {
@@ -1766,7 +1756,7 @@ pub fn fetch_one(
     ttl: u64,
     now: Option<f64>,
 ) -> Option<String> {
-    fetch_one_with_age(url, body, headers, ttl, now, false).map(|(b, _)| b)
+    fetch_one_with_age(url, body, headers, ttl, now).map(|(b, _)| b)
 }
 
 pub fn cache_root() -> std::path::PathBuf {

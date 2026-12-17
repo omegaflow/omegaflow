@@ -186,19 +186,18 @@ fn fill_from_delivery(
 }
 
 pub fn load_sources() -> Vec<SourceConfig> {
-    let mut content = match std::fs::read_to_string("phi/measurements.φ") {
+    let mut content = match std::fs::read_to_string("phi/sources.tsv") {
         Ok(c) => c,
-        Err(_) => return Vec::new(),
+        Err(_) => match std::fs::read_to_string("phi/measurements.φ") {
+            Ok(c) => c,
+            Err(_) => return Vec::new(),
+        },
     };
     if let Ok(extra) = std::fs::read_to_string("phi/ephemerides.φ") {
         content.push_str("\n\n");
         content.push_str(&extra);
     }
-    let delivery = match std::fs::read_to_string("phi/delivery.tsv") {
-        Ok(text) => text,
-        Err(_) => String::new(),
-    };
-    refuse_shard_overlaps(parse_sources_with_delivery(&content, &delivery))
+    refuse_shard_overlaps(parse_sources_with_delivery(&content, ""))
 }
 
 pub(crate) fn field_model()

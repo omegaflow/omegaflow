@@ -32,7 +32,7 @@ pub fn spawn_ephemeris_bootstrap(
             continue;
         };
         let tmp_path = content_cache(&format!("omegaflow_eph_{body}.bin"));
-        if cache_fresh_cdn(&tmp_path, s.ttl, &s.url) {
+        if cache_fresh(&tmp_path, s.ttl, &s.url) {
             fresh_items.push((i, s.clone(), tmp_path));
             continue;
         }
@@ -3428,7 +3428,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("gebco").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3442,7 +3442,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -3520,7 +3519,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("slab2").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3534,7 +3533,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -3612,7 +3610,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("gmrt").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3626,7 +3624,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -3705,7 +3702,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("bayestar").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_bayestar_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3719,7 +3716,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -3770,7 +3766,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("volume").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_volume_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3784,7 +3780,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -3841,7 +3836,7 @@ pub fn main_flow() {
                         .unwrap_or("volume_netcdf")
                         .to_string();
                     let tmp_path = content_cache(&format!("omegaflow_volume_netcdf_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3855,7 +3850,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -3962,7 +3956,7 @@ pub fn main_flow() {
                     };
                     let name = url.rsplit('/').next().unwrap_or("series").to_string();
                     let tmp_path = content_cache(&format!("omegaflow_series_{name}"));
-                    if !cache_fresh_cdn(&tmp_path, src_ttl, &url) {
+                    if !cache_fresh(&tmp_path, src_ttl, &url) {
                         let bytes = match fetch_raw_bytes(&url) {
                             Some(b) => b,
                             None => {
@@ -3976,7 +3970,6 @@ pub fn main_flow() {
                             let _ = ftx.send(empty(true));
                             return;
                         }
-                        write_cdn_stamp(&tmp_path, &url);
                     }
                     let bytes = match std::fs::read(&tmp_path) {
                         Ok(b) => b,
@@ -5807,23 +5800,18 @@ pub fn main_flow() {
                     },
                 );
                 let headers = render_headers(&src_clone.headers, &e);
-                let (raw, cdn_age) = match fetch_one_with_age(
+                let raw = match fetch_one_with_age(
                     &url,
                     body.as_deref(),
                     &headers,
                     src_clone.ttl,
                     Some(now),
-                    src_clone.live_only,
                 ) {
-                    Some((b, age)) => (Some(b), age),
-                    None => (None, None),
+                    Some((b, _)) => Some(b),
+                    None => None,
                 };
                 let fetch_ok = raw.is_some();
-                let sample_ttl_override = if url_has_fixed_window(&src_clone.url) {
-                    None
-                } else {
-                    cdn_age.map(|a| a as f64)
-                };
+                let sample_ttl_override = None;
                 let channels = match raw {
                     Some(ref r) => match extract(&src_clone, r, now, &lsk_c) {
                         ExtractResult::Measurements(v) => {
