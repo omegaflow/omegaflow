@@ -340,7 +340,15 @@ pub fn body_props(name: &str) -> Result<crate::archivar::motion::BodyProperties,
         .ok_or_else(|| format!("{name} ephemeris carries no body properties"))
 }
 
+fn cdn_writes_frozen() -> bool {
+    true
+}
+
 pub fn upload_release(tag: &str, path: &str) -> bool {
+    if cdn_writes_frozen() {
+        eprintln!("upload {}: CDN writes frozen by the clean-slate order", path);
+        return false;
+    }
     if tag == CAPPED_RELEASE {
         eprintln!(
             "upload {}: release {} is capped (1000 assets) — upload to the family tag \"<host>-<family>\" instead",
@@ -632,6 +640,10 @@ pub fn body_url(name: &str) -> String {
 }
 
 pub fn delete_release_asset(tag: &str, name: &str) -> bool {
+    if cdn_writes_frozen() {
+        eprintln!("delete {tag}/{name}: CDN writes frozen by the clean-slate order");
+        return false;
+    }
     if std::env::var("GH_TOKEN").is_err() {
         eprintln!("delete {tag}/{name}: GH_TOKEN absent");
         return false;
@@ -699,6 +711,10 @@ pub fn release_asset_sha256(tag: &str) -> HashMap<String, String> {
 }
 
 pub fn ensure_release(tag: &str) -> bool {
+    if cdn_writes_frozen() {
+        eprintln!("ensure release {tag}: CDN writes frozen by the clean-slate order");
+        return false;
+    }
     if std::env::var("GH_TOKEN").is_err() {
         return false;
     }

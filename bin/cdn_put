@@ -114,6 +114,9 @@ if [ $? -ne 0 ]; then
 fi
 [ -n "$check" ] && { echo "cdn-put: $tag $* admitted"; exit 0; }
 
+echo "cdn-put: CDN writes frozen by the clean-slate order" >&2
+exit 2
+
 if ! gh release upload "$tag" "$@" --clobber --repo "$CDN_REPO"; then
     gh release create "$tag" --repo "$CDN_REPO" >/dev/null 2>&1 || true
     gh release upload "$tag" "$@" --clobber --repo "$CDN_REPO" || exit 1
