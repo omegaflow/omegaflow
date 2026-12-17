@@ -387,8 +387,115 @@ pub fn fetch_asset_bytes(asset: &str) -> Option<Vec<u8>> {
     {
         return Some(bytes);
     }
+    if let Some(bytes) = compile_asset_locally(asset, &cached) {
+        return Some(bytes);
+    }
     let url = register_asset_url(asset)?;
     fetch_raw_bytes(&url)
+}
+
+fn register_asset_block(asset: &str) -> Option<String> {
+    let filename = asset.rsplit('/').next()?;
+    let content = std::fs::read_to_string("phi/sources.tsv").ok()?;
+    let mut fallback = None;
+    for block in content.split("\n\n") {
+        let Some(title) = block
+            .lines()
+            .find_map(|l| l.strip_prefix("title ").map(str::trim))
+        else {
+            continue;
+        };
+        if title == asset {
+            return Some(block.to_string());
+        }
+        if fallback.is_none() && title.rsplit('/').next() == Some(filename) {
+            fallback = Some(block.to_string());
+        }
+    }
+    fallback
+}
+
+fn shell_words(line: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut cur = String::new();
+    let mut quote = None;
+    for ch in line.chars() {
+        if let Some(q) = quote {
+            if ch == q {
+                quote = None;
+            } else {
+                cur.push(ch);
+            }
+        } else if ch == '"' || ch == '\'' {
+            quote = Some(ch);
+        } else if ch.is_whitespace() {
+            if !cur.is_empty() {
+                words.push(std::mem::take(&mut cur));
+            }
+        } else {
+            cur.push(ch);
+        }
+    }
+    if !cur.is_empty() {
+        words.push(cur);
+    }
+    words
+}
+
+fn compile_asset_locally(asset: &str, cache_path: &std::path::Path) -> Option<Vec<u8>> {
+    let block = register_asset_block(asset)?;
+    let compiler_rel = block
+        .lines()
+        .find_map(|l| l.strip_prefix("wasGeneratedBy ").map(str::trim))?;
+    if compiler_rel.ends_with("raw_mirror.rs") || compiler_rel.ends_with("url_fetch.rs") {
+        return None;
+    }
+    let stem = compiler_rel.rsplit('/').next()?.strip_suffix(".rs")?;
+    let exe = std::env::current_exe().ok()?;
+    let bin = exe.parent()?.join(stem);
+    if !bin.is_file() {
+        return None;
+    }
+    let mut args = match block
+        .lines()
+        .find_map(|l| l.strip_prefix("harvest ").map(str::trim))
+    {
+        Some(line) => shell_words(line),
+        None => Vec::new(),
+    };
+    if args
+        .first()
+        .is_some_and(|a| a.contains("tools/harvest/src/bin/"))
+    {
+        args.remove(0);
+    }
+    let out = cache_path.to_string_lossy().into_owned();
+    let mut out_set = false;
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--out" {
+            if i + 1 < args.len() {
+                args[i + 1] = out.clone();
+                out_set = true;
+            }
+            i += 2;
+            continue;
+        }
+        i += 1;
+    }
+    if !out_set {
+        args.push("--out".to_string());
+        args.push(out);
+    }
+    if let Some(parent) = cache_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let status = Command::new(&bin).args(&args).status().ok()?;
+    if !status.success() {
+        return None;
+    }
+    let bytes = std::fs::read(cache_path).ok()?;
+    if bytes.is_empty() { None } else { Some(bytes) }
 }
 
 pub fn fetch_release_or_parts(url: &str) -> Option<Vec<u8>> {
