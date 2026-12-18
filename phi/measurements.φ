@@ -35787,6 +35787,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/osha_cehd_compiler.rs - -
 harvest tools/harvest/src/bin/osha_cehd_compiler.rs --url https://www.osha.gov/sites/default/files/healthsamples.zip --gazetteer data/www2.census.gov/zcta_gazetteer.bin --out data/obis.osha.gov/osha_cehd_si.txt --origin https://www.osha.gov/sites/default/files/healthsamples.zip
 Dataset sha256:f89f7b6edf307fd7f4a7809cba4faaee90248a41b3ef7abfa9472eeb2b1bf41e
 title obis.osha.gov/osha_cehd_si.txt
+header User-Agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36
 accessURL https://www.osha.gov/sites/default/files/healthsamples.zip
 checksum f2cb3edd0b413e62f5f12565951f549e6207584f89eded5bda040c91fdafb35f
 publisher https://www.osha.gov/
@@ -65204,6 +65205,7 @@ wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
 harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://skyserver.sdss.org/dr18/SkyServerWS/SearchTools/SqlSearch?cmd=SELECT+TOP+3000+p.ra,p.dec,p.psfMag_r,p.psfMag_g,p.psfMag_i,s.z+FROM+photoObj+p+JOIN+specObj+s+ON+p.objID%3Ds.bestObjID+WHERE+s.class%3D%27QSO%27+AND+s.zWarning%3D0&format=json --out SqlSearch_cmd_SELECT_TOP_3000_p.ra_p.dec_p.psfMag_r_p.psfMag --format json
 Dataset sha256:275e6cee9dc2c64ea0eed5c3f39bed604d8388cc3dd87bc66d7fc59139b08dd2
 title skyserver.sdss.org/dr18/SkyServerWS/SearchTools/SqlSearch?cmd=SELECT+TOP+3000+p.ra,p.dec,p.psfMag_r,p.psfMag_g,p.psfMag_i,s.z+FROM+photoObj+p+JOIN+specObj+s+ON+p.objID%3Ds.bestObjID+WHERE+s.class%3D%27QSO%27+AND+s.zWarning%3D0&format=json
+header User-Agent Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36
 accessURL https://skyserver.sdss.org/dr18/SkyServerWS/SearchTools/SqlSearch?cmd=SELECT+TOP+3000+p.ra,p.dec,p.psfMag_r,p.psfMag_g,p.psfMag_i,s.z+FROM+photoObj+p+JOIN+specObj+s+ON+p.objID%3Ds.bestObjID+WHERE+s.class%3D%27QSO%27+AND+s.zWarning%3D0&format=json
 checksum 6d0a1969f821b885814bcdf96f6380374549c2f61c65a3af1c0f110f606de3ba
 wasQuotedFrom accessURL https://skyserver.sdss.org/dr18/SkyServerWS/SearchTools/SqlSearch?cmd=SELECT+TOP+3000+p.ra,p.dec,p.psfMag_r,p.psfMag_g,p.psfMag_i,s.z+FROM+photoObj+p+JOIN+specObj+s+ON+p.objID%3Ds.bestObjID+WHERE+s.class%3D%27QSO%27+AND+s.zWarning%3D0&format=json - -
@@ -92954,6 +92956,7 @@ wasQuotedFrom wasGeneratedBy none - -
 Dataset sha256:810339fdd78ed92a0d0844326fd3cf9bc3ff77f967774f20f0e98c55fe5eab2d
 title mast.stsci.edu/roman_cassi_gw1.bin
 checksum 810339fdd78ed92a0d0844326fd3cf9bc3ff77f967774f20f0e98c55fe5eab2d
+header Content-Type application/json
 accessURL https://mast.stsci.edu/cassi/api/v0.1/roman/search/GW1
 wasQuotedFrom accessURL https://mast.stsci.edu/cassi/api/v0.1/roman/search/GW1 - -
 publisher https://mast.stsci.edu/
@@ -93051,3 +93054,4 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
+
