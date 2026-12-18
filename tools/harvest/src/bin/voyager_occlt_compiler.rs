@@ -4,26 +4,26 @@ use omegaflow::archivar::voyager_occlt::{
 };
 use omegaflow::cdn::keep_local;
 
-const NETLOC: &str = "spdf.gsfc.nasa.gov";
+const NETLOC: &str = "web.archive.org";
 
 const NARROWBAND_BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/";
-const NARROWBAND_TARS: [&str; 4] = [
-    "PSPA-00217_DD059825_13-NOV-80.tar",
-    "PSPA-00217_DD059826_13-NOV-80.tar",
-    "PSPA-00217_DD059827_13-NOV-80.tar",
-    "PSPA-00217_DD059828_13-NOV-80.tar",
+const NARROWBAND_TARS: [(&str, &str); 4] = [
+    ("PSPA-00217_DD059825_13-NOV-80.tar", "20210415001203"),
+    ("PSPA-00217_DD059826_13-NOV-80.tar", "20210415053031"),
+    ("PSPA-00217_DD059827_13-NOV-80.tar", "20210417115220"),
+    ("PSPA-00217_DD059828_13-NOV-80.tar", "20210416011230"),
 ];
 
 const MEDIUMBAND_BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/";
-const MEDIUMBAND_TARS: [&str; 8] = [
-    "PSPA-00189_DD059817_12-NOV-80.tar",
-    "PSPA-00189_DD059818_12-NOV-80.tar",
-    "PSPA-00189_DD059819_12-NOV-80.tar",
-    "PSPA-00189_DD059820_12-NOV-80.tar",
-    "PSPA-00189_DD059821_12-NOV-80.tar",
-    "PSPA-00189_DD059822_12-NOV-80.tar",
-    "PSPA-00189_DD059823_12-NOV-80.tar",
-    "PSPA-00189_DD059824_12-NOV-80.tar",
+const MEDIUMBAND_TARS: [(&str, &str); 8] = [
+    ("PSPA-00189_DD059817_12-NOV-80.tar", "20210415082951"),
+    ("PSPA-00189_DD059818_12-NOV-80.tar", "20210414025453"),
+    ("PSPA-00189_DD059819_12-NOV-80.tar", "20210420214330"),
+    ("PSPA-00189_DD059820_12-NOV-80.tar", "20210414225819"),
+    ("PSPA-00189_DD059821_12-NOV-80.tar", "20210413071955"),
+    ("PSPA-00189_DD059822_12-NOV-80.tar", "20210413224825"),
+    ("PSPA-00189_DD059823_12-NOV-80.tar", "20210415174537"),
+    ("PSPA-00189_DD059824_12-NOV-80.tar", "20210414190803"),
 ];
 
 fn tar_octal(field: &[u8]) -> Option<usize> {
@@ -91,7 +91,9 @@ fn main() {
         (NARROWBAND_BASE, &NARROWBAND_TARS[..]),
         (MEDIUMBAND_BASE, &MEDIUMBAND_TARS[..]),
     ] {
-        for tar in tars {
+        for (tar, stamp) in tars {
+            let tar = *tar;
+            let stamp = *stamp;
             let year = match tar_year(tar) {
                 Some(y) => y,
                 None => {
@@ -99,7 +101,7 @@ fn main() {
                     0
                 }
             };
-            let url = format!("{base}{tar}");
+            let url = format!("https://web.archive.org/web/{stamp}id_/{base}{tar}");
             let Some(bytes) = fetch_raw_bytes(&url) else {
                 eprintln!("{tar}: fetch void ({url})");
                 continue;

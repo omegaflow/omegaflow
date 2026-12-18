@@ -2,6 +2,9 @@ use omegaflow::archivar::hapi_csv::{HapiParam, write_bin};
 use omegaflow::archivar::json::{JsonVal, jpath_val, parse_json, scalar_of};
 use omegaflow::cdn::keep_local;
 
+#[path = "hapi_emit/archive.rs"]
+mod archive;
+
 fn fetch_text(url: &str) -> Option<String> {
     let out = std::process::Command::new("curl")
         .arg("-sSL")
@@ -260,6 +263,28 @@ fn main() {
     }
     omegaflow::archivar::cdn::require_ci();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
+    if let Some(key) = arg_value(&args, "--archive") {
+        let out = match arg_value(&args, "--out") {
+            Some(v) => v,
+            None => {
+                eprintln!("hapi_emit: --out absent");
+                std::process::exit(2);
+            }
+        };
+        let netloc = match arg_value(&args, "--netloc") {
+            Some(v) => v,
+            None => String::new(),
+        };
+        let now = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => d.as_secs_f64(),
+            Err(_) => {
+                eprintln!("hapi_emit: system clock before UNIX_EPOCH");
+                std::process::exit(1);
+            }
+        };
+        archive::run(&key, &args, &out, &netloc, ci_mode, now);
+        return;
+    }
     let url = match arg_value(&args, "--url") {
         Some(u) => u,
         None => {

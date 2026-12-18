@@ -44967,13 +44967,14 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_EDP_FAST_L2_DCE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_edp_dce_gse_fast_l2&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive mms_edp --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc lasp.colorado.edu
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:0136a6d26b9baa339fea760a33bb3093059f6e9dea08bf24eddca634b5b60950
 title cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_EDP_FAST_L2_DCE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_edp_dce_gse_fast_l2&format=json
 column 1 mms1_edp_dce_gse_fast_l2[0]
 column 2 mms1_edp_dce_gse_fast_l2[1]
 column 3 mms1_edp_dce_gse_fast_l2[2]
+accessURL https://lasp.colorado.edu/mms/sdc/public/data/mms1/edp/fast/l2/dce/
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_EDP_FAST_L2_DCE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_edp_dce_gse_fast_l2&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_EDP_FAST_L2_DCE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_edp_dce_gse_fast_l2&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_EDP_FAST_L2_DCE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_edp_dce_gse_fast_l2&format=json
@@ -44994,13 +44995,14 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FGM_SRVY_L2@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_fgm_b_gse_srvy_l2_clean&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive mms_fgm --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc lasp.colorado.edu
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:76a485567442b558eb9970c6700bd570c76d2fda936469618852ed9f6e879197
 title cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FGM_SRVY_L2@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_fgm_b_gse_srvy_l2_clean&format=json
 column 1 mms1_fgm_b_gse_srvy_l2_clean[0]
 column 2 mms1_fgm_b_gse_srvy_l2_clean[1]
 column 3 mms1_fgm_b_gse_srvy_l2_clean[2]
+accessURL https://lasp.colorado.edu/mms/sdc/public/data/mms1/fgm/srvy/l2/
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FGM_SRVY_L2@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_fgm_b_gse_srvy_l2_clean&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FGM_SRVY_L2@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_fgm_b_gse_srvy_l2_clean&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FGM_SRVY_L2@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_fgm_b_gse_srvy_l2_clean&format=json
@@ -45023,7 +45025,7 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FPI_FAST_L2_DES-MOMS&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_des_numberdensity_fast,mms1_des_bulkv_gse_fast&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive mms_fpi --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc lasp.colorado.edu
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:2fad1cdbc4e114cc74104234d83bdafcd74a0336ac38e6659d6365e2061e699e
 title cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FPI_FAST_L2_DES-MOMS&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_des_numberdensity_fast,mms1_des_bulkv_gse_fast&format=json
@@ -45031,6 +45033,7 @@ column 1 mms1_des_numberdensity_fast
 column 2 mms1_des_bulkv_gse_fast[0]
 column 3 mms1_des_bulkv_gse_fast[1]
 column 4 mms1_des_bulkv_gse_fast[2]
+accessURL https://lasp.colorado.edu/mms/sdc/public/data/mms1/fpi/fast/l2/des-moms/
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FPI_FAST_L2_DES-MOMS&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_des_numberdensity_fast,mms1_des_bulkv_gse_fast&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FPI_FAST_L2_DES-MOMS&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_des_numberdensity_fast,mms1_des_bulkv_gse_fast&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=MMS1_FPI_FAST_L2_DES-MOMS&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=mms1_des_numberdensity_fast,mms1_des_bulkv_gse_fast&format=json
@@ -45099,7 +45102,7 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at parker_solar_probe
 wasQuotedFrom at parker_solar_probe - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_COHO1HR_MERGED_MAG_PLASMA&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BR,BT,BN,B,ProtonSpeed,protonDensity,protonTemp&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive psp_merged --from {week_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:96fd8f047c770af04dde3c406a6e93e65b07edc836e86df07fa1f24ffb66ff0b
 title cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_COHO1HR_MERGED_MAG_PLASMA&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BR,BT,BN,B,ProtonSpeed,protonDensity,protonTemp&format=json
@@ -45110,6 +45113,7 @@ column 4 B
 column 5 ProtonSpeed
 column 6 protonDensity
 column 7 protonTemp
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/psp/coho1hr_magplasma/cdf/2025/psp_coho1hr_merged_mag_plasma_20250101_v01.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_COHO1HR_MERGED_MAG_PLASMA&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BR,BT,BN,B,ProtonSpeed,protonDensity,protonTemp&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_COHO1HR_MERGED_MAG_PLASMA&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BR,BT,BN,B,ProtonSpeed,protonDensity,protonTemp&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_COHO1HR_MERGED_MAG_PLASMA&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BR,BT,BN,B,ProtonSpeed,protonDensity,protonTemp&format=json
@@ -45131,13 +45135,14 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at parker_solar_probe
 wasQuotedFrom at parker_solar_probe - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_FLD_L2_MAG_RTN&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=psp_fld_l2_mag_RTN&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive psp_fields --from {week_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:ff46753dea78097151da116cdb77801acbd86fe0ff9c0538f261738af3a11315
 title cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_FLD_L2_MAG_RTN&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=psp_fld_l2_mag_RTN&format=json
 column 1 psp_fld_l2_mag_RTN[0]
 column 2 psp_fld_l2_mag_RTN[1]
 column 3 psp_fld_l2_mag_RTN[2]
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/psp/fields/l2/mag_rtn_1min/2025/psp_fld_l2_mag_rtn_1min_20250101_v02.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_FLD_L2_MAG_RTN&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=psp_fld_l2_mag_RTN&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_FLD_L2_MAG_RTN&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=psp_fld_l2_mag_RTN&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_FLD_L2_MAG_RTN&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=psp_fld_l2_mag_RTN&format=json
@@ -45156,12 +45161,13 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at parker_solar_probe
 wasQuotedFrom at parker_solar_probe - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_SWP_SPC_L3I&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=np_moment_gd,wp_moment_gd&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive psp_sweap --from {week_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:f012904125039eac0b395c5b1297c32ea73189bd949afb35a343981d03f62eef
 title cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_SWP_SPC_L3I&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=np_moment_gd,wp_moment_gd&format=json
 column 1 np_moment_gd
 column 2 wp_moment_gd
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/psp/sweap/spc/l3/l3i/2025/psp_swp_spc_l3i_20250101_v02.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_SWP_SPC_L3I&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=np_moment_gd,wp_moment_gd&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_SWP_SPC_L3I&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=np_moment_gd,wp_moment_gd&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=PSP_SWP_SPC_L3I&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=np_moment_gd,wp_moment_gd&format=json
@@ -45178,11 +45184,12 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at solar_orbiter
 wasQuotedFrom at solar_orbiter - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=SOLO_L2_RPW-TDS-SURV-STAT&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=SN_RMS_E&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive solo_rpw --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:8be90f26c742a2b1ae471246eb1f947dddd1004531c4f3288558ae3f42c0a264
 title cdaweb.gsfc.nasa.gov/hapi/data?id=SOLO_L2_RPW-TDS-SURV-STAT&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=SN_RMS_E&format=json
 column 1 SN_RMS_E
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/solar-orbiter/rpw/science/l2/tds-surv-stat/2026/solo_l2_rpw-tds-surv-stat_20260101_v01.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=SOLO_L2_RPW-TDS-SURV-STAT&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=SN_RMS_E&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=SOLO_L2_RPW-TDS-SURV-STAT&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=SN_RMS_E&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=SOLO_L2_RPW-TDS-SURV-STAT&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=SN_RMS_E&format=json
@@ -45205,7 +45212,7 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_FGM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_fgs_btotal,tha_fgs_gse&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive themis_fgm --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc themis.ssl.berkeley.edu
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:e4b6355233f367115824d57128702614e7fbb77fbf798854c7608721c5d82798
 title cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_FGM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_fgs_btotal,tha_fgs_gse&format=json
@@ -45213,6 +45220,7 @@ column 1 tha_fgs_btotal
 column 2 tha_fgs_gse[0]
 column 3 tha_fgs_gse[1]
 column 4 tha_fgs_gse[2]
+accessURL https://themis.ssl.berkeley.edu/data/themis/tha/l2/fgm/
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_FGM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_fgs_btotal,tha_fgs_gse&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_FGM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_fgs_btotal,tha_fgs_gse&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_FGM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_fgs_btotal,tha_fgs_gse&format=json
@@ -45235,7 +45243,7 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_MOM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_peim_density,tha_peim_velocity_gse&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive themis_mom --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc themis.ssl.berkeley.edu
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:fd69f9f18db866c44e022c851135abb7990a896d7d2166eee6a97dde29f08347
 title cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_MOM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_peim_density,tha_peim_velocity_gse&format=json
@@ -45243,6 +45251,7 @@ column 1 tha_peim_density
 column 2 tha_peim_velocity_gse[0]
 column 3 tha_peim_velocity_gse[1]
 column 4 tha_peim_velocity_gse[2]
+accessURL https://themis.ssl.berkeley.edu/data/themis/tha/l2/mom/
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_MOM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_peim_density,tha_peim_velocity_gse&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_MOM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_peim_density,tha_peim_velocity_gse&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=THA_L2_MOM@0&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=tha_peim_density,tha_peim_velocity_gse&format=json
@@ -45263,13 +45272,14 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=THG_L2_MAG_ABK&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=thg_magh_abk,thg_magd_abk,thg_magz_abk&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive themis_abk --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc themis.ssl.berkeley.edu
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:c64e50161bc1dd2458e90b616a1662fe7eeeb38e6fa86403ea87aaebd23d11a3
 title cdaweb.gsfc.nasa.gov/hapi/data?id=THG_L2_MAG_ABK&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=thg_magh_abk,thg_magd_abk,thg_magz_abk&format=json
 column 1 thg_magh_abk
 column 2 thg_magd_abk
 column 3 thg_magz_abk
+accessURL https://themis.ssl.berkeley.edu/data/themis/thg/l2/mag/abk/
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=THG_L2_MAG_ABK&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=thg_magh_abk,thg_magd_abk,thg_magz_abk&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=THG_L2_MAG_ABK&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=thg_magh_abk,thg_magd_abk,thg_magz_abk&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=THG_L2_MAG_ABK&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=thg_magh_abk,thg_magd_abk,thg_magz_abk&format=json
@@ -45290,12 +45300,13 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at earth
 wasQuotedFrom at earth - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=TIMED_L2A_SABER&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=tpgpaltitude,ktemp&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive saber --from {week_ago}T00:00:00Z --to {now}Z --out data --netloc data.gats-inc.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:0341bda7e83d15f769a75c2d3f537ae533cae6cfd973d3b82a636573d41f0d3f
 title cdaweb.gsfc.nasa.gov/hapi/data?id=TIMED_L2A_SABER&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=tpgpaltitude,ktemp&format=json
 column 1 tpgpaltitude
 column 2 ktemp
+accessURL https://data.gats-inc.com/saber/Version2_0/Level2A/2026/001/SABER_L2A_2026001_130600_02.08.nc
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=TIMED_L2A_SABER&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=tpgpaltitude,ktemp&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=TIMED_L2A_SABER&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=tpgpaltitude,ktemp&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=TIMED_L2A_SABER&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=tpgpaltitude,ktemp&format=json
@@ -45316,13 +45327,14 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at sun
 wasQuotedFrom at sun - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_MFI@0&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSE&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive wind_mfi_h0 --from {week_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:ac50c8d7bf3b9b894c51e61fbb88cec42452734f49c1a07dda7d66a9e691c272
 title cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_MFI@0&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSE&format=json
 column 1 BGSE[0]
 column 2 BGSE[1]
 column 3 BGSE[2]
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/wind/mfi/mfi_h0/2026/wi_h0_mfi_20260101_v04.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_MFI@0&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSE&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_MFI@0&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSE&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_MFI@0&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSE&format=json
@@ -45343,13 +45355,14 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at sun
 wasQuotedFrom at sun - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H2_MFI&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSM&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive wind_mfi_h2 --from {week_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:8636284578c56b922830ec8f1229a819a3a3851d15b477e078c82f5e6f158e08
 title cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H2_MFI&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSM&format=json
 column 1 BGSM[0]
 column 2 BGSM[1]
 column 3 BGSM[2]
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/wind/mfi/mfi_h0/2026/wi_h0_mfi_20260101_v04.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H2_MFI&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSM&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H2_MFI&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSM&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H2_MFI&time.min={week_ago}T00:00:00Z&time.max={now}Z&parameters=BGSM&format=json
@@ -45372,7 +45385,7 @@ wasQuotedFrom frequency 3600 - -
 featureOfInterest at sun
 wasQuotedFrom at sun - -
 format hapi_csv
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=WI_K0_SWE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=V_GSE,Np&format=json --out data --netloc cdaweb.gsfc.nasa.gov
+harvest tools/harvest/src/bin/hapi_emit.rs --archive wind_swe_k0 --from {hour_ago}T00:00:00Z --to {now}Z --out data --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:4184dd5d7c4c05f065426be6237f8b6ce6235e33f2b3b5d655c2b9ef3fd88a9f
 title cdaweb.gsfc.nasa.gov/hapi/data?id=WI_K0_SWE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=V_GSE,Np&format=json
@@ -45380,6 +45393,7 @@ column 1 V_GSE[0]
 column 2 V_GSE[1]
 column 3 V_GSE[2]
 column 4 Np
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/wind/swe/swe_k0/2026/wi_k0_swe_20260101_v01.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_K0_SWE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=V_GSE,Np&format=json
 wasQuotedFrom accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_K0_SWE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=V_GSE,Np&format=json - -
 publisher https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_K0_SWE&time.min={hour_ago}T00:00:00Z&time.max={now}Z&parameters=V_GSE,Np&format=json
@@ -64800,9 +64814,21 @@ format voyager_occlt
 wasQuotedFrom format voyager_occlt - -
 wasGeneratedBy tools/harvest/src/bin/voyager_occlt_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/voyager_occlt_compiler.rs - -
-harvest tools/harvest/src/bin/voyager_occlt_compiler.rs --origin https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/
+harvest tools/harvest/src/bin/voyager_occlt_compiler.rs --origin https://web.archive.org/web/20210415001203id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/
 Dataset sha256:29f755bc99c4831c20ad0cf6171208c46577a745aa97fd253a74988ae77779b6
 title spdf.gsfc.nasa.gov/voyager_occlt.bin
+accessURL https://web.archive.org/web/20210415001203id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059825_13-NOV-80.tar
+accessURL https://web.archive.org/web/20210415053031id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059826_13-NOV-80.tar
+accessURL https://web.archive.org/web/20210417115220id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059827_13-NOV-80.tar
+accessURL https://web.archive.org/web/20210416011230id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059828_13-NOV-80.tar
+accessURL https://web.archive.org/web/20210415082951id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059817_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210414025453id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059818_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210420214330id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059819_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210414225819id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059820_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210413071955id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059821_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210413224825id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059822_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210415174537id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059823_12-NOV-80.tar
+accessURL https://web.archive.org/web/20210414190803id_/https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/titan_occultation_medium_band/PSPA-00189_DD059824_12-NOV-80.tar
 accessURL https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059825_13-NOV-80.tar
 accessURL https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059826_13-NOV-80.tar
 accessURL https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/radio_science_rss/saturn_occultation_narrow_band/PSPA-00217_DD059827_13-NOV-80.tar
@@ -66025,12 +66051,13 @@ format hapi_csv
 wasQuotedFrom format hapi_csv - -
 wasGeneratedBy tools/harvest/src/bin/hapi_emit.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/hapi_emit.rs - -
-harvest tools/harvest/src/bin/hapi_emit.rs --url cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_SWE&time.min=1994-12-29T00:00:00Z&time.max=2001-05-31T23:59:57Z&parameters=Te,el_bulk_vel_magn,el_density&format=json --out hapi.bin --netloc cdaweb.gsfc.nasa.gov --map Te=wind_swe_te_k --map el_bulk_vel_magn=wind_swe_el_bulk_vel_magn_kms --map el_density=wind_swe_el_density_cm3
+harvest tools/harvest/src/bin/hapi_emit.rs --archive wind_swe_h0 --from 1994-12-29T00:00:00Z --to 2001-05-31T23:59:57Z --out hapi.bin --netloc gov-nasa-hdrl-data1.s3.amazonaws.com
 Dataset sha256:ea4d261a232637007cc66c9c52e82b589149e7366d2ef4f7d4295abf4ac67979
 title cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_SWE&time.min=1994-12-29T00:00:00Z&time.max=2001-05-31T23:59:57Z&parameters=Te,el_bulk_vel_magn,el_density&format=json
 column 1 Te
 column 2 el_bulk_vel_magn
 column 3 el_density
+accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/wind/swe/swe_h0/2000/wi_h0_swe_20000110_v02.cdf
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=WI_H0_SWE&time.min=1994-12-29T00:00:00Z&time.max=2001-05-31T23:59:57Z&parameters=Te,el_bulk_vel_magn,el_density&format=json
 accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/wind/swe/swe_h0/
 accessURL ftp://spdf.gsfc.nasa.gov/pub/data/wind/swe/swe_h0/
