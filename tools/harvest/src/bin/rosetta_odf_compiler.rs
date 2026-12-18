@@ -1,8 +1,9 @@
-use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::fetch_raw_bytes_headers;
 use omegaflow::archivar::http_code;
 use omegaflow::archivar::ifms_agc::{parse_ifms_agc, parse_series, write_series};
 use omegaflow::cdn::keep_local;
 use omegaflow::odf;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const BASE: &str = "https://archives.esac.esa.int/psa/ftp/INTERNATIONAL-ROSETTA-MISSION/RSI/";
@@ -12,9 +13,87 @@ const WORKERS: usize = 1 << 3;
 const PREFIX: &str = "rosetta_odf";
 const RECORD_BYTES: usize = 24;
 
-fn fetch_listing(dir: &str) -> Option<Vec<u8>> {
-    match http_code(dir, &[]) {
-        Some(code) if (200..300).contains(&code) => fetch_raw_bytes(dir),
+fn secrets_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Ok(p) = std::env::var("OMEGAFLOW_SECRETS_FILE") {
+        if !p.trim().is_empty() {
+            paths.push(PathBuf::from(p));
+        }
+    }
+    paths.push(PathBuf::from(".secrets.local"));
+    if let Ok(home) = std::env::var("HOME") {
+        if !home.trim().is_empty() {
+            paths.push(std::path::Path::new(&home).join(".config/omegaflow/secrets.local"));
+        }
+    }
+    paths
+}
+
+fn secret(name: &str) -> Option<String> {
+    if let Ok(value) = std::env::var(name) {
+        let value = value.trim();
+        if !value.is_empty() {
+            return Some(value.to_string());
+        }
+    }
+    for path in secrets_paths() {
+        let Ok(body) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        for line in body.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            if key.trim() == name && !value.trim().is_empty() {
+                return Some(value.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn b64_encode(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(T[((n >> 18) & 63) as usize] as char);
+        out.push(T[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            T[((n >> 6) & 63) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            T[(n & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn auth_headers() -> Vec<(String, String)> {
+    if let Some(auth) = secret("COSMOS_BASIC_AUTH") {
+        return vec![("Authorization".to_string(), format!("Basic {auth}"))];
+    }
+    if let (Some(user), Some(pass)) = (secret("COSMOS_USER"), secret("COSMOS_PASS")) {
+        let token = b64_encode(format!("{user}:{pass}").as_bytes());
+        return vec![("Authorization".to_string(), format!("Basic {token}"))];
+    }
+    Vec::new()
+}
+
+fn fetch_listing(dir: &str, headers: &[(String, String)]) -> Option<Vec<u8>> {
+    match http_code(dir, headers) {
+        Some(code) if (200..300).contains(&code) => fetch_raw_bytes_headers(dir, headers),
         Some(code) => {
             eprintln!("{dir}: http {code} — no listing");
             None
@@ -49,8 +128,8 @@ fn name_of(href: &str) -> String {
         .to_string()
 }
 
-fn bundles() -> Vec<String> {
-    let Some(bytes) = fetch_listing(BASE) else {
+fn bundles(headers: &[(String, String)]) -> Vec<String> {
+    let Some(bytes) = fetch_listing(BASE, headers) else {
         eprintln!("bundle listing fetch void ({BASE})");
         return Vec::new();
     };
@@ -72,9 +151,9 @@ fn bundles() -> Vec<String> {
     out
 }
 
-fn files_of(bundle: &str, sub: &str) -> Vec<String> {
+fn files_of(bundle: &str, sub: &str, headers: &[(String, String)]) -> Vec<String> {
     let dir = format!("{BASE}{bundle}/{ODF_DIR}{sub}/");
-    let Some(bytes) = fetch_listing(&dir) else {
+    let Some(bytes) = fetch_listing(&dir, headers) else {
         eprintln!("{bundle}/{sub}: odf listing fetch void ({dir})");
         return Vec::new();
     };
@@ -92,7 +171,10 @@ fn files_of(bundle: &str, sub: &str) -> Vec<String> {
     rels
 }
 
-fn files_by_bundle(bundles: &[String]) -> Vec<(String, String)> {
+fn files_by_bundle(
+    bundles: &[String],
+    headers: &[(String, String)],
+) -> Vec<(String, String)> {
     let mut work: Vec<(usize, &str)> = Vec::new();
     for (bi, _) in bundles.iter().enumerate() {
         for sub in ODF_SUBDIRS {
@@ -105,6 +187,7 @@ fn files_by_bundle(bundles: &[String]) -> Vec<(String, String)> {
         for _ in 0..WORKERS {
             let next = &next;
             let work = &work;
+            let headers = &headers;
             handles.push(s.spawn(move || {
                 let mut found: Vec<(String, String)> = Vec::new();
                 loop {
@@ -114,7 +197,7 @@ fn files_by_bundle(bundles: &[String]) -> Vec<(String, String)> {
                     };
                     let bundle = &bundles[bi];
                     found.extend(
-                        files_of(bundle, sub)
+                        files_of(bundle, sub, headers)
                             .into_iter()
                             .map(|rel| (bundle.clone(), rel)),
                     );
@@ -135,8 +218,8 @@ fn files_by_bundle(bundles: &[String]) -> Vec<(String, String)> {
     })
 }
 
-fn harvest(url: &str) -> Vec<(f64, f64, f64)> {
-    let Some(bytes) = fetch_raw_bytes(url) else {
+fn harvest(url: &str, headers: &[(String, String)]) -> Vec<(f64, f64, f64)> {
+    let Some(bytes) = fetch_raw_bytes_headers(url, headers) else {
         eprintln!("{url}: fetch void");
         return Vec::new();
     };
@@ -155,12 +238,16 @@ fn harvest(url: &str) -> Vec<(f64, f64, f64)> {
         .collect()
 }
 
-fn harvest_all(urls: &[String]) -> Vec<(f64, f64, f64)> {
+fn harvest_all(
+    urls: &[String],
+    headers: &[(String, String)],
+) -> Vec<(f64, f64, f64)> {
     let next = AtomicUsize::new(0);
     std::thread::scope(|s| {
         let mut handles = Vec::with_capacity(WORKERS);
         for _ in 0..WORKERS {
             let next = &next;
+            let headers = &headers;
             handles.push(s.spawn(move || {
                 let mut rows: Vec<(f64, f64, f64)> = Vec::new();
                 loop {
@@ -168,7 +255,7 @@ fn harvest_all(urls: &[String]) -> Vec<(f64, f64, f64)> {
                     let Some(url) = urls.get(i) else {
                         break;
                     };
-                    rows.extend(harvest(url));
+                    rows.extend(harvest(url, headers));
                 }
                 rows
             }));
@@ -225,18 +312,23 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let bundles = bundles();
+    let headers = auth_headers();
+    if headers.is_empty() {
+        eprintln!("pending — COSMOS_USER/COSMOS_PASS absent (ESA PSA requires Basic auth)");
+        return;
+    }
+    let bundles = bundles(&headers);
     eprintln!(
         "INTERNATIONAL-ROSETTA-MISSION/RSI: {} bundles",
         bundles.len()
     );
-    let files = files_by_bundle(&bundles);
+    let files = files_by_bundle(&bundles, &headers);
     let urls: Vec<String> = files
         .iter()
         .map(|(bundle, rel)| format!("{BASE}{bundle}/{ODF_DIR}{rel}"))
         .collect();
     eprintln!("INTERNATIONAL-ROSETTA-MISSION/RSI: {} files", urls.len());
-    let mut merged = harvest_all(&urls);
+    let mut merged = harvest_all(&urls, &headers);
     if merged.is_empty() {
         eprintln!("no Rosetta RSI IFMS AGC samples — the series stays unwritten (0 honored)");
         return;
