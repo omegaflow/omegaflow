@@ -625,7 +625,7 @@ pub fn fetch_head_status(url: &str, headers: &[(String, String)]) -> Option<u16>
             .arg("--connect-timeout")
             .arg("5");
         if with_range {
-            cmd.arg("-r").arg("0-0").arg("--max-filesize").arg("65536");
+            cmd.arg("-r").arg("0-0").arg("--max-filesize").arg("8388608");
         } else {
             cmd.arg("-I");
         }
@@ -636,7 +636,7 @@ pub fn fetch_head_status(url: &str, headers: &[(String, String)]) -> Option<u16>
         cmd.arg(url);
         let out = cmd.output().ok()?;
         let code = String::from_utf8_lossy(&out.stdout).trim().parse::<u16>().ok()?;
-        if out.status.success() && code > 0 {
+        if code > 0 && (out.status.success() || (200..400).contains(&code)) {
             Some(code)
         } else {
             None
@@ -1458,6 +1458,18 @@ pub fn time_markers(unix: u64) -> Vec<(&'static str, String)> {
         ("{t_end}", date_str(unix)),
         ("{today_plus_365}", format!("{}-{:02}-{:02}", y + 1, m, d)),
     ]
+}
+
+pub fn apply_time_markers(template: &str, unix: u64) -> String {
+    let mut url = template.to_string();
+    for (key, value) in time_markers(unix) {
+        if key == "{hour_ago}" && template.contains("{hour_ago}T") {
+            url = url.replace(key, &date_str(unix.saturating_sub(3600)));
+        } else {
+            url = url.replace(key, &value);
+        }
+    }
+    url
 }
 
 pub fn live_markers() -> Vec<(String, String)> {

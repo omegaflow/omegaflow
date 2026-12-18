@@ -37,10 +37,7 @@ pub fn ci_probe_render(
         .ok()?;
     let half = 0.5f64;
     let jd_now = 2440587.5 + secs as f64 / 86400.0;
-    let mut url = template.to_string();
-    for (key, value) in time_markers(secs) {
-        url = url.replace(key, &value);
-    }
+    let mut url = apply_time_markers(template, secs);
     url = url
         .replace("{jd_now}", &format!("{:.6}", jd_now))
         .replace("{jd_start}", &format!("{:.6}", jd_now - 1.0))
@@ -92,9 +89,7 @@ pub fn render_url(template: &str, body_name: &str, ctx: RenderCtx<'_>) -> Option
         .replace("{jd_start}", &jd_start)
         .replace("{jd_end}", &jd_now);
 
-    for (k, v) in time_markers(secs) {
-        url = url.replace(k, &v);
-    }
+    url = apply_time_markers(&url, secs);
 
     if let Some((lat, lon)) = icrs_to_body_surface(x, y, z, tdb, body_name, eph) {
         let radius_m = eph
