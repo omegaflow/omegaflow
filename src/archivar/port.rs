@@ -3136,6 +3136,74 @@ pub(crate) fn ci_body_verdict(src: &SourceConfig, raw: &str) -> CiBodyVerdict {
     }
 }
 
+pub fn ci_head_mode(dir: &str, shard: Option<(usize, usize)>) -> i32 {
+    let env = load_env();
+    let sources = if dir == "phi" {
+        match std::fs::read_to_string("phi/measurements.φ") {
+            Ok(content) => load_sources_from(&content),
+            Err(e) => {
+                eprintln!("ci-head: read phi/measurements.φ: {}", e);
+                return 1;
+            }
+        }
+    } else {
+        load_all_sources(dir)
+    };
+    let (shard_start, shard_end) = match shard {
+        Some((idx, n)) => shard_bounds(sources.len(), idx, n),
+        None => (0, sources.len()),
+    };
+    let shard_sources = &sources[shard_start..shard_end];
+    let total = shard_sources.len();
+    let mut reachable = 0usize;
+    let mut dead = 0usize;
+    let mut pending = 0usize;
+    for src in shard_sources {
+        let headers = render_headers(&src.headers, &env);
+        if headers.iter().any(|(_, v)| secret_resolves_void(v, &env)) {
+            pending += 1;
+            eprintln!("ci-head: pending header {}", redact_secret(&src.url));
+            continue;
+        }
+        let url = if url_has_template(&src.url) || url_is_fanout(&src.url) {
+            match ci_probe_render(&src.url, frame_anchor(&src.frame()), &env) {
+                Some(u) => u,
+                None => {
+                    pending += 1;
+                    eprintln!("ci-head: pending render {}", redact_secret(&src.url));
+                    continue;
+                }
+            }
+        } else {
+            resolve_secret(&src.url, &env)
+        };
+        if secret_resolves_void(&url, &env) {
+            pending += 1;
+            eprintln!("ci-head: pending secret {}", redact_secret(&src.url));
+            continue;
+        }
+        match fetch_head_status(&url, &headers) {
+            Some(code) if (200..400).contains(&code) => {
+                reachable += 1;
+                eprintln!("ci-head: {} {}", code, redact_secret(&url));
+            }
+            Some(code) => {
+                dead += 1;
+                eprintln!("ci-head: {} {}", code, redact_secret(&url));
+            }
+            None => {
+                dead += 1;
+                eprintln!("ci-head: void {}", redact_secret(&url));
+            }
+        }
+    }
+    eprintln!(
+        "ci-head: {}/{} reachable, {} dead, {} pending",
+        reachable, total, dead, pending
+    );
+    0
+}
+
 pub fn ci_mode(dir: &str, shard: Option<(usize, usize)>) -> i32 {
     let env = load_env();
     let sources = if dir == "phi" {

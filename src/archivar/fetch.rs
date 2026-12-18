@@ -609,6 +609,45 @@ pub fn fetch_raw_bytes_headers_redirect(
     fetch_raw_bytes_headers_redirect_with(url, headers, RetryPolicy::Transient, TRANSFER_BOUND_S)
 }
 
+pub fn fetch_head_status(url: &str, headers: &[(String, String)]) -> Option<u16> {
+    let run = |with_range: bool| -> Option<u16> {
+        let mut cmd = Command::new("curl");
+        cmd.arg("-s")
+            .arg("-S")
+            .arg("-L")
+            .arg("-g")
+            .arg("-o")
+            .arg("/dev/null")
+            .arg("-w")
+            .arg("%{http_code}")
+            .arg("-m")
+            .arg("15")
+            .arg("--connect-timeout")
+            .arg("5");
+        if with_range {
+            cmd.arg("-r").arg("0-0").arg("--max-filesize").arg("65536");
+        } else {
+            cmd.arg("-I");
+        }
+        for (k, v) in headers {
+            cmd.arg("-H").arg(format!("{}: {}", k, v));
+        }
+        append_ca(&mut cmd);
+        cmd.arg(url);
+        let out = cmd.output().ok()?;
+        let code = String::from_utf8_lossy(&out.stdout).trim().parse::<u16>().ok()?;
+        if out.status.success() && code > 0 {
+            Some(code)
+        } else {
+            None
+        }
+    };
+    match run(false) {
+        Some(code) if (200..400).contains(&code) => Some(code),
+        _ => run(true),
+    }
+}
+
 pub fn fetch_raw_probe(
     url: &str,
     body: Option<&str>,

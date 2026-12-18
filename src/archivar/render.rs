@@ -35,29 +35,13 @@ pub fn ci_probe_render(
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .ok()?;
-    let days = secs / 86400;
-    let (ty, tm, td) = days_to_ymd(days);
-    let (yy, ym, yd) = days_to_ymd(days - 1);
-    let (wy, wm, wd) = days_to_ymd(days - 7);
-    let hour = (secs % 86400) / 3600;
-    let minute = (secs % 3600) / 60;
-    let now_iso = format!("{}-{:02}-{:02}T{:02}:{:02}:00", ty, tm, td, hour, minute);
-    let hour_ago_iso = {
-        let dt = secs.saturating_sub(3600);
-        let (h_y, h_m, h_d) = days_to_ymd(dt / 86400);
-        let h_h = (dt % 86400) / 3600;
-        let h_min = (dt % 3600) / 60;
-        format!("{}-{:02}-{:02}T{:02}:{:02}:00", h_y, h_m, h_d, h_h, h_min)
-    };
     let half = 0.5f64;
     let jd_now = 2440587.5 + secs as f64 / 86400.0;
-    let mut url = template
-        .replace("{today}", &format!("{}-{:02}-{:02}", ty, tm, td))
-        .replace("{yesterday}", &format!("{}-{:02}-{:02}", yy, ym, yd))
-        .replace("{week_ago}", &format!("{}-{:02}-{:02}", wy, wm, wd))
-        .replace("{now}", &now_iso)
-        .replace("{hour_ago}", &hour_ago_iso)
-        .replace("{year}", &ty.to_string())
+    let mut url = template.to_string();
+    for (key, value) in time_markers(secs) {
+        url = url.replace(key, &value);
+    }
+    url = url
         .replace("{jd_now}", &format!("{:.6}", jd_now))
         .replace("{jd_start}", &format!("{:.6}", jd_now - 1.0))
         .replace("{jd_end}", &format!("{:.6}", jd_now));

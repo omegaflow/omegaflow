@@ -122,8 +122,9 @@ fn parse_shard_value(value: &str) -> Result<(usize, usize), String> {
     Ok((idx, n))
 }
 
-fn parse_shard(args: &[String]) -> Result<Option<(usize, usize)>, String> {
+fn parse_shard(args: &[String]) -> Result<(Option<(usize, usize)>, bool), String> {
     let mut shard = None;
+    let mut head = false;
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--shard" {
@@ -133,11 +134,14 @@ fn parse_shard(args: &[String]) -> Result<Option<(usize, usize)>, String> {
             };
             shard = Some(parse_shard_value(value)?);
             i += 2;
+        } else if args[i] == "--head" {
+            head = true;
+            i += 1;
         } else {
             return Err(format!("--verify: argument {} is not known", args[i]));
         }
     }
-    Ok(shard)
+    Ok((shard, head))
 }
 
 fn spawn_serial_bridge() -> Option<std::process::Child> {
@@ -171,7 +175,7 @@ pub fn main_flow() {
                     std::process::exit(1);
                 }
             };
-            let shard = match parse_shard(&args[3..]) {
+            let (shard, head) = match parse_shard(&args[3..]) {
                 Ok(s) => s,
                 Err(e) => {
                     eprintln!("--verify: {}", e);
@@ -179,6 +183,9 @@ pub fn main_flow() {
                 }
             };
             ANOMALY_COLLECT.with(|c| c.set(true));
+            if head {
+                std::process::exit(ci_head_mode(dir, shard));
+            }
             std::process::exit(ci_mode(dir, shard));
         }
         if args.len() > 1 && args[1] == "--port" {
