@@ -92926,7 +92926,7 @@ wasQuotedFrom procedure WFI - -
 no-sampling
 featureOfInterest at sun
 wasQuotedFrom at sun - -
-post_body {"service":"Mast.Caom.Filtered","format":"json","pagesize":1,"params":{"columns":"obs_id,obs_collection,instrument_name,dataproduct_type,t_min,t_max,dataURL","filters":[{"paramName":"obs_id","values":["r01023_p_v01006001001001_220p53x59y41_f158"]}]}}
+post_body request={"service":"Mast.Caom.Filtered","format":"json","pagesize":1,"params":{"columns":"obs_id,obs_collection,instrument_name,dataproduct_type,t_min,t_max,dataURL","filters":[{"paramName":"obs_id","values":["r01023_p_v01006001001001_220p53x59y41_f158"]}]}}
 format mast_caom
 wasQuotedFrom format mast_caom - -
 wasGeneratedBy none
@@ -93054,4 +93054,3 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
-
