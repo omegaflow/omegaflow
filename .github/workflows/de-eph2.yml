@@ -64,6 +64,5 @@ jobs:
             cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
               --kernel "$KERNEL" --target "$target" \
               --out "${{ inputs.prefix }}_${name}.eph2" \
-              --window-start 2451545.0 --window-years 30 \
-              --upload --tag "${{ inputs.tag }}"
+              --window-start 2451545.0 --window-years 30
           done

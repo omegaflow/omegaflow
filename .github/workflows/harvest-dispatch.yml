@@ -134,32 +134,3 @@ jobs:
             esac
           done
           exit "$bad"
-
-  # the generic register -> manifest actor: a block carrying the explicit
-  # manifestation line "harvest raw_mirror" is mirrored by raw_mirror for the
-  # changed blocks of this push. The manifestation line selects the actor; a
-  # bare format line does not. Four gates: licence (terms), fingerprint
-  # (registered sha256), format (arm = manifestation), registration
-  # (url/origin/sha256 stand in the register). It does not replace any matrix
-  # workflow; raw_zenodo keeps its own zenodo-raw-cdn matrix.
-  raw-mirror:
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
-      RUSTFLAGS: -D warnings
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
-      OMEGAFLOW_R2_MIRROR: ${{ vars.OMEGAFLOW_R2_MIRROR }}
-      OMEGAFLOW_R2_WORKER: ${{ vars.OMEGAFLOW_R2_WORKER }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Mirror the changed harvest raw_mirror blocks
-        run: bash .github/workflows/scripts/raw_mirror_blocks.sh "${{ github.event.before }}" "${{ github.sha }}"
