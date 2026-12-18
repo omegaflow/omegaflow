@@ -92751,6 +92751,7 @@ wasQuotedFrom observedProperty ucd:phot.flux;em.gamma fermi_4fgl_energy_flux erg
 procedure LAT
 wasQuotedFrom procedure LAT - -
 featureOfInterest at sun
+no-sampling
 wasQuotedFrom at sun - -
 format tap
 wasQuotedFrom format tap - -
@@ -92771,6 +92772,7 @@ wasQuotedFrom observedProperty ucd:phot.mag;em.opt;stat.mean ztf_objects_dr24_me
 procedure ZTF
 wasQuotedFrom procedure ZTF - -
 featureOfInterest at sun
+no-sampling
 wasQuotedFrom at sun - -
 format tap
 wasQuotedFrom format tap - -
@@ -92793,6 +92795,7 @@ wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first1
 procedure FIRST
 wasQuotedFrom procedure FIRST - -
 featureOfInterest at sun
+no-sampling
 wasQuotedFrom at sun - -
 format tap
 wasQuotedFrom format tap - -
@@ -92870,6 +92873,7 @@ harvest tools/harvest/src/bin/tap_compiler.rs
 Dataset sha256:5ab532287aa298bf43ddfea7e4f3bb4c4dd255112a661cb826ca7f8b79988f4b
 title gea.esac.esa.int/tap-server/tap/sync?request=doQuery&lang=adql&format=json&query=SELECT+TOP+500+ra,dec,phot_g_mean_mag,parallax,bp_rp+FROM+gaiadr4.gaia_source+WHERE+bp_rp+%3C+0+AND+parallax+%3E+10+AND+phot_g_mean_mag+%3C+18+ORDER+BY+source_id
 checksum 5ab532287aa298bf43ddfea7e4f3bb4c4dd255112a661cb826ca7f8b79988f4b
+accessURL https://gea.esac.esa.int/tap-server/tap/sync?request=doQuery&lang=adql&format=json&query=SELECT+TOP+500+ra,dec,phot_g_mean_mag,parallax,bp_rp+FROM+gaiadr4.gaia_source+WHERE+bp_rp+%3C+0+AND+parallax+%3E+10+AND+phot_g_mean_mag+%3C+18+ORDER+BY+source_id
 wasQuotedFrom accessURL https://gea.esac.esa.int/tap-server/tap/sync?request=doQuery&lang=adql&format=json&query=SELECT+TOP+500+ra,dec,phot_g_mean_mag,parallax,bp_rp+FROM+gaiadr4.gaia_source+WHERE+bp_rp+%3C+0+AND+parallax+%3E+10+AND+phot_g_mean_mag+%3C+18+ORDER+BY+source_id - -
 publisher https://gea.esac.esa.int/tap-server/tap/sync?request=doQuery&lang=adql&format=json&query=SELECT+TOP+500+ra,dec,phot_g_mean_mag,parallax,bp_rp+FROM+gaiadr4.gaia_source+WHERE+bp_rp+%3C+0+AND+parallax+%3E+10+AND+phot_g_mean_mag+%3C+18+ORDER+BY+source_id
 wasQuotedFrom publisher https://gea.esac.esa.int/tap-server/tap/sync?request=doQuery&lang=adql&format=json&query=SELECT+TOP+500+ra,dec,phot_g_mean_mag,parallax,bp_rp+FROM+gaiadr4.gaia_source+WHERE+bp_rp+%3C+0+AND+parallax+%3E+10+AND+phot_g_mean_mag+%3C+18+ORDER+BY+source_id - -
@@ -92891,6 +92895,7 @@ wasQuotedFrom wasGeneratedBy none - -
 Dataset sha256:4545e8333267c6de6965cc72773c2e48c2630710d1916024d5d95a6f539d9bd9
 title mast.stsci.edu/roman_wfi.bin
 checksum 4545e8333267c6de6965cc72773c2e48c2630710d1916024d5d95a6f539d9bd9
+accessURL https://mast.stsci.edu/api/v0/invoke
 wasQuotedFrom accessURL https://mast.stsci.edu/api/v0/invoke - -
 publisher https://mast.stsci.edu/
 wasQuotedFrom publisher https://mast.stsci.edu/ - -
@@ -92912,6 +92917,7 @@ wasQuotedFrom wasGeneratedBy none - -
 Dataset sha256:810339fdd78ed92a0d0844326fd3cf9bc3ff77f967774f20f0e98c55fe5eab2d
 title mast.stsci.edu/roman_cassi_gw1.bin
 checksum 810339fdd78ed92a0d0844326fd3cf9bc3ff77f967774f20f0e98c55fe5eab2d
+accessURL https://mast.stsci.edu/cassi/api/v0.1/roman/search/GW1
 wasQuotedFrom accessURL https://mast.stsci.edu/cassi/api/v0.1/roman/search/GW1 - -
 publisher https://mast.stsci.edu/
 wasQuotedFrom publisher https://mast.stsci.edu/ - -
@@ -92941,6 +92947,7 @@ wasQuotedFrom wasGeneratedBy none - -
 Dataset sha256:c596b1a4f1f0d4b4252f97eb8eaa307976dcfb5c1cdb136657c7c2874c71afc6
 title pds-ppi.igpp.ucla.edu/galileo_e1_flyby_traj.bin
 checksum c596b1a4f1f0d4b4252f97eb8eaa307976dcfb5c1cdb136657c7c2874c71afc6
+accessURL https://pds-ppi.igpp.ucla.edu/data/GO-E-POS-6-EARTH1-FLYBY-TRAJ-V1.0/DATA/E1_TRAJ_GSE_GSM.TAB
 wasQuotedFrom accessURL https://pds-ppi.igpp.ucla.edu/data/GO-E-POS-6-EARTH1-FLYBY-TRAJ-V1.0/DATA/E1_TRAJ_GSE_GSM.TAB - -
 publisher https://pds-ppi.igpp.ucla.edu/
 wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
@@ -92971,6 +92978,7 @@ wasQuotedFrom wasGeneratedBy none - -
 Dataset sha256:e5e4eb24ab5eb6527d11e729e84c3c3cc5d6a1b8a8266df334888ce449f76c87
 title pds-ppi.igpp.ucla.edu/galileo_e2_flyby_traj.bin
 checksum e5e4eb24ab5eb6527d11e729e84c3c3cc5d6a1b8a8266df334888ce449f76c87
+accessURL https://pds-ppi.igpp.ucla.edu/data/GO-E-POS-6-EARTH2-FLYBY-TRAJ-V1.0/DATA/E2_TRAJ_GSE_GSM.TAB
 wasQuotedFrom accessURL https://pds-ppi.igpp.ucla.edu/data/GO-E-POS-6-EARTH2-FLYBY-TRAJ-V1.0/DATA/E2_TRAJ_GSE_GSM.TAB - -
 publisher https://pds-ppi.igpp.ucla.edu/
 wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
@@ -92999,9 +93007,11 @@ wasQuotedFrom wasGeneratedBy none - -
 Dataset sha256:118ae340514445280b215f79a80afdd3cf600012c25b7dec409fd90e4b6f320c
 title pds-ppi.igpp.ucla.edu/m10_m1_flyby_traj.bin
 checksum 118ae340514445280b215f79a80afdd3cf600012c25b7dec409fd90e4b6f320c
+accessURL https://pds-ppi.igpp.ucla.edu/data/M10-H-POS-6-M1-FLYBY-TRAJ-V1.0/DATA/POS_M1_ENC_42SEC.DAT
 wasQuotedFrom accessURL https://pds-ppi.igpp.ucla.edu/data/M10-H-POS-6-M1-FLYBY-TRAJ-V1.0/DATA/POS_M1_ENC_42SEC.DAT - -
 publisher https://pds-ppi.igpp.ucla.edu/
 wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
+
