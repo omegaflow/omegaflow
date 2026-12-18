@@ -35554,6 +35554,7 @@ format sky1
 wasQuotedFrom format sky1 - -
 Dataset sha256:b4be5da4c3f32483c5fd738ad6dafd9d1fdf22aad5794ea8ddf13c56b55957be
 title data.hawc-observatory.org/hawc_2hwc.sky1
+accessURL https://web.archive.org/web/20261022090417if_/https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
 accessURL https://web.archive.org/web/20261022090417id_/https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
 publisher https://data.hawc-observatory.org/
 license LicenseRef-hawc-public https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
@@ -58026,6 +58027,7 @@ harvest tools/harvest/src/bin/hapi_emit.rs --url imag-data.bgs.ac.uk/kou/best-av
 wasQuotedFrom format hapi_csv - -
 Dataset sha256:97a4cac3a64cc5f94eaac4dcf89632f0e0fd4b5f3f5151fc4ad33b9718a2f3b5
 title imag-data.bgs.ac.uk/kou/best-avail/PT1M/xyzf
+accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=kou%2Fbest-avail%2FPT1M%2Fxyzf&start=2026-12-02T10%3A29%3A00Z&stop=2026-12-09T10%3A29%3A00Z&format=json
 accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=kou/best-avail/PT1M/xyzf&start={week_ago}T00:00:00Z&stop={now}Z&format=json
 wasQuotedFrom accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=kou/best-avail/PT1M/xyzf&start={week_ago}T00:00:00Z&stop={now}Z&format=json - -
 publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=kou/best-avail/PT1M/xyzf&start={week_ago}T00:00:00Z&stop={now}Z&format=json
@@ -58033,7 +58035,6 @@ wasQuotedFrom publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=kou/best
 hapi Field_Vector.0=X Field_Vector.1=Y Field_Vector.2=Z Field_Magnitude=F
 temporalResolution 60
 license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
-accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=kou/best-avail/PT1M/xyzf&start={week_ago}T00:00:00Z&stop={now}Z&format=json
 publisher BGS GIN imag-data.bgs.ac.uk e_ginman@bgs.ac.uk
 license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 mediaType application/json
@@ -66168,6 +66169,7 @@ no-sampling
 harvest-workflow .github/workflows/hawc-cdn.yml
 Dataset sha256:bba4c2c41c620722a4be64ae8575fe8865ccb14166b131ab717986715e01e159
 title data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
+accessURL https://web.archive.org/web/20261022090417if_/https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
 accessURL https://web.archive.org/web/20261022090417id_/https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
 publisher https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
 license LicenseRef-hawc-public https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml
@@ -75411,6 +75413,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/raw_mirror.rs - -
 harvest-workflow .github/workflows/wdcb-obn-wayback-cdn.yml
 Dataset sha256:b3da96158def33795d2b185d926138bbc2063d377970f220343078cb6d1939a0
 title web.archive.org/Dme03.dat
+accessURL https://web.archive.org/web/20170409034654if_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat
 accessURL https://web.archive.org/web/20170409034654id_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat
 publisher https://web.archive.org/
 license CC-BY-NC-4.0 http://creativecommons.org/licenses/by-nc/4.0/deed.ru
@@ -83228,6 +83231,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/raw_mirror.rs - -
 harvest tools/harvest/src/bin/raw_mirror.rs --url https://web.archive.org/web/20170409034654id_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat --origin https://web.archive.org/web/20170409034654id_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat --sha256 bc803f9770967aeadc26fbb96fad0e4ef09c500f3181dad9f6a52afc30bd3a19
 Dataset sha256:4ca38667d3a1298906fa85c06321beec2af277dccd0129927d04a61e7d22bbee
 title web.archive.org/web/20170409034654id_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat
+accessURL https://web.archive.org/web/20170409034654if_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat
 accessURL https://web.archive.org/web/20170409034654id_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat
 publisher https://web.archive.org/web/20170409034654id_/http://zeus.wdcb.ru/wdcb/sep/data/gdata/mgg/Dme03.dat
 license CC-BY-NC-4.0 http://creativecommons.org/licenses/by-nc/4.0/deed.ru
@@ -93054,3 +93058,4 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
+
