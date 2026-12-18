@@ -214,6 +214,7 @@ title cdaweb.gsfc.nasa.gov/ace_h0_mfi_hourly.json
 column 1 Magnitude
 column 3 BGSM[1]
 column 4 BGSM[2]
+accessURL https://iswa.gsfc.nasa.gov/hapi/data?id=ace_mag_P1M&time.min=2026-12-11T00:00:00Z&time.max=2026-12-18T00:00:00Z&parameters=B_x,B_y,B_z,B_t&format=csv
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=AC_H0_MFI&time.min=2017-07-01T00:00:00Z&time.max=2026-08-04T00:00:00Z&parameters=Magnitude,BGSM&format=csv
 accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/ace/mag/level_2_cdaweb/mfi_h0/
 accessURL ftp://spdf.gsfc.nasa.gov/pub/data/ace/mag/level_2_cdaweb/mfi_h0/
@@ -45610,6 +45611,7 @@ Dataset sha256:ba2c361130f3fc21818d72815348f4fa02b447abebdabab13af2957e705e6eb8
 title cdaweb.gsfc.nasa.gov/ace_k0_swe_hourly.json
 column 1 Vp
 column 2 Np
+accessURL https://iswa.gsfc.nasa.gov/hapi/data?id=ace_swepam_P1M&time.min=2026-12-11T00:00:00Z&time.max=2026-12-18T00:00:00Z&parameters=ProtonDensity,BulkSpeed&format=csv
 accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=AC_K0_SWE&time.min=2017-07-01T00:00:00Z&time.max=2026-10-10T00:00:00Z&parameters=Np,Vp&format=csv
 accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/ace/swepam/level_2_cdaweb/swe_k0/
 accessURL ftp://spdf.gsfc.nasa.gov/pub/data/ace/swepam/level_2_cdaweb/swe_k0/
@@ -45988,9 +45990,10 @@ epoch 0
 format text
 wasQuotedFrom format text - -
 wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
-harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=corr_for_efficiency&date_choice=last&last_days=7&tresolution=60&yunits=0 --out draw_graph.php_wget_1_stations_5B_5D_OULU_output_ascii_tabch --format text
+harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://cosmicrays.oulu.fi/webform/onlinequery.cgi?station=OULU&startday={week_ago_day}&startmonth={week_ago_month}&startyear={week_ago_year}&starttime=00:00&endday={day}&endmonth={month}&endyear={year}&endtime=00:00&resolution=60&outputmode=default&senddata=on --out draw_graph.php_wget_1_stations_5B_5D_OULU_output_ascii_tabch --format text
 Dataset sha256:229e62a92d101047994fe9ae1af7cbccdfa3a0ed8672a00da4e1eeccfa13139b
 title nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=corr_for_efficiency&date_choice=last&last_days=7&tresolution=60&yunits=0
+accessURL https://cosmicrays.oulu.fi/webform/onlinequery.cgi?station=OULU&startday=11&startmonth=12&startyear=2026&starttime=00:00&endday=18&endmonth=12&endyear=2026&endtime=00:00&resolution=60&outputmode=default&senddata=on
 accessURL https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=corr_for_efficiency&date_choice=last&last_days=7&tresolution=60&yunits=0
 wasQuotedFrom accessURL https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=corr_for_efficiency&date_choice=last&last_days=7&tresolution=60&yunits=0 - -
 publisher https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=corr_for_efficiency&date_choice=last&last_days=7&tresolution=60&yunits=0
@@ -46009,9 +46012,10 @@ epoch 0
 format text
 wasQuotedFrom format text - -
 wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
-harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=uncorrected&date_choice=last&last_days=7&tresolution=60&yunits=0 --out draw_graph.php_wget_1_stations_5B_5D_OULU_output_ascii_tabch --format text
+harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://cosmicrays.oulu.fi/webform/onlinequery.cgi?station=OULU&startday={week_ago_day}&startmonth={week_ago_month}&startyear={week_ago_year}&starttime=00:00&endday={day}&endmonth={month}&endyear={year}&endtime=00:00&resolution=60&outputmode=default&senddata=on --out draw_graph.php_wget_1_stations_5B_5D_OULU_output_ascii_tabch --format text
 Dataset sha256:000c5d272490547b16c0d64b05bac26f4ea2cb8f18accfe4a0ab823241dfb072
 title nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=uncorrected&date_choice=last&last_days=7&tresolution=60&yunits=0
+accessURL https://cosmicrays.oulu.fi/webform/onlinequery.cgi?station=OULU&startday=11&startmonth=12&startyear=2026&starttime=00:00&endday=18&endmonth=12&endyear=2026&endtime=00:00&resolution=60&outputmode=default&senddata=on
 accessURL https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=uncorrected&date_choice=last&last_days=7&tresolution=60&yunits=0
 wasQuotedFrom accessURL https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=uncorrected&date_choice=last&last_days=7&tresolution=60&yunits=0 - -
 publisher https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=uncorrected&date_choice=last&last_days=7&tresolution=60&yunits=0
@@ -93062,4 +93066,3 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
-

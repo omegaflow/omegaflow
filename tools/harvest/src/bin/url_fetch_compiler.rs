@@ -98,6 +98,7 @@ fn resolve_url(url: &str) -> String {
             sod % 60
         );
         let yday = date_from_days(days - 1);
+        let week_ago = civil_from_days(days - 7);
         let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         let prev_mon = months[(m as usize + 10) % 12];
         out = out
@@ -107,6 +108,9 @@ fn resolve_url(url: &str) -> String {
             .replace("{yesterday_nodashes}", &yday.replace('-', ""))
             .replace("{hour_ago}", &today)
             .replace("{week_ago}", &date_from_days(days - 7))
+            .replace("{week_ago_year}", &format!("{}", week_ago.0))
+            .replace("{week_ago_month}", &format!("{:02}", week_ago.1))
+            .replace("{week_ago_day}", &format!("{:02}", week_ago.2))
             .replace("{now}", &now_iso)
             .replace("{year}", &format!("{}", y))
             .replace("{prev_year}", &format!("{}", y - 1))

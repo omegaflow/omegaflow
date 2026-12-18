@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::process::Command;
 
 const BASE: &str = "https://cdaweb.gsfc.nasa.gov/hapi/data";
+const ISWA_BASE: &str = "https://iswa.gsfc.nasa.gov/hapi/data";
 const TAG: &str = "cdaweb.gsfc.nasa.gov";
 const FILL_ABS: f64 = 1e30;
 
@@ -13,12 +14,14 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-fn fetch_csv(id: &str, params: &str, tmin: &str, tmax: &str) -> Option<String> {
+fn fetch_csv_at(base: &str, id: &str, params: &str, tmin: &str, tmax: &str) -> Option<String> {
     let out = Command::new("curl")
         .arg("-sS")
         .arg("--fail-with-body")
+        .arg("--connect-timeout")
+        .arg("8")
         .arg("-m")
-        .arg("600")
+        .arg("45")
         .arg("-G")
         .arg("--data-urlencode")
         .arg(format!("id={id}"))
@@ -30,13 +33,58 @@ fn fetch_csv(id: &str, params: &str, tmin: &str, tmax: &str) -> Option<String> {
         .arg(format!("parameters={params}"))
         .arg("--data-urlencode")
         .arg("format=csv")
-        .arg(BASE)
+        .arg(base)
         .output()
         .ok()?;
     if out.status.success() {
         String::from_utf8(out.stdout).ok()
     } else {
         None
+    }
+}
+
+fn fetch_csv(id: &str, params: &str, tmin: &str, tmax: &str) -> Option<String> {
+    fetch_csv_at(BASE, id, params, tmin, tmax)
+}
+
+fn fetch_iswa_csv(id: &str, params: &str, tmin: &str, tmax: &str) -> Option<String> {
+    fetch_csv_at(ISWA_BASE, id, params, tmin, tmax)
+}
+
+fn bucket_iswa_csv(
+    text: &str,
+    is_mfi: bool,
+    buckets: &mut BTreeMap<String, (Vec<f64>, usize)>,
+) {
+    let nvals = if is_mfi { 4 } else { 2 };
+    for line in text.lines() {
+        let parts: Vec<&str> = line.split(',').collect();
+        if parts.len() < nvals + 1 || parts[0].len() < 13 || !parts[0].contains('T') {
+            continue;
+        }
+        let values = if is_mfi {
+            [4usize, 1usize, 2usize, 3usize]
+                .iter()
+                .map(|&i| parts.get(i).and_then(|v| v.trim().parse::<f64>().ok()))
+                .collect::<Option<Vec<f64>>>()
+        } else {
+            [1usize, 2usize]
+                .iter()
+                .map(|&i| parts.get(i).and_then(|v| v.trim().parse::<f64>().ok()))
+                .collect::<Option<Vec<f64>>>()
+        };
+        let Some(values) = values else {
+            continue;
+        };
+        if values.iter().any(|v| !v.is_finite() || v.abs() >= FILL_ABS) {
+            continue;
+        }
+        let key = parts[0][..13].to_string();
+        let entry = buckets.entry(key).or_insert_with(|| (vec![0.0; nvals], 0));
+        for (sum, v) in entry.0.iter_mut().zip(values.iter()) {
+            *sum += v;
+        }
+        entry.1 += 1;
     }
 }
 
@@ -136,9 +184,23 @@ fn emit_swe(buckets: &BTreeMap<String, (Vec<f64>, usize)>) -> String {
 
 fn run(args: &[String]) -> Result<(), String> {
     let dataset = arg_value(args, "--dataset").ok_or("--dataset mfi|swe — refused")?;
-    let (id, params, nvals) = match dataset.as_str() {
-        "mfi" => ("AC_H0_MFI", "Magnitude,BGSM", 4usize),
-        "swe" => ("AC_K0_SWE", "Np,Vp", 2usize),
+    let (is_mfi, id, params, iswa_id, iswa_params, nvals) = match dataset.as_str() {
+        "mfi" | "AC_H0_MFI" => (
+            true,
+            "AC_H0_MFI",
+            "Magnitude,BGSM",
+            "ace_mag_P1M",
+            "B_x,B_y,B_z,B_t",
+            4usize,
+        ),
+        "swe" | "AC_K0_SWE" => (
+            false,
+            "AC_K0_SWE",
+            "Np,Vp",
+            "ace_swepam_P1M",
+            "ProtonDensity,BulkSpeed",
+            2usize,
+        ),
         _ => return Err("--dataset mfi|swe — refused".into()),
     };
     let from = arg_value(args, "--from").ok_or("--from YYYY-MM-DD absent — refused")?;
@@ -167,12 +229,27 @@ fn run(args: &[String]) -> Result<(), String> {
         if (y, m) > (ty, tm) {
             break;
         }
-        let Some(text) = fetch_csv(id, params, &tmin, &tmax) else {
-            return Err(format!("{id} {tmin}..{tmax} carries void"));
+        let (text, from_iswa) = match fetch_csv(id, params, &tmin, &tmax) {
+            Some(text) => (text, false),
+            None => match fetch_iswa_csv(iswa_id, iswa_params, &tmin, &tmax) {
+                Some(text) => (text, true),
+                None => {
+                    return Err(format!(
+                        "{id}/{iswa_id} {tmin}..{tmax} carries void"
+                    ));
+                }
+            },
         };
-        bucket_csv(&text, nvals, &mut buckets);
+        if from_iswa {
+            bucket_iswa_csv(&text, is_mfi, &mut buckets);
+        } else {
+            bucket_csv(&text, nvals, &mut buckets);
+        }
         months += 1;
-        eprintln!("{id}: {tmin}..{tmax} ok ({months})");
+        eprintln!(
+            "{id}: {tmin}..{tmax} ok ({months}{})",
+            if from_iswa { ", via ISWA" } else { "" }
+        );
         if (y, m) == (ty, tm) {
             break;
         }
@@ -183,7 +260,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{id}: no finite hourly bucket — the asset stays unwritten"
         ));
     }
-    let body = if dataset == "mfi" {
+    let body = if is_mfi {
         emit_mfi(&buckets)
     } else {
         emit_swe(&buckets)
