@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const CEERS_BASE: &str = "https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec";
+const CEERS_BASE: &str = "http://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec";
 const CEERS_ORIGIN: &str = "web.corral.tacc.utexas.edu";
 const DAWN_Z_API: &str = "https://grizli-cutout.herokuapp.com/nirspec_extractions";
 const DAWN_Z_RADIUS_ARCSEC: f64 = 10.0;

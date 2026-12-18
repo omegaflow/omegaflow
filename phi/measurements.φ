@@ -35483,6 +35483,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ceers_spectra_compiler.rs - -
 harvest tools/harvest/src/bin/ceers_spectra_compiler.rs --out ceers_spectra.bin --lsk kernels/naif0012.tls --workdir phi/ceers_harvest --msa 323 --nirspec 4 --disperser prism
 Dataset sha256:c20b12e6fb07256348ea118a2d40ea9605a337995431a7ce71ae05a8c0886695
 title web.corral.tacc.utexas.edu/ceers_spectra.bin
+accessURL http://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/nirspec4/prism/hlsp_ceers_jwst_nirspec_nirspec4-000323_prism_v0.7_x1d.fits
 accessURL https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/nirspec4/prism/hlsp_ceers_jwst_nirspec_nirspec4-000323_prism_v0.7_x1d.fits
 publisher https://web.corral.tacc.utexas.edu/
 license CC-BY-4.0 https://zenodo.org/records/15472354
@@ -93066,3 +93067,4 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
+
