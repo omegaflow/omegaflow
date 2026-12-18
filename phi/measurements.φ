@@ -21929,7 +21929,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/wod_compiler.rs - -
 harvest-workflow .github/workflows/wod-cdn.yml
 Dataset sha256:ddf806c1665615820283cc706440aa73bfc4d0909c080403b29ff3ef316faf86
 title noaa-wod-pds.s3.amazonaws.com/noaa_wod_2000_drb.bin
-accessURL https://noaa-wod-pds.s3.amazonaws.com/{year}/wod_{instrument}_{year}.nc
+accessURL https://noaa-wod-pds.s3.amazonaws.com/2000/wod_drb_2000.nc
 publisher https://noaa-wod-pds.s3.amazonaws.com/
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
 mediaType application/octet-stream
@@ -31883,6 +31883,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dart_tnf_compiler.rs - -
 harvest tools/harvest/src/bin/dart_tnf_compiler.rs
 Dataset sha256:488c638f8f35dc0fe96ca68aa3501137fbf147e24d358f8b92ac808720d0da8e
 title pdssbn.astro.umd.edu/dart_tnf.bin
+accessURL https://pds-smallbodies.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032120_v01.dat
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032120_v01.dat
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032621_v01.dat
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T131016_v01.dat
@@ -43315,6 +43316,7 @@ format csv
 wasQuotedFrom format csv - -
 Dataset sha256:25c782df5da143bb2b5e0c808a8c73cf04f8d6e003dc69a00cc0982ae189f629
 title pds-smallbodies.astro.umd.edu/nh_rex_tnf_lunocc2012.csv
+accessURL https://pds-smallbodies.astro.umd.edu/holdings/pds4-nh_rex-v4.0/plutocruise_tnf/tnf/lunocc2012.tnf
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-nh_rex:plutocruise_tnf-v1.0/tnf/lunocc2012.tnf
 checksum 599aa5b02e8b8ec9a38d029c472278c9a89c280342b5732e5c57cd5bdf1c18eb
 publisher https://pdssbn.astro.umd.edu/
@@ -70776,6 +70778,7 @@ Dataset pds-smallbodies.astro.umd.edu/pds3_fixed_width_1215f.bin
 Dataset pds-smallbodies.astro.umd.edu/pds3_fixed_width_1228f.bin
 Dataset pds-smallbodies.astro.umd.edu/pds3_fixed_width_1228f1.bin
 Dataset pds-smallbodies.astro.umd.edu/pds3_fixed_width_1228sf.bin
+accessURL https://pdssbn.astro.umd.edu/holdings/vega2-c_sw-mischa-3-rdr-original-v1.0/data/ascii/f4800s/1986/0110f.tab
 accessURL https://pds-smallbodies.astro.umd.edu/holdings/vega2-c_sw-mischa-3-rdr-original-v1.0/data/ascii/f4800s/1986/0110f.tab
 checksum 16ded087d01171c7336de0fbbdf11b79ab754930823a3f44207228688d61e96a
 temporal 1986-01-10T04:52:50.500Z..1986-02-08T09:32:50.500Z
@@ -93059,3 +93062,4 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
+
