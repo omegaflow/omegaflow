@@ -1063,25 +1063,27 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     );
                 }
             },
-            "frequency" if parts.len() >= 2 => {
-                if let Ok(v) = parts[1].parse::<u64>() {
-                    cur_ttl = v;
-                } else {
+            "frequency" if parts.len() >= 2 => match parts[1].parse::<f64>() {
+                Ok(v) if v.is_finite() && v > 0.0 => {
+                    cur_ttl = v.ceil().max(1.0) as u64;
+                }
+                _ => {
                     report_anomaly(
                         "Invalid Syntax",
                         &cur_url,
                         &format!("ttl non-numeric: {}", line),
                     );
                 }
-            }
+            },
             "no-sampling" => {
                 cur_ttl = NO_CADENCE;
             }
             "temporalResolution" if parts.len() >= 2 => {
-                if let Ok(v) = parts[1].parse::<u64>()
-                    && v > 0
+                if let Ok(v) = parts[1].parse::<f64>()
+                    && v.is_finite()
+                    && v > 0.0
                 {
-                    cur_ttl = v;
+                    cur_ttl = v.ceil().max(1.0) as u64;
                 }
             }
             "harvest" if parts.len() >= 2 => {}
@@ -1138,6 +1140,37 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                             &cur_url,
                             &format!("{} {}: {}", parts[0], e, line),
                         );
+                        let kind = match parts[0] {
+                            "at" => AnchorKind::At,
+                            "on" => AnchorKind::On,
+                            "global" => AnchorKind::Global,
+                            "temporal" => AnchorKind::Coverage,
+                            "orbit" => AnchorKind::Orbit,
+                            "query" => AnchorKind::Query,
+                            "track" => AnchorKind::Track,
+                            "sky" => AnchorKind::Sky,
+                            _ => AnchorKind::Absent,
+                        };
+                        let mut attrs = BTreeMap::new();
+                        let mut body: Option<String> = None;
+                        let mut iter = parts.iter().skip(1);
+                        while let Some(token) = iter.next() {
+                            if let Some((key, value)) = token.split_once('=') {
+                                attrs.insert(key.to_string(), value.to_string());
+                            } else if body.is_none() {
+                                body = Some((*token).to_string());
+                            } else if *token == "station" && cur_station_code.is_none() {
+                                if let Some(code) = iter.next() {
+                                    cur_station_code = Some((*code).to_string());
+                                }
+                            }
+                        }
+                        cur_anchor = Some(Anchor {
+                            kind,
+                            body,
+                            attrs,
+                            legacy: false,
+                        });
                     }
                 }
             }
