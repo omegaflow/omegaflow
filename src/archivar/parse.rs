@@ -1077,7 +1077,13 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
             "no-sampling" => {
                 cur_ttl = NO_CADENCE;
             }
-            "temporalResolution" => {}
+            "temporalResolution" if parts.len() >= 2 => {
+                if let Ok(v) = parts[1].parse::<u64>()
+                    && v > 0
+                {
+                    cur_ttl = v;
+                }
+            }
             "harvest" if parts.len() >= 2 => {}
             "harvest" => {
                 report_anomaly(
@@ -2457,7 +2463,44 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                 }
             }
             "stations" if parts.len() >= 2 => cur_stations_url = Some(parts[1].to_string()),
-            "station" if parts.len() >= 2 => cur_station_code = Some(parts[1].to_string()),
+            "station" if parts.len() >= 2 => {
+                cur_station_code = Some(parts[1].to_string());
+                if cur_anchor.is_none() {
+                    if parts.len() == 2 {
+                        cur_anchor = Some(Anchor {
+                            kind: AnchorKind::Absent,
+                            body: None,
+                            attrs: BTreeMap::new(),
+                            legacy: false,
+                        });
+                    } else if parts.len() >= 7 && parts[2] == "on" {
+                        let mut normalized: Vec<String> = vec![
+                            "on".to_string(),
+                            parts[3].to_string(),
+                            format!("lat={}", parts[4]),
+                            format!("lon={}", parts[5]),
+                            format!("alt={}", parts[6]),
+                        ];
+                        normalized.extend(parts.iter().skip(7).map(|token| (*token).to_string()));
+                        let refs: Vec<&str> = normalized.iter().map(String::as_str).collect();
+                        match parse_register_anchor(&refs) {
+                            Ok(anchor) => {
+                                if let Some(body) = &anchor.body {
+                                    cur_body = Some(body.clone());
+                                }
+                                cur_anchor = Some(anchor.anchor);
+                            }
+                            Err(e) => {
+                                report_anomaly(
+                                    "Invalid Syntax",
+                                    &cur_url,
+                                    &format!("station on: {} {}", e, line),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
             "stations_path" if parts.len() >= 2 => cur_stations_path = parts[1].to_string(),
             "stations_lat" if parts.len() >= 2 => cur_stations_lat = parts[1].to_string(),
             "stations_lon" if parts.len() >= 2 => cur_stations_lon = parts[1].to_string(),
