@@ -44616,6 +44616,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs - -
 harvest tools/harvest/src/bin/url_fetch_compiler.rs --url 'https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=-77.62764,38.44978,-76.62764,39.44978&parameterCd=00060&siteStatus=active' --out usgs_nwis_iv_bbox.json --format json
 Dataset sha256:b036959629df8ca2fc71507c8e370715f8f6763c329e91851026cba532a112fd
 title waterservices.usgs.gov/nwis/iv/?format=json&bBox=-77.62764,38.44978,-76.62764,39.44978&parameterCd=00060&siteStatus=active
+accessURL https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?f=json&bbox=-77.62764,38.44978,-76.62764,39.44978&parameter_code=00060
 accessURL https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=-77.62764,38.44978,-76.62764,39.44978&parameterCd=00060&siteStatus=active
 wasQuotedFrom accessURL https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=-77.62764,38.44978,-76.62764,39.44978&parameterCd=00060&siteStatus=active - -
 publisher https://waterservices.usgs.gov/nwis/iv/?format=json&bBox=-77.62764,38.44978,-76.62764,39.44978&parameterCd=00060&siteStatus=active
@@ -93058,4 +93059,3 @@ wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
 temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
-
