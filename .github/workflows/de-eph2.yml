@@ -12,11 +12,6 @@ on:
         required: true
         type: string
         default: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp'
-      tag:
-        description: release tag for the assets
-        required: true
-        type: string
-        default: 'ssd.jpl.nasa.gov-de'
       prefix:
         description: asset prefix, e.g. ephemeris_de440
         required: true
@@ -28,11 +23,7 @@ on:
         type: string
         default: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars:4 jupiter:5 saturn:6 uranus:7 neptune:8'
 
-permissions:
-  contents: write
-
 env:
-  GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
   RUSTFLAGS: -D warnings
 
 jobs:
@@ -56,7 +47,7 @@ jobs:
               ;;
           esac
           echo "KERNEL=$KERNEL" >> "$GITHUB_ENV"
-      - name: Copy the chains and upload
+      - name: Build the chains
         run: |
           for pair in ${{ inputs.bodies }}; do
             name="${pair%%:*}"

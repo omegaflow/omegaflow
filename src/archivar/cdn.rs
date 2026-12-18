@@ -302,10 +302,6 @@ pub fn keep_local(_tag: &str, _path: &str) -> bool {
     true
 }
 
-pub fn r2_mirror(_tag: &str, _path: &str) -> bool {
-    false
-}
-
 pub fn body_url(name: &str) -> String {
     format!("{}/{}/ephemeris_{}.bin", CDN_BASE, EPHEMERIS_TAG, name)
 }
@@ -398,25 +394,6 @@ mod tests {
             .iter()
             .find(|(t, _)| t == term)
             .map(|(_, note)| note.as_str())
-    }
-
-    #[test]
-    fn r2_mirror_is_off_unless_the_flag_is_set() {
-        if std::env::var("OMEGAFLOW_R2_MIRROR").is_ok() {
-            return;
-        }
-        assert!(!r2_mirror("ci-probe", "Cargo.toml"));
-    }
-
-    #[test]
-    fn r2_mirror_cap_excludes_dataset_scale_assets() {
-        if std::env::var("OMEGAFLOW_R2_MIRROR_MAX_BYTES").is_ok() {
-            return;
-        }
-        assert!(r2_mirror_within_cap(1024));
-        assert!(r2_mirror_within_cap(R2_MIRROR_MAX_BYTES));
-        assert!(!r2_mirror_within_cap(R2_MIRROR_MAX_BYTES + 1));
-        assert!(!r2_mirror_within_cap(100 * 1024 * 1024));
     }
 
     #[test]

@@ -3,7 +3,6 @@ use std::env;
 use omegaflow::archivar::ephemeris_slice::{
     chain_pairs, slice_kernel, write_container,
 };
-use omegaflow::cdn::keep_local;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -38,7 +37,7 @@ fn main() {
     if args.iter().any(|a| a == "-h" || a == "--help") || args.is_empty() {
         println!(
             "usage: de_slice_compiler --kernel <file.bsp> --target <id> --out <file.eph2>\n\
-             \x20 --window-start <jd> --window-years <n> [--all-segments] [--upload --tag <release>]\n\
+             \x20 --window-start <jd> --window-years <n> [--all-segments]\n\
              \n\
              Copies the type 2/3 records of the target's chain into an EPH2 container.\n\
              Without --all-segments only the segments the chain needs are kept."
@@ -94,14 +93,4 @@ fn main() {
         "de_slice: {out} — {} segments, {words} words, {unsupported} types not copied",
         slices.len()
     );
-
-    if args.iter().any(|a| a == "--upload") {
-        let tag = required(&args, "--tag");
-        if keep_local(&tag, &out) {
-            println!("de_slice: {out} uploaded to {tag}");
-        } else {
-            eprintln!("de_slice: {out} not uploaded");
-            std::process::exit(1);
-        }
-    }
 }
