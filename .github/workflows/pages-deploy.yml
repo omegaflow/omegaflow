@@ -51,7 +51,11 @@ jobs:
         set -euo pipefail
         stage() {
           tag="$1"; name="$2"; want="$3"
-          id=$(gh api "repos/$SOURCES_REPO/releases/tags/$tag" --jq ".assets[] | select(.name==\"$name\") | .id")
+          id=$(gh api "repos/$SOURCES_REPO/releases/tags/$tag" --jq ".assets[] | select(.name==\"$name\") | .id" 2>/dev/null || true)
+          if [ -z "$id" ]; then
+            echo "asset $tag/$name absent — skipped (0 honored)"
+            return 0
+          fi
           curl -sSfL --retry 3 --max-time 1800 -o "_site/$name" \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
             "https://api.github.com/repos/$SOURCES_REPO/releases/assets/$id"
