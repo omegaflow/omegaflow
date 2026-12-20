@@ -43,33 +43,6 @@ jobs:
       run: |
         cp pkg/omegaflow.js pkg/omegaflow_bg.wasm _site/ 2>/dev/null \
           || echo "wasm bundle absent — the membrane stays an honest black"
-    - name: Stage the B assets same-origin (serverless membrane)
-      env:
-        GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
-        SOURCES_REPO: ${{ secrets.SOURCES_REPO }}
-      run: |
-        set -euo pipefail
-        stage() {
-          tag="$1"; name="$2"; want="$3"
-          if ! id=$(gh api "repos/$SOURCES_REPO/releases/tags/$tag" --jq ".assets[] | select(.name==\"$name\") | .id" 2>/dev/null); then
-            id=""
-          fi
-          case "$id" in
-            ''|*[!0-9]*)
-              echo "asset $tag/$name absent — skipped (0 honored)"
-              return 0 ;;
-          esac
-          curl -sSfL --retry 3 --max-time 1800 -o "_site/$name" \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
-            "https://api.github.com/repos/$SOURCES_REPO/releases/assets/$id"
-          got=$(sha256sum "_site/$name" | cut -d' ' -f1)
-          if [ "$got" != "$want" ]; then
-            echo "sha256 mismatch for $name: got $got want $want — the staged bytes are not the measured asset"
-            exit 1
-          fi
-          ls -l "_site/$name"
-        }
-        stage ssd.jpl.nasa.gov-gaia dr3_stars.bin 49ea75958f909314d19a661dace13f7cc73dd20866134d917565a8b2378a0a0e
     - uses: actions/configure-pages@v4
     - uses: actions/upload-pages-artifact@v3
       with:
