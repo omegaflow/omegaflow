@@ -1,0 +1,51 @@
+{
+  "schema": "omegaflow.sky.catalog/v1",
+  "generated_from": "phi/sources.tsv",
+  "canonical_base": "https://omegaflow.space/sky/",
+  "items": [
+    {
+      "id": "eso1208a",
+      "kind": "sky_plate",
+      "name": "Carina Nebula (NGC 3372)",
+      "manifest": "https://github.com/omegaflow/sources/releases/download/eso.org/carina-nebula.sky_plate.v2.json",
+      "manifest_sha256": "7acc8fd867e42dcef4c538d5f22574a14480510c0ea7124a23f133eb9985412d",
+      "manifest_version": 2,
+      "plate_version": 2,
+      "frame": "ICRS",
+      "epoch": "J2000",
+      "credit": "ESO/T. Preibisch",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source_url": "https://www.eso.org/public/images/eso1208a/"
+    },
+    {
+      "id": "planck_dust_av_rq_eso1208a_n512",
+      "kind": "sky_dust",
+      "name": "Planck DL07 AV_RQ dust tile (Carina)",
+      "plate_id": "eso1208a",
+      "manifest": "https://github.com/omegaflow/sources/releases/download/irsa.ipac.caltech.edu/carina_planck_dust_av_rq_n512.json",
+      "manifest_sha256": "2f17c892fa2065d7555c8274af42a345b056aeecc1296f69561874d159eff6d0",
+      "manifest_version": 1,
+      "frame": "ICRS",
+      "credit": "ESA/Planck Collaboration; NASA/IPAC Infrared Science Archive (IRSA)",
+      "license": "LicenseRef-PD-USGov",
+      "license_url": "https://irsa.ipac.caltech.edu/data_use_terms.html",
+      "source_url": "https://irsa.ipac.caltech.edu/data/Planck/release_2/all-sky-maps/maps/component-maps/foregrounds/COM_CompMap_Dust-DL07-AvMaps_2048_R2.00.fits"
+    },
+    {
+      "id": "gaiadr4_eso1208a_points",
+      "kind": "sky_points",
+      "name": "Gaia DR4 point tile (Carina)",
+      "plate_id": "eso1208a",
+      "manifest": "https://github.com/omegaflow/sources/releases/download/gea.esac.esa.int/carina_gaiadr4_points.json",
+      "manifest_sha256": "7291260b4ec54e867e1e630638b5744be94926da5210d4d5f320c6e2167f307a",
+      "manifest_version": 1,
+      "frame": "ICRS",
+      "epoch": "J2016.0",
+      "credit": "ESA/Gaia/DPAC",
+      "license": "CC-BY-NC-3.0-IGO",
+      "license_url": "https://www.cosmos.esa.int/web/gaia-users/license",
+      "source_url": "https://gea.esac.esa.int/tap-server/tap/sync"
+    }
+  ]
+}

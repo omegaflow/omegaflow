@@ -27,6 +27,11 @@ jobs:
         ls -lh _site
     - name: Stage the membrane page (when it stands)
       run: cp static/membrane.html _site/membrane.html 2>/dev/null || true
+    - name: Stage the canonical sky catalog
+      run: |
+        mkdir -p _site/sky
+        cp -R static/sky/. _site/sky/
+        ls -lh _site/sky
     - name: Build the wasm module (browser target, no binding generator)
       continue-on-error: true
       run: |
