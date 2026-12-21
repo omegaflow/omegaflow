@@ -1,9 +1,15 @@
 use crate::json;
 use crate::net::{post, urlencode};
 
-const ENDPOINT: &str = "http://overpass-api.de/api/interpreter";
+const ENDPOINTS: &[&str] = &[
+    "https://overpass.openstreetmap.fr/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.osm.ch/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+];
 const PLACE: &str = "https://www.openstreetmap.org";
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded";
+const UA: &str = "User-Agent: omegaflow-archive-search/1.0 (https://omegaflow.space)";
 
 pub fn overpass_lines(query: &str, max: usize) -> Vec<String> {
     let ql = format!(
@@ -12,21 +18,36 @@ pub fn overpass_lines(query: &str, max: usize) -> Vec<String> {
         max
     );
     let body = format!("data={}", urlencode(&ql));
-    match post(ENDPOINT, &body, &[FORM], "60") {
-        Some(f) if f.status == Some(200) => {
-            let Some(v) = json::parse(&f.body) else {
-                return vec!["pending — the overpass response carries no JSON".to_string()];
-            };
-            let mut out = parse_overpass(&v);
-            out.truncate(max);
-            if out.is_empty() {
-                vec![format!("absent — overpass carries no element: {}", query)]
-            } else {
-                out
+    let mut last = "pending — no Overpass instance answered".to_string();
+    let mut saw_empty = false;
+    for endpoint in ENDPOINTS {
+        match post(
+            endpoint,
+            &body,
+            &[FORM, UA, "Accept: application/json"],
+            "25",
+        ) {
+            Some(f) if f.status == Some(200) => {
+                let Some(v) = json::parse(&f.body) else {
+                    last = format!("pending — {} carries no JSON", endpoint);
+                    continue;
+                };
+                let mut out = parse_overpass(&v);
+                out.truncate(max);
+                if !out.is_empty() {
+                    return out;
+                }
+                saw_empty = true;
+                last = format!("absent — overpass carries no element: {}", query);
             }
+            Some(f) => last = format!("pending — overpass HTTP {} ({})", f.status_text(), endpoint),
+            None => last = format!("pending — no network to {}", endpoint),
         }
-        Some(f) => vec![format!("pending — overpass HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+    }
+    if saw_empty {
+        vec![format!("absent — overpass carries no element: {}", query)]
+    } else {
+        vec![last]
     }
 }
 

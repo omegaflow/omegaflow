@@ -2144,44 +2144,137 @@ fn mwmbl_results(v: &Json, max: usize) -> Vec<String> {
     out
 }
 
+const MARGINALIA_API: &str = "https://api2.marginalia-search.com/search";
+
+fn marginalia_api_results(v: &Json, max: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(results) = v.get("results").and_then(|r| r.as_arr()) else {
+        return out;
+    };
+    for r in results {
+        let link = r.get("url").and_then(|u| u.as_str()).unwrap_or("");
+        if link.is_empty() {
+            continue;
+        }
+        let title = flatten(r.get("title").and_then(|t| t.as_str()).unwrap_or(""));
+        let description = flatten(r.get("description").and_then(|d| d.as_str()).unwrap_or(""));
+        let mut line = format!("url {}\ttitle: {}", link, title);
+        if !description.is_empty() {
+            line.push_str(&format!("\tdescription: {}", description));
+        }
+        if let Some(quality) = r.get("quality").and_then(|q| q.as_scalar_string()) {
+            line.push_str(&format!("\tquality: {}", quality));
+        }
+        out.push(line);
+        if out.len() >= max {
+            break;
+        }
+    }
+    out
+}
+
+fn marginalia_api_lines(query: &str, max: usize) -> Result<Vec<String>, String> {
+    let key = match crate::token::secret("MARGINALIA_API_KEY").filter(|k| !k.trim().is_empty()) {
+        Some(key) => key,
+        None => "public".to_string(),
+    };
+    let url = format!(
+        "{}?query={}&count={}",
+        MARGINALIA_API,
+        urlencode(query),
+        max.clamp(1, 100)
+    );
+    let header = format!("API-Key: {}", key);
+    let headers = ["-H", header.as_str(), "-H", "Accept: application/json"];
+    match get(&url, &headers, "20") {
+        Some(f) if f.status == Some(200) => {
+            let Some(v) = json::parse(&f.body) else {
+                return Err("api2 response carries no JSON".to_string());
+            };
+            let out = marginalia_api_results(&v, max);
+            if out.is_empty() {
+                Ok(vec![format!(
+                    "absent — Marginalia carries no entry: {}",
+                    query
+                )])
+            } else {
+                Ok(out)
+            }
+        }
+        Some(f) => Err(format!("api2 HTTP {}", f.status_text())),
+        None => Err("api2 no network".to_string()),
+    }
+}
+
 pub fn marginalia_lines(query: &str, max: usize) -> Vec<String> {
+    match marginalia_api_lines(query, max) {
+        Ok(lines) => return lines,
+        Err(reason) => {
+            if let Some(lines) = marginalia_old_lines(query, max) {
+                return lines;
+            }
+            return vec![format!(
+                "pending — Marginalia: {reason}; old-search unavailable"
+            )];
+        }
+    }
+}
+
+fn marginalia_old_lines(query: &str, max: usize) -> Option<Vec<String>> {
     let base = format!(
         "https://old-search.marginalia.nu/search?query={}",
         urlencode(query)
     );
     let jar = std::env::temp_dir().join(format!("omegaflow-marginalia-{}.jar", std::process::id()));
     let jar = jar.to_string_lossy().to_string();
-    let first = match marginalia_curl(&base, &jar) {
-        Some(r) => r,
-        None => return vec!["pending — Marginalia: no answer (timeout or no network)".to_string()],
-    };
-    let (status, mut body) = first;
-    if body.contains("Wait For A Moment") {
+    let mut url = base.clone();
+    let mut status = 0;
+    let mut body = String::new();
+    for attempt in 0..6 {
+        let Some((s, b)) = marginalia_curl(&url, &jar) else {
+            let _ = std::fs::remove_file(&jar);
+            return Some(vec![format!(
+                "pending — Marginalia: no answer from old-search (attempt {})",
+                attempt + 1
+            )]);
+        };
+        status = s;
+        body = b;
+        if !body.contains("Wait For A Moment") {
+            break;
+        }
         let Some(sst) = marginalia_sst(&body) else {
             let _ = std::fs::remove_file(&jar);
-            return vec!["pending — Marginalia: the wait page carries no sst token".to_string()];
+            return Some(vec![
+                "pending — Marginalia: the wait page carries no sst token".to_string(),
+            ]);
         };
-        std::thread::sleep(Duration::from_millis(1300));
-        match marginalia_curl(&format!("{base}&{sst}"), &jar) {
-            Some((_, second)) => body = second,
-            None => {
-                let _ = std::fs::remove_file(&jar);
-                return vec!["pending — Marginalia: no answer after the wait".to_string()];
-            }
-        }
+        let wait_secs = match body
+            .split("data-tr=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .and_then(|n| n.parse::<u64>().ok())
+        {
+            Some(n) => n.clamp(1, 5),
+            None => 1,
+        };
+        std::thread::sleep(Duration::from_millis(wait_secs * 1200));
+        url = format!("{base}&{sst}");
     }
     let _ = std::fs::remove_file(&jar);
     if body.contains("Wait For A Moment") {
-        return vec!["pending — Marginalia: bot wait did not clear".to_string()];
+        return Some(vec![
+            "pending — Marginalia: bot wait did not clear after 6 attempts".to_string(),
+        ]);
     }
     if status != 200 {
-        return vec![format!("pending — Marginalia HTTP {status}")];
+        return Some(vec![format!("pending — Marginalia HTTP {status}")]);
     }
     let mut out = marginalia_html_results(&body, max);
     if out.is_empty() {
         out.push(format!("absent — Marginalia carries no entry: {}", query));
     }
-    out
+    Some(out)
 }
 
 fn marginalia_curl(url: &str, jar: &str) -> Option<(i32, String)> {
@@ -2302,7 +2395,70 @@ fn searxng_bases() -> Vec<String> {
             .map(|s| s.trim().trim_end_matches('/').to_string())
             .filter(|s| !s.is_empty())
             .collect(),
-        _ => SEARXNG_INSTANCES.iter().map(|s| s.to_string()).collect(),
+        _ => {
+            let mut bases = searxng_discovered_bases();
+            for base in SEARXNG_INSTANCES {
+                let base = base.trim_end_matches('/').to_string();
+                if !bases.iter().any(|b| b == &base) {
+                    bases.push(base);
+                }
+            }
+            bases
+        }
+    }
+}
+
+fn searxng_instances_from_json(body: &str, limit: usize) -> Vec<String> {
+    let Some(v) = json::parse(body) else {
+        return Vec::new();
+    };
+    let Some(json::Json::Obj(instances)) = v.get("instances") else {
+        return Vec::new();
+    };
+    let mut ranked: Vec<(f64, String)> = Vec::new();
+    for (url, entry) in instances {
+        if entry.get("network_type").and_then(|n| n.as_str()) != Some("normal") {
+            continue;
+        }
+        let status = entry
+            .get("http")
+            .and_then(|h| h.get("status_code"))
+            .and_then(|s| s.as_scalar_string());
+        if status.as_deref() != Some("200") {
+            continue;
+        }
+        let Some(success) = entry
+            .get("timing")
+            .and_then(|t| t.get("search"))
+            .and_then(|s| s.get("success_percentage"))
+            .and_then(|p| p.as_scalar_string())
+            .and_then(|p| p.parse::<f64>().ok())
+        else {
+            continue;
+        };
+        if success <= 0.0 {
+            continue;
+        }
+        ranked.push((success, url.trim_end_matches('/').to_string()));
+    }
+    ranked.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.1.cmp(&b.1))
+    });
+    ranked
+        .into_iter()
+        .map(|(_, url)| url)
+        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
+        .take(limit)
+        .collect()
+}
+
+fn searxng_discovered_bases() -> Vec<String> {
+    let headers = ["-H", "Accept: application/json"];
+    match get("https://searx.space/data/instances.json", &headers, "15") {
+        Some(f) if f.status == Some(200) => searxng_instances_from_json(&f.body, 8),
+        _ => Vec::new(),
     }
 }
 
@@ -2345,7 +2501,7 @@ fn searxng_curl(url: &str, jar: &str, accept: &str, follow: bool) -> Option<(i32
     Some((status, body))
 }
 
-fn anubis_challenge(body: &str) -> Option<(String, String, u32)> {
+pub(crate) fn anubis_challenge(body: &str) -> Option<(String, String, u32)> {
     let marker = "<script id=\"anubis_challenge\" type=\"application/json\">";
     let start = body.find(marker)? + marker.len();
     let rest = &body[start..];
@@ -2368,7 +2524,7 @@ fn anubis_challenge(body: &str) -> Option<(String, String, u32)> {
     Some((id, data, diff.unwrap_or(4)))
 }
 
-fn anubis_solve(data: &str, difficulty: u32) -> Option<(u64, String)> {
+pub(crate) fn anubis_solve(data: &str, difficulty: u32) -> Option<(u64, String)> {
     if difficulty > 7 {
         return None;
     }
@@ -2819,16 +2975,47 @@ pub fn serper_lines(query: &str, token: &str, max: usize) -> Vec<String> {
 }
 
 pub fn firecrawl_lines(query: &str, token: &str, max: usize) -> Vec<String> {
-    if token.is_empty() {
-        return vec!["pending — FIRECRAWL_API_KEY absent from .secrets.local/.env".to_string()];
-    }
-    let body = format!("{{\"query\":\"{}\",\"limit\":{}}}", json_escape(query), max);
+    let body = format!(
+        "{{\"query\":\"{}\",\"limit\":{}}}",
+        json_escape(query),
+        max.clamp(1, 100)
+    );
     let auth = format!("Authorization: Bearer {}", token);
-    let headers = [auth.as_str()];
-    match post("https://api.firecrawl.dev/v1/search", &body, &headers, "40") {
+    let headers: Vec<&str> = if token.trim().is_empty() {
+        vec!["-H", "Accept: application/json"]
+    } else {
+        vec!["-H", auth.as_str(), "-H", "Accept: application/json"]
+    };
+    let headers_keyless = ["-H", "Accept: application/json"];
+    let mut fetched = post("https://api.firecrawl.dev/v2/search", &body, &headers, "40");
+    let mut keyless_retry = false;
+    if let Some(f) = &fetched {
+        if !token.trim().is_empty()
+            && matches!(
+                f.status,
+                Some(401) | Some(402) | Some(403) | Some(429) | Some(432)
+            )
+        {
+            fetched = post(
+                "https://api.firecrawl.dev/v2/search",
+                &body,
+                &headers_keyless,
+                "40",
+            );
+            keyless_retry = true;
+        }
+    }
+    match fetched {
         Some(f) if f.status == Some(200) => match json::parse(&f.body) {
             Some(v) => {
                 let mut out = firecrawl_results(&v, max);
+                if keyless_retry {
+                    for line in &mut out {
+                        if line.starts_with("url ") {
+                            line.push_str("\tvia: firecrawl keyless (key refused)");
+                        }
+                    }
+                }
                 if out.is_empty() {
                     out.push(format!("absent — Firecrawl carries no entry: {}", query));
                 }
@@ -2843,7 +3030,10 @@ pub fn firecrawl_lines(query: &str, token: &str, max: usize) -> Vec<String> {
 
 fn firecrawl_results(v: &Json, max: usize) -> Vec<String> {
     let mut out = Vec::new();
-    let Some(results) = v.get("data").and_then(|r| r.as_arr()) else {
+    let results = v
+        .get("data")
+        .and_then(|d| d.get("web").and_then(|w| w.as_arr()).or_else(|| d.as_arr()));
+    let Some(results) = results else {
         return out;
     };
     for r in results {
@@ -3284,6 +3474,15 @@ pub fn ngmdb_lines(query: &str, max: usize) -> Vec<String> {
     match get(&url, &headers, "40") {
         Some(f) if f.status == Some(200) || f.status == Some(206) => match json::parse(&f.body) {
             Some(v) => {
+                if let Some(error) = v.get("error") {
+                    let message = error
+                        .get("message")
+                        .and_then(|m| m.as_str())
+                        .unwrap_or("ArcGIS service error");
+                    return vec![format!(
+                        "pending — NGMDB ArcGIS service unavailable: {message} (topoView endpoint moved or needs a token)"
+                    )];
+                }
                 let mut out = ngmdb_results(&v, max);
                 if out.is_empty() {
                     out.push(format!("absent — NGMDB carries no map: {}", query));
@@ -6253,10 +6452,7 @@ fn run_lines_dispatch(
             );
             match token {
                 Secret::Value(t) => firecrawl_lines(query, &t, max),
-                Secret::Absent(marker) => vec![format!(
-                    "pending — {} absent from .secrets.local/.env",
-                    token_key("FIRECRAWL_API_KEY", marker)
-                )],
+                Secret::Absent(_) => firecrawl_lines(query, "", max),
             }
         }
         "oeis" => oeis_lines(query, max),
@@ -6831,6 +7027,7 @@ mod tests {
             "dryad",
             "frbcat",
             "tap",
+            "psa",
             "pangaea",
             "re3data",
             "seanoe",
@@ -7008,6 +7205,30 @@ mod tests {
         assert_eq!(
             lines[1],
             "url https://example.org/b\ttitle: B\tdescription: text"
+        );
+    }
+
+    #[test]
+    fn marginalia_api2_results_carry_url_title_description_and_quality() {
+        let body = r#"{"query":"linear b","license":"CC-BY-NC-SA 4.0","results":[{"url":"https://example.org/a","title":"Linear B","description":"A syllabic script.","quality":8}]}"#;
+        let v = json::parse(body).unwrap();
+        assert_eq!(
+            marginalia_api_results(&v, 10),
+            vec!["url https://example.org/a\ttitle: Linear B\tdescription: A syllabic script.\tquality: 8".to_string()]
+        );
+    }
+
+    #[test]
+    fn firecrawl_v2_web_results_are_parsed_and_v1_array_still_reads() {
+        let v2 = json::parse(r#"{"success":true,"data":{"web":[{"url":"https://example.org/a","title":"A","description":"First hit"}]}}"#).unwrap();
+        assert_eq!(
+            firecrawl_results(&v2, 10),
+            vec!["url https://example.org/a\ttitle: A\tdescription: First hit".to_string()]
+        );
+        let v1 = json::parse(r#"{"data":[{"url":"https://example.org/b","title":"B"}]}"#).unwrap();
+        assert_eq!(
+            firecrawl_results(&v1, 10),
+            vec!["url https://example.org/b\ttitle: B".to_string()]
         );
     }
 
@@ -8966,6 +9187,20 @@ mod tests {
         assert_eq!(
             lines[0], once,
             "the --all aggregate pass duplicated the tail"
+        );
+    }
+}
+
+#[cfg(test)]
+mod searxng_discovery_tests {
+    use super::*;
+
+    #[test]
+    fn searxng_space_json_keeps_only_healthy_normal_instances() {
+        let body = r#"{"instances":{"https://good.example/":{"network_type":"normal","http":{"status_code":200},"timing":{"search":{"success_percentage":80}}},"https://down.example/":{"network_type":"normal","http":{"status_code":500},"timing":{"search":{"success_percentage":100}}},"https://tor.example/":{"network_type":"tor","http":{"status_code":200},"timing":{"search":{"success_percentage":100}}},"https://bad-search.example/":{"network_type":"normal","http":{"status_code":200},"timing":{"search":{"success_percentage":0}}}}}"#;
+        assert_eq!(
+            searxng_instances_from_json(body, 8),
+            vec!["https://good.example".to_string()]
         );
     }
 }

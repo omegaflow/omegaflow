@@ -1930,42 +1930,29 @@ fn parse_fink_query(query: &str) -> Option<FinkQuery> {
     }
 }
 
-fn fink_body(query: &FinkQuery, max: usize) -> String {
+fn fink_url(query: &FinkQuery, max: usize) -> String {
     let n = max.clamp(1, 100);
-    let columns = "i:objectId,d:ra,d:dec,cl:classification,rf:firstmjd";
-    match query {
-        FinkQuery::Cone { ra, dec, radius } => {
-            let mut body = format!(
-                "{{\"ra\":{},\"dec\":{},\"n\":{},\"columns\":\"{}\"",
-                ra, dec, n, columns
-            );
-            if let Some(r) = radius {
-                body.push_str(&format!(",\"radius\":{r}"));
-            }
-            body.push('}');
-            body
-        }
-        FinkQuery::Class(class) => format!(
-            "{{\"class\":\"{}\",\"n\":{},\"columns\":\"{}\"}}",
-            net::json_escape(class),
-            n,
-            columns
-        ),
-        FinkQuery::Oid(oid) => format!(
-            "{{\"objectId\":\"{}\",\"n\":{},\"columns\":\"{}\"}}",
-            net::json_escape(oid),
-            n,
-            columns
-        ),
-    }
-}
-
-fn fink_url(query: &FinkQuery) -> String {
     match query {
         FinkQuery::Oid(oid) => {
             format!("{}/objects?objectId={}", FINK_ENDPOINT, net::urlencode(oid))
         }
-        _ => format!("{}/objects", FINK_ENDPOINT),
+        FinkQuery::Cone { ra, dec, radius } => {
+            let r = radius.as_deref().unwrap_or("60");
+            format!(
+                "{}/conesearch?ra={}&dec={}&radius={}&n={}",
+                FINK_ENDPOINT,
+                net::urlencode(ra),
+                net::urlencode(dec),
+                net::urlencode(r),
+                n
+            )
+        }
+        FinkQuery::Class(class) => format!(
+            "{}/latests?class={}&n={}",
+            FINK_ENDPOINT,
+            net::urlencode(class),
+            n
+        ),
     }
 }
 
@@ -2047,11 +2034,8 @@ fn fink_lines(query: &str, env: &HashMap<String, String>, max: usize) -> Vec<Str
         headers.push(format!("Authorization: Bearer {token}"));
     }
     let refs: Vec<&str> = headers.iter().map(String::as_str).collect();
-    let url = fink_url(&parsed);
-    let fetched = match &parsed {
-        FinkQuery::Oid(_) => net::get(&url, &refs, "40"),
-        _ => net::post(&url, &fink_body(&parsed, max), &refs, "40"),
-    };
+    let url = fink_url(&parsed, max);
+    let fetched = net::get(&url, &refs, "40");
     match fetched {
         Some(f) if f.status == Some(200) => match json::parse(&f.body) {
             Some(v) => {
@@ -2633,9 +2617,11 @@ fn usage() {
     eprintln!("  does not use it. Named keys come from .secrets.local (repo root),");
     eprintln!("  OMEGAFLOW_SECRETS_FILE, the private-house fallback, or OMEGAFLOW_<KEY>_CMD.");
     eprintln!("  ydc-server/you-discover is an agent/skill finder, not web search.");
-    eprintln!("  Keyless meta: --4get --mwmbl --marginalia --searxng --youmcp --wiby --ia-search.");
+    eprintln!(
+        "  Keyless meta: --4get --mwmbl --marginalia --searxng --youmcp --firecrawl --wiby --ia-search."
+    );
     eprintln!("  Keyed fallback: --base, --perplexity, --brave,");
-    eprintln!("  --exa, --tavily, --serper, --firecrawl.");
+    eprintln!("  --exa, --tavily, --serper (--firecrawl works keyless).");
     eprintln!("  --all [--stop <n>] [--jobs <n>] [--dedupe|--no-dedupe] [--group ...]");
     eprintln!("      fan-out; keep --jobs 1 when any keyed route is present.");
     eprintln!();
@@ -2742,7 +2728,7 @@ fn usage_full() {
     );
     eprintln!();
     eprintln!(
-        "network:  archive_search --arxiv|--arxiv-oai|--ads|--ntrs|--wayback|--cc|--wayback-available|--wayback-timemap|--crossref|--wiki|--duckduckgo-instant|--hn|--youcom|--youmcp|--examcp|--earthmcp|--mcp|--openverse|--nasa-images|--artic|--github|--crates|--brave|--mwmbl|--marginalia|--searxng|--jina|--tavily|--exa|--lasair|--perplexity|--wikidata|--googlecse|--ckan|--cmr|--dataeuropa|--dryad|--opensn|--frbcat|--tap|--psa|--pangaea|--re3data|--seanoe|--arcgis|--dataverse|--sparql|--copernicus|--cdse|--vires|--oai-pmh|--stac|--erddap|--openaire|--figshare|--simbad|--vizier|--exoplanet-archive|--ned|--mast|--gaia|--horizons|--overpass|--nominatim|--open-meteo|--gbif|--gbooks|--google-books|--fdsn|--dataone|--huggingface|--dblp|--orcid|--ror|--opencitations--scholexplorer|--mendeley|--usgs|--scopus|--geonames|--linkup|--serper|--firecrawl|--oeis|--hal|--wiby|--ia-search|--ngmdb|--rss-bridge|--kiwix|--scrape|--shodan|--opencellid|--gfw|--oapen|--regtap|--apis|--datacite|--zenodo|--hapi|--isc|--base|--openalex|--pubmed|--europepmc|--europeana|--smithsonian|--psychporta|--awmf|--cochrane|--cod|--biomodels|--core|--materialsproject|--semanticscholar|--clinicaltrials|--openfda|--pubchem|--uniprot|--pdb|--chembl|--ensembl|--entrez|--ena|--doaj|--osf|--openlibrary|--stackexchange|--sourcegraph|--go|--unpaywall|--reactome|--interpro|--alphafold|--alphaxiv|--alphaxiv-researchers|--supermag|--lpf|--gosat|--alerce|--fink|--dust|--heasarc|--nssdc|--nssdca|--nssdc-auth|--ssdc-auth <query> [--cacert <pem>]"
+        "network:  archive_search --arxiv|--arxiv-oai|--ads|--ntrs|--wayback|--cc|--wayback-available|--wayback-timemap|--crossref|--wiki|--duckduckgo-instant|--hn|--youcom|--youmcp|--examcp|--earthmcp|--mcp|--openverse|--nasa-images|--artic|--github|--crates|--brave|--mwmbl|--marginalia|--searxng|--jina|--tavily|--exa|--lasair|--perplexity|--wikidata|--googlecse|--ckan|--cmr|--dataeuropa|--dryad|--opensn|--frbcat|--tap|--psa|--pangaea|--re3data|--seanoe|--arcgis|--dataverse|--sparql|--copernicus|--cdse|--vires|--oai-pmh|--stac|--erddap|--openaire|--figshare|--simbad|--vizier|--exoplanet-archive|--ned|--mast|--gaia|--horizons|--overpass|--nominatim|--open-meteo|--gbif|--gbooks|--google-books|--fdsn|--dataone|--huggingface|--dblp|--orcid|--ror|--opencitations|--scholexplorer|--mendeley|--usgs|--scopus|--geonames|--linkup|--serper|--firecrawl|--oeis|--hal|--wiby|--ia-search|--ngmdb|--rss-bridge|--kiwix|--scrape|--shodan|--opencellid|--gfw|--oapen|--regtap|--apis|--datacite|--zenodo|--hapi|--isc|--base|--openalex|--pubmed|--europepmc|--europeana|--smithsonian|--psychporta|--awmf|--cochrane|--cod|--biomodels|--core|--materialsproject|--semanticscholar|--clinicaltrials|--openfda|--pubchem|--uniprot|--pdb|--chembl|--ensembl|--entrez|--ena|--doaj|--osf|--openlibrary|--stackexchange|--sourcegraph|--go|--unpaywall|--reactome|--interpro|--alphafold|--alphaxiv|--alphaxiv-researchers|--supermag|--lpf|--gosat|--alerce|--fink|--dust|--heasarc|--nssdc|--nssdca|--nssdc-auth|--ssdc-auth <query> [--cacert <pem>]"
     );
     eprintln!(
         "  --arxiv-oai [set] [--pages <n>]  arXiv OAI-PMH bulk harvest (ListRecords + resumptionToken to completion; set = optional setSpec filter; --pages caps the page count, one page proves the parse) — emits the catalog record format `identifier | title`"
@@ -2754,7 +2740,7 @@ fn usage_full() {
         "  --mwmbl     open community meta-search (mwmbl.org), keyless JSON; url + title/source/extract"
     );
     eprintln!(
-        "  --marginalia Marginalia public search (api.marginalia-search.com), keyless JSON; url + title/description/quality (CC-BY-NC-SA)"
+        "  --marginalia Marginalia public search (api2.marginalia-search.com, API-Key public or MARGINALIA_API_KEY; old-search HTML fallback); url + title/description/quality (CC-BY-NC-SA)"
     );
     eprintln!(
         "  --base      BASE — Bielefeld Academic Search Engine (~400M open documents, api.base-search.net), JSON with BASE_API_KEY; url + title/authors/year/doi"
@@ -2766,13 +2752,13 @@ fn usage_full() {
         "  --smithsonian Smithsonian Open Access (api.si.edu/openaccess), USGOV_API_KEY; url + title/unit/type"
     );
     eprintln!(
-        "  --searxng   SearXNG meta-search (instance from $OMEGAFLOW_SEARXNG, else public JSON instances; keyless); url + title/content/engine"
+        "  --searxng   SearXNG meta-search (OMEGAFLOW_SEARXNG or healthy public instances discovered from searx.space; JSON/HTML + Anubis; keyless); url + title/content/engine"
     );
     eprintln!(
         "  --serper    Serper Google SERP (google.serper.dev/search, X-API-KEY); url + title/position/snippet"
     );
     eprintln!(
-        "  --firecrawl Firecrawl search (api.firecrawl.dev/v1/search, Bearer; OSS self-host fallback); url + title/description"
+        "  --firecrawl Firecrawl search (api.firecrawl.dev/v2/search, keyless or FIRECRAWL_API_KEY for higher limits); url + title/description"
     );
     eprintln!();
     eprintln!();
@@ -2868,7 +2854,7 @@ fn usage_full() {
         "  --figshare  Figshare research-data search (api.figshare.com/v2/articles/search, POST), keyless; url + title/doi"
     );
     eprintln!(
-        "  --simbad    SIMBAD object search (simbad.u-strasbg.fr/simbad/sim-tap, ADQL ident.id LIKE), keyless; sim-id url + main_id/ra/dec"
+        "  --simbad    SIMBAD object search (sim-tap ADQL ident.id LIKE; fallback to CDS Sesame name resolver and mirrors when TAP is degraded), keyless; sim-id url + main_id/ra/dec/otype"
     );
     eprintln!(
         "  --vizier    VizieR catalogue search (tapvizier.cds.unistra.fr/TAPVizieR, TAP_SCHEMA.tables description), keyless; VizieR url + table/description"
@@ -2889,7 +2875,7 @@ fn usage_full() {
         "  --horizons  JPL Small-Body Database lookup (ssd-api.jpl.nasa.gov/sbdb.api), keyless; sbdb url + des/a/e/i"
     );
     eprintln!(
-        "  --overpass  OSM Overpass name search (overpass-api.de, Overpass QL), keyless; openstreetmap url + name/type"
+        "  --overpass  OSM Overpass name search (Overpass QL, named User-Agent required since 2026, falls through overpass.openstreetmap.fr/overpass-api.de/osm.ch/private.coffee), keyless; openstreetmap url + name/type"
     );
     eprintln!(
         "  --nominatim OSM Nominatim geocoding (nominatim.openstreetmap.org, User-Agent required), keyless; openstreetmap url + name/lat/lon"
@@ -2948,7 +2934,7 @@ fn usage_full() {
         "  --scholexplorer OpenAIRE Scholexplorer links (api.scholexplorer.openaire.eu/v3/Links, DOI/PMID), keyless; target + relation type"
     );
     eprintln!(
-        "  --mendeley  Mendeley Data search (data.mendeley.com/api/datasets), keyless; dataset url + title/doi/version/date"
+        "  --mendeley  Mendeley Data search (data.mendeley.com/api/datasets; falls back to DataCite prefix 10.17632 when Mendeley is down), keyless; dataset url + title/doi/year/date"
     );
     eprintln!(
         "  --usgs      USGS data search (earthquake.usgs.gov fdsnws event feed; place filtered), keyless; event url + place/mag"
@@ -2969,7 +2955,7 @@ fn usage_full() {
         "  --ngmdb     USGS National Geologic Map DB (ngmdb.usgs.gov ArcGIS REST), keyless; url + title/state/year"
     );
     eprintln!(
-        "  --rss-bridge rss-bridge JSON feed (rss-bridge.org), keyless; bridge=<name> <key>=<value>...; url + title/content"
+        "  --rss-bridge rss-bridge JSON feed (rss-bridge.org/bridge01), keyless; bridge=<BridgeName> <key>=<value>... (e.g. bridge=Youtube u=test); url + title/content"
     );
     eprintln!(
         "  --kiwix     Kiwix OPDS catalog (opds.library.kiwix.org), keyless; url + title/summary"
@@ -2984,7 +2970,7 @@ fn usage_full() {
         "  --opencellid OpenCelliD cell lookup (opencellid.org/cell/get, key); mcc=.. mnc=.. lac=.. cellid=.. [radio=..] → lat/lon/range"
     );
     eprintln!(
-        "  --gfw       Global Forest Watch Data API (data-api.globalforestwatch.org, x-api-key); dataset=<name> [sql=<select>]"
+        "  --gfw       Global Forest Watch Data API (data-api.globalforestwatch.org, x-api-key); dataset=<vector dataset, e.g. nasa_viirs_fire_alerts> [sql=<select>] — raster datasets need geometry"
     );
     eprintln!(
         "  --oapen     OAPEN OAI-PMH reader (library.oapen.org/oai/request; no free-text search — ListSets or set=<setSpec>), keyless; url + title"
@@ -3096,7 +3082,7 @@ fn usage_full() {
         "  --alerce    <oid|ra,dec[,radius]|class=...>   (ALeRCE ZTF broker, api.alerce.online/ztf/v1/objects/, keyless; url + title/description from oid/class/ra/dec/probability/ndet/MJD)"
     );
     eprintln!(
-        "  --fink      <oid|ra,dec[,radius]|class=...>   (Fink broker, api.ztf.fink-portal.org/api/v1, keyless with optional FINK_TOKEN as Bearer from .secrets.local/.env; url + title/description from objectId/class/ra/dec/MJD)"
+        "  --fink      <oid|ra,dec[,radius]|class=...>   (Fink broker, api.ztf.fink-portal.org/api/v1: objects/conesearch/latests, keyless with optional FINK_TOKEN as Bearer; url + title/description from objectId/class/ra/dec/MJD)"
     );
     eprintln!(
         "  --dust      <ra,dec>   (IRSA DUST/SFD reddening map, keyless; url + title/description with E(B-V) in mag, Planck/SandF and the refCoordinate)"
@@ -4894,19 +4880,37 @@ mod tests {
     }
 
     #[test]
-    fn fink_body_and_url_name_the_real_route() {
+    fn fink_url_routes_object_class_and_cone_to_their_real_endpoints() {
         assert_eq!(
-            fink_url(&FinkQuery::Oid("ZTF20acigmel".to_string())),
+            fink_url(&FinkQuery::Oid("ZTF20acigmel".to_string()), 2),
             "https://api.ztf.fink-portal.org/api/v1/objects?objectId=ZTF20acigmel"
         );
         assert_eq!(
-            fink_url(&FinkQuery::Class("SN Ia".to_string())),
-            "https://api.ztf.fink-portal.org/api/v1/objects"
+            fink_url(&FinkQuery::Class("SN Ia".to_string()), 2),
+            "https://api.ztf.fink-portal.org/api/v1/latests?class=SN%20Ia&n=2"
         );
-        let body = fink_body(&FinkQuery::Class("SN Ia".to_string()), 2);
-        assert!(body.contains("\"class\":\"SN Ia\""));
-        assert!(body.contains("\"n\":2"));
-        assert!(body.contains("i:objectId"));
+        assert_eq!(
+            fink_url(
+                &FinkQuery::Cone {
+                    ra: "148.84".to_string(),
+                    dec: "2.55".to_string(),
+                    radius: Some("1800".to_string()),
+                },
+                2
+            ),
+            "https://api.ztf.fink-portal.org/api/v1/conesearch?ra=148.84&dec=2.55&radius=1800&n=2"
+        );
+        assert!(
+            fink_url(
+                &FinkQuery::Cone {
+                    ra: "148.84".to_string(),
+                    dec: "2.55".to_string(),
+                    radius: None,
+                },
+                2
+            )
+            .contains("radius=60")
+        );
     }
 
     #[test]

@@ -1,6 +1,9 @@
 use crate::json;
 use crate::net::{get, urlencode};
 
+const DATACITE: &str = "https://api.datacite.org/dois";
+const MENDELEY_PREFIX: &str = "10.17632";
+
 pub fn mendeley_lines(query: &str, max: usize) -> Vec<String> {
     let url = format!(
         "https://data.mendeley.com/api/datasets?query={}&limit={}",
@@ -8,16 +11,99 @@ pub fn mendeley_lines(query: &str, max: usize) -> Vec<String> {
         max
     );
     match get(&url, &[], "40") {
-        Some(f) if f.status == Some(200) => match parse_mendeley(&f.body) {
-            Some(out) if out.is_empty() => {
-                vec![format!("absent — mendeley carries no dataset: {}", query)]
+        Some(f) if f.status == Some(200) => {
+            if let Some(out) = parse_mendeley(&f.body) {
+                if out.is_empty() {
+                    return vec![format!("absent — mendeley carries no dataset: {}", query)];
+                }
+                return out;
             }
-            Some(out) => out,
-            None => vec!["pending — the mendeley response carries no JSON".to_string()],
-        },
-        Some(f) => vec![format!("pending — mendeley HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+            datacite_fallback(query, max, "response carries no JSON")
+        }
+        Some(f) => datacite_fallback(query, max, &format!("HTTP {}", f.status_text())),
+        None => datacite_fallback(query, max, "no network"),
     }
+}
+
+fn datacite_fallback(query: &str, max: usize, reason: &str) -> Vec<String> {
+    let url = format!(
+        "{}?query={}&prefix={}&page[size]={}",
+        DATACITE,
+        urlencode(query),
+        MENDELEY_PREFIX,
+        max.clamp(1, 100)
+    );
+    match get(&url, &[], "40") {
+        Some(f) if f.status == Some(200) => {
+            let out = parse_datacite_mendeley(&f.body, max);
+            if out.is_empty() {
+                vec![format!("absent — mendeley carries no dataset: {}", query)]
+            } else {
+                out
+            }
+        }
+        Some(f) => vec![format!(
+            "pending — mendeley {reason}; DataCite fallback HTTP {}",
+            f.status_text()
+        )],
+        None => vec![format!(
+            "pending — mendeley {reason}; DataCite fallback no network"
+        )],
+    }
+}
+
+fn parse_datacite_mendeley(body: &str, max: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(v) = json::parse(body) else {
+        return out;
+    };
+    let Some(items) = v.get("data").and_then(|d| d.as_arr()) else {
+        return out;
+    };
+    for item in items {
+        let Some(attrs) = item.get("attributes") else {
+            continue;
+        };
+        let doi = attrs
+            .get("doi")
+            .and_then(|d| d.as_str())
+            .filter(|d| !d.is_empty());
+        let url = attrs
+            .get("url")
+            .and_then(|u| u.as_str())
+            .filter(|u| u.starts_with("http"))
+            .map(str::to_string)
+            .or_else(|| doi.map(|d| format!("https://doi.org/{}", d)));
+        let Some(url) = url else {
+            continue;
+        };
+        let mut line = format!("url {}", url);
+        if let Some(title) = attrs
+            .get("titles")
+            .and_then(|t| t.as_arr())
+            .and_then(|t| t.first())
+            .and_then(|t| t.get("title"))
+            .and_then(|t| t.as_str())
+            .filter(|t| !t.is_empty())
+        {
+            line.push_str(&format!("\ttitle: {}", title));
+        }
+        if let Some(doi) = doi {
+            line.push_str(&format!("\tdoi: {}", doi));
+        }
+        if let Some(year) = attrs
+            .get("publicationYear")
+            .and_then(|y| y.as_scalar_string())
+        {
+            line.push_str(&format!("\tyear: {}", year));
+        }
+        line.push_str("\tvia: DataCite Mendeley prefix");
+        out.push(line);
+        if out.len() >= max {
+            break;
+        }
+    }
+    out
 }
 
 fn parse_mendeley(body: &str) -> Option<Vec<String>> {
@@ -120,5 +206,13 @@ mod tests {
     #[test]
     fn a_non_json_body_is_absent() {
         assert_eq!(parse_mendeley("<html>not json</html>"), None);
+    }
+    #[test]
+    fn datacite_fallback_reads_mendeley_dois() {
+        let body = r#"{"data":[{"attributes":{"doi":"10.17632/w36ns2t3rd.1","url":"https://data.mendeley.com/datasets/w36ns2t3rd/1","publisher":"Mendeley","publicationYear":2022,"titles":[{"title":"Supernova rates"}]}}]}"#;
+        assert_eq!(
+            parse_datacite_mendeley(body, 10),
+            vec!["url https://data.mendeley.com/datasets/w36ns2t3rd/1\ttitle: Supernova rates\tdoi: 10.17632/w36ns2t3rd.1\tyear: 2022\tvia: DataCite Mendeley prefix".to_string()]
+        );
     }
 }

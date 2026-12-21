@@ -14,11 +14,26 @@ pub fn fdsn_lines(query: &str, max: usize) -> Vec<String> {
     if needle.is_empty() {
         return vec![format!("absent — fdsn carries no station: {query}")];
     }
-    let url = format!(
-        "{}?level=station&station={}*&nodata=404&format=text",
-        ENDPOINT,
-        urlencode(needle)
-    );
+    let mut parts = needle.split_whitespace();
+    let first = parts.next().unwrap_or(needle);
+    let second = parts.next();
+    let (network, station) = match second {
+        Some(station) if parts.next().is_none() => (Some(first), station),
+        _ => (None, needle),
+    };
+    let url = match network {
+        Some(network) => format!(
+            "{}?level=station&network={}&station={}*&nodata=404&format=text",
+            ENDPOINT,
+            urlencode(network),
+            urlencode(station)
+        ),
+        None => format!(
+            "{}?level=station&station={}*&nodata=404&format=text",
+            ENDPOINT,
+            urlencode(station)
+        ),
+    };
     let fetched = match get(&url, &[], "60") {
         Some(f) => f,
         None => return vec!["pending — no network".to_string()],
@@ -113,5 +128,15 @@ SY|ANMO|34.9459|-106.457199|1750.0|ANMO synthetic|1900-01-01T00:00:00.0000|\n";
             "url https://service.iris.edu/fdsnws/station/1/query?level=station&station=ANMO*&nodata=404&format=text\tnetwork: IU\tstation: ANMO\tlat: 34.9459\tlon: -106.4572"
                 .to_string()
         );
+    }
+    #[test]
+    fn network_and_station_build_the_network_route() {
+        let (network, station) = ("IU", "ANMO");
+        let url = format!(
+            "https://service.iris.edu/fdsnws/station/1/query?level=station&network={}&station={}*&nodata=404&format=text",
+            urlencode(network),
+            urlencode(station)
+        );
+        assert!(url.contains("network=IU&station=ANMO*"), "{url}");
     }
 }

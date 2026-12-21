@@ -1,7 +1,18 @@
 use crate::json;
 use crate::net::{get, urlencode};
 
-const ENDPOINT: &str = "https://simbad.u-strasbg.fr/simbad/sim-tap/sync";
+const ENDPOINTS: &[&str] = &[
+    "https://simbad.u-strasbg.fr/simbad/sim-tap/sync",
+    "https://simbad.cds.unistra.fr/simbad/sim-tap/sync",
+];
+const MIRRORS: &[&str] = &[
+    "https://simbad.cfa.harvard.edu/simbad/sim-tap/sync",
+    "https://simbad.idia.ac.za/simbad/sim-tap/sync",
+];
+const SESAME: &[&str] = &[
+    "https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?",
+    "https://cdsweb.u-strasbg.fr/cgi-bin/nph-sesame/-oxp/SNV?",
+];
 const ID_URL: &str = "https://simbad.u-strasbg.fr/simbad/sim-id?Ident=";
 
 pub fn simbad_lines(query: &str, max: usize) -> Vec<String> {
@@ -14,26 +25,122 @@ pub fn simbad_lines(query: &str, max: usize) -> Vec<String> {
         "SELECT TOP {} main_id, ra, dec FROM basic JOIN ident ON basic.oid=ident.oidref WHERE ident.id LIKE '%{}%'",
         max, escaped
     );
-    let url = format!(
-        "{}?request=doQuery&lang=adql&format=json&query={}",
-        ENDPOINT,
-        urlencode(&adql)
-    );
-    match get(&url, &[], "60") {
-        Some(f) if f.status == Some(200) => {
-            let Some(v) = json::parse(&f.body) else {
-                return vec!["pending — the simbad response carries no JSON".to_string()];
-            };
-            let out = parse_simbad(&v, max);
-            if out.is_empty() {
-                vec![format!("absent — simbad carries no object: {}", needle)]
-            } else {
-                out
+    let mut last = "no SIMBAD endpoint answered".to_string();
+    for endpoint in ENDPOINTS.iter().chain(MIRRORS.iter()) {
+        let url = format!(
+            "{}?request=doQuery&lang=adql&format=json&query={}",
+            endpoint,
+            urlencode(&adql)
+        );
+        let timeout = if MIRRORS.contains(endpoint) {
+            "10"
+        } else {
+            "20"
+        };
+        match get(&url, &[], timeout) {
+            Some(f) if f.status == Some(200) => {
+                let Some(v) = json::parse(&f.body) else {
+                    last = format!("{} carries no JSON", endpoint);
+                    continue;
+                };
+                let out = parse_simbad(&v, max);
+                if !out.is_empty() {
+                    return out;
+                }
+                last = format!("no object at {}", endpoint);
             }
+            Some(f) => last = format!("HTTP {} ({})", f.status_text(), endpoint),
+            None => last = format!("no network ({})", endpoint),
         }
-        Some(f) => vec![format!("pending — simbad HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+        if let Some(lines) = sesame_fallback(needle) {
+            return lines;
+        }
     }
+    if let Some(lines) = sesame_fallback(needle) {
+        return lines;
+    }
+    vec![format!("pending — simbad: {last}; Sesame fallback empty")]
+}
+
+fn xml_unescape(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+}
+
+fn xml_tag<'a>(block: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = block.find(&open)? + open.len();
+    let end = block[start..].find(&close)? + start;
+    Some(&block[start..end])
+}
+
+fn sesame_lines(body: &str, query: &str, max: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = body;
+    while let Some(pos) = rest.find("<Resolver ") {
+        let tail = &rest[pos..];
+        let Some(name_end) = tail.find('>') else {
+            break;
+        };
+        let tag = &tail[..name_end];
+        let Some(close) = tail.find("</Resolver>") else {
+            break;
+        };
+        let block = &tail[..close];
+        rest = &tail[close + "</Resolver>".len()..];
+        if !tag.to_ascii_lowercase().contains("simbad") {
+            continue;
+        }
+        let main_id = match xml_tag(block, "oname")
+            .map(|s| xml_unescape(s).trim().to_string())
+            .filter(|s| !s.is_empty())
+        {
+            Some(id) => id,
+            None => query.trim().to_string(),
+        };
+        let mut line = format!("url {}{}", ID_URL, urlencode(&main_id));
+        line.push_str(&format!("\tmain_id: {}", main_id));
+        if let Some(ra) = xml_tag(block, "jradeg") {
+            line.push_str(&format!("\tra: {}", ra.trim()));
+        }
+        if let Some(dec) = xml_tag(block, "jdedeg") {
+            line.push_str(&format!("\tdec: {}", dec.trim()));
+        }
+        if let Some(otype) = xml_tag(block, "otype") {
+            line.push_str(&format!("\totype: {}", otype.trim()));
+        }
+        line.push_str("\tvia: Sesame (Simbad)");
+        out.push(line);
+        if out.len() >= max {
+            break;
+        }
+    }
+    out
+}
+
+fn sesame_fallback(query: &str) -> Option<Vec<String>> {
+    for base in SESAME {
+        let url = format!("{}{}", base, urlencode(query));
+        let Some(f) = get(
+            &url,
+            &["-H", "Accept: application/xml,text/xml,text/plain"],
+            "15",
+        ) else {
+            continue;
+        };
+        if f.status != Some(200) {
+            continue;
+        }
+        let out = sesame_lines(&f.body, query, 3);
+        if !out.is_empty() {
+            return Some(out);
+        }
+    }
+    None
 }
 
 fn cell_str(cell: &json::Json) -> Option<String> {
@@ -134,5 +241,13 @@ mod tests {
         let out = parse_simbad(&v, 10);
         assert_eq!(out.len(), 1);
         assert!(out[0].contains("main_id: M31"));
+    }
+    #[test]
+    fn sesame_fallback_reads_the_simbad_resolver() {
+        let body = r#"<Sesame><Target option="SNV"><name>Sirius</name><Resolver name="Sca=Simbad (CfA, via client/server)"><oid>8399845</oid><otype>SB*</otype><jradeg>101.28715533</jradeg><jdedeg>-16.71611586</jdedeg><oname>* alf CMa</oname></Resolver></Target></Sesame>"#;
+        assert_eq!(
+            sesame_lines(body, "Sirius", 3),
+            vec!["url https://simbad.u-strasbg.fr/simbad/sim-id?Ident=%2A%20alf%20CMa\tmain_id: * alf CMa\tra: 101.28715533\tdec: -16.71611586\totype: SB*\tvia: Sesame (Simbad)".to_string()]
+        );
     }
 }

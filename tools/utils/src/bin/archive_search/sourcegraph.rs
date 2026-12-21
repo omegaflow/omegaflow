@@ -47,12 +47,23 @@ fn parse_sourcegraph(body: &str, max: usize) -> Vec<String> {
             if out.len() >= max {
                 return out;
             }
+            let kind = item.get("type").and_then(|t| t.as_str()).unwrap_or("");
             let repo = item
                 .get("repository")
                 .and_then(|r| r.as_str())
                 .unwrap_or("");
+            if repo.is_empty() {
+                continue;
+            }
+            if kind == "repo" {
+                let mut line = format!("url https://sourcegraph.com/{}", repo);
+                line.push_str(&format!("\trepo: {}", repo));
+                line.push_str("\ttype: repo");
+                out.push(line);
+                continue;
+            }
             let path = item.get("path").and_then(|p| p.as_str()).unwrap_or("");
-            if repo.is_empty() || path.is_empty() {
+            if path.is_empty() {
                 continue;
             }
             let mut line = format!("url https://sourcegraph.com/{}/-/blob/{}", repo, path);
@@ -99,6 +110,15 @@ mod tests {
     fn ignores_non_match_events() {
         let body = "event: filters\ndata: [{\"value\":\"archived:yes\"}]\n\nevent: progress\ndata: {\"done\":false}\n";
         assert!(parse_sourcegraph(body, 10).is_empty());
+    }
+
+    #[test]
+    fn reads_a_repo_match_event() {
+        let body = "event: matches\ndata: [{\"type\":\"repo\",\"repository\":\"github.com/tokio-rs/tokio\",\"repositoryMatches\":[{\"start\":{\"offset\":11}}]}]\n\nevent: done\ndata: {}\n";
+        assert_eq!(
+            parse_sourcegraph(body, 10),
+            vec!["url https://sourcegraph.com/github.com/tokio-rs/tokio\trepo: github.com/tokio-rs/tokio\ttype: repo".to_string()]
+        );
     }
 
     #[test]

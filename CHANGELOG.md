@@ -15,6 +15,20 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
 
 ### Changed
 
+- `archive_search` search arms wurden gegen ihre aktuellen 2026er Endpunkte und
+  Alternativen live geprüft und repariert: `--marginalia` nutzt die API2
+  (`api2.marginalia-search.com`, Key `public`/`MARGINALIA_API_KEY`) mit
+  old-search-Fallback; `--firecrawl` läuft auf `/v2/search` auch keyless (Key
+  optional, Fallback bei abgelehntem Key); `--searxng` entdeckt gesunde
+  Instanzen aus `searx.space`; `--overpass` sendet den seit April 2026
+  geforderten eigenen User-Agent und fällt auf gesunde Instanzen zurück;
+  `--fink` routet Objekt/Klasse/Cone auf `objects`/`latests`/`conesearch`;
+  `--awmf` nutzt die neue Register-API mit Anubis-Challenge; `--simbad` fällt
+  bei degradiertem TAP auf CDS Sesame zurück; `--mendeley` fällt bei 5xx auf
+  DataCite-Prefix `10.17632` zurück; `--materialsproject` nutzt ohne/refused
+  Key OPTIMADE; `--sourcegraph` liest auch Repo-Treffer; `--nssdc` meldet
+  leere Treffer als absent statt Parserfehler; `--fdsn` versteht
+  `NETWORK STATION`; `--ngmdb` benennt den eingestellten ArcGIS-Dienst klar.
 - `archive_search --openfda` liest jetzt Drug-Labels, FAERS-Adverse-Events und
   Drugs@FDA (`field=generic|brand`, `endpoint=label|event|drug|all`);
   `--openalex` wiederholt 401/5xx-Seiten, statt die Ergebnisliste abzuschneiden,

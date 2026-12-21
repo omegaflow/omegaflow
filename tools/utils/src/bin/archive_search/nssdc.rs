@@ -65,12 +65,19 @@ fn parse_cn(body: &str) -> Vec<String> {
             return vec![format!("pending — nssdc: code {code}")];
         }
     }
-    let Some(entries) = root
-        .get("data")
-        .and_then(|d| d.get("coreMetadataList"))
-        .and_then(|v| v.as_arr())
-    else {
-        return vec!["pending — nssdc: the body carries no coreMetadataList".to_string()];
+    let list = root.get("data").and_then(|d| d.get("coreMetadataList"));
+    let entries = match list.and_then(|v| v.as_arr()) {
+        Some(entries) => entries,
+        None => {
+            let total = root
+                .get("data")
+                .and_then(|d| d.get("total"))
+                .and_then(|t| t.as_scalar_string());
+            if list.is_none() || matches!(list, Some(Json::Null)) || total.as_deref() == Some("0") {
+                return vec!["absent — nssdc: no dataset matches".to_string()];
+            }
+            return vec!["pending — nssdc: the body carries no coreMetadataList".to_string()];
+        }
     };
     let lines: Vec<String> = entries.iter().filter_map(cn_entry_line).collect();
     if lines.is_empty() {
