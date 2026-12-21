@@ -50,7 +50,23 @@ pub fn nssdc_lines(query: &str, max: usize) -> Vec<String> {
         max
     );
     match post(CN_ENDPOINT, &body, &[], "40") {
-        Some(f) if f.status == Some(200) => parse_cn(&f.body),
+        Some(f) if f.status == Some(200) => {
+            let lines = parse_cn(&f.body);
+            if lines.len() == 1 && lines[0].starts_with("absent — nssdc") {
+                let alt = nssdca_lines(keywords, max);
+                if !alt.is_empty()
+                    && !alt[0].starts_with("absent")
+                    && !alt[0].starts_with("pending")
+                    && !alt[0].starts_with("usage")
+                {
+                    return alt
+                        .into_iter()
+                        .map(|line| format!("{line}\tvia: NSSDCA (nssdc no match)"))
+                        .collect();
+                }
+            }
+            lines
+        }
         Some(f) => vec![format!("pending — nssdc HTTP {}", f.status_text())],
         None => vec!["pending — no network".to_string()],
     }

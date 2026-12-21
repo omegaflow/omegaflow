@@ -28,38 +28,40 @@ fn cfa_asu_url(query: &str, max: usize) -> String {
 }
 
 pub fn vizier_lines(query: &str, max: usize) -> Vec<String> {
-    let last = match get(&tap_url(query, max), &[], "10") {
+    let last = match get(&cfa_asu_url(query, max), &[], "25") {
+        Some(f) if f.status == Some(200) => {
+            let out = parse_vizier_asu(&f.body, max);
+            return if out.is_empty() {
+                vec![format!("absent — vizier carries no table: {}", query)]
+            } else {
+                out
+            };
+        }
+        Some(f) => format!("CfA ASU HTTP {}", f.status_text()),
+        None => "CfA ASU timeout/no network".to_string(),
+    };
+    match get(&tap_url(query, max), &[], "15") {
         Some(f) if f.status == Some(200) => match json::parse(&f.body) {
             Some(v) => {
                 let out = parse_vizier(&v, max);
-                return if out.is_empty() {
-                    vec![format!("absent — vizier carries no table: {}", query)]
+                if out.is_empty() {
+                    vec![format!(
+                        "absent — vizier carries no table: {} ({last}; TAP empty)",
+                        query
+                    )]
                 } else {
                     out
-                };
+                }
             }
-            None => "TAP response carries no JSON".to_string(),
+            None => vec![format!(
+                "pending — vizier: {last}; TAP response carries no JSON"
+            )],
         },
-        Some(f) => format!("TAP HTTP {}", f.status_text()),
-        None => "TAP timeout/no network".to_string(),
-    };
-    match get(&cfa_asu_url(query, max), &[], "25") {
-        Some(f) if f.status == Some(200) => {
-            let out = parse_vizier_asu(&f.body, max);
-            if out.is_empty() {
-                vec![format!(
-                    "absent — vizier carries no table: {} ({last}; CfA ASU empty)",
-                    query
-                )]
-            } else {
-                out
-            }
-        }
         Some(f) => vec![format!(
-            "pending — vizier: {last}; CfA ASU HTTP {}",
+            "pending — vizier: {last}; TAP HTTP {}",
             f.status_text()
         )],
-        None => vec![format!("pending — vizier: {last}; CfA ASU no network")],
+        None => vec![format!("pending — vizier: {last}; TAP timeout/no network")],
     }
 }
 

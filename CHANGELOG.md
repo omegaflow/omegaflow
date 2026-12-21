@@ -22,6 +22,11 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
 
 ### Changed
 
+- `archive_search` Optimierungen: `--vizier` nutzt zuerst den schnellen
+  CfA-ASU-Spiegel (TAP nur noch Fallback), `--examcp` fällt bei Exa-MCP-Fehler
+  auf You.com MCP zurück, `--zenodo` lädt nur die für `--max` nötigen Seiten
+  statt zehn, und `--nssdc` fällt bei keinen Treffern auf das öffentliche
+  NASA-NSSDCA-Katalog zurück.
 - `archive_search --gemini` nutzt `GEMINI_API_KEY` (Modell
   `gemini-flash-lite-latest`): zuerst natives Google-Search-Grounding, bei
   nicht verfügbarer Grounding-Quote Synthese über You.com-MCP/4get-Webresultate

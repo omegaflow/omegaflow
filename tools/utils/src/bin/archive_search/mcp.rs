@@ -32,14 +32,31 @@ pub fn youmcp_lines(query: &str, max: usize) -> Vec<String> {
 }
 
 pub fn examcp_lines(query: &str, max: usize) -> Vec<String> {
-    call(
+    let lines = call(
         "https://mcp.exa.ai/mcp",
         "web_search_exa",
         "query",
         "numResults",
         query,
         max,
-    )
+    );
+    if lines.iter().any(|line| line.starts_with("url ")) {
+        return lines;
+    }
+    let alt = youmcp_lines(query, max);
+    if alt.iter().any(|line| line.starts_with("url ")) {
+        return alt
+            .into_iter()
+            .map(|line| {
+                if line.starts_with("url ") {
+                    format!("{line}	via: You.com MCP (Exa MCP failed)")
+                } else {
+                    line
+                }
+            })
+            .collect();
+    }
+    lines
 }
 
 pub fn earthmcp_lines(query: &str, max: usize) -> Vec<String> {

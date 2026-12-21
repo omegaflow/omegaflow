@@ -27,8 +27,14 @@ fn phrase(query: &str) -> String {
 
 fn zenodo_pages(query: &str, max: usize) -> Vec<String> {
     let per_page = page_size(max);
+    let pages_needed = if max <= per_page {
+        1
+    } else {
+        (max + per_page - 1) / per_page
+    };
+    let page_budget = pages_needed.min(crate::paged::DEFAULT_PAGE_BUDGET);
     let mut total: Option<usize> = None;
-    let (mut lines, stop) = crate::paged::follow_pages(crate::paged::DEFAULT_PAGE_BUDGET, |page| {
+    let (mut lines, stop) = crate::paged::follow_pages(page_budget, |page| {
         let url = format!(
             "https://zenodo.org/api/records?q={}&size={}&page={}",
             urlencode(query),
@@ -68,6 +74,7 @@ fn zenodo_pages(query: &str, max: usize) -> Vec<String> {
     if lines.is_empty() {
         return lines;
     }
+    lines.truncate(max);
     lines.push(format!("end: {}", stop.label()));
     if let Some(n) = total {
         lines.push(format!("total: {}", n));

@@ -2825,7 +2825,7 @@ fn usage_full() {
         "  --simbad    SIMBAD object search (sim-tap ADQL ident.id LIKE; fallback to CDS Sesame name resolver and mirrors when TAP is degraded), keyless; sim-id url + main_id/ra/dec/otype"
     );
     eprintln!(
-        "  --vizier    VizieR catalogue search (TAP_SCHEMA.tables description; falls back to CfA ASU vizier.cfa.harvard.edu on TAP outage), keyless; VizieR url + table/description"
+        "  --vizier    VizieR catalogue search (CfA ASU vizier.cfa.harvard.edu first; TAP_SCHEMA.tables as fallback), keyless; VizieR url + table/description"
     );
     eprintln!(
         "  --exoplanet-archive NASA Exoplanet Archive planet search (exoplanetarchive.ipac.caltech.edu/TAP, pscomppars), keyless; overview url + pl_name/hostname/year"
@@ -3071,7 +3071,7 @@ fn usage_full() {
         "  --nssdca    <query>   (NASA NSSDCA Master Catalog — public; a data-collection name query, or key=value spacecraft/experiment/pi, or a bare NSSDCA ID like PSCM-00009 for the dataset detail)"
     );
     eprintln!(
-        "  --nssdc     <query>   (China NSSDC/VSSO coreMetadata search, vsso.nssdc.ac.cn — public metadata; the download is CAS/captcha + application-gated)"
+        "  --nssdc     <query>   (China NSSDC/VSSO coreMetadata search; falls back to public NASA NSSDCA on no match; download stays CAS/captcha + application-gated)"
     );
     eprintln!();
     eprintln!(
