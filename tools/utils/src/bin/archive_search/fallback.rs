@@ -35,9 +35,10 @@ fn relabel(mode: &str, lines: Vec<String>, label: &str) -> Vec<String> {
 }
 
 fn mcp_fallback(mode: &str, query: &str, status: &str, max: usize) -> Option<Vec<String>> {
-    let providers: [(&str, fn(&str, usize) -> Vec<String>); 2] = [
+    let providers: [(&str, fn(&str, usize) -> Vec<String>); 3] = [
         ("Exa MCP", crate::mcp::examcp_lines),
         ("You.com MCP", crate::mcp::youmcp_lines),
+        ("Gemini", crate::gemini::gemini_lines),
     ];
     for (provider, fetch) in providers {
         let lines = fetch(query, max);

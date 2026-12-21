@@ -71,6 +71,7 @@ const WEB: &[&str] = &[
     "exa",
     "firecrawl",
     "gbooks",
+    "gemini",
     "googlecse",
     "hn",
     "ia-search",

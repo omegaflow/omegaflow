@@ -84,6 +84,8 @@ mod gaia;
 mod gbif;
 #[path = "archive_search/gbooks.rs"]
 mod gbooks;
+#[path = "archive_search/gemini.rs"]
+mod gemini;
 #[path = "archive_search/geonames.rs"]
 mod geonames;
 #[path = "archive_search/git.rs"]
@@ -479,6 +481,7 @@ fn flag_mode(arg: &str) -> Option<Mode> {
         "--open-meteo" => Some(Mode::Net("open-meteo")),
         "--gbif" => Some(Mode::Net("gbif")),
         "--gbooks" => Some(Mode::Net("gbooks")),
+        "--gemini" => Some(Mode::Net("gemini")),
         "--google-books" => Some(Mode::Net("gbooks")),
         "--fdsn" => Some(Mode::Net("fdsn")),
         "--dataone" => Some(Mode::Net("dataone")),
@@ -2738,7 +2741,7 @@ fn usage_full() {
     );
     eprintln!();
     eprintln!(
-        "network:  archive_search --arxiv|--arxiv-oai|--ads|--ntrs|--wayback|--cc|--wayback-available|--wayback-timemap|--crossref|--wiki|--duckduckgo-instant|--hn|--youcom|--youmcp|--examcp|--earthmcp|--mcp|--openverse|--nasa-images|--artic|--github|--crates|--brave|--mwmbl|--marginalia|--searxng|--jina|--tavily|--exa|--lasair|--perplexity|--wikidata|--googlecse|--ckan|--cmr|--dataeuropa|--dryad|--opensn|--frbcat|--tap|--psa|--pangaea|--re3data|--seanoe|--arcgis|--dataverse|--sparql|--copernicus|--cdse|--vires|--oai-pmh|--stac|--erddap|--openaire|--figshare|--simbad|--vizier|--exoplanet-archive|--ned|--mast|--gaia|--horizons|--overpass|--nominatim|--open-meteo|--gbif|--gbooks|--google-books|--fdsn|--dataone|--huggingface|--dblp|--orcid|--ror|--opencitations|--scholexplorer|--mendeley|--usgs|--scopus|--geonames|--linkup|--serper|--firecrawl|--oeis|--hal|--wiby|--ia-search|--ngmdb|--rss-bridge|--kiwix|--scrape|--shodan|--opencellid|--gfw|--oapen|--regtap|--apis|--datacite|--zenodo|--hapi|--isc|--base|--openalex|--pubmed|--europepmc|--europeana|--smithsonian|--psychporta|--awmf|--cochrane|--cod|--biomodels|--core|--materialsproject|--semanticscholar|--clinicaltrials|--openfda|--pubchem|--uniprot|--pdb|--chembl|--ensembl|--entrez|--ena|--doaj|--osf|--openlibrary|--stackexchange|--sourcegraph|--go|--unpaywall|--reactome|--interpro|--alphafold|--alphaxiv|--alphaxiv-researchers|--supermag|--lpf|--gosat|--alerce|--fink|--dust|--heasarc|--nssdc|--nssdca|--nssdc-auth|--ssdc-auth <query> [--cacert <pem>]"
+        "network:  archive_search --arxiv|--arxiv-oai|--ads|--ntrs|--wayback|--cc|--wayback-available|--wayback-timemap|--crossref|--wiki|--duckduckgo-instant|--hn|--youcom|--youmcp|--examcp|--earthmcp|--mcp|--openverse|--nasa-images|--artic|--github|--crates|--brave|--mwmbl|--marginalia|--searxng|--jina|--tavily|--exa|--lasair|--perplexity|--wikidata|--googlecse|--ckan|--cmr|--dataeuropa|--dryad|--opensn|--frbcat|--tap|--psa|--pangaea|--re3data|--seanoe|--arcgis|--dataverse|--sparql|--copernicus|--cdse|--vires|--oai-pmh|--stac|--erddap|--openaire|--figshare|--simbad|--vizier|--exoplanet-archive|--ned|--mast|--gaia|--horizons|--overpass|--nominatim|--open-meteo|--gbif|--gbooks|--google-books|--gemini|--fdsn|--dataone|--huggingface|--dblp|--orcid|--ror|--opencitations|--scholexplorer|--mendeley|--usgs|--scopus|--geonames|--linkup|--serper|--firecrawl|--oeis|--hal|--wiby|--ia-search|--ngmdb|--rss-bridge|--kiwix|--scrape|--shodan|--opencellid|--gfw|--oapen|--regtap|--apis|--datacite|--zenodo|--hapi|--isc|--base|--openalex|--pubmed|--europepmc|--europeana|--smithsonian|--psychporta|--awmf|--cochrane|--cod|--biomodels|--core|--materialsproject|--semanticscholar|--clinicaltrials|--openfda|--pubchem|--uniprot|--pdb|--chembl|--ensembl|--entrez|--ena|--doaj|--osf|--openlibrary|--stackexchange|--sourcegraph|--go|--unpaywall|--reactome|--interpro|--alphafold|--alphaxiv|--alphaxiv-researchers|--supermag|--lpf|--gosat|--alerce|--fink|--dust|--heasarc|--nssdc|--nssdca|--nssdc-auth|--ssdc-auth <query> [--cacert <pem>]"
     );
     eprintln!(
         "  --arxiv-oai [set] [--pages <n>]  arXiv OAI-PMH bulk harvest (ListRecords + resumptionToken to completion; set = optional setSpec filter; --pages caps the page count, one page proves the parse) — emits the catalog record format `identifier | title`"
@@ -2898,6 +2901,9 @@ fn usage_full() {
     );
     eprintln!(
         "  --gbooks    Google Books (googleapis.com/books/v1/volumes), keyless or GOOGLE_BOOKS_API_KEY; url + title/authors/year/publisher/isbn/pages/categories; 429 falls back to Open Library"
+    );
+    eprintln!(
+        "  --gemini    Gemini answer + web sources (GEMINI_API_KEY, gemini-flash-lite-latest); native Google Search grounding, else answer synthesis over You.com MCP / 4get results; url + answer lines"
     );
     eprintln!(
         "  --fdsn      FDSN station search (service.iris.edu/fdsnws/station/1, text table), keyless; network/station/lat/lon (no JSON on this service)"

@@ -15,6 +15,11 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
 
 ### Changed
 
+- `archive_search --gemini` nutzt `GEMINI_API_KEY` (Modell
+  `gemini-flash-lite-latest`): zuerst natives Google-Search-Grounding, bei
+  nicht verfügbarer Grounding-Quote Synthese über You.com-MCP/4get-Webresultate
+  mit Quellenangaben. `--gemini` ist außerdem dritter Fallback für
+  `--perplexity`/`--googlecse` nach Exa-/You.com-MCP.
 - `archive_search` fällt bei `--perplexity` und `--googlecse` nach
   400/401/402/403/429/432 automatisch auf Exa-MCP (`mcp.exa.ai`) bzw.
   You.com-MCP (`api.you.com/mcp/free`) zurück, erst danach auf 4get.
