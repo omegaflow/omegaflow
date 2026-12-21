@@ -15,6 +15,15 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
 
 ### Changed
 
+- `archive_search` fällt bei `--perplexity` und `--googlecse` nach
+  400/401/402/403/429/432 automatisch auf Exa-MCP (`mcp.exa.ai`) bzw.
+  You.com-MCP (`api.you.com/mcp/free`) zurück, erst danach auf 4get.
+  `--ngmdb` prüft ngmdb- und energy.usgs.gov-Endpunkte mit klarer
+  Token-/Service-Meldung; `--vizier` fällt bei TAP-Ausfall auf den
+  CfA-ASU-Spiegel zurück; `--ned` nutzt die neue NED-API
+  (`ConeSearchByTarget`/VOTable) mit TAP-Fallback; `--wayback-timemap`
+  nutzt zuerst begrenztes CDX-JSON; `--cod` nutzt den Spiegel
+  `qiserver.ugr.es` vor crystallography.net.
 - `archive_search` search arms wurden gegen ihre aktuellen 2026er Endpunkte und
   Alternativen live geprüft und repariert: `--marginalia` nutzt die API2
   (`api2.marginalia-search.com`, Key `public`/`MARGINALIA_API_KEY`) mit

@@ -1,31 +1,97 @@
 use crate::json;
 use crate::net::{get, urlencode};
 
-pub fn vizier_lines(query: &str, max: usize) -> Vec<String> {
+const TAP: &str = "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync";
+const CFA_ASU: &str = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv";
+const WEB: &str = "https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=";
+
+fn tap_url(query: &str, max: usize) -> String {
     let adql = format!(
         "SELECT TOP {} table_name, description FROM TAP_SCHEMA.tables WHERE description LIKE '%{}%'",
         max,
         query.replace('\'', "''")
     );
-    let url = format!(
-        "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync?request=doQuery&lang=adql&format=json&query={}",
+    format!(
+        "{}?request=doQuery&lang=adql&format=json&query={}",
+        TAP,
         urlencode(&adql)
-    );
-    match get(&url, &[], "60") {
+    )
+}
+
+fn cfa_asu_url(query: &str, max: usize) -> String {
+    format!(
+        "{}?-words={}&-out.max={}",
+        CFA_ASU,
+        urlencode(query),
+        max.clamp(1, 20)
+    )
+}
+
+pub fn vizier_lines(query: &str, max: usize) -> Vec<String> {
+    let last = match get(&tap_url(query, max), &[], "10") {
+        Some(f) if f.status == Some(200) => match json::parse(&f.body) {
+            Some(v) => {
+                let out = parse_vizier(&v, max);
+                return if out.is_empty() {
+                    vec![format!("absent — vizier carries no table: {}", query)]
+                } else {
+                    out
+                };
+            }
+            None => "TAP response carries no JSON".to_string(),
+        },
+        Some(f) => format!("TAP HTTP {}", f.status_text()),
+        None => "TAP timeout/no network".to_string(),
+    };
+    match get(&cfa_asu_url(query, max), &[], "25") {
         Some(f) if f.status == Some(200) => {
-            let Some(v) = json::parse(&f.body) else {
-                return vec!["pending — the vizier response carries no JSON".to_string()];
-            };
-            let out = parse_vizier(&v, max);
+            let out = parse_vizier_asu(&f.body, max);
             if out.is_empty() {
-                vec![format!("absent — vizier carries no table: {}", query)]
+                vec![format!(
+                    "absent — vizier carries no table: {} ({last}; CfA ASU empty)",
+                    query
+                )]
             } else {
                 out
             }
         }
-        Some(f) => vec![format!("pending — vizier HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+        Some(f) => vec![format!(
+            "pending — vizier: {last}; CfA ASU HTTP {}",
+            f.status_text()
+        )],
+        None => vec![format!("pending — vizier: {last}; CfA ASU no network")],
     }
+}
+
+fn parse_vizier_asu(body: &str, max: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut table: Option<String> = None;
+    for line in body.lines() {
+        if let Some(name) = line.strip_prefix("#Name:") {
+            let name = name.trim();
+            if name.matches('/').count() >= 2 {
+                table = Some(name.to_string());
+            } else {
+                table = None;
+            }
+            continue;
+        }
+        if let Some(title) = line.strip_prefix("#Title:") {
+            let Some(name) = table.take() else {
+                continue;
+            };
+            let mut line = format!("url {}{}\ttable: {}", WEB, name, name);
+            let title = title.trim();
+            if !title.is_empty() {
+                line.push_str(&format!("\tdescription: {}", title));
+            }
+            out.push(line);
+            if out.len() >= max {
+                break;
+            }
+        }
+    }
+    out
 }
 
 fn clean_table(name: &str) -> String {
@@ -40,13 +106,10 @@ fn row_line(row: &json::Json) -> Option<String> {
     }
     match cells.get(1).and_then(|c| c.as_str()) {
         Some(description) if !description.is_empty() => Some(format!(
-            "url https://vizier.cds.unistra.fr/viz-bin/VizieR?-source={}\ttable: {}\tdescription: {}",
-            table, table, description
+            "url {}{}\ttable: {}\tdescription: {}",
+            WEB, table, table, description
         )),
-        _ => Some(format!(
-            "url https://vizier.cds.unistra.fr/viz-bin/VizieR?-source={}\ttable: {}",
-            table, table
-        )),
+        _ => Some(format!("url {}{}\ttable: {}", WEB, table, table)),
     }
 }
 
@@ -69,8 +132,8 @@ mod tests {
         assert_eq!(
             parse_vizier(&v, 10),
             vec![
-                "url https://vizier.cds.unistra.fr/viz-bin/VizieR?-source=J/A+A/481/593/table1\ttable: J/A+A/481/593/table1\tdescription: Velocity measurements for 512 objects in the galaxy cluster Abell 2163 ( Maurogordato S., Cappi A.)".to_string(),
-                "url https://vizier.cds.unistra.fr/viz-bin/VizieR?-source=J/A+A/587/A153/galaxy\ttable: J/A+A/587/A153/galaxy\tdescription: New galaxy cluster candidates in VISION ( Meingast S., Alves J.)".to_string()
+                "url https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/A+A/481/593/table1\ttable: J/A+A/481/593/table1\tdescription: Velocity measurements for 512 objects in the galaxy cluster Abell 2163 ( Maurogordato S., Cappi A.)".to_string(),
+                "url https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=J/A+A/587/A153/galaxy\ttable: J/A+A/587/A153/galaxy\tdescription: New galaxy cluster candidates in VISION ( Meingast S., Alves J.)".to_string()
             ]
         );
     }
@@ -87,9 +150,33 @@ mod tests {
         assert_eq!(
             parse_vizier(&v, 10),
             vec![
-                "url https://vizier.cds.unistra.fr/viz-bin/VizieR?-source=B/astorb/astorb\ttable: B/astorb/astorb"
+                "url https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=B/astorb/astorb\ttable: B/astorb/astorb"
                     .to_string()
             ]
         );
+    }
+    #[test]
+    fn cfa_asu_headers_become_table_lines_and_skip_catalog_names() {
+        let body = "#RESOURCE=yCat_1324\n#Name: I/324\n#Title: The Initial Gaia Source List\n#Name: I/324/igsl3\n#Title: the IGSL3 data release\n#Name: I/337/tgas\n#Title: TGAS subset\n";
+        let out = parse_vizier_asu(body, 10);
+        assert_eq!(out.len(), 2);
+        assert!(
+            out[0].starts_with(
+                "url https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I/324/igsl3"
+            )
+        );
+        assert!(out[0].contains("table: I/324/igsl3"));
+        assert!(out[0].contains("description: the IGSL3 data release"));
+        assert!(out[1].contains("table: I/337/tgas"));
+    }
+
+    #[test]
+    fn cfa_asu_url_carries_words_and_cap() {
+        let url = cfa_asu_url("Gaia DR3", 4);
+        assert!(
+            url.starts_with("https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-words=Gaia%20DR3"),
+            "{url}"
+        );
+        assert!(url.ends_with("&-out.max=4"), "{url}");
     }
 }

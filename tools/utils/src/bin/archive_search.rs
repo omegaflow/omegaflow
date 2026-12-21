@@ -1432,6 +1432,7 @@ fn main() {
             Mode::Perplexity => {
                 let query = keywords.join(" ");
                 let lines = perplexity::perplexity_lines(&query);
+                let lines = fallback::apply("perplexity", &query, lines, max_results);
                 emit_hits(
                     &mut sink,
                     lines,
@@ -2794,7 +2795,7 @@ fn usage_full() {
         "  --wikidata  Wikidata entity search (wikidata.org/w/api.php wbsearchentities), keyless; id/label/description"
     );
     eprintln!(
-        "  --googlecse Google Programmable Search JSON (googleapis.com/customsearch/v1), GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX; url + title/snippet (100 queries/day on the free tier)"
+        "  --googlecse Google Programmable Search JSON (googleapis.com/customsearch/v1), GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX; url + title/snippet — on 400/401+ falls back to Exa MCP, You.com MCP, 4get"
     );
     eprintln!(
         "  --ckan      Data-catalog search (CKAN package_search), keyless; portal=<host> (default ckan.publishing.service.gov.uk = data.gov.uk); url + title/organization/resources/notes"
@@ -2866,13 +2867,13 @@ fn usage_full() {
         "  --simbad    SIMBAD object search (sim-tap ADQL ident.id LIKE; fallback to CDS Sesame name resolver and mirrors when TAP is degraded), keyless; sim-id url + main_id/ra/dec/otype"
     );
     eprintln!(
-        "  --vizier    VizieR catalogue search (tapvizier.cds.unistra.fr/TAPVizieR, TAP_SCHEMA.tables description), keyless; VizieR url + table/description"
+        "  --vizier    VizieR catalogue search (TAP_SCHEMA.tables description; falls back to CfA ASU vizier.cfa.harvard.edu on TAP outage), keyless; VizieR url + table/description"
     );
     eprintln!(
         "  --exoplanet-archive NASA Exoplanet Archive planet search (exoplanetarchive.ipac.caltech.edu/TAP, pscomppars), keyless; overview url + pl_name/hostname/year"
     );
     eprintln!(
-        "  --ned       NED object search (ned.ipac.caltech.edu/tap NEDTAP.objdir, prefname prefix), keyless; byname url + main_id/ra/dec"
+        "  --ned       NED object search (NED::API ConeSearchByTarget; TAP NEDTAP.objdir fallback), keyless; byname url + main_id/ra/dec"
     );
     eprintln!(
         "  --mast      MAST name resolver (mast.stsci.edu/api/v0/invoke Mast.Name.Lookup), keyless; id/name/ra/dec/type"
@@ -2961,7 +2962,7 @@ fn usage_full() {
         "  --ia-search Internet Archive full-text/metadata search (archive.org/advancedsearch.php), keyless; url + title/mediatype"
     );
     eprintln!(
-        "  --ngmdb     USGS National Geologic Map DB (ngmdb.usgs.gov ArcGIS REST), keyless; url + title/state/year"
+        "  --ngmdb     USGS National Geologic Map DB (ngmdb/energy.usgs.gov ArcGIS REST; reports token/unavailable clearly), keyless; url + title/state/year"
     );
     eprintln!(
         "  --rss-bridge rss-bridge JSON feed (rss-bridge.org/bridge01), keyless; bridge=<BridgeName> <key>=<value>... (e.g. bridge=Youtube u=test); url + title/content"
@@ -3037,7 +3038,7 @@ fn usage_full() {
         "  --lasair    Lasair LSST object query (api.lasair.lsst.ac.uk), LASAIR_LSST_TOKEN; objectId -> present diaObject fields (direct, then socks5h 127.0.0.1:25344)"
     );
     eprintln!(
-        "  --perplexity Perplexity Sonar web search (api.perplexity.ai), PERPLEXITY_API_KEY; answer text + source citations"
+        "  --perplexity Perplexity Sonar web search (api.perplexity.ai), PERPLEXITY_API_KEY; answer text + source citations — on quota/auth error falls back to Exa/You.com MCP"
     );
     eprintln!("  --linkup    Linkup Search API (api.linkup.so), LINKUP_API_KEY; url + title/text");
     eprintln!(
@@ -3062,7 +3063,7 @@ fn usage_full() {
         "  --wayback-available  the Availability API closest snapshot (archive.org/wayback/available?url=<url>)"
     );
     eprintln!(
-        "  --wayback-timemap  the Memento timemap JSON (web.archive.org/web/timemap/json/<url>)"
+        "  --wayback-timemap  limited Wayback CDX JSON first, full Memento timemap JSON fallback (web.archive.org)"
     );
     eprintln!(
         "  --entrez    key=value: db=<database> <term>   (NCBI E-utilities esearch, e.g. db=nuccore|sra|gds)"
@@ -3071,7 +3072,7 @@ fn usage_full() {
         "  --ena       key=value: result=<type> fields=<comma-list> <query>   (EBI ENA portal API, e.g. result=read_run fields=run_accession,country; query fields in ENA syntax — tax_eq(9606), not tax_eq=9606)"
     );
     eprintln!(
-        "  --cod       key=value: text=<free text> [el1=.. el2=.. nel=..] [fields=<comma-list>] [max=<n>]   (Crystallography Open Database, e.g. text=quartz)"
+        "  --cod       key=value: text=<free text> [el1=.. el2=.. nel=..] [fields=<comma-list>] [max=<n>]   (Crystallography Open Database: qiserver.ugr.es mirror then crystallography.net, e.g. text=quartz)"
     );
     eprintln!(
         "  --biomodels key=value: text=<free text> [fields=<comma-list>] [max=<n>]   (EBI BioModels via EBI Search, e.g. text=p53)"

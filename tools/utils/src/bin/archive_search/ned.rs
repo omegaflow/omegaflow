@@ -2,38 +2,163 @@ use crate::json;
 use crate::net::{get, urlencode};
 
 const ENDPOINT: &str = "https://ned.ipac.caltech.edu/tap/sync";
+const API: &str = "https://ned.ipac.caltech.edu/NED::API/ConeSearchByTarget";
 const BYNAME_URL: &str = "https://ned.ipac.caltech.edu/byname?objname=";
+
+fn tap_url(query: &str, max: usize) -> String {
+    let escaped = query.trim().to_uppercase().replace('\'', "''");
+    let adql = format!(
+        "SELECT TOP {} prefname, ra, dec FROM NEDTAP.objdir WHERE prefname LIKE '{}%'",
+        max, escaped
+    );
+    format!(
+        "{}?request=doQuery&lang=adql&format=json&query={}",
+        ENDPOINT,
+        urlencode(&adql)
+    )
+}
+
+fn api_url(query: &str, max: usize) -> String {
+    format!(
+        "{}?TARGET={}&RADIUS=1&MAXREC={}",
+        API,
+        urlencode(query.trim()),
+        max.clamp(1, 1000)
+    )
+}
 
 pub fn ned_lines(query: &str, max: usize) -> Vec<String> {
     let needle = query.trim();
     if needle.is_empty() {
         return vec!["pending — no ned query".to_string()];
     }
-    let escaped = needle.to_uppercase().replace('\'', "''");
-    let adql = format!(
-        "SELECT TOP {} prefname, ra, dec FROM NEDTAP.objdir WHERE prefname LIKE '{}%'",
-        max, escaped
-    );
-    let url = format!(
-        "{}?request=doQuery&lang=adql&format=json&query={}",
-        ENDPOINT,
-        urlencode(&adql)
-    );
-    match get(&url, &[], "60") {
+    let mut last = "no NED endpoint answered".to_string();
+    for _ in 0..2 {
+        match get(&api_url(needle, max), &[], "20") {
+            Some(f) if f.status == Some(200) => {
+                let out = parse_ned_votable(&f.body, max);
+                if !out.is_empty() {
+                    return out;
+                }
+                last = "NED API returned no rows".to_string();
+                break;
+            }
+            Some(f) => last = format!("NED API HTTP {}", f.status_text()),
+            None => last = "NED API timeout/no network".to_string(),
+        }
+    }
+    match get(&tap_url(needle, max), &[], "15") {
         Some(f) if f.status == Some(200) => {
             let Some(v) = json::parse(&f.body) else {
-                return vec!["pending — the ned response carries no JSON".to_string()];
+                return vec![format!(
+                    "pending — ned: {last}; TAP response carries no JSON"
+                )];
             };
             let out = parse_ned(&v, max);
             if out.is_empty() {
-                vec![format!("absent — ned carries no object: {}", needle)]
+                vec![format!(
+                    "absent — ned carries no object: {} ({last})",
+                    needle
+                )]
             } else {
                 out
             }
         }
-        Some(f) => vec![format!("pending — ned HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+        Some(f) => vec![format!(
+            "pending — ned: {last}; TAP HTTP {}",
+            f.status_text()
+        )],
+        None => vec![format!("pending — ned: {last}; TAP timeout/no network")],
     }
+}
+
+fn xml_unescape(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+}
+
+fn attr(tag: &str, name: &str) -> Option<String> {
+    let needle = format!("{name}=\"");
+    let start = tag.find(&needle)? + needle.len();
+    let rest = &tag[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+fn td_cells(row: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = row;
+    while let Some(pos) = rest.find("<TD") {
+        let tail = &rest[pos + 3..];
+        let Some(gt) = tail.find('>') else {
+            break;
+        };
+        if tail[..gt].ends_with('/') {
+            out.push(String::new());
+            rest = &tail[gt + 1..];
+            continue;
+        }
+        let inner = &tail[gt + 1..];
+        let Some(end) = inner.find("</TD>") else {
+            break;
+        };
+        out.push(xml_unescape(inner[..end].trim()));
+        rest = &inner[end + 5..];
+    }
+    out
+}
+
+fn parse_ned_votable(body: &str, max: usize) -> Vec<String> {
+    let mut fields: Vec<String> = Vec::new();
+    let mut rest = body;
+    while let Some(pos) = rest.find("<FIELD") {
+        let tail = &rest[pos + 6..];
+        let Some(end) = tail.find('>') else {
+            break;
+        };
+        let tag = &tail[..end];
+        if let Some(name) = attr(tag, "ID").or_else(|| attr(tag, "name")) {
+            fields.push(name);
+        }
+        rest = &tail[end + 1..];
+    }
+    let mut out = Vec::new();
+    let mut rest = body;
+    while let Some(pos) = rest.find("<TR>") {
+        let tail = &rest[pos + 4..];
+        let Some(end) = tail.find("</TR>") else {
+            break;
+        };
+        let row = &tail[..end];
+        rest = &tail[end + 5..];
+        let cells = td_cells(row);
+        let field = |name: &str| -> Option<String> {
+            let i = fields.iter().position(|f| f == name)?;
+            cells
+                .get(i)
+                .filter(|v| !v.is_empty())
+                .map(|v| v.to_string())
+        };
+        let Some(main_id) = field("prefname").or_else(|| field("name")) else {
+            continue;
+        };
+        let mut line = format!("url {}{}", BYNAME_URL, urlencode(&main_id));
+        line.push_str(&format!("\tmain_id: {}", main_id));
+        if let Some(ra) = field("ra") {
+            line.push_str(&format!("\tra: {}", ra));
+        }
+        if let Some(dec) = field("dec") {
+            line.push_str(&format!("\tdec: {}", dec));
+        }
+        out.push(line);
+        if out.len() >= max {
+            break;
+        }
+    }
+    out
 }
 
 fn cell_str(cell: &json::Json) -> Option<String> {
@@ -119,5 +244,17 @@ mod tests {
                     .to_string()
             ]
         );
+    }
+    #[test]
+    fn reads_the_ned_api_votable_rows() {
+        let body = r#"<VOTABLE><RESOURCE><TABLE><FIELD ID="row" name="No."/><FIELD ID="prefname" name="Object Name"/><FIELD ID="ra" name="RA"/><FIELD ID="dec" name="Dec"/><DATA><TABLEDATA><TR><TD>1</TD><TD>Messier 031</TD><TD>10.68479291667</TD><TD>41.269065</TD></TR><TR><TD>2</TD><TD>2CXO J004244.3+411608</TD><TD>10.6847549537511</TD><TD>41.2690004030859</TD></TR></TABLEDATA></DATA></TABLE></RESOURCE></VOTABLE>"#;
+        let out = parse_ned_votable(body, 10);
+        assert_eq!(out.len(), 2);
+        assert!(
+            out[0].starts_with("url https://ned.ipac.caltech.edu/byname?objname=Messier%20031")
+        );
+        assert!(out[0].contains("\tmain_id: Messier 031"));
+        assert!(out[0].contains("\tra: 10.68479291667"));
+        assert!(out[1].contains("\tmain_id: 2CXO J004244.3+411608"));
     }
 }

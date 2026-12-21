@@ -1617,9 +1617,34 @@ fn availability_lines_from(body: &str, url: &str) -> Vec<String> {
     }
 }
 
-pub fn wayback_timemap_lines(url: &str) -> Vec<String> {
+fn cdx_timemap_url(url: &str, max: usize) -> String {
+    format!(
+        "https://web.archive.org/cdx/search/cdx?url={}&output=json&limit={}",
+        urlencode(url),
+        max.clamp(1, 500)
+    )
+}
+
+pub fn wayback_timemap_lines(url: &str, max: usize) -> Vec<String> {
+    let cdx = cdx_timemap_url(url, max);
+    match get(&cdx, &[], "25") {
+        Some(f) if f.status == Some(200) && f.complete => {
+            if let Some(v) = json::parse(&f.body) {
+                let out = cdx_snapshot_lines(&v);
+                return if out.is_empty() {
+                    vec![format!(
+                        "absent — the timemap register carries no snapshot: {}",
+                        url
+                    )]
+                } else {
+                    out
+                };
+            }
+        }
+        _ => {}
+    }
     let endpoint = format!("https://web.archive.org/web/timemap/json/{}", url);
-    match get(&endpoint, &[], "120") {
+    match get(&endpoint, &[], "30") {
         Some(f) if f.status == Some(200) && f.complete => timemap_lines_from(&f.body, url),
         Some(f) if f.status == Some(200) => {
             vec!["pending — the timemap download is incomplete (truncated)".to_string()]
@@ -3438,7 +3463,13 @@ fn ia_creator_names(creator: &Json) -> String {
     }
 }
 
-fn ngmdb_url(text: &str, refine: &[(String, String)], max: usize) -> String {
+const NGMDB_ENDPOINTS: &[&str] = &[
+    "https://ngmdb.usgs.gov/arcgis/rest/services/topoview/ustOverlay/MapServer/0/query",
+    "https://energy.usgs.gov/arcgis/rest/services/topoview/ustOverlay/MapServer/0/query",
+    "https://energy.usgs.gov/arcgis/rest/services/topoview/ustOverlayAuto/MapServer/0/query",
+];
+
+fn ngmdb_url_for(endpoint: &str, text: &str, refine: &[(String, String)], max: usize) -> String {
     let state = crate::refine::value_of(refine, "state")
         .map(|s| s.trim().to_uppercase())
         .filter(|s| !s.is_empty());
@@ -3450,15 +3481,20 @@ fn ngmdb_url(text: &str, refine: &[(String, String)], max: usize) -> String {
         conditions.push(format!("primary_state%3D%27{}%27", urlencode(state)));
     }
     format!(
-        "https://ngmdb.usgs.gov/arcgis/rest/services/topoview/ustOverlay/MapServer/0/query?where={}&outFields=map_name,primary_state,imprint_year,scan_id&f=json&resultRecordCount={}",
+        "{}?where={}&outFields=map_name,primary_state,imprint_year,scan_id&f=json&resultRecordCount={}",
+        endpoint,
         conditions.join("+AND+"),
         max
     )
 }
 
+#[cfg(test)]
+fn ngmdb_url(text: &str, refine: &[(String, String)], max: usize) -> String {
+    ngmdb_url_for(NGMDB_ENDPOINTS[0], text, refine, max)
+}
+
 pub fn ngmdb_lines(query: &str, max: usize) -> Vec<String> {
     let (text, refine) = crate::refine::split_refine(query, &["state"]);
-    let url = ngmdb_url(&text, &refine, max);
     let headers = [
         "-H",
         "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36",
@@ -3467,28 +3503,40 @@ pub fn ngmdb_lines(query: &str, max: usize) -> Vec<String> {
         "-H",
         "Range: bytes=0-131071",
     ];
-    match get(&url, &headers, "40") {
-        Some(f) if f.status == Some(200) || f.status == Some(206) => match json::parse(&f.body) {
-            Some(v) => {
-                if let Some(error) = v.get("error") {
-                    let message = error
-                        .get("message")
-                        .and_then(|m| m.as_str())
-                        .unwrap_or("ArcGIS service error");
-                    return vec![format!(
-                        "pending — NGMDB ArcGIS service unavailable: {message} (topoView endpoint moved or needs a token)"
-                    )];
+    let mut last = "no NGMDB ArcGIS endpoint answered".to_string();
+    let mut saw_empty = false;
+    for endpoint in NGMDB_ENDPOINTS {
+        let url = ngmdb_url_for(endpoint, &text, &refine, max);
+        match get(&url, &headers, "25") {
+            Some(f) if f.status == Some(200) || f.status == Some(206) => match json::parse(&f.body)
+            {
+                Some(v) => {
+                    if let Some(error) = v.get("error") {
+                        let message = error
+                            .get("message")
+                            .and_then(|m| m.as_str())
+                            .unwrap_or("ArcGIS service error");
+                        last = format!("{message} ({endpoint})");
+                        continue;
+                    }
+                    let out = ngmdb_results(&v, max);
+                    if !out.is_empty() {
+                        return out;
+                    }
+                    saw_empty = true;
                 }
-                let mut out = ngmdb_results(&v, max);
-                if out.is_empty() {
-                    out.push(format!("absent — NGMDB carries no map: {}", query));
-                }
-                out
-            }
-            None => vec!["pending — the NGMDB response carries no JSON".to_string()],
-        },
-        Some(f) => vec![format!("pending — NGMDB HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+                None => last = format!("response carries no JSON ({endpoint})"),
+            },
+            Some(f) => last = format!("HTTP {} ({endpoint})", f.status_text()),
+            None => last = format!("timeout/no network ({endpoint})"),
+        }
+    }
+    if saw_empty {
+        vec![format!("absent — NGMDB carries no map: {}", query)]
+    } else {
+        vec![format!(
+            "pending — NGMDB ArcGIS service unavailable: {last} (topoView endpoint moved or needs a token)"
+        )]
     }
 }
 
@@ -6769,7 +6817,7 @@ fn run_lines_dispatch(
         "sniff" => sniff_lines(query),
         "verdict" => verdict_lines(query),
         "wayback-available" => wayback_available_lines(query),
-        "wayback-timemap" => wayback_timemap_lines(query),
+        "wayback-timemap" => wayback_timemap_lines(query, max),
         other => vec![format!("absent — no mode named {}", other)],
     };
     witnessed(mode, lines)
@@ -7562,6 +7610,15 @@ mod tests {
         assert_eq!(
             availability_lines_from(body, "example.com"),
             vec!["absent — the availability register carries no snapshot: example.com".to_string()]
+        );
+    }
+
+    #[test]
+    fn cdx_timemap_url_limits_and_encodes() {
+        let url = cdx_timemap_url("https://example.com/a b", 7);
+        assert_eq!(
+            url,
+            "https://web.archive.org/cdx/search/cdx?url=https%3A%2F%2Fexample.com%2Fa%20b&output=json&limit=7"
         );
     }
 

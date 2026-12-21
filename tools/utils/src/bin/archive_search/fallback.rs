@@ -1,4 +1,5 @@
-const BLOCKED: &[&str] = &["brave", "exa", "tavily", "googlecse"];
+const BLOCKED: &[&str] = &["brave", "exa", "tavily", "googlecse", "perplexity"];
+const MCP_FIRST: &[&str] = &["perplexity", "googlecse"];
 
 fn block_status(mode: &str, lines: &[String]) -> Option<String> {
     if !BLOCKED.contains(&mode) {
@@ -12,9 +13,37 @@ fn block_status(mode: &str, lines: &[String]) -> Option<String> {
     if !body.starts_with("pending") {
         return None;
     }
-    for status in ["400", "402", "403", "429", "432"] {
+    for status in ["400", "401", "402", "403", "429", "432"] {
         if body.contains(&format!("HTTP {status}")) {
             return Some(status.to_string());
+        }
+    }
+    None
+}
+
+fn relabel(mode: &str, lines: Vec<String>, label: &str) -> Vec<String> {
+    lines
+        .into_iter()
+        .map(|line| {
+            if line.starts_with("url ") {
+                format!("[{mode}] {line}\t{label}")
+            } else {
+                format!("[{mode}] {line}")
+            }
+        })
+        .collect()
+}
+
+fn mcp_fallback(mode: &str, query: &str, status: &str, max: usize) -> Option<Vec<String>> {
+    let providers: [(&str, fn(&str, usize) -> Vec<String>); 2] = [
+        ("Exa MCP", crate::mcp::examcp_lines),
+        ("You.com MCP", crate::mcp::youmcp_lines),
+    ];
+    for (provider, fetch) in providers {
+        let lines = fetch(query, max);
+        if lines.iter().any(|line| line.starts_with("url ")) {
+            let label = format!("via: {provider} ({mode} {status})");
+            return Some(relabel(mode, lines, &label));
         }
     }
     None
@@ -24,20 +53,17 @@ pub fn apply(mode: &str, query: &str, lines: Vec<String>, max: usize) -> Vec<Str
     let Some(status) = block_status(mode, &lines) else {
         return lines;
     };
+    if MCP_FIRST.contains(&mode) {
+        if let Some(out) = mcp_fallback(mode, query, &status, max) {
+            return out;
+        }
+    }
     let alt = crate::four_get_lines(query, max);
     if !alt.iter().any(|l| l.starts_with("url ")) {
         return lines;
     }
     let label = format!("via: 4get ({mode} {status})");
-    alt.into_iter()
-        .map(|line| {
-            if line.starts_with("url ") {
-                format!("[{mode}] {line}\t{label}")
-            } else {
-                format!("[{mode}] {line}")
-            }
-        })
-        .collect()
+    relabel(mode, alt, &label)
 }
 
 #[cfg(test)]
@@ -62,5 +88,25 @@ mod tests {
     fn ignores_a_mode_outside_the_map() {
         let lines = vec!["pending — openalex HTTP 429".to_string()];
         assert_eq!(block_status("openalex", &lines), None);
+    }
+
+    #[test]
+    fn recognises_quota_and_placeholder_statuses_on_mcp_fallback_modes() {
+        assert_eq!(
+            block_status(
+                "perplexity",
+                &["pending — perplexity HTTP 401: quota".to_string()]
+            ),
+            Some("401".to_string())
+        );
+        assert_eq!(
+            block_status(
+                "googlecse",
+                &["[googlecse] pending — google cse HTTP 400".to_string()]
+            ),
+            Some("400".to_string())
+        );
+        assert!(MCP_FIRST.contains(&"perplexity"));
+        assert!(MCP_FIRST.contains(&"googlecse"));
     }
 }

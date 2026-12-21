@@ -1,7 +1,10 @@
 use crate::json;
 use crate::net::{get, urlencode};
 
-const RESULT: &str = "https://www.crystallography.net/cod/result";
+const RESULTS: &[&str] = &[
+    "https://qiserver.ugr.es/cod/result",
+    "https://www.crystallography.net/cod/result",
+];
 const ENTRY: &str = "https://www.crystallography.net/cod";
 
 const DEFAULT_FIELDS: &[&str] = &[
@@ -66,8 +69,8 @@ fn query_params(query: &str) -> Vec<(String, String)> {
     out
 }
 
-fn cod_url(params: &[(String, String)]) -> String {
-    let mut url = format!("{}?format=json", RESULT);
+fn cod_url(base: &str, params: &[(String, String)]) -> String {
+    let mut url = format!("{}?format=json", base);
     for (key, value) in params {
         url.push_str(&format!("&{}={}", urlencode(key), urlencode(value)));
     }
@@ -97,20 +100,24 @@ pub fn cod_lines(query: &str, max: usize) -> Vec<String> {
     }
     let fields = requested_fields(query);
     let cap = requested_max(query, max);
-    let url = cod_url(&params);
-    match get(&url, &[], "40") {
-        Some(f) if f.status == Some(200) => match parse_cod(&f.body, &fields, cap) {
-            None => vec!["pending — the cod response carries no JSON".to_string()],
-            Some(lines) if lines.is_empty() => {
-                vec![format!(
-                    "absent — the COD register carries no entry: {query}"
-                )]
-            }
-            Some(lines) => lines,
-        },
-        Some(f) => vec![format!("pending — cod HTTP {}", f.status_text())],
-        None => vec!["pending — no network".to_string()],
+    let mut last = "no COD mirror answered".to_string();
+    for base in RESULTS {
+        let url = cod_url(base, &params);
+        match get(&url, &[], "30") {
+            Some(f) if f.status == Some(200) => match parse_cod(&f.body, &fields, cap) {
+                None => last = format!("cod response from {base} carries no JSON"),
+                Some(lines) if lines.is_empty() => {
+                    return vec![format!(
+                        "absent — the COD register carries no entry: {query}"
+                    )];
+                }
+                Some(lines) => return lines,
+            },
+            Some(f) => last = format!("cod HTTP {} ({base})", f.status_text()),
+            None => last = format!("cod timeout/no network ({base})"),
+        }
     }
+    vec![format!("pending — {last}")]
 }
 
 fn parse_cod(body: &str, fields: &[String], max: usize) -> Option<Vec<String>> {
@@ -222,5 +229,13 @@ mod tests {
         let out = cod_lines("fields=file", 10);
         assert_eq!(out.len(), 1);
         assert!(out[0].starts_with("usage — cod needs a query"));
+    }
+    #[test]
+    fn cod_url_uses_the_selected_mirror() {
+        let params = vec![("text".to_string(), "quartz".to_string())];
+        assert_eq!(
+            cod_url("https://qiserver.ugr.es/cod/result", &params),
+            "https://qiserver.ugr.es/cod/result?format=json&text=quartz"
+        );
     }
 }
