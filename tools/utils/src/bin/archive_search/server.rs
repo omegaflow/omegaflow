@@ -36,7 +36,6 @@ pub const MODES: &[&str] = &[
     "pubmed",
     "europepmc",
     "psychporta",
-    "awmf",
     "cochrane",
     "cod",
     "biomodels",

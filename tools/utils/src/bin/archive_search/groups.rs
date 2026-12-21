@@ -22,7 +22,6 @@ const ASTRO: &[&str] = &[
     "mast",
     "ned",
     "nssdc",
-    "nssdc-auth",
     "nssdca",
     "simbad",
     "ssdc-auth",
@@ -37,7 +36,6 @@ const LITERATURE: &[&str] = &[
     "alphaxiv-researchers",
     "alphaxiv-tools",
     "arxiv",
-    "awmf",
     "base",
     "cochrane",
     "core",
@@ -53,7 +51,6 @@ const LITERATURE: &[&str] = &[
     "openalex",
     "opencitations",
     "orcid",
-    "perplexity",
     "psychporta",
     "pubmed",
     "ror",
@@ -72,7 +69,6 @@ const WEB: &[&str] = &[
     "firecrawl",
     "gbooks",
     "gemini",
-    "googlecse",
     "hn",
     "ia-search",
     "jina",
@@ -117,7 +113,6 @@ const DATA: &[&str] = &[
     "figshare",
     "gbif",
     "geonames",
-    "gosat",
     "goes-live",
     "hapi",
     "huggingface",
@@ -245,7 +240,6 @@ mod tests {
             "brave",
             "exa",
             "tavily",
-            "googlecse",
         ] {
             assert!(allows(mode, "web"), "{mode}");
         }

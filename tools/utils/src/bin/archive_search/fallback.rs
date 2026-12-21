@@ -1,5 +1,5 @@
-const BLOCKED: &[&str] = &["brave", "exa", "tavily", "googlecse", "perplexity"];
-const MCP_FIRST: &[&str] = &["perplexity", "googlecse"];
+const BLOCKED: &[&str] = &["brave", "exa", "tavily", "serper", "linkup", "youcom"];
+const MCP_FIRST: &[&str] = &["brave", "exa", "tavily", "serper", "linkup", "youcom"];
 
 fn block_status(mode: &str, lines: &[String]) -> Option<String> {
     if !BLOCKED.contains(&mode) {
@@ -92,22 +92,20 @@ mod tests {
     }
 
     #[test]
-    fn recognises_quota_and_placeholder_statuses_on_mcp_fallback_modes() {
+    fn recognises_quota_and_auth_statuses_on_remaining_keyed_modes() {
         assert_eq!(
-            block_status(
-                "perplexity",
-                &["pending — perplexity HTTP 401: quota".to_string()]
-            ),
+            block_status("brave", &["pending — brave HTTP 401: quota".to_string()]),
             Some("401".to_string())
         );
         assert_eq!(
             block_status(
-                "googlecse",
-                &["[googlecse] pending — google cse HTTP 400".to_string()]
+                "serper",
+                &["[serper] pending — Serper HTTP 429".to_string()]
             ),
-            Some("400".to_string())
+            Some("429".to_string())
         );
-        assert!(MCP_FIRST.contains(&"perplexity"));
-        assert!(MCP_FIRST.contains(&"googlecse"));
+        assert!(MCP_FIRST.contains(&"brave"));
+        assert!(MCP_FIRST.contains(&"tavily"));
+        assert!(MCP_FIRST.contains(&"youcom"));
     }
 }

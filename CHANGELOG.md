@@ -13,6 +13,13 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
   filter.
 - `test_shape_scan` — no `allow`s, no tests that only check existence.
 
+### Removed
+
+- `archive_search`-Arme ohne funktionierende Quelle oder gültigen Zugang:
+  `--awmf`, `--gosat`, `--nssdc-auth`, `--ngmdb`, `--perplexity`,
+  `--googlecse`. Stattdessen stehen `--gemini`, `--youmcp`, `--examcp`,
+  `--firecrawl` und die übrigen funktionierenden Fallbacks bereit.
+
 ### Changed
 
 - `archive_search --gemini` nutzt `GEMINI_API_KEY` (Modell

@@ -3,37 +3,7 @@ use crate::secrets::resolve_secret;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-const NSSDC_ORIGIN: &str = "https://umt.nssdc.ac.cn";
-const NSSDC_LOGIN: &str =
-    "https://umt.nssdc.ac.cn/login?service=https://www.nssdc.ac.cn:443/logindo";
 const SSDC_ORIGIN: &str = "https://tools.ssdc.asi.it";
-
-const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-fn base64(input: &[u8]) -> String {
-    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
-    for chunk in input.chunks(3) {
-        let mut buf = [0u8; 3];
-        buf[..chunk.len()].copy_from_slice(chunk);
-        let b0 = buf[0] as u32;
-        let b1 = buf[1] as u32;
-        let b2 = buf[2] as u32;
-        let n = (b0 << 16) | (b1 << 8) | b2;
-        out.push(B64[((n >> 18) & 63) as usize] as char);
-        out.push(B64[((n >> 12) & 63) as usize] as char);
-        if chunk.len() > 1 {
-            out.push(B64[((n >> 6) & 63) as usize] as char);
-        } else {
-            out.push('=');
-        }
-        if chunk.len() > 2 {
-            out.push(B64[(n & 63) as usize] as char);
-        } else {
-            out.push('=');
-        }
-    }
-    out
-}
 
 fn attr_value(tag: &str, attr: &str) -> Option<String> {
     let needle = format!("{attr}=\"");
@@ -55,21 +25,6 @@ fn hidden_value(body: &str, name: &str) -> Option<String> {
         rest = &after[end..];
     }
     None
-}
-
-fn form_action(body: &str) -> Option<String> {
-    let i = body.find("<form")?;
-    let after = &body[i..];
-    let end = after.find('>')?;
-    attr_value(&after[..end], "action")
-}
-
-fn absolute(origin: &str, target: &str) -> String {
-    if target.starts_with("http://") || target.starts_with("https://") {
-        target.to_string()
-    } else {
-        format!("{}/{}", origin, target.trim_start_matches('/'))
-    }
 }
 
 fn ticket_present(headers: &str) -> bool {
@@ -165,41 +120,6 @@ fn redact_credentials(url: &str) -> String {
     out
 }
 
-fn escape_js(input: &str) -> String {
-    let mut out = String::new();
-    for unit in input.encode_utf16() {
-        let u = unit as u32;
-        let bare = (0x30..=0x39).contains(&u)
-            || (0x41..=0x5A).contains(&u)
-            || (0x61..=0x7A).contains(&u)
-            || matches!(u, 0x40 | 0x2A | 0x5F | 0x2B | 0x2D | 0x2E | 0x2F);
-        if bare {
-            if let Some(c) = char::from_u32(u) {
-                out.push(c);
-            }
-        } else if u < 256 {
-            out.push_str(&format!("%{u:02X}"));
-        } else {
-            out.push_str(&format!("%u{u:04X}"));
-        }
-    }
-    out
-}
-
-fn nssdc_password(pass: &str) -> String {
-    base64(escape_js(pass).as_bytes())
-}
-
-fn nssdc_form(user: &str, pass: &str, lt: &str, execution: &str) -> String {
-    format!(
-        "username={}&password={}&lt={}&execution={}&_eventId=submit&loginFlag=cas&phoneFlag=&lang=zh",
-        urlencode(user),
-        urlencode(&nssdc_password(pass)),
-        urlencode(lt),
-        urlencode(execution)
-    )
-}
-
 fn ssdc_form(user: &str, pass: &str, lt: &str) -> String {
     format!(
         "username={}&password={}&lt={}&warn=true",
@@ -275,51 +195,6 @@ fn push_login_report(
     }
 }
 
-pub fn nssdc_auth_lines(env: &HashMap<String, String>) -> Vec<String> {
-    let user = resolve_secret("{NSSDC_USER}", env);
-    if user.is_empty() {
-        return vec!["pending — NSSDC_USER unresolved".to_string()];
-    }
-    let pass = resolve_secret("{NSSDC_PASS}", env);
-    if pass.is_empty() {
-        return vec!["pending — NSSDC_PASS unresolved".to_string()];
-    }
-    let jar = temp_file("nssdc-jar");
-    let headers = temp_file("nssdc-headers");
-    let common = session_args(&jar, &headers);
-    let mut lines = vec!["nssdc-auth — CAS login".to_string()];
-    let Some(page) = fetch(NSSDC_LOGIN, &common) else {
-        cleanup(&[&jar, &headers]);
-        return vec!["pending — no network".to_string()];
-    };
-    lines.push(format!("login GET HTTP {}", page.status_text()));
-    let (Some(lt), Some(execution)) = (
-        hidden_value(&page.body, "lt"),
-        hidden_value(&page.body, "execution"),
-    ) else {
-        lines.push("pending — the login form carries no lt/execution".to_string());
-        cleanup(&[&jar, &headers]);
-        return lines;
-    };
-    let post_url = match form_action(&page.body) {
-        Some(action) if !action.is_empty() => absolute(NSSDC_ORIGIN, &action),
-        _ => NSSDC_LOGIN.to_string(),
-    };
-    let mut extra = common.clone();
-    extra.push("-X".to_string());
-    extra.push("POST".to_string());
-    extra.push("-H".to_string());
-    extra.push("Content-Type: application/x-www-form-urlencoded".to_string());
-    extra.push("--data".to_string());
-    extra.push(nssdc_form(&user, &pass, &lt, &execution));
-    match fetch(&post_url, &extra) {
-        Some(f) => push_login_report(&mut lines, &headers, &post_url, &f),
-        None => lines.push("pending — no network".to_string()),
-    }
-    cleanup(&[&jar, &headers]);
-    lines
-}
-
 pub fn ssdc_auth_lines(service: &str, env: &HashMap<String, String>) -> Vec<String> {
     let service = service.trim();
     if service.is_empty() {
@@ -368,17 +243,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn base64_matches_rfc4648() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foo"), "Zm9v");
-        assert_eq!(base64(b"foob"), "Zm9vYg==");
-        assert_eq!(base64(b"fooba"), "Zm9vYmE=");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-    }
-
-    #[test]
     fn hidden_fields_are_read_from_the_form() {
         let body = "<form action=\"login;jsessionid=AB12?service=x\">\
 <input type=\"hidden\" name=\"lt\" value=\"LT-42-abc\" />\
@@ -386,42 +250,6 @@ mod tests {
         assert_eq!(hidden_value(body, "lt"), Some("LT-42-abc".to_string()));
         assert_eq!(hidden_value(body, "execution"), Some("e1s1".to_string()));
         assert_eq!(hidden_value(body, "miss"), None);
-        assert_eq!(
-            form_action(body),
-            Some("login;jsessionid=AB12?service=x".to_string())
-        );
-    }
-
-    #[test]
-    fn relative_action_resolves_against_the_origin() {
-        assert_eq!(
-            absolute("https://umt.nssdc.ac.cn", "login;jsessionid=1?service=x"),
-            "https://umt.nssdc.ac.cn/login;jsessionid=1?service=x"
-        );
-        assert_eq!(
-            absolute("https://umt.nssdc.ac.cn", "https://other/path"),
-            "https://other/path"
-        );
-    }
-
-    #[test]
-    fn nssdc_form_carries_base64_password_never_plain() {
-        let form = nssdc_form("alice", "s3cr3t", "LT-1", "e1s1");
-        assert!(form.contains("username=alice"));
-        assert!(form.contains("password=czNjcjN0"));
-        assert!(form.contains("lt=LT-1"));
-        assert!(form.contains("_eventId=submit"));
-        assert!(!form.contains("s3cr3t"));
-    }
-
-    #[test]
-    fn nssdc_password_escapes_before_base64() {
-        assert_eq!(escape_js("a b"), "a%20b");
-        assert_eq!(escape_js("a@b_c-1.2/3"), "a@b_c-1.2/3");
-        assert_eq!(escape_js("p@ss!"), "p@ss%21");
-        assert_eq!(escape_js("ä"), "%E4");
-        assert_eq!(nssdc_password("a b"), base64(b"a%20b"));
-        assert_ne!(nssdc_password("a b"), base64(b"a b"));
     }
 
     #[test]
@@ -447,10 +275,6 @@ mod tests {
     #[test]
     fn a_missing_secret_flows_as_pending_without_network() {
         let empty = HashMap::new();
-        assert_eq!(
-            nssdc_auth_lines(&empty),
-            vec!["pending — NSSDC_USER unresolved".to_string()]
-        );
         assert_eq!(
             ssdc_auth_lines("https://x/s", &empty),
             vec!["pending — SSDC_USER unresolved".to_string()]

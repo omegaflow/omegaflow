@@ -3463,118 +3463,6 @@ fn ia_creator_names(creator: &Json) -> String {
     }
 }
 
-const NGMDB_ENDPOINTS: &[&str] = &[
-    "https://ngmdb.usgs.gov/arcgis/rest/services/topoview/ustOverlay/MapServer/0/query",
-    "https://energy.usgs.gov/arcgis/rest/services/topoview/ustOverlay/MapServer/0/query",
-    "https://energy.usgs.gov/arcgis/rest/services/topoview/ustOverlayAuto/MapServer/0/query",
-];
-
-fn ngmdb_url_for(endpoint: &str, text: &str, refine: &[(String, String)], max: usize) -> String {
-    let state = crate::refine::value_of(refine, "state")
-        .map(|s| s.trim().to_uppercase())
-        .filter(|s| !s.is_empty());
-    let mut conditions = Vec::new();
-    if !(text.is_empty() && state.is_some()) {
-        conditions.push(format!("map_name+LIKE+%27%25{}%27", urlencode(text)));
-    }
-    if let Some(state) = &state {
-        conditions.push(format!("primary_state%3D%27{}%27", urlencode(state)));
-    }
-    format!(
-        "{}?where={}&outFields=map_name,primary_state,imprint_year,scan_id&f=json&resultRecordCount={}",
-        endpoint,
-        conditions.join("+AND+"),
-        max
-    )
-}
-
-#[cfg(test)]
-fn ngmdb_url(text: &str, refine: &[(String, String)], max: usize) -> String {
-    ngmdb_url_for(NGMDB_ENDPOINTS[0], text, refine, max)
-}
-
-pub fn ngmdb_lines(query: &str, max: usize) -> Vec<String> {
-    let (text, refine) = crate::refine::split_refine(query, &["state"]);
-    let headers = [
-        "-H",
-        "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36",
-        "-H",
-        "Accept: application/json",
-        "-H",
-        "Range: bytes=0-131071",
-    ];
-    let mut last = "no NGMDB ArcGIS endpoint answered".to_string();
-    let mut saw_empty = false;
-    for endpoint in NGMDB_ENDPOINTS {
-        let url = ngmdb_url_for(endpoint, &text, &refine, max);
-        match get(&url, &headers, "25") {
-            Some(f) if f.status == Some(200) || f.status == Some(206) => match json::parse(&f.body)
-            {
-                Some(v) => {
-                    if let Some(error) = v.get("error") {
-                        let message = error
-                            .get("message")
-                            .and_then(|m| m.as_str())
-                            .unwrap_or("ArcGIS service error");
-                        last = format!("{message} ({endpoint})");
-                        continue;
-                    }
-                    let out = ngmdb_results(&v, max);
-                    if !out.is_empty() {
-                        return out;
-                    }
-                    saw_empty = true;
-                }
-                None => last = format!("response carries no JSON ({endpoint})"),
-            },
-            Some(f) => last = format!("HTTP {} ({endpoint})", f.status_text()),
-            None => last = format!("timeout/no network ({endpoint})"),
-        }
-    }
-    if saw_empty {
-        vec![format!("absent — NGMDB carries no map: {}", query)]
-    } else {
-        vec![format!(
-            "pending — NGMDB ArcGIS service unavailable: {last} (topoView endpoint moved or needs a token)"
-        )]
-    }
-}
-
-fn ngmdb_results(v: &Json, max: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    let Some(features) = v.get("features").and_then(|f| f.as_arr()) else {
-        return out;
-    };
-    for feature in features {
-        let Some(attrs) = feature.get("attributes") else {
-            continue;
-        };
-        let Some(Json::Num(scan)) = attrs.get("scan_id") else {
-            continue;
-        };
-        if !scan.is_finite() {
-            continue;
-        }
-        let map_name = flatten(attrs.get("map_name").and_then(|m| m.as_str()).unwrap_or(""));
-        let state = attrs
-            .get("primary_state")
-            .and_then(|s| s.as_str())
-            .unwrap_or("");
-        let year = match attrs.get("imprint_year") {
-            Some(Json::Num(y)) if y.is_finite() => format!("{}", *y as i64),
-            _ => String::new(),
-        };
-        out.push(format!(
-            "url https://ngmdb.usgs.gov/topoview/viewer/#{}\ttitle: {}\tstate: {}\tyear: {}",
-            *scan as i64, map_name, state, year
-        ));
-        if out.len() >= max {
-            break;
-        }
-    }
-    out
-}
-
 pub fn rss_bridge_lines(query: &str, max: usize) -> Vec<String> {
     if kv_token(query, "bridge").is_none() {
         return vec!["pending — rss-bridge needs bridge=<name>".to_string()];
@@ -5812,7 +5700,6 @@ const QUERY_MODES: &[&str] = &[
     "hal",
     "wiby",
     "ia-search",
-    "ngmdb",
     "rss-bridge",
     "kiwix",
     "scrape",
@@ -5837,7 +5724,6 @@ const QUERY_MODES: &[&str] = &[
     "europeana",
     "smithsonian",
     "psychporta",
-    "awmf",
     "cochrane",
     "core",
     "materialsproject",
@@ -5861,7 +5747,6 @@ const QUERY_MODES: &[&str] = &[
     "alphafold",
     "alphaxiv",
     "alphaxiv-researchers",
-    "perplexity",
     "wikidata",
     "ckan",
     "cmr",
@@ -5919,13 +5804,12 @@ const BROWSE_MODES: &[&str] = &[
     "copernicus",
     "cdse",
     "vires",
-    "nssdc-auth",
     "ssdc-auth",
     "youcom-balance",
 ];
 
 pub fn is_auth_mode(mode: &str) -> bool {
-    matches!(mode, "nssdc-auth" | "ssdc-auth")
+    mode == "ssdc-auth"
 }
 
 pub fn is_browse_mode(mode: &str) -> bool {
@@ -6080,7 +5964,6 @@ fn builtin_yield(mode: &str) -> f64 {
         "searxng" => 1.4,
         "wiki" => 1.0,
         "stackexchange" => 1.0,
-        "awmf" => 1.0,
         "github" => 0.7,
         "scrape" => 0.4,
         "ia-search" => 0.4,
@@ -6504,7 +6387,6 @@ fn run_lines_dispatch(
         "hal" => hal_lines(query, max),
         "wiby" => wiby_lines(query, max),
         "ia-search" => ia_search_lines(query, max),
-        "ngmdb" => ngmdb_lines(query, max),
         "rss-bridge" => rss_bridge_lines(query, max),
         "kiwix" => kiwix_lines(query, max),
         "scrape" => scrape_lines(query, max),
@@ -6709,7 +6591,6 @@ fn run_lines_dispatch(
             }
         }
         "psychporta" => crate::psychporta::psychporta_lines(query, max),
-        "awmf" => crate::awmf::awmf_lines(query, max),
         "cochrane" => crate::cochrane::cochrane_lines(query, max),
         "cod" => crate::cod::cod_lines(query, max),
         "biomodels" => crate::biomodels::biomodels_lines(query, max),
@@ -6752,11 +6633,8 @@ fn run_lines_dispatch(
         "heasarc" => crate::heasarc::heasarc_lines(query, max),
         "nssdc" => crate::nssdc::nssdc_lines(query, max),
         "nssdca" => crate::nssdc::nssdca_lines(query, max),
-        "nssdc-auth" => crate::cas_auth::nssdc_auth_lines(env),
         "ssdc-auth" => crate::cas_auth::ssdc_auth_lines(query, env),
-        "perplexity" => crate::perplexity::perplexity_lines(query),
         "wikidata" => crate::wikidata::wikidata_lines(query, max),
-        "googlecse" => crate::googlecse::googlecse_lines(query, max),
         "ckan" => crate::ckan::ckan_lines(query, max),
         "cmr" => crate::cmr::cmr_lines(query, max),
         "dataeuropa" => crate::dataeuropa::dataeuropa_lines(query, max),
@@ -6858,40 +6736,6 @@ mod tests {
             std::path::PathBuf::from("/canonical/spill")
         );
         assert_eq!(spill_base(None), std::env::temp_dir());
-    }
-
-    #[test]
-    fn ngmdb_url_without_a_refine_carries_the_current_url() {
-        assert_eq!(
-            ngmdb_url("Yosemite", &[], 10),
-            "https://ngmdb.usgs.gov/arcgis/rest/services/topoview/ustOverlay/MapServer/0/query?where=map_name+LIKE+%27%25Yosemite%27&outFields=map_name,primary_state,imprint_year,scan_id&f=json&resultRecordCount=10"
-        );
-    }
-
-    #[test]
-    fn ngmdb_url_with_a_state_refine_carries_both_conditions() {
-        let refine = vec![("state".to_string(), "CA".to_string())];
-        let url = ngmdb_url("California", &refine, 10);
-        assert!(url.contains("map_name+LIKE+%27%25California%27"), "{url}");
-        assert!(url.contains("+AND+primary_state%3D%27CA%27"), "{url}");
-    }
-
-    #[test]
-    fn ngmdb_url_uppercases_and_trims_the_state() {
-        let refine = vec![("state".to_string(), " ca ".to_string())];
-        let url = ngmdb_url("California", &refine, 10);
-        assert!(url.contains("primary_state%3D%27CA%27"), "{url}");
-    }
-
-    #[test]
-    fn ngmdb_url_with_empty_text_and_state_carries_only_the_state() {
-        let refine = vec![("state".to_string(), "CA".to_string())];
-        let url = ngmdb_url("", &refine, 10);
-        assert!(!url.contains("map_name+LIKE"), "{url}");
-        assert!(
-            url.contains("?where=primary_state%3D%27CA%27&outFields="),
-            "{url}"
-        );
     }
 
     #[test]
@@ -7015,7 +6859,6 @@ mod tests {
             "hal",
             "wiby",
             "ia-search",
-            "ngmdb",
             "rss-bridge",
             "kiwix",
             "scrape",
@@ -7040,7 +6883,6 @@ mod tests {
             "europeana",
             "smithsonian",
             "psychporta",
-            "awmf",
             "cochrane",
             "core",
             "materialsproject",
@@ -7064,7 +6906,6 @@ mod tests {
             "alphafold",
             "alphaxiv",
             "alphaxiv-researchers",
-            "perplexity",
             "wikidata",
             "ckan",
             "cmr",

@@ -8,8 +8,6 @@ mod arcgis;
 mod artic;
 #[path = "archive_search/arxiv_src.rs"]
 mod arxiv_src;
-#[path = "archive_search/awmf.rs"]
-mod awmf;
 #[path = "archive_search/base.rs"]
 mod base;
 #[path = "archive_search/biomodels.rs"]
@@ -92,10 +90,6 @@ mod geonames;
 mod git;
 #[path = "archive_search/go.rs"]
 mod go;
-#[path = "archive_search/googlecse.rs"]
-mod googlecse;
-#[path = "archive_search/gosat.rs"]
-mod gosat;
 #[path = "archive_search/groups.rs"]
 mod groups;
 #[path = "archive_search/heasarc.rs"]
@@ -177,8 +171,6 @@ mod pangaea;
 mod pdb;
 #[path = "archive_search/pdf.rs"]
 mod pdf;
-#[path = "archive_search/perplexity.rs"]
-mod perplexity;
 #[path = "archive_search/playwright.rs"]
 mod playwright;
 #[path = "archive_search/pool.rs"]
@@ -346,9 +338,7 @@ enum Mode {
     ArxivSrc,
     Oai,
     Lasair,
-    Perplexity,
     Lpf,
-    Gosat,
     Alerce,
     Fink,
     Dust,
@@ -388,7 +378,6 @@ fn flag_mode(arg: &str) -> Option<Mode> {
         "--tavily" => Some(Mode::Net("tavily")),
         "--exa" => Some(Mode::Net("exa")),
         "--lasair" => Some(Mode::Lasair),
-        "--perplexity" => Some(Mode::Perplexity),
         "--lpf" => Some(Mode::Lpf),
         "--linkup" => Some(Mode::Net("linkup")),
         "--serper" => Some(Mode::Net("serper")),
@@ -397,7 +386,6 @@ fn flag_mode(arg: &str) -> Option<Mode> {
         "--hal" => Some(Mode::Net("hal")),
         "--wiby" => Some(Mode::Net("wiby")),
         "--ia-search" => Some(Mode::Net("ia-search")),
-        "--ngmdb" => Some(Mode::Net("ngmdb")),
         "--rss-bridge" => Some(Mode::Net("rss-bridge")),
         "--kiwix" => Some(Mode::Net("kiwix")),
         "--scrape" => Some(Mode::Net("scrape")),
@@ -426,7 +414,6 @@ fn flag_mode(arg: &str) -> Option<Mode> {
         "--europeana" => Some(Mode::Net("europeana")),
         "--smithsonian" => Some(Mode::Net("smithsonian")),
         "--psychporta" => Some(Mode::Net("psychporta")),
-        "--awmf" => Some(Mode::Net("awmf")),
         "--cochrane" => Some(Mode::Net("cochrane")),
         "--cod" => Some(Mode::Net("cod")),
         "--biomodels" => Some(Mode::Net("biomodels")),
@@ -448,7 +435,6 @@ fn flag_mode(arg: &str) -> Option<Mode> {
         "--stackexchange" => Some(Mode::Net("stackexchange")),
         "--sourcegraph" => Some(Mode::Net("sourcegraph")),
         "--wikidata" => Some(Mode::Net("wikidata")),
-        "--googlecse" => Some(Mode::Net("googlecse")),
         "--ckan" => Some(Mode::Net("ckan")),
         "--cmr" => Some(Mode::Net("cmr")),
         "--dataeuropa" => Some(Mode::Net("dataeuropa")),
@@ -514,9 +500,7 @@ fn flag_mode(arg: &str) -> Option<Mode> {
         "--heasarc" => Some(Mode::Net("heasarc")),
         "--nssdc" => Some(Mode::Net("nssdc")),
         "--nssdca" => Some(Mode::Net("nssdca")),
-        "--nssdc-auth" => Some(Mode::Net("nssdc-auth")),
         "--ssdc-auth" => Some(Mode::Net("ssdc-auth")),
-        "--gosat" => Some(Mode::Gosat),
         "--alerce" => Some(Mode::Alerce),
         "--fink" => Some(Mode::Fink),
         "--dust" => Some(Mode::Dust),
@@ -549,9 +533,7 @@ impl Mode {
             Mode::ArxivSrc => "arxiv-src",
             Mode::Oai => "arxiv-oai",
             Mode::Lasair => "lasair",
-            Mode::Perplexity => "perplexity",
             Mode::Lpf => "lpf",
-            Mode::Gosat => "gosat",
             Mode::Alerce => "alerce",
             Mode::Fink => "fink",
             Mode::Dust => "dust",
@@ -1432,34 +1414,9 @@ fn main() {
                     &mut fulltext_used,
                 );
             }
-            Mode::Perplexity => {
-                let query = keywords.join(" ");
-                let lines = perplexity::perplexity_lines(&query);
-                let lines = fallback::apply("perplexity", &query, lines, max_results);
-                emit_hits(
-                    &mut sink,
-                    lines,
-                    mode.label(),
-                    fulltext_on,
-                    fulltext_limit,
-                    &mut fulltext_used,
-                );
-            }
             Mode::Lpf => {
                 let query = keywords.join(" ");
                 let lines = lpf::lpf_lines(&query);
-                emit_hits(
-                    &mut sink,
-                    lines,
-                    mode.label(),
-                    fulltext_on,
-                    fulltext_limit,
-                    &mut fulltext_used,
-                );
-            }
-            Mode::Gosat => {
-                let query = keywords.join(" ");
-                let lines = gosat::gosat_lines(&query);
                 emit_hits(
                     &mut sink,
                     lines,
@@ -2598,7 +2555,7 @@ fn usage() {
     eprintln!(
         "       archive_search --base \"query\"       (BASE_API_KEY; 1.1 s spacing enforced)"
     );
-    eprintln!("  --perplexity/other keyed routes: only if 1–3 stayed empty");
+    eprintln!("  other keyed routes: only if 1–3 stayed empty");
     eprintln!("  --youcom (paid) is excluded; --youmcp (free) is keyless and allowed.");
     eprintln!();
     eprintln!("  Do not start with --all or --jobs >1. --all fans out over many arms;");
@@ -2633,7 +2590,7 @@ fn usage() {
     eprintln!(
         "  Keyless meta: --4get --mwmbl --marginalia --searxng --youmcp --firecrawl --wiby --ia-search."
     );
-    eprintln!("  Keyed fallback: --base, --perplexity, --brave,");
+    eprintln!("  Keyed fallback: --base, --brave,");
     eprintln!("  --exa, --tavily, --serper (--firecrawl works keyless).");
     eprintln!("  --all [--stop <n>] [--jobs <n>] [--dedupe|--no-dedupe] [--group ...]");
     eprintln!("      fan-out; keep --jobs 1 when any keyed route is present.");
@@ -2741,7 +2698,7 @@ fn usage_full() {
     );
     eprintln!();
     eprintln!(
-        "network:  archive_search --arxiv|--arxiv-oai|--ads|--ntrs|--wayback|--cc|--wayback-available|--wayback-timemap|--crossref|--wiki|--duckduckgo-instant|--hn|--youcom|--youmcp|--examcp|--earthmcp|--mcp|--openverse|--nasa-images|--artic|--github|--crates|--brave|--mwmbl|--marginalia|--searxng|--jina|--tavily|--exa|--lasair|--perplexity|--wikidata|--googlecse|--ckan|--cmr|--dataeuropa|--dryad|--opensn|--frbcat|--tap|--psa|--pangaea|--re3data|--seanoe|--arcgis|--dataverse|--sparql|--copernicus|--cdse|--vires|--oai-pmh|--stac|--erddap|--openaire|--figshare|--simbad|--vizier|--exoplanet-archive|--ned|--mast|--gaia|--horizons|--overpass|--nominatim|--open-meteo|--gbif|--gbooks|--google-books|--gemini|--fdsn|--dataone|--huggingface|--dblp|--orcid|--ror|--opencitations|--scholexplorer|--mendeley|--usgs|--scopus|--geonames|--linkup|--serper|--firecrawl|--oeis|--hal|--wiby|--ia-search|--ngmdb|--rss-bridge|--kiwix|--scrape|--shodan|--opencellid|--gfw|--oapen|--regtap|--apis|--datacite|--zenodo|--hapi|--isc|--base|--openalex|--pubmed|--europepmc|--europeana|--smithsonian|--psychporta|--awmf|--cochrane|--cod|--biomodels|--core|--materialsproject|--semanticscholar|--clinicaltrials|--openfda|--pubchem|--uniprot|--pdb|--chembl|--ensembl|--entrez|--ena|--doaj|--osf|--openlibrary|--stackexchange|--sourcegraph|--go|--unpaywall|--reactome|--interpro|--alphafold|--alphaxiv|--alphaxiv-researchers|--supermag|--lpf|--gosat|--alerce|--fink|--dust|--heasarc|--nssdc|--nssdca|--nssdc-auth|--ssdc-auth <query> [--cacert <pem>]"
+        "network:  archive_search --arxiv|--arxiv-oai|--ads|--ntrs|--wayback|--cc|--wayback-available|--wayback-timemap|--crossref|--wiki|--duckduckgo-instant|--hn|--youcom|--youmcp|--examcp|--earthmcp|--mcp|--openverse|--nasa-images|--artic|--github|--crates|--brave|--mwmbl|--marginalia|--searxng|--jina|--tavily|--exa|--lasair|--wikidata|--ckan|--cmr|--dataeuropa|--dryad|--opensn|--frbcat|--tap|--psa|--pangaea|--re3data|--seanoe|--arcgis|--dataverse|--sparql|--copernicus|--cdse|--vires|--oai-pmh|--stac|--erddap|--openaire|--figshare|--simbad|--vizier|--exoplanet-archive|--ned|--mast|--gaia|--horizons|--overpass|--nominatim|--open-meteo|--gbif|--gbooks|--google-books|--gemini|--fdsn|--dataone|--huggingface|--dblp|--orcid|--ror|--opencitations|--scholexplorer|--mendeley|--usgs|--scopus|--geonames|--linkup|--serper|--firecrawl|--oeis|--hal|--wiby|--ia-search|--rss-bridge|--kiwix|--scrape|--shodan|--opencellid|--gfw|--oapen|--regtap|--apis|--datacite|--zenodo|--hapi|--isc|--base|--openalex|--pubmed|--europepmc|--europeana|--smithsonian|--psychporta|--cochrane|--cod|--biomodels|--core|--materialsproject|--semanticscholar|--clinicaltrials|--openfda|--pubchem|--uniprot|--pdb|--chembl|--ensembl|--entrez|--ena|--doaj|--osf|--openlibrary|--stackexchange|--sourcegraph|--go|--unpaywall|--reactome|--interpro|--alphafold|--alphaxiv|--alphaxiv-researchers|--supermag|--lpf|--alerce|--fink|--dust|--heasarc|--nssdc|--nssdca|--ssdc-auth <query> [--cacert <pem>]"
     );
     eprintln!(
         "  --arxiv-oai [set] [--pages <n>]  arXiv OAI-PMH bulk harvest (ListRecords + resumptionToken to completion; set = optional setSpec filter; --pages caps the page count, one page proves the parse) — emits the catalog record format `identifier | title`"
@@ -2797,9 +2754,7 @@ fn usage_full() {
     eprintln!(
         "  --wikidata  Wikidata entity search (wikidata.org/w/api.php wbsearchentities), keyless; id/label/description"
     );
-    eprintln!(
-        "  --googlecse Google Programmable Search JSON (googleapis.com/customsearch/v1), GOOGLE_CSE_API_KEY + GOOGLE_CSE_CX; url + title/snippet — on 400/401+ falls back to Exa MCP, You.com MCP, 4get"
-    );
+    eprintln!();
     eprintln!(
         "  --ckan      Data-catalog search (CKAN package_search), keyless; portal=<host> (default ckan.publishing.service.gov.uk = data.gov.uk); url + title/organization/resources/notes"
     );
@@ -2967,9 +2922,7 @@ fn usage_full() {
     eprintln!(
         "  --ia-search Internet Archive full-text/metadata search (archive.org/advancedsearch.php), keyless; url + title/mediatype"
     );
-    eprintln!(
-        "  --ngmdb     USGS National Geologic Map DB (ngmdb/energy.usgs.gov ArcGIS REST; reports token/unavailable clearly), keyless; url + title/state/year"
-    );
+    eprintln!();
     eprintln!(
         "  --rss-bridge rss-bridge JSON feed (rss-bridge.org/bridge01), keyless; bridge=<BridgeName> <key>=<value>... (e.g. bridge=Youtube u=test); url + title/content"
     );
@@ -3043,9 +2996,7 @@ fn usage_full() {
     eprintln!(
         "  --lasair    Lasair LSST object query (api.lasair.lsst.ac.uk), LASAIR_LSST_TOKEN; objectId -> present diaObject fields (direct, then socks5h 127.0.0.1:25344)"
     );
-    eprintln!(
-        "  --perplexity Perplexity Sonar web search (api.perplexity.ai), PERPLEXITY_API_KEY; answer text + source citations — on quota/auth error falls back to Exa/You.com MCP"
-    );
+    eprintln!();
     eprintln!("  --linkup    Linkup Search API (api.linkup.so), LINKUP_API_KEY; url + title/text");
     eprintln!(
         "  --alphaxiv  alphaXiv MCP discover_papers (api.alphaxiv.org/mcp/v1), ALPHAXIV_API_KEY; url + title/abstract"
@@ -3091,9 +3042,7 @@ fn usage_full() {
     eprintln!(
         "  --heasarc   key=value: table=<w3browse-table> rows=<n>   (real W3Browse tables, e.g. table=sao — 'master' does not exist)"
     );
-    eprintln!(
-        "  --gosat     <product> [<start> <end>]   (GOSAT-GW TANSO-3 product search, cookie-authed via GOSAT_GW_MAIL/GOSAT_GW_PASS; default product GWT3F_L1B, default last 30 days)"
-    );
+    eprintln!();
     eprintln!(
         "  --alerce    <oid|ra,dec[,radius]|class=...>   (ALeRCE ZTF broker, api.alerce.online/ztf/v1/objects/, keyless; url + title/description from oid/class/ra/dec/probability/ndet/MJD)"
     );
@@ -3124,9 +3073,7 @@ fn usage_full() {
     eprintln!(
         "  --nssdc     <query>   (China NSSDC/VSSO coreMetadata search, vsso.nssdc.ac.cn — public metadata; the download is CAS/captcha + application-gated)"
     );
-    eprintln!(
-        "  --nssdc-auth          (China NSSDC CAS login via NSSDC_USER/NSSDC_PASS; reports the HTTP, ticket and resulting page — never the secret)"
-    );
+    eprintln!();
     eprintln!(
         "  --ssdc-auth <service>  (SSDC Apereo CAS login via SSDC_USER/SSDC_PASS, service=<service-url>; reports the HTTP, ticket and resulting page — never the secret)"
     );
