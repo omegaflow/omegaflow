@@ -563,12 +563,29 @@ impl Mode {
 }
 
 fn secrets_root() -> Option<PathBuf> {
-    find_repo_root().or_else(|| {
-        env::var("OMEGAFLOW_REPO")
-            .ok()
-            .filter(|p| !p.trim().is_empty())
-            .map(PathBuf::from)
-    })
+    find_repo_root()
+        .or_else(|| {
+            env::var("OMEGAFLOW_REPO")
+                .ok()
+                .filter(|p| !p.trim().is_empty())
+                .map(PathBuf::from)
+        })
+        .or_else(|| {
+            env::var("OMEGAFLOW_SECRETS_FILE")
+                .ok()
+                .filter(|p| !p.trim().is_empty())
+                .map(PathBuf::from)
+        })
+        .or_else(|| env::current_dir().ok())
+}
+
+pub(crate) fn load_env_map() -> HashMap<String, String> {
+    let mut env_map = match secrets_root() {
+        Some(repo) => secrets::load_env(&repo),
+        None => env::vars().collect(),
+    };
+    token_cmd::refresh_env(&mut env_map);
+    env_map
 }
 
 fn main() {
@@ -1462,11 +1479,7 @@ fn main() {
             }
             Mode::Fink => {
                 let query = keywords.join(" ");
-                let mut env_map = match secrets_root() {
-                    Some(repo) => secrets::load_env(&repo),
-                    None => env::vars().collect(),
-                };
-                token_cmd::refresh_env(&mut env_map);
+                let env_map = load_env_map();
                 let lines = fink_lines(&query, &env_map, max_results);
                 emit_hits(
                     &mut sink,
@@ -1541,11 +1554,7 @@ fn main() {
                 sink.emit(&run_stats(), mode.label());
             }
             Mode::Net(name) => {
-                let mut env_map = match secrets_root() {
-                    Some(repo) => secrets::load_env(&repo),
-                    None => env::vars().collect(),
-                };
-                token_cmd::refresh_env(&mut env_map);
+                let env_map = load_env_map();
                 if keywords.is_empty()
                     && !net::is_auth_mode(name)
                     && !net::is_browse_mode(name)

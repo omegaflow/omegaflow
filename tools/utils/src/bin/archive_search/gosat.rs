@@ -37,7 +37,14 @@ pub fn gosat_lines(query: &str) -> Vec<String> {
                 }
                 lines
             }
-            None => vec!["pending — the GOSAT response carries no JSON".to_string()],
+            None => {
+                let hint = if body.to_ascii_lowercase().contains("maintenance") {
+                    "pending — the GOSAT-GW portal is under maintenance (HTML maintenance page)"
+                } else {
+                    "pending — the GOSAT response carries no JSON"
+                };
+                vec![hint.to_string()]
+            }
         },
         Some((code, _)) => vec![format!("pending — gosat HTTP {code}")],
         None => vec!["pending — no network".to_string()],
@@ -88,10 +95,7 @@ pub fn search_url(q: &GosatQuery) -> String {
 }
 
 fn credentials() -> Option<(String, String)> {
-    let env_map: HashMap<String, String> = match crate::find_repo_root() {
-        Some(repo) => crate::secrets::load_env(&repo),
-        None => std::env::vars().collect(),
-    };
+    let env_map: HashMap<String, String> = crate::load_env_map();
     let mail = resolve_key(
         env_map
             .get("GOSAT_GW_MAIL")

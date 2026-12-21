@@ -616,9 +616,7 @@ pub(crate) fn now_utc() -> String {
 }
 
 pub fn probe_lines(url: &str) -> Vec<String> {
-    if let Some(repo) = crate::find_repo_root() {
-        crate::token::set_secrets(crate::secrets::load_env(&repo));
-    }
+    crate::token::set_secrets(crate::load_env_map());
     let fetched = verdict_probe(url, "30", &Exit::Direct);
     let status = match &fetched {
         Some(f) => match f.status {
@@ -757,9 +755,7 @@ fn cdx_snapshot_lines(v: &Json) -> Vec<String> {
 }
 
 pub fn verdict_lines(url: &str) -> Vec<String> {
-    if let Some(repo) = crate::find_repo_root() {
-        crate::token::set_secrets(crate::secrets::load_env(&repo));
-    }
+    crate::token::set_secrets(crate::load_env_map());
     let mut lines = Vec::new();
     lines.push(format!("verdict {} — three-stage ladder", url));
     let direct = verdict_probe(url, "30", &Exit::Direct);

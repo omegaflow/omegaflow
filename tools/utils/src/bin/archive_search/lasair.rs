@@ -187,10 +187,7 @@ pub fn lasair_lines(query: &str) -> Vec<String> {
     if object_id.is_empty() {
         return vec!["absent — lasair carries no objectId".to_string()];
     }
-    let env = match crate::find_repo_root() {
-        Some(repo) => crate::secrets::load_env(&repo),
-        None => std::env::vars().collect(),
-    };
+    let env = crate::load_env_map();
     let ztf = object_id.trim_start().starts_with("ZTF");
     let primary = if ztf {
         LASAIR_ZTF_TOKEN_KEY

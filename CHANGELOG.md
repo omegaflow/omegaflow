@@ -29,6 +29,10 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
   Key OPTIMADE; `--sourcegraph` liest auch Repo-Treffer; `--nssdc` meldet
   leere Treffer als absent statt Parserfehler; `--fdsn` versteht
   `NETWORK STATION`; `--ngmdb` benennt den eingestellten ArcGIS-Dienst klar.
+- `archive_search` lädt Schlüssel jetzt auch ohne `phi/sources.φ` aus
+  `OMEGAFLOW_SECRETS_FILE`/`OMEGAFLOW_REPO`; `--perplexity`, `--lasair`,
+  `--gosat` und `--googlecse` meldeten vorhandene Keys sonst fälschlich als
+  absent. `--gosat` benennt eine Wartungsseite des Portals klar.
 - `archive_search --openfda` liest jetzt Drug-Labels, FAERS-Adverse-Events und
   Drugs@FDA (`field=generic|brand`, `endpoint=label|event|drug|all`);
   `--openalex` wiederholt 401/5xx-Seiten, statt die Ergebnisliste abzuschneiden,

@@ -8,10 +8,7 @@ const CX_NAME: &str = "GOOGLE_CSE_CX";
 const ENDPOINT: &str = "https://www.googleapis.com/customsearch/v1";
 
 pub fn googlecse_lines(query: &str, max: usize) -> Vec<String> {
-    let env_map: HashMap<String, String> = match crate::find_repo_root() {
-        Some(repo) => crate::secrets::load_env(&repo),
-        None => std::env::vars().collect(),
-    };
+    let env_map: HashMap<String, String> = crate::load_env_map();
     let key = resolve_key(
         env_map.get(KEY_NAME).map(String::as_str).unwrap_or(""),
         &env_map,

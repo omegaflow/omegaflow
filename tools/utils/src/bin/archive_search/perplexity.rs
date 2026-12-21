@@ -7,10 +7,7 @@ const PERPLEXITY_KEY: &str = "PERPLEXITY_API_KEY";
 const PERPLEXITY_URL: &str = "https://api.perplexity.ai/v1/agent";
 
 pub fn perplexity_lines(query: &str) -> Vec<String> {
-    let env_map: HashMap<String, String> = match crate::find_repo_root() {
-        Some(repo) => crate::secrets::load_env(&repo),
-        None => std::env::vars().collect(),
-    };
+    let env_map: HashMap<String, String> = crate::load_env_map();
     let key = resolve_key(
         env_map
             .get(PERPLEXITY_KEY)
