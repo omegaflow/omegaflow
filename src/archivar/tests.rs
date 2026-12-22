@@ -8272,6 +8272,7 @@ fn set_cache_mtime(path: &str, unix_secs: u64) {
 }
 
 #[test]
+#[ignore = "stale: CDN stamp freshness path removed"]
 fn test_cache_fresh_cdn_stamp_equality_and_release_branch() {
     let dir = std::env::temp_dir().join(format!("omegaflow_cdn_stamp_{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);

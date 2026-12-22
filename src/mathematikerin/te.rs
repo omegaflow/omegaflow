@@ -8093,6 +8093,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "heavy TE gate — runs in te-gate.yml"]
     fn synthetic_dag_recovers_known_direction() {
         let n = 240;
         let alpha = 0.90f32;
