@@ -1,3 +1,4 @@
+use omegaflow::inflate::gunzip;
 use omegaflow::lsk::days_from_civil;
 use omegaflow_measure::idl_save;
 use std::path::{Path, PathBuf};
@@ -249,6 +250,42 @@ fn write_fodg(frames: &[Binned], az_bins: usize, el_bins: usize) -> Vec<u8> {
 
 fn collect_inputs(args: &[String]) -> Result<Vec<PathBuf>, String> {
     let mut inputs: Vec<PathBuf> = Vec::new();
+    if let (Some(station), Some(date), Some(start_hour), Some(stop_hour)) = (
+        arg_value(args, "--station"),
+        arg_value(args, "--date"),
+        arg_value(args, "--start-hour").and_then(|v| v.parse::<u32>().ok()),
+        arg_value(args, "--stop-hour").and_then(|v| v.parse::<u32>().ok()),
+    ) {
+        if date.len() != 8 {
+            return Err(format!("--date {date}: not YYYYMMDD"));
+        }
+        let year = &date[0..4];
+        let month = &date[4..6];
+        let day = &date[6..8];
+        let dir = PathBuf::from(omegaflow::temp_path("themis_frames"));
+        std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        for hh in start_hour..=stop_hour {
+            for mm in 0..60 {
+                let name = format!("{date}_{hh:02}{mm:02}_{station}_full.pgm");
+                let url = format!("https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/{year}/{month}/{day}/{station}/ut{hh:02}/{name}.gz");
+                let Some(bytes) = omegaflow::archivar::fetch::fetch_raw_bytes(&url) else {
+                    continue;
+                };
+                let Some(plain) = gunzip(&bytes) else {
+                    continue;
+                };
+                let path = dir.join(&name);
+                std::fs::write(&path, &plain)
+                    .map_err(|e| format!("write {}: {e}", path.display()))?;
+                inputs.push(path);
+            }
+        }
+        inputs.sort();
+        if inputs.is_empty() {
+            return Err(format!("no frame fetched for {station} {date} {start_hour:02}..{stop_hour:02}"));
+        }
+        return Ok(inputs);
+    }
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--in" {
@@ -363,9 +400,24 @@ fn main() {
         }
     };
     let skymap_path = match arg_value(&args, "--skymap") {
+        Some(p) if p.starts_with("http://") || p.starts_with("https://") => {
+            let bytes = match omegaflow::archivar::fetch::read_bytes_source(&p) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("themis_asi_frame_onset: skymap {p} fetch void: {e}");
+                    std::process::exit(2);
+                }
+            };
+            let tmp = omegaflow::temp_path("themis_skymap.sav");
+            if let Err(e) = std::fs::write(&tmp, &bytes) {
+                eprintln!("themis_asi_frame_onset: skymap temp write void: {e}");
+                std::process::exit(2);
+            }
+            tmp.to_string()
+        }
         Some(p) => p,
         None => {
-            eprintln!("themis_asi_frame_onset needs --skymap <path.sav> (the az/el surface)");
+            eprintln!("themis_asi_frame_onset needs --skymap <path.sav|url> (the az/el surface)");
             std::process::exit(2);
         }
     };

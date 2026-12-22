@@ -1,8 +1,10 @@
+use omegaflow::archivar::fetch::{fetch_raw_bytes_headers, read_bytes_source};
 use omegaflow::archivar::fits::FitsHeader;
+use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip_stream;
-use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{BufWriter, Cursor, Read, Seek, SeekFrom, Write};
 
 const ASSET_MAGIC: [u8; 4] = [0xCF, 0x86, 0x05, 0x00];
 const ASSET_HEADER_BYTES: usize = 16;
@@ -552,6 +554,82 @@ impl Column {
     }
 }
 
+fn jget<'a>(v: &'a JsonVal, key: &str) -> Option<&'a JsonVal> {
+    match v {
+        JsonVal::Obj(map) => map.get(key),
+        _ => None,
+    }
+}
+
+fn jid(v: &JsonVal) -> Option<String> {
+    match v {
+        JsonVal::Num(n) if n.is_finite() => Some(format!("{}", *n as u64)),
+        JsonVal::Str(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+fn dataverse_files(meta_url: &str) -> Result<Vec<(String, String)>, String> {
+    let bytes = read_bytes_source(meta_url)?;
+    let json = parse_json(&String::from_utf8_lossy(&bytes))
+        .ok_or_else(|| format!("{meta_url}: JSON stays unparsed"))?;
+    let files = jget(&json, "data")
+        .and_then(|v| jget(v, "latestVersion"))
+        .and_then(|v| jget(v, "files"))
+        .and_then(|v| match v {
+            JsonVal::Arr(a) => Some(a),
+            _ => None,
+        })
+        .ok_or_else(|| format!("{meta_url}: latestVersion.files absent"))?;
+    let mut out = Vec::new();
+    for f in files {
+        let label = jget(f, "label").and_then(|v| match v {
+            JsonVal::Str(s) => Some(s.clone()),
+            _ => None,
+        });
+        let id = jget(f, "dataFile")
+            .and_then(|v| jget(v, "id"))
+            .and_then(jid);
+        if let (Some(label), Some(id)) = (label, id)
+            && label.ends_with(".fits.gz")
+        {
+            out.push((
+                label,
+                format!("https://dataverse.harvard.edu/api/access/datafile/{id}"),
+            ));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    if out.is_empty() {
+        return Err(format!("{meta_url}: no .fits.gz files in latestVersion"));
+    }
+    Ok(out)
+}
+
+fn decode_gz_bytes(label: &str, bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
+    let mut collected: Vec<u8> = Vec::new();
+    let result = gunzip_stream(Cursor::new(bytes), |chunk| {
+        collected.extend_from_slice(chunk);
+    });
+    match result {
+        Ok(total) => {
+            eprintln!("{label}: gunzip {total} bytes");
+            Ok((collected, true))
+        }
+        Err(e) => {
+            if collected.len() >= 2880 {
+                eprintln!(
+                    "{label}: gunzip ended early ({e}) — {} bytes decoded before the end",
+                    collected.len()
+                );
+                Ok((collected, false))
+            } else {
+                Err(format!("{label}: {e}"))
+            }
+        }
+    }
+}
+
 fn compile(args: &[String]) -> Result<(), String> {
     let Some(out_path) = arg_value(args, "--out") else {
         return Err(
@@ -583,7 +661,25 @@ fn compile(args: &[String]) -> Result<(), String> {
     out.write_all(&header)
         .map_err(|e| format!("write {out_path} header returned void: {e}"))?;
 
-    if let Some(dir) = arg_value(args, "--input-dir") {
+    if let Some(meta_url) = arg_value(args, "--dataset-url") {
+        let files = dataverse_files(&meta_url)?;
+        for (k, (label, url)) in files.iter().enumerate() {
+            let headers = [("Range".to_string(), "bytes=0-4194303".to_string())];
+            let bytes = fetch_raw_bytes_headers(url, &headers)
+                .ok_or_else(|| format!("{url}: fetch returned void"))?;
+            let (decoded, complete) = decode_gz_bytes(label, &bytes)?;
+            if !complete {
+                eprintln!("{label}: partial stream — the asset stays partial");
+            }
+            let fits_tmp = omegaflow::temp_path(&format!("decaps_member_{}.fits", k));
+            std::fs::write(&fits_tmp, &decoded)
+                .map_err(|e| format!("write {fits_tmp} returned void: {e}"))?;
+            let head_bytes = read_head(&fits_tmp)?;
+            compile_rows(&head_bytes, &mut census, &mut out)?;
+            let _ = std::fs::remove_file(&fits_tmp);
+            eprintln!("{label}: {} records so far", census.rows);
+        }
+    } else if let Some(dir) = arg_value(args, "--input-dir") {
         let mut members: Vec<String> = std::fs::read_dir(&dir)
             .map_err(|e| format!("read_dir {dir} returned void: {e}"))?
             .filter_map(|e| e.ok())
