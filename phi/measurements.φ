@@ -12,7 +12,7 @@ Dataset sha256:72473c6fa2477ac7db06b64fa0b7c25db2a403fc6eb1c3c9cf8135312137fd63
 title aae/xyzf/PT1M/2015-11-01
 accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=aae/best-avail/PT1M/xyzf&time.min=2015-11-01T00:00:00Z&time.max=2015-11-01T11:59:00Z&format=json
 checksum 1a19a7de4eb8b5ad7c1dbaa4905378b96a7d9b5650694b91077277f64a1832f9
-temporal 2015-11-01T00:00Z..2015-11-01T11:58Z
+temporal 2015-11-01T00:00:00Z..2015-11-01T11:58:00Z
 temporalResolution 60
 license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi
@@ -40,7 +40,7 @@ Dataset sha256:7e315fb22a367b0c5e46067b5a5b4016803a18d2e7884cabe36684ecf7f9d691
 title abk/xyzf/PT1M/2026-09-05
 accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&time.min=2026-09-05T03:20:45Z&time.max=2026-09-05T15:20:45Z&format=json
 checksum df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec
-temporal 2026-09-05T03:21Z..2026-09-05T15:20Z
+temporal 2026-09-05T03:21:00Z..2026-09-05T15:20:00Z
 temporalResolution 60
 license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi
@@ -79,7 +79,7 @@ wasQuotedFrom observedProperty cf:mole_fraction_of_carbon_dioxide_in_air openmet
 procedure CAMS
 wasQuotedFrom procedure CAMS 2026-12-19 "https://open-meteo.com/en/docs/air-quality-api — Forecast is based on the 11 kilometre CAMS European air quality forecast and the 45 kilometre CAMS global atmospheric composition forecasts."
 frequency 3600
-wasQuotedFrom frequency 3600 2026-12-19 "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=19.5&longitude=-155.6&current=carbon_dioxide — "current_units":{"time":"iso8601","interval":"seconds","carbon_dioxide":"ppm"},"current":{"time":"2026-12-20T10:00","interval":3600,"carbon_dioxide":442}"
+wasQuotedFrom frequency 3600 2026-12-19 "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=19.5&longitude=-155.6&current=carbon_dioxide — "current_units":{"time":"iso8601","interval":"seconds","carbon_dioxide":"ppm"},"current":{"time":"2026-12-20T10:00:00Z","interval":3600,"carbon_dioxide":442}"
 featureOfInterest on earth lat=19.5 lon=-155.6 alt=3927 datum=sea_surface frame=body
 map current
 epoch time
@@ -9205,7 +9205,7 @@ harvest tools/harvest/src/bin/dmsp16_ssj_compiler.rs --url https://gov-nasa-hdrl
 Dataset sha256:8e5ca319e12e78cc31e169ff1a95215bd3cd260354d6052fad773a41823cfd07
 title cdaweb.gsfc.nasa.gov/dmsp16_ssj.bin
 accessURL https://gov-nasa-hdrl-data1.s3.amazonaws.com/spdf/cdaweb/data/dmsp/dmspf16/ssj/precipitating-electrons-ions/2010/dmsp-f16_ssj_precipitating-electrons-ions_20100924_v1.1.2.cdf
-temporal 2010-09-24T00:00Z..2010-09-24T23:59Z
+temporal 2010-09-24T00:00:00Z..2010-09-24T23:59:00Z
 temporalResolution 1
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
 publisher https://cdaweb.gsfc.nasa.gov/
@@ -20820,7 +20820,7 @@ wasQuotedFrom publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best
 hapi Field_Vector.0=X Field_Vector.1=Y Field_Vector.2=Z Field_Magnitude=F
 accessURL https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&time.min=2026-09-05T03:20:45Z&time.max=2026-09-05T15:20:45Z&format=json
 checksum df36f752b0e2d43a17f8abadded8fe198d818751e598bb917efb1b2977b5a6ec
-temporal 2026-09-05T03:21Z..2026-09-05T15:20Z
+temporal 2026-09-05T03:21:00Z..2026-09-05T15:20:00Z
 temporalResolution 60
 license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html
 publisher https://imag-data.bgs.ac.uk/GIN_V1/hapi
@@ -26725,7 +26725,7 @@ Dataset sha256:316740bfdb74ca82dc115549779ad4b374be416a2ef4ad63bdd22e06a4579a9e
 title isdc-data.gfz.de/swarm_fac.bin
 accessURL https://isdc-data.gfz.de/swarm/OPER/Level2/FAC_TMS/Sat_AC/small_scale/SW_OPER_FAC_TMS_2F_20201201T000000_20201201T235959_0402.cdf
 checksum b2ed40727bb03e0707eeda4aff21d913236bffb1ff85a1951f73c456be5f0df5
-temporal 2020-12-01T00:00Z..2020-12-01T23:59Z
+temporal 2020-12-01T00:00:00Z..2020-12-01T23:59:00Z
 temporalResolution 1
 license CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
 publisher https://isdc-data.gfz.de/
@@ -45705,7 +45705,7 @@ publisher https://pds-ppi.igpp.ucla.edu/
 wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType text/plain
-temporal 1990-11-05T00:00:00.000..1991-01-01T00:00:00.000
+temporal 1990-11-05T00:00:00.000Z..1991-01-01T00:00:00.000Z
 
 observedProperty ucd:pos.cartesian.x galileo_e2_x_re Re
 wasQuotedFrom observedProperty ucd:pos.cartesian.x galileo_e2_x_re Re 2026-12-18 "https://pds-ppi.igpp.ucla.edu/data/GO-E-POS-6-EARTH2-FLYBY-TRAJ-V1.0/DATA/E2_TRAJ_GSE_GSM.LBL — Distance from the Earth along the Earth-Sun line, positive towards the Sun, in units of Re."
@@ -45737,7 +45737,7 @@ publisher https://pds-ppi.igpp.ucla.edu/
 wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType text/plain
-temporal 1992-11-03T00:00:00.000..1992-12-20T00:00:00.000
+temporal 1992-11-03T00:00:00.000Z..1992-12-20T00:00:00.000Z
 
 observedProperty qudt:Frequency galileo_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency galileo_odf_doppler_hz Hz 2026-12-09 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -45859,7 +45859,7 @@ publisher https://pds-ppi.igpp.ucla.edu/
 wasQuotedFrom publisher https://pds-ppi.igpp.ucla.edu/ - -
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
 mediaType application/octet-stream
-temporal 1974-03-29T20:27:29.892..1974-03-31T15:57:25.376
+temporal 1974-03-29T20:27:29.892Z..1974-03-31T15:57:25.376Z
 
 observedProperty ucd:pos.phaseAng maven_tnf_ul_phase_cycles 1
 wasQuotedFrom observedProperty ucd:pos.phaseAng maven_tnf_ul_phase_cycles 1 2026-12-09 "https://pds-ppi.igpp.ucla.edu/data/maven-rose-raw/document/maven_rose_tnf_v01_r00.pdf — ul_hi_phs_cycles 4 High part phase data whole cycles."
@@ -83470,7 +83470,7 @@ Dataset sha256:549289ea843e27e392728a88d693122e8fe6e128305bc4306b615c1f8a8cd981
 title swarm-diss.eo.esa.int/swarm_tec.bin
 accessURL https://vires.services/hapi/data?id=SW_OPER_TECATMS_2F&time.min=2013-11-25T10:59:54Z&time.max=2013-11-25T23:59:59Z&format=json
 checksum 8a94f1fd9b996272a757c1bc5faf04717dc2c6244767f95c07f956928319e6de
-temporal 2013-11-25T10:59Z..2013-11-25T23:59Z
+temporal 2013-11-25T10:59:00Z..2013-11-25T23:59:00Z
 temporalResolution 1
 license CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
 publisher https://swarm-diss.eo.esa.int/
@@ -93264,7 +93264,7 @@ harvest tools/harvest/src/bin/ampere_fac_compiler.rs --url https://zenodo.org/ap
 Dataset sha256:5b26ab3b3c2f7bdcc52b61da97c15228577c53e3f91c712b5544bad2227f5ee8
 title zenodo.org/ampere_fac.bin
 accessURL https://zenodo.org/api/records/22345897/files/ampere.202309.v2.k060_m08.north.grd.zip/content
-temporal 2023-09-01T00:00Z..2023-09-01T23:58Z
+temporal 2023-09-01T00:00:00Z..2023-09-01T23:58:00Z
 temporalResolution 120
 license CC0-1.0 https://zenodo.org/records/22345897
 publisher https://zenodo.org/
