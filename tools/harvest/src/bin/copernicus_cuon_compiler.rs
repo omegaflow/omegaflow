@@ -1,7 +1,11 @@
 use omegaflow::archivar::copernicus::{parse_cdm_obs, retrieve};
-use omegaflow::archivar::geo::{MAGIC_CDM, parse_bin, write_bin};
+use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::geo::{GeoRec, MAGIC_CDM, parse_bin, write_bin};
 use omegaflow::cdn::keep_local;
+use omegaflow::hdf5::{Hdf5Attribute, Hdf5File};
 use omegaflow::lsk::parse as parse_lsk;
+use omegaflow::lsk::LeapSeconds;
+use omegaflow::spectral::{SPECTRAL_NO_BAND};
 
 const DATASET: &str = "insitu-comprehensive-upper-air-observation-network";
 const NETLOC: &str = "cds.climate.copernicus.eu";
@@ -79,14 +83,93 @@ fn build_inputs(year: &str, month: Option<&str>, day: Option<&str>, area: [f64; 
     body
 }
 
+fn attr_text(a: &Hdf5Attribute) -> Option<String> {
+    if a.datatype.class != 3 {
+        return None;
+    }
+    let end = a.data.iter().position(|&b| b == 0).unwrap_or(a.data.len());
+    let t = String::from_utf8_lossy(&a.data[..end]).trim().to_string();
+    (!t.is_empty()).then_some(t)
+}
+
+fn read_f64_range(file: &Hdf5File<'_>, name: &str) -> Option<Vec<f64>> {
+    file.read_f64_dataset(name)
+        .ok()
+        .or_else(|| file.read_f32_dataset(name).ok().map(|v| v.into_iter().map(|x| x as f64).collect()))
+}
+
+fn parse_cuon_netcdf(bytes: &[u8], lsk: &LeapSeconds) -> Vec<GeoRec> {
+    let Ok(file) = Hdf5File::parse(bytes) else {
+        return Vec::new();
+    };
+    let Some(time) = read_f64_range(&file, "time") else { return Vec::new(); };
+    let Some(lat) = read_f64_range(&file, "latitude") else { return Vec::new(); };
+    let Some(lon) = read_f64_range(&file, "longitude") else { return Vec::new(); };
+    let Some(plev) = read_f64_range(&file, "plev") else { return Vec::new(); };
+    let Some(temp) = read_f64_range(&file, "temperature") else { return Vec::new(); };
+    let Some(q) = read_f64_range(&file, "specific_humidity") else { return Vec::new(); };
+    let Some(gh) = read_f64_range(&file, "geopotential_height") else { return Vec::new(); };
+    let Some(units) = file.attribute("time", "units").and_then(attr_text) else { return Vec::new(); };
+    let Some(rest) = units.strip_prefix("days since ") else { return Vec::new(); };
+    let mut it = rest.splitn(3, '-');
+    let y = it.next().and_then(|v| v.parse::<i64>().ok());
+    let m = it.next().and_then(|v| v.parse::<i64>().ok());
+    let d = it.next().and_then(|v| v.trim().get(0..2)).and_then(|x| x.parse::<i64>().ok());
+    let (Some(y), Some(m), Some(d)) = (y, m, d) else { return Vec::new(); };
+    let Some(days) = omegaflow::lsk::days_from_civil(y, m, d) else { return Vec::new(); };
+    let base = days as f64 * 86400.0;
+    let nt = time.len();
+    let nl = lon.len();
+    let na = lat.len();
+    let np = plev.len();
+    if nt == 0 || nl == 0 || na == 0 || np == 0 {
+        return Vec::new();
+    }
+    let total = nt.saturating_mul(nl).saturating_mul(na).saturating_mul(np);
+    if temp.len() < total || q.len() < total {
+        return Vec::new();
+    }
+    let comp_t = omegaflow::archivar::copernicus::comp_of("air_temperature");
+    let comp_q = omegaflow::archivar::copernicus::comp_of("specific_humidity");
+    let comp_g = omegaflow::archivar::copernicus::comp_of("geopotential_height");
+    let mut out = Vec::new();
+    for ti in 0..nt {
+        let Some(t) = lsk.unix_to_tdb(base + time[ti] * 86400.0) else { continue; };
+        for li in 0..nl {
+            for ai in 0..na {
+                for pi in 0..np {
+                    let idx = ((ti * nl + li) * na + ai) * np + pi;
+                    let Some(&alt) = gh.get(idx) else { continue; };
+                    if !alt.is_finite() || alt.abs() >= 1e30 {
+                        continue;
+                    }
+                    let mut push = |comp: Option<u32>, val: f64| {
+                        if let Some(comp) = comp {
+                            if val.is_finite() && val.abs() < 1e30 {
+                                out.push(GeoRec { t, lat: lat[ai], lon: lon[li], alt, freq: SPECTRAL_NO_BAND, bin_width: SPECTRAL_NO_BAND, val, comp, station: 0 });
+                            }
+                        }
+                    };
+                    push(comp_t, temp[idx]);
+                    push(comp_q, q[idx]);
+                    push(comp_g, alt);
+                }
+            }
+        }
+    }
+    out
+}
+
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
+    let source = arg_value(&args, "--source");
     let year = match arg_value(&args, "--year") {
         Some(v) => v,
+        None if source.is_some() => String::new(),
         None => {
-            eprintln!("--year (e.g. 2020) required");
+            eprintln!("--year (e.g. 2020) required unless --source is given");
             std::process::exit(1);
         }
     };
@@ -117,23 +200,44 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let token = match secret("CDS_API_KEY") {
-        Some(t) => t,
-        None => {
-            eprintln!("CDS_API_KEY absent (.secrets.local) — the bin stays unwritten");
-            std::process::exit(1);
-        }
+    let records = if let Some(source) = source.as_deref() {
+        let bytes = if source.starts_with("http://") || source.starts_with("https://") {
+            match fetch_raw_bytes(source) {
+                Some(b) => b,
+                None => {
+                    eprintln!("{source}: fetch void — the bin stays unwritten");
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            match std::fs::read(source) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("read {source}: {e}");
+                    std::process::exit(1);
+                }
+            }
+        };
+        parse_cuon_netcdf(&bytes, &lsk)
+    } else {
+        let token = match secret("CDS_API_KEY") {
+            Some(t) => t,
+            None => {
+                eprintln!("CDS_API_KEY absent (.secrets.local) — the bin stays unwritten");
+                std::process::exit(1);
+            }
+        };
+        let inputs = build_inputs(&year, month.as_deref(), day.as_deref(), area);
+        let csv = match retrieve(DATASET, &inputs, &token) {
+            Some(b) => b,
+            None => {
+                eprintln!("{DATASET}: retrieval void — the bin stays unwritten");
+                std::process::exit(1);
+            }
+        };
+        let text = String::from_utf8_lossy(&csv);
+        parse_cdm_obs(&text, &lsk)
     };
-    let inputs = build_inputs(&year, month.as_deref(), day.as_deref(), area);
-    let csv = match retrieve(DATASET, &inputs, &token) {
-        Some(b) => b,
-        None => {
-            eprintln!("{DATASET}: retrieval void — the bin stays unwritten");
-            std::process::exit(1);
-        }
-    };
-    let text = String::from_utf8_lossy(&csv);
-    let records = parse_cdm_obs(&text, &lsk);
     if records.is_empty() {
         eprintln!("{DATASET}: no measured records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
