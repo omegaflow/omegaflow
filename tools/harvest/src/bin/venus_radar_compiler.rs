@@ -2,8 +2,8 @@ use omegaflow::archivar::pds4::{XElem, parse_xml};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, parse_iso_tdb, pds4_img, vnrd};
 use omegaflow::cdn::{
-    CDN_PART_MAX_BYTES, GITHUB_RELEASE_ASSET_MAX_BYTES, format_parts_manifest, part_name,
-    parts_manifest_name, keep_local,
+    CDN_PART_MAX_BYTES, GITHUB_RELEASE_ASSET_MAX_BYTES, format_parts_manifest, keep_local,
+    part_name, parts_manifest_name,
 };
 use std::path::{Path, PathBuf};
 

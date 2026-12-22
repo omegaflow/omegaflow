@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs;
 
-use omegaflow::json::{parse_json, JsonVal};
+use omegaflow::json::{JsonVal, parse_json};
 
 fn obj_of(value: &JsonVal) -> Option<&HashMap<String, JsonVal>> {
     match value {
@@ -34,7 +34,10 @@ fn is_sha256(value: &JsonVal) -> bool {
     let Some(hex) = text.strip_prefix("sha256:") else {
         return false;
     };
-    hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    hex.len() == 64
+        && hex
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 
 fn is_url(value: &JsonVal) -> bool {
@@ -55,7 +58,13 @@ impl Check {
         self.failures.push(format!("{at}: {message}"));
     }
 
-    fn series(&mut self, file: &str, index: usize, value: &JsonVal, top: &HashMap<String, JsonVal>) {
+    fn series(
+        &mut self,
+        file: &str,
+        index: usize,
+        value: &JsonVal,
+        top: &HashMap<String, JsonVal>,
+    ) {
         let at = format!("series[{index}]");
         let Some(series) = obj_of(value) else {
             self.fail(file, &at, "keine Reihe (Objekt erwartet)");
@@ -99,7 +108,11 @@ impl Check {
                 .and_then(string_of)
                 .is_some_and(|s| s.chars().any(|c| c.is_ascii_digit()));
             if !has_version {
-                self.fail(file, &at, "evaluated/fitted braucht Verfahren mit Version oder Parameter");
+                self.fail(
+                    file,
+                    &at,
+                    "evaluated/fitted braucht Verfahren mit Version oder Parameter",
+                );
             }
         }
 
@@ -139,11 +152,9 @@ impl Check {
                         {
                             has_value = true;
                         }
-                        Some(_) => self.fail(
-                            file,
-                            &sat,
-                            "value muss Zahl, Zahlenvektor oder null sein",
-                        ),
+                        Some(_) => {
+                            self.fail(file, &sat, "value muss Zahl, Zahlenvektor oder null sein")
+                        }
                         None => self.fail(file, &sat, "value fehlt (null erlaubt)"),
                     }
                 }
@@ -206,7 +217,14 @@ impl Check {
 
         match top.get("provenance").and_then(obj_of) {
             Some(prov) => {
-                for key in ["accessURL", "checksum", "publisher", "mediaType", "retrievedAt", "wasGeneratedBy"] {
+                for key in [
+                    "accessURL",
+                    "checksum",
+                    "publisher",
+                    "mediaType",
+                    "retrievedAt",
+                    "wasGeneratedBy",
+                ] {
                     if !nonempty(prov, key) {
                         self.fail(file, "", &format!("provenance.{key} fehlt"));
                     }
@@ -247,7 +265,9 @@ fn main() {
         println!("usage: record_check <satz.json> [...]");
         std::process::exit(2);
     }
-    let mut check = Check { failures: Vec::new() };
+    let mut check = Check {
+        failures: Vec::new(),
+    };
     for file in &files {
         check.record(file);
     }

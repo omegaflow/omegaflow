@@ -4,17 +4,36 @@ fn printable(a: &Hdf5Attribute) -> String {
     let s: String = a
         .data
         .iter()
-        .map(|b| if (32..127).contains(b) { *b as char } else { '.' })
+        .map(|b| {
+            if (32..127).contains(b) {
+                *b as char
+            } else {
+                '.'
+            }
+        })
         .collect();
     let t = s.trim_matches('.').trim_matches('\0').trim();
     if t.is_empty() {
-        format!("0x{}", a.data.iter().map(|b| format!("{b:02x}")).collect::<String>())
+        format!(
+            "0x{}",
+            a.data
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        )
     } else {
         t.to_string()
     }
 }
 
-fn walk(file: &Hdf5File, path: &str, name: &str, depth: usize, chunked: &mut usize, deflated: &mut usize) {
+fn walk(
+    file: &Hdf5File,
+    path: &str,
+    name: &str,
+    depth: usize,
+    chunked: &mut usize,
+    deflated: &mut usize,
+) {
     let Ok(obj) = file.resolve(name) else {
         return;
     };

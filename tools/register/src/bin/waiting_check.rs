@@ -51,7 +51,11 @@ fn dates_in(text: &str) -> Vec<i64> {
             && bytes[i + 5..i + 7].iter().all(|b| b.is_ascii_digit())
             && bytes[i + 8..i + 10].iter().all(|b| b.is_ascii_digit());
         if shape {
-            let (y, m, d) = (number(i, i + 4), number(i + 5, i + 7), number(i + 8, i + 10));
+            let (y, m, d) = (
+                number(i, i + 4),
+                number(i + 5, i + 7),
+                number(i + 8, i + 10),
+            );
             if (1..=12).contains(&m) && (1..=31).contains(&d) {
                 out.push(days_from_civil(y, m, d));
             }
@@ -66,7 +70,10 @@ fn dates_in(text: &str) -> Vec<i64> {
 fn field<'a>(block: &'a str, name: &str) -> Option<&'a str> {
     block
         .lines()
-        .find_map(|line| line.strip_prefix(name).and_then(|rest| rest.strip_prefix(' ')))
+        .find_map(|line| {
+            line.strip_prefix(name)
+                .and_then(|rest| rest.strip_prefix(' '))
+        })
         .map(|v| v.trim())
 }
 

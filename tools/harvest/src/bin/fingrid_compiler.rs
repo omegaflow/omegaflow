@@ -1,5 +1,5 @@
-use omegaflow::cdn::print_block;
 use omegaflow::cdn::keep_local;
+use omegaflow::cdn::print_block;
 use std::env;
 use std::io::Write;
 use std::path::{Path, PathBuf};

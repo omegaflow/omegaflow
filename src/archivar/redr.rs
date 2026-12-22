@@ -78,7 +78,7 @@ pub fn parse(bytes: &[u8]) -> Option<Vec<RedrRecord>> {
         return None;
     }
     let mut out = Vec::with_capacity(bytes.len() / RECORD_BYTES);
-    for chunk in bytes.chunks_exact(RECORD_BYTES) {
+    for chunk in bytes.as_chunks::<RECORD_BYTES>().0 {
         out.push(record(chunk)?);
     }
     Some(out)

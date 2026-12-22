@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 4] = *b"FDSN";
 pub const VERSION: u32 = 1;

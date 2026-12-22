@@ -51,11 +51,7 @@ fn fetch_iswa_csv(id: &str, params: &str, tmin: &str, tmax: &str) -> Option<Stri
     fetch_csv_at(ISWA_BASE, id, params, tmin, tmax)
 }
 
-fn bucket_iswa_csv(
-    text: &str,
-    is_mfi: bool,
-    buckets: &mut BTreeMap<String, (Vec<f64>, usize)>,
-) {
+fn bucket_iswa_csv(text: &str, is_mfi: bool, buckets: &mut BTreeMap<String, (Vec<f64>, usize)>) {
     let nvals = if is_mfi { 4 } else { 2 };
     for line in text.lines() {
         let parts: Vec<&str> = line.split(',').collect();
@@ -234,9 +230,7 @@ fn run(args: &[String]) -> Result<(), String> {
             None => match fetch_iswa_csv(iswa_id, iswa_params, &tmin, &tmax) {
                 Some(text) => (text, true),
                 None => {
-                    return Err(format!(
-                        "{id}/{iswa_id} {tmin}..{tmax} carries void"
-                    ));
+                    return Err(format!("{id}/{iswa_id} {tmin}..{tmax} carries void"));
                 }
             },
         };

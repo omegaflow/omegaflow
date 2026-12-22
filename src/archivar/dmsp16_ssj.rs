@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 4] = *b"DS16";
 pub const HEADER_BYTES: usize = 8;
@@ -182,10 +182,7 @@ mod tests {
     #[test]
     fn component_and_field_carry_the_read_site() {
         assert_eq!(component_name(COMP_ELE), Some("electron_energy_flux"));
-        assert_eq!(
-            component_name(COMP_ION),
-            Some("ion_energy_flux")
-        );
+        assert_eq!(component_name(COMP_ION), Some("ion_energy_flux"));
         assert_eq!(component_name(2), None);
         let fields = declared_fields(86400.0);
         assert_eq!(fields.len(), 2);

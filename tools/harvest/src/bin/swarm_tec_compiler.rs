@@ -374,8 +374,7 @@ mod tests {
              {ANCHOR}\n\
              field absolute_vtec_tecu absolute_vtec_tecu TECU source_column=5 alt_offset=0.0\n"
         );
-        let blocks =
-            omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
+        let blocks = omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
         assert!(matches!(
             &blocks[0].position,
             omegaflow::archivar::SourcePosition::Moving { lat_key, lon_key }
@@ -384,7 +383,6 @@ mod tests {
         assert_eq!(blocks[0].alt_key.as_deref(), Some("r_km"));
         assert_eq!(blocks[0].time_key.as_deref(), Some("t_unix"));
         assert_eq!(blocks[0].datum.as_deref(), Some("earth_center"));
-        omegaflow::archivar::validate_source_blocks(&blocks)
-            .expect("the block validates");
+        omegaflow::archivar::validate_source_blocks(&blocks).expect("the block validates");
     }
 }

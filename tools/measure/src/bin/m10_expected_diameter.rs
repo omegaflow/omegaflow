@@ -5,8 +5,7 @@ use omegaflow::archivar::{
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-const EDR_URL: &str =
-    "ser.im-ldi.com/mariner_m10_edr.bin";
+const EDR_URL: &str = "ser.im-ldi.com/mariner_m10_edr.bin";
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 
 const R_VENUS_M: f64 = 6_051_800.0;

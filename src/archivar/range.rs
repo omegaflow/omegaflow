@@ -346,10 +346,7 @@ fn parse_secret_text(text: &str, name: &str) -> Option<String> {
         if key.trim() != name {
             continue;
         }
-        let value = raw
-            .trim()
-            .trim_matches(|c| c == '"' || c == '\'')
-            .trim();
+        let value = raw.trim().trim_matches(|c| c == '"' || c == '\'').trim();
         if !value.is_empty() {
             found = Some(value.to_string());
         }
@@ -365,22 +362,22 @@ pub fn edl_secret(name: &str) -> Option<String> {
         }
     }
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
-    if let Ok(path) = std::env::var("OMEGAFLOW_SECRETS_FILE") {
-        if !path.trim().is_empty() {
-            candidates.push(std::path::PathBuf::from(path));
-        }
+    if let Ok(path) = std::env::var("OMEGAFLOW_SECRETS_FILE")
+        && !path.trim().is_empty()
+    {
+        candidates.push(std::path::PathBuf::from(path));
     }
     candidates.push(std::path::PathBuf::from(".secrets.local"));
-    if let Ok(home) = std::env::var("HOME") {
-        if !home.trim().is_empty() {
-            candidates.push(std::path::Path::new(&home).join(".config/omegaflow/secrets.local"));
-        }
+    if let Ok(home) = std::env::var("HOME")
+        && !home.trim().is_empty()
+    {
+        candidates.push(std::path::Path::new(&home).join(".config/omegaflow/secrets.local"));
     }
     for path in candidates {
-        if let Ok(text) = std::fs::read_to_string(&path) {
-            if let Some(value) = parse_secret_text(&text, name) {
-                return Some(value);
-            }
+        if let Ok(text) = std::fs::read_to_string(&path)
+            && let Some(value) = parse_secret_text(&text, name)
+        {
+            return Some(value);
         }
     }
     None
@@ -533,10 +530,10 @@ fn cached_edl_jar(host: &str) -> Option<std::path::PathBuf> {
 }
 
 fn cache_edl_jar(host: &str, path: &std::path::Path) {
-    if let Some(cache) = EDL_RANGE_JARS.get() {
-        if let Ok(mut guard) = cache.lock() {
-            guard.insert(host.to_string(), path.to_path_buf());
-        }
+    if let Some(cache) = EDL_RANGE_JARS.get()
+        && let Ok(mut guard) = cache.lock()
+    {
+        guard.insert(host.to_string(), path.to_path_buf());
     }
 }
 
@@ -817,7 +814,7 @@ fn s3_list_request(bucket: &str, canonical_query: &str) -> Option<(String, Vec<(
     let canonical_uri = format!("/{}", bucket);
     match s3_credential_route(bucket) {
         Some(S3CredentialRoute::Bearer(_)) => {
-            let creds = edl_credentials_for_bucket(&bucket)?;
+            let creds = edl_credentials_for_bucket(bucket)?;
             let https_url = format!(
                 "https://{}{}?{}",
                 S3_ENDPOINT, canonical_uri, canonical_query

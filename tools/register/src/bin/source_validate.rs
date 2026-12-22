@@ -808,8 +808,7 @@ fn main() {
             .and_then(|s| s.split_whitespace().next())
             .or_else(|| {
                 let url = field_of(&block, "url").and_then(|p| p.get(1).copied())?;
-                (!url.starts_with("local/"))
-                    .then_some(url)
+                (!url.starts_with("local/")).then_some(url)
             });
         let block_host = origin_url.and_then(host_of);
         let mut names: BTreeSet<String> = BTreeSet::new();

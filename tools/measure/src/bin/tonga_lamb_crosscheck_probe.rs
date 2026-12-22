@@ -23,8 +23,7 @@ const JST_OFFSET_S: f64 = 32400.0;
 const KYOTO_DAY_MEMBER: &str = "data/220115.txt";
 const KYOTO_BASELINE_BEGIN_UNIX: f64 = 1642231971.0;
 const KYOTO_BASELINE_END_UNIX: f64 = 1642239171.0;
-const ZENODO_ARCHIVE_CDN: &str =
-    "zenodo.org/data.zip";
+const ZENODO_ARCHIVE_CDN: &str = "zenodo.org/data.zip";
 const ZENODO_ARCHIVE_LIVE: &str = "https://zenodo.org/records/8098323/files/data.zip";
 const COOPS_BEGIN: &str = "20220114";
 const COOPS_END: &str = "20220117";

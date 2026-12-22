@@ -139,11 +139,8 @@ fn main() {
                 std::process::exit(2);
             }
         };
-        let same = read.len() == slices.len()
-            && read
-                .iter()
-                .zip(slices.iter())
-                .all(|(a, b)| a.same_as(b));
+        let same =
+            read.len() == slices.len() && read.iter().zip(slices.iter()).all(|(a, b)| a.same_as(b));
         println!(
             "spk_slice: roundtrip {} segments, words equal: {}",
             read.len(),

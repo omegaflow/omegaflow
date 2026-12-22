@@ -1,5 +1,5 @@
 use crate::archivar::json::{JsonVal, jnum, jpath_val, parse_json};
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 use std::collections::BTreeMap;
 
 pub const COMP_EX: u32 = 0;

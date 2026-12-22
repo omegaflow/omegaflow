@@ -13,8 +13,7 @@ use std::process::Command;
 
 const CDN_TAG: &str = "vo.lmd.jussieu.fr";
 const TAP_DEFAULT: &str = "http://vo.lmd.jussieu.fr/tap/sync";
-const EPH_DEFAULT: &str =
-    "local/ssd.jpl.nasa.gov/ephemeris_mars.bin";
+const EPH_DEFAULT: &str = "local/ssd.jpl.nasa.gov/ephemeris_mars.bin";
 const MAGIC: [u8; 4] = *b"MDST";
 const REC_BYTES: usize = 26 * 8;
 const FORCE_EM: f64 = 0.0;

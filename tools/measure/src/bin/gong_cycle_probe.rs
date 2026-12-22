@@ -6,10 +6,8 @@ use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_e
 use omegaflow_measure::absent;
 use std::collections::HashMap;
 
-const GONG_CDN: &str =
-    "ssd.jpl.nasa.gov/gong_series.bin";
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
+const GONG_CDN: &str = "ssd.jpl.nasa.gov/gong_series.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
 const RUN_HALF_WINDOW: i64 = 18;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;

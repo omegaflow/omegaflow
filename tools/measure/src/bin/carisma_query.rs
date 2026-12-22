@@ -49,8 +49,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         zmin = zmin.min(z);
         zmax = zmax.max(z);
     }
-    println!(
-        "csv: n={n} x=[{xmin}, {xmax}] y=[{ymin}, {ymax}] z=[{zmin}, {zmax}]"
-    );
+    println!("csv: n={n} x=[{xmin}, {xmax}] y=[{ymin}, {ymax}] z=[{zmin}, {zmax}]");
     Ok(())
 }

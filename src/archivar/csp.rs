@@ -46,7 +46,7 @@ impl CspAdjust {
     pub fn span(&self) -> Option<(f64, f64)> {
         let start = window_seconds(&self.from)?;
         let end = window_seconds(&self.to)?;
-        if !(end > start) {
+        if !matches!(end.partial_cmp(&start), Some(std::cmp::Ordering::Greater)) {
             return None;
         }
         Some((start, end))

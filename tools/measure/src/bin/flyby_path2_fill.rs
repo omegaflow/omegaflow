@@ -1045,8 +1045,7 @@ fn main() {
     let Some(bytes) = bytes else {
         eprintln!(
             "juice arc: local and CDN carry no bin ({} and {})",
-            arc_path,
-            "ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.bin"
+            arc_path, "ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.bin"
         );
         std::process::exit(2);
     };

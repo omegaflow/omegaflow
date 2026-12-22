@@ -65,9 +65,7 @@ pub fn parse_aux(text: &str) -> Option<AuxFile> {
             continue;
         }
         if line.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '+') {
-            let Some(block) = file.blocks.last_mut() else {
-                return None;
-            };
+            let block = file.blocks.last_mut()?;
             let mut record = Vec::new();
             for token in line.split_whitespace() {
                 record.push(token.parse::<f64>().ok()?);
@@ -131,7 +129,7 @@ pub fn unix_from_mjd2000(mjd2000: f64) -> f64 {
     MJD2000_ORIGIN_UNIX + mjd2000 * 86_400.0
 }
 
-pub fn record_pairs<'a>(file: &'a AuxFile) -> impl Iterator<Item = (&'a [f64], &'a [f64])> {
+pub fn record_pairs(file: &AuxFile) -> impl Iterator<Item = (&[f64], &[f64])> {
     file.blocks.iter().flat_map(move |block| {
         block
             .records
@@ -204,7 +202,7 @@ Block header:  0 3 0 0
         assert_eq!(file.blocks.len(), 1);
         assert_eq!(file.blocks[0].header, vec![0, 3, 0, 0]);
         assert_eq!(records(&file), 2);
-        assert_eq!(file.blocks[0].records[0][0], 1874.5840423192931);
+        assert_eq!(file.blocks[0].records[0][0], 1_874.584_042_319_293);
     }
 
     #[test]
@@ -228,8 +226,8 @@ Block header:  0 3 0 0
         let (first, last) = span(&file).expect("span");
         assert!((last - first - 0.00792216916).abs() < 1e-9);
         let (low, high) = column_range(&file, 0).expect("range");
-        assert!((low + 0.80120404773575216).abs() < 1e-12);
-        assert!((high + 0.80120404773575216).abs() < 1e-12);
+        assert!((low + 0.801_204_047_735_752_2).abs() < 1e-12);
+        assert!((high + 0.801_204_047_735_752_2).abs() < 1e-12);
         let (low2, high2) = column_range(&file, 1).expect("range");
         assert!(low2 <= high2);
     }
@@ -242,19 +240,18 @@ Block header:  0 3 0 0
 
     #[test]
     fn an_interpolated_point_sits_between_its_two_records() {
-        let text = SAMPLE
-            .replace(
-                "     1874.5919644884530    -0.80120404773575216     0.17561048387722181",
-                "     1874.5950000000000    -0.60120404773575216     0.27561048387722181",
-            )
-            .replace("Number of columns: 2", "Number of columns: 2");
+        let text = SAMPLE.replace(
+            "     1874.5919644884530    -0.80120404773575216     0.17561048387722181",
+            "     1874.5950000000000    -0.60120404773575216     0.27561048387722181",
+        );
         let file = parse_aux(&text).expect("an aux file");
-        let middle = 1874.5920000000000;
+        let middle = 1_874.592;
         let (values, left, right) = interpolate_at(&file, middle).expect("a bracket");
-        assert_eq!(left, 1874.5840423192931);
-        assert_eq!(right, 1874.5950000000000);
+        assert_eq!(left, 1_874.584_042_319_293);
+        assert_eq!(right, 1_874.595);
         let w = (middle - left) / (right - left);
-        let expected = -0.80120404773575216 + (-0.60120404773575216 + 0.80120404773575216) * w;
+        let expected =
+            -0.801_204_047_735_752_2 + (-0.601_204_047_735_752_2 + 0.801_204_047_735_752_2) * w;
         assert!((values[0] - expected).abs() < 1e-15);
     }
 
@@ -270,10 +267,13 @@ Block header:  0 3 0 0
         let file = parse_aux(SAMPLE).expect("an aux file");
         let (norm, at, values) = peak(&file, 2).expect("a peak");
         assert!(
-            (norm - (0.80120404773575216f64.powi(2) + 0.17561048387722181f64.powi(2)).sqrt()).abs()
+            (norm
+                - (0.801_204_047_735_752_2_f64.powi(2) + 0.175_610_483_877_221_8_f64.powi(2))
+                    .sqrt())
+            .abs()
                 < 1e-15
         );
-        assert_eq!(at, 1874.5840423192931);
+        assert_eq!(at, 1_874.584_042_319_293);
         assert_eq!(values.len(), 2);
     }
 }

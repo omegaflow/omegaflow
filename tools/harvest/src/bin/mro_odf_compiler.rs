@@ -217,9 +217,7 @@ fn main() {
         return;
     }
     for name in &names {
-        println!(
-            "url local/pds-geosciences.wustl.edu/{name}"
-        );
+        println!("url local/pds-geosciences.wustl.edu/{name}");
         println!("format {PREFIX}");
         println!("ttl 604800");
         println!("field observable_hz {PREFIX}_observable_hz inverse-square em Hz 604800 0.0 0.0");

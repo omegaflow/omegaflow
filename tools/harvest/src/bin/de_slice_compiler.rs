@@ -1,8 +1,6 @@
 use std::env;
 
-use omegaflow::archivar::ephemeris_slice::{
-    chain_pairs, slice_kernel, write_container,
-};
+use omegaflow::archivar::ephemeris_slice::{chain_pairs, slice_kernel, write_container};
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()

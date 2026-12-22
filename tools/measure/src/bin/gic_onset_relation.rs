@@ -11,10 +11,8 @@ const PRE_S: f64 = 3600.0;
 fn default_mcon() -> &'static str {
     omegaflow::temp_path("mcpherron_onsets.bin")
 }
-const DEFAULT_GIC: &str =
-    "space.fmi.fi/fmi_gic_1min.bin";
-const DEFAULT_GIC2: &str =
-    "transmission.bpa.gov/bpa_gic.bin";
+const DEFAULT_GIC: &str = "space.fmi.fi/fmi_gic_1min.bin";
+const DEFAULT_GIC2: &str = "transmission.bpa.gov/bpa_gic.bin";
 const SURROGATE_OFFSETS_H: [f64; 10] = [-24.0, -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0, 24.0];
 
 fn civil_from_days(z: i64) -> (i64, i64, i64) {

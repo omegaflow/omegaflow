@@ -79,25 +79,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .iter()
                     .map(|row| {
                         let v = row[i].as_str();
-                        if v.is_empty() { None } else { Some(v.to_string()) }
+                        if v.is_empty() {
+                            None
+                        } else {
+                            Some(v.to_string())
+                        }
                     })
                     .collect();
                 columns.push(Arc::new(StringArray::from(values)));
             }
             2 => {
                 fields.push(Field::new(name, DataType::Float64, true));
-                let values: Vec<Option<f64>> = rows
-                    .iter()
-                    .map(|row| row[i].parse::<f64>().ok())
-                    .collect();
+                let values: Vec<Option<f64>> =
+                    rows.iter().map(|row| row[i].parse::<f64>().ok()).collect();
                 columns.push(Arc::new(Float64Array::from(values)));
             }
             _ => {
                 fields.push(Field::new(name, DataType::Int64, true));
-                let values: Vec<Option<i64>> = rows
-                    .iter()
-                    .map(|row| row[i].parse::<i64>().ok())
-                    .collect();
+                let values: Vec<Option<i64>> =
+                    rows.iter().map(|row| row[i].parse::<i64>().ok()).collect();
                 columns.push(Arc::new(Int64Array::from(values)));
             }
         }

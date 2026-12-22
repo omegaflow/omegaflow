@@ -1,16 +1,14 @@
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes,
+    parse_ephemeris_binary,
 };
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 use std::collections::HashMap;
 
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
-const JUPITER_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_jupiter.bin";
-const SATURN_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_saturn.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const JUPITER_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_jupiter.bin";
+const SATURN_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_saturn.bin";
 const GM_J: f64 = 1.26686534e17;
 const GM_S: f64 = 3.7931187e16;
 const DAY: f64 = 86400.0;

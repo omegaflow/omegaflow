@@ -18,7 +18,7 @@ pub fn somigliana_gravity(lat_deg: f64) -> f64 {
 pub const WGS84_OMEGA: f64 = 7.292_115e-5;
 pub const WGS84_GM_EARTH: f64 = 3.986_004_418e14;
 pub const W0_IAG: f64 = 62_636_853.4;
-pub const W0_EGM2008: f64 = 62_636_855.7294;
+pub const W0_EGM2008: f64 = 62_636_855.729_4;
 
 pub fn exact_radius(lat_deg: f64) -> f64 {
     let phi = lat_deg.to_radians();
@@ -106,10 +106,10 @@ impl GeoidModel {
         let mut sum = 1.0f64;
         let mut r_l = 1.0f64;
         let ratio = self.radius_m / r_m;
-        for n in 1..=nmax {
+        for (n, pn) in p.iter().enumerate().skip(1) {
             r_l *= ratio;
-            let mut inner = self.c[n][0] * p[n][0];
-            for (m, &pnm) in p[n].iter().enumerate().take(n + 1).skip(1) {
+            let mut inner = self.c[n][0] * pn[0];
+            for (m, &pnm) in pn.iter().enumerate().take(n + 1).skip(1) {
                 inner += pnm
                     * (self.c[n][m] * (m as f64 * lam).cos()
                         + self.s[n][m] * (m as f64 * lam).sin());
@@ -151,12 +151,9 @@ impl GeoidModel {
         let nmax = self.degree;
         let p = crate::archivar::gfc::fully_normalized_legendre(nmax, theta);
         let mut sum = 0.0f64;
-        for n in 1..=nmax {
-            if n < 2 {
-                continue;
-            }
-            let mut inner = (self.c[n][0] - normal_zonal(n)) * p[n][0];
-            for (m, &pnm) in p[n].iter().enumerate().take(n + 1).skip(1) {
+        for (n, pn) in p.iter().enumerate().skip(2) {
+            let mut inner = (self.c[n][0] - normal_zonal(n)) * pn[0];
+            for (m, &pnm) in pn.iter().enumerate().take(n + 1).skip(1) {
                 inner += pnm
                     * (self.c[n][m] * (m as f64 * lam).cos()
                         + self.s[n][m] * (m as f64 * lam).sin());
@@ -404,9 +401,7 @@ mod tests {
             );
             let degrees: Vec<usize> = rows
                 .iter()
-                .filter(|r| {
-                    r.station == station && r.source == "ICGEM EGM96" && r.quantity == "w"
-                })
+                .filter(|r| r.station == station && r.source == "ICGEM EGM96" && r.quantity == "w")
                 .map(|r| r.cap)
                 .collect();
             assert_eq!(degrees, vec![360, 180, 90], "{station}: three degrees");

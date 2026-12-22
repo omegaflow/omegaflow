@@ -217,28 +217,17 @@ pub(crate) fn field_model()
     })
 }
 
-pub(crate) fn field_model_definition() -> &'static std::collections::HashMap<
-    String,
-    (
-        &'static str,
-        &'static str,
-        Option<&'static str>,
-        Option<f64>,
-        Option<f64>,
-    ),
-> {
-    static MODEL: std::sync::OnceLock<
-        std::collections::HashMap<
-            String,
-            (
-                &'static str,
-                &'static str,
-                Option<&'static str>,
-                Option<f64>,
-                Option<f64>,
-            ),
-        >,
-    > = std::sync::OnceLock::new();
+type FieldModelEntry = (
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<f64>,
+    Option<f64>,
+);
+type FieldModelMap = std::collections::HashMap<String, FieldModelEntry>;
+
+pub(crate) fn field_model_definition() -> &'static FieldModelMap {
+    static MODEL: std::sync::OnceLock<FieldModelMap> = std::sync::OnceLock::new();
     MODEL.get_or_init(|| {
         let mut m = std::collections::HashMap::new();
         for line in include_str!("../../phi/field_model_definition.tsv").lines() {
@@ -431,7 +420,9 @@ fn register_field_line(
             return Err(format!("{head} attribute {attr} is empty"));
         }
         if value == "absent" || value == "pending" {
-            return Err(format!("{head} attribute {attr} carries the sentinel {value}"));
+            return Err(format!(
+                "{head} attribute {attr} carries the sentinel {value}"
+            ));
         }
         let parsed = value.parse::<f64>().ok().filter(|v| v.is_finite());
         match attr {
@@ -464,7 +455,9 @@ fn register_field_line(
         }
     }
     if alt_min_offset.is_some() != alt_max_offset.is_some() {
-        return Err(format!("{head} layer needs both alt_min_offset and alt_max_offset"));
+        return Err(format!(
+            "{head} layer needs both alt_min_offset and alt_max_offset"
+        ));
     }
     if let (Some(min), Some(max)) = (alt_min_offset, alt_max_offset)
         && min >= max
@@ -503,7 +496,12 @@ fn anchor_time(attrs: &BTreeMap<String, String>, out: &mut AnchorLine) {
     out.time_key = attrs.get("time_key").cloned();
     out.time_scale = attrs.get("time_scale").cloned();
     if let Some(parts) = attrs.get("time_parts") {
-        out.time_parts = Some(parts.split(',').map(|part| part.trim().to_string()).collect());
+        out.time_parts = Some(
+            parts
+                .split(',')
+                .map(|part| part.trim().to_string())
+                .collect(),
+        );
     }
 }
 
@@ -680,16 +678,18 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
             out.position = SourcePosition::Absent;
         }
         AnchorKind::Absent => {
-            return Err("absent is not an anchor; an unmeasured position stays pending".to_string());
+            return Err(
+                "absent is not an anchor; an unmeasured position stays pending".to_string(),
+            );
         }
         _ => {}
     }
     if legacy {
-        return Err("on needs frame= and datum=; the positional short form carries neither".to_string());
+        return Err(
+            "on needs frame= and datum=; the positional short form carries neither".to_string(),
+        );
     }
-    if attrs.get("datum").is_none()
-        && !matches!(kind, AnchorKind::Sky | AnchorKind::At)
-    {
+    if !attrs.contains_key("datum") && !matches!(kind, AnchorKind::Sky | AnchorKind::At) {
         return Err("anchor needs datum=".to_string());
     }
     if let AnchorKind::At = kind {
@@ -702,7 +702,9 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
             SourcePosition::At {
                 body: body_value,
                 frame: attrs["frame"].clone(),
-                distance_au: attrs.get("distance_au").and_then(|value| value.parse().ok()),
+                distance_au: attrs
+                    .get("distance_au")
+                    .and_then(|value| value.parse().ok()),
             }
         };
     }
@@ -715,9 +717,7 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
     if let Some(key) = &out.alt_key
         && matches!(key.as_str(), "absent" | "pending")
     {
-        return Err(format!(
-            "alt_key carries the sentinel {key}; use alt_ref"
-        ));
+        return Err(format!("alt_key carries the sentinel {key}; use alt_ref"));
     }
     out.datum = attrs.get("datum").cloned().or_else(|| match kind {
         AnchorKind::Sky => Some(format!("{} {}", attrs["frame"], attrs["epoch"])),
@@ -1114,8 +1114,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
             }
             "at" | "on" | "global" | "temporal" | "orbit" | "query" | "track" | "sky"
             | "absent" => {
-                if parts[0] == "temporal"
-                    && !parts.iter().skip(1).any(|token| token.contains('='))
+                if parts[0] == "temporal" && !parts.iter().skip(1).any(|token| token.contains('='))
                 {
                     continue;
                 }
@@ -1159,10 +1158,11 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                                 attrs.insert(key.to_string(), value.to_string());
                             } else if body.is_none() {
                                 body = Some((*token).to_string());
-                            } else if *token == "station" && cur_station_code.is_none() {
-                                if let Some(code) = iter.next() {
-                                    cur_station_code = Some((*code).to_string());
-                                }
+                            } else if *token == "station"
+                                && cur_station_code.is_none()
+                                && let Some(code) = iter.next()
+                            {
+                                cur_station_code = Some((*code).to_string());
                             }
                         }
                         cur_anchor = Some(Anchor {
@@ -1344,11 +1344,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                 let field = match register_field_line(head, &parts, false) {
                     Ok(field) => field,
                     Err(reason) => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("{reason}: {line}"),
-                        );
+                        report_anomaly("Invalid Syntax", &cur_url, &format!("{reason}: {line}"));
                         continue;
                     }
                 };
@@ -1749,11 +1745,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                 let field = match register_field_line("observedProperty", &parts, false) {
                     Ok(field) => field,
                     Err(reason) => {
-                        report_anomaly(
-                            "Invalid Syntax",
-                            &cur_url,
-                            &format!("{reason}: {line}"),
-                        );
+                        report_anomaly("Invalid Syntax", &cur_url, &format!("{reason}: {line}"));
                         continue;
                     }
                 };
@@ -1869,9 +1861,8 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     );
                     continue;
                 }
-                let tau: f64 = match parts[6].parse() {
-                    Ok(v) => v,
-                    Err(_) => f64::default(),
+                let Ok(tau) = parts[6].parse::<f64>() else {
+                    continue;
                 };
                 if parts[7].parse::<f64>().is_err() || parts[8].parse::<f64>().is_err() {
                     continue;
@@ -3274,7 +3265,10 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
     let mut out = Vec::new();
     for block in register_blocks(content) {
         let mut builder = SourceBlockBuilder::empty();
-        let mut last_line = match block.first() { Some(line) => line.number, None => continue };
+        let mut last_line = match block.first() {
+            Some(line) => line.number,
+            None => continue,
+        };
         for entry in block {
             let line_no = entry.number;
             last_line = line_no;
@@ -3294,12 +3288,12 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
                 }
                 "license" if parts.len() >= 2 => builder.terms = Some(parts[1..].join(" ")),
                 "publisher" if parts.len() >= 2 => builder.origin = Some(parts[1..].join(" ")),
-                "procedure" if parts.len() == 2 => {
-                    builder.instrument = Some(parts[1].to_string())
-                }
+                "procedure" if parts.len() == 2 => builder.instrument = Some(parts[1].to_string()),
                 "station" if parts.len() == 2 => builder.station = Some(parts[1].to_string()),
                 "format" if parts.len() >= 2 => builder.format = Some(parts[1..].join(" ")),
-                "wasGeneratedBy" if parts.len() >= 2 => builder.compiler = Some(parts[1..].join(" ")),
+                "wasGeneratedBy" if parts.len() >= 2 => {
+                    builder.compiler = Some(parts[1..].join(" "))
+                }
                 "Dataset" if parts.len() >= 2 => builder.artifact = Some(parts[1].to_string()),
                 "checksum" if parts.len() >= 2 => builder.sha256 = Some(parts[1].to_string()),
                 "temporal" if parts.len() >= 2 => builder.coverage = Some(parts[1].to_string()),
@@ -3355,7 +3349,7 @@ pub fn validate_source_blocks(blocks: &[SourceBlock]) -> Result<(), Vec<String>>
         if block
             .terms
             .as_deref()
-            .map_or(true, |terms| terms.trim().is_empty())
+            .is_none_or(|terms| terms.trim().is_empty())
         {
             errors.push(at("terms absent".to_string()));
         }
@@ -3365,14 +3359,14 @@ pub fn validate_source_blocks(blocks: &[SourceBlock]) -> Result<(), Vec<String>>
         if block
             .datum
             .as_deref()
-            .map_or(true, |datum| datum.trim().is_empty())
+            .is_none_or(|datum| datum.trim().is_empty())
         {
             errors.push(at("datum absent".to_string()));
         }
         if block
             .time_scale
             .as_deref()
-            .map_or(true, |scale| scale.trim().is_empty())
+            .is_none_or(|scale| scale.trim().is_empty())
             && !matches!(&block.position, SourcePosition::Sky { .. })
         {
             errors.push(at("time_scale absent".to_string()));
@@ -3646,7 +3640,10 @@ mod tests {
             .map(|f| (f.key.clone(), f.name.clone(), f.unit.clone()))
             .collect();
         assert_eq!(runtime_fields, expected);
-        assert_eq!(block_fields, runtime_fields, "both readers see the same fields");
+        assert_eq!(
+            block_fields, runtime_fields,
+            "both readers see the same fields"
+        );
 
         assert_eq!(runtime[0].station_code.as_deref(), Some("ABK"));
         assert_eq!(block[0].station.as_deref(), Some("ABK"));
@@ -3668,8 +3665,7 @@ mod tests {
         let _gate = crate::archivar::tests::ANOMALY_TEST_GATE.lock();
         ANOMALY_COLLECT.with(|c| c.set(true));
         let _ = take_anomalies();
-        let content =
-            "url https://example.org/x\nttl 60\nat sun\nfield x y inverse-square em m/s 60 0.0 0.0\n";
+        let content = "url https://example.org/x\nttl 60\nat sun\nfield x y inverse-square em m/s 60 0.0 0.0\n";
         let s = load_sources_from(content);
         let anomalies = take_anomalies();
         ANOMALY_COLLECT.with(|c| c.set(false));
@@ -3681,8 +3677,9 @@ mod tests {
             "the 8-token legacy line yields no extract and no observation"
         );
         assert!(
-            anomalies.iter().any(|a| a.category == "Invalid Syntax"
-                && a.details.contains("field arity")),
+            anomalies
+                .iter()
+                .any(|a| a.category == "Invalid Syntax" && a.details.contains("field arity")),
             "the refused line is reported as Invalid Syntax"
         );
     }
@@ -3816,7 +3813,6 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
             "the coupling resolves both aliases and the quasi-neutral constraint"
         );
     }
-
 
     #[test]
     fn volume_frame_body_declared_and_refused_when_absent() {
@@ -4027,7 +4023,8 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
 
     #[test]
     fn every_cdn_source_carries_its_origin_and_producer_or_is_a_reference() {
-        let content = std::fs::read_to_string("phi/measurements.φ").expect("phi/measurements.φ reads");
+        let content =
+            std::fs::read_to_string("phi/measurements.φ").expect("phi/measurements.φ reads");
         let mut missing: Vec<String> = Vec::new();
         let mut url = String::new();
         let mut cdn = false;
@@ -4070,7 +4067,8 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         use crate::mathematikerin::channel::{
             FIXED_CHANNELS, Medium, PdeType, TransportOp, mechanism_of, unit_token,
         };
-        let content = std::fs::read_to_string("phi/measurements.φ").expect("phi/measurements.φ reads");
+        let content =
+            std::fs::read_to_string("phi/measurements.φ").expect("phi/measurements.φ reads");
         let mut declared: Vec<(
             crate::mathematikerin::channel::Conserved,
             TransportOp,
@@ -4204,7 +4202,11 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let q = "url https://example.com/q.bin\nttl 604800\n\
                  quantity qkey qname inverse-square index nt 60 0.0 0.0\n";
         let fc = field_of(q).expect("a magnetic index quantity in nT flows as a quantity");
-        assert_eq!(fc.model_binding().1, None, "a derived index stays outside Σω");
+        assert_eq!(
+            fc.model_binding().1,
+            None,
+            "a derived index stays outside Σω"
+        );
     }
 
     #[test]
@@ -4337,7 +4339,15 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
             let line = format!("field x y inverse-square em {unit} 3600");
             assert_eq!(
                 split_directive(&line),
-                vec!["observedProperty", "x", "y", "inverse-square", "em", unit, "3600"],
+                vec![
+                    "observedProperty",
+                    "x",
+                    "y",
+                    "inverse-square",
+                    "em",
+                    unit,
+                    "3600"
+                ],
                 "existing unit {unit} keeps its token"
             );
         }
@@ -4725,8 +4735,9 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
         );
         let err = parse_source_blocks(content).expect_err("sky needs a distance or parallax");
         assert!(err.contains("plx_key or dist_key"), "{err}");
-        let blocks = parse_source_blocks(&content.replace("epoch=J2000", "epoch=J2000 dist_key=dist"))
-            .expect("sky block with a distance parses");
+        let blocks =
+            parse_source_blocks(&content.replace("epoch=J2000", "epoch=J2000 dist_key=dist"))
+                .expect("sky block with a distance parses");
         assert!(matches!(
             &blocks[0].position,
             SourcePosition::Sky { ra_key, dec_key, epoch, .. }

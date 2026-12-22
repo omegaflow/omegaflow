@@ -74,8 +74,8 @@ fn main() {
     } else {
         bytes
     };
-    let Some(records) = fixed_19_met::parse_series(&text)
-        .or_else(|| fixed_19_hist::parse_series(&text))
+    let Some(records) =
+        fixed_19_met::parse_series(&text).or_else(|| fixed_19_hist::parse_series(&text))
     else {
         eprintln!("fixed_19: no fixed-19 row parsed ({url})");
         std::process::exit(1);

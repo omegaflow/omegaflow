@@ -591,10 +591,7 @@ mod tests {
 
     #[test]
     fn the_family_line_yields_the_station_code() {
-        assert_eq!(
-            family_code("magnetic_field_x_abk"),
-            Some("abk".to_string())
-        );
+        assert_eq!(family_code("magnetic_field_x_abk"), Some("abk".to_string()));
         assert_eq!(family_code("SOD"), Some("sod".to_string()));
         assert_eq!(family_code("# comment"), None);
         assert_eq!(family_code("   "), None);

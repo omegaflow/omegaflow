@@ -7,12 +7,12 @@ use esp_backtrace as _;
 use esp_hal::gpio::{DriveMode, Flex, Pin};
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
 use esp_hal::ledc::{
+    LSGlobalClkSource, Ledc, LowSpeed,
     channel::{self, ChannelIFace},
     timer::{self, TimerIFace},
-    LSGlobalClkSource, Ledc, LowSpeed,
 };
 use esp_hal::main;
-use esp_hal::mcpwm::{operator::PwmPinConfig, timer::PwmWorkingMode, McPwm, PeripheralClockConfig};
+use esp_hal::mcpwm::{McPwm, PeripheralClockConfig, operator::PwmPinConfig, timer::PwmWorkingMode};
 use esp_hal::time::Rate;
 use esp_hal::usb::usb_serial_jtag::UsbSerialJtag;
 

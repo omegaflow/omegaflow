@@ -5,10 +5,8 @@ use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const HMI_CDN: &str =
-    "ssd.jpl.nasa.gov/hmi_polar.bin";
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
+const HMI_CDN: &str = "ssd.jpl.nasa.gov/hmi_polar.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
 const STRIDE_DAYS: i64 = 30;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;

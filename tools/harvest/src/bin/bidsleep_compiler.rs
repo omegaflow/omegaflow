@@ -264,8 +264,7 @@ fn main() {
         Some(v) => v,
         None => DEFAULT_OUT.to_string(),
     };
-    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min")
-        .and_then(|v| v.parse().ok());
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min").and_then(|v| v.parse().ok());
     if let Some(m) = decimate_min {
         let width = m * 60.0;
         if m < 0.0 || !width.is_finite() {

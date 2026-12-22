@@ -1,4 +1,3 @@
-
 use std::fs;
 use std::io::{Read, Write};
 
@@ -22,10 +21,10 @@ pub struct Slice {
 
 impl Slice {
     pub fn record_len(&self) -> usize {
-        if self.data_type == 20 {
-            if let Some(rsize) = type20_rsize(&self.words) {
-                return rsize;
-            }
+        if self.data_type == 20
+            && let Some(rsize) = type20_rsize(&self.words)
+        {
+            return rsize;
         }
         2 + self.axes * (self.degree + 1)
     }
@@ -53,9 +52,9 @@ impl Slice {
             let tau = (et - mid) / radius;
             let width = self.degree + 1;
             let mut out = [0.0; 3];
-            for axis in 0..3 {
+            for (axis, slot) in out.iter_mut().enumerate() {
                 let from = base + 2 + axis * width;
-                out[axis] = chebyshev_eval_slice(&self.words[from..from + width], tau);
+                *slot = chebyshev_eval_slice(&self.words[from..from + width], tau);
             }
             return Some(out);
         }
@@ -73,7 +72,6 @@ impl Slice {
             && self.words == other.words
     }
 }
-
 
 fn type20_rsize(words: &[f64]) -> Option<usize> {
     let len = words.len();
@@ -116,7 +114,9 @@ fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
     }
     let epoch0 = (initjd + initfr - crate::archivar::ephemeris::J2000_EPOCH) * 86_400.0;
     let record_len = intlen * 86_400.0;
-    let idx = ((et - epoch0) / record_len).floor().clamp(0.0, (count - 1) as f64) as usize;
+    let idx = ((et - epoch0) / record_len)
+        .floor()
+        .clamp(0.0, (count - 1) as f64) as usize;
     let start = idx * rsize;
     if start + rsize > len - 7 {
         return None;
@@ -142,7 +142,7 @@ fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
     let vel_scale = dscale / tscale;
     let pos_scale = dscale;
     let mut pos = [0.0; 3];
-    for axis in 0..3 {
+    for (axis, slot) in pos.iter_mut().enumerate() {
         let block = axis * rsize / 3;
         let coef = &rec[block..block + n];
         let mid_pos = rec[block + n];
@@ -158,7 +158,7 @@ fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
             };
             integral += c * term;
         }
-        pos[axis] = mid_pos * pos_scale + radius * integral * vel_scale;
+        *slot = mid_pos * pos_scale + radius * integral * vel_scale;
     }
     Some(pos)
 }
@@ -171,7 +171,7 @@ pub fn record_from_trailer(words: &[f64], axes: usize) -> Option<usize> {
     let intlen = words[len - 3];
     let rsize = words[len - 2];
     let count = words[len - 1];
-    if !(intlen > 0.0) {
+    if intlen.is_nan() || intlen <= 0.0 {
         return None;
     }
     if !(rsize.is_finite() && count.is_finite()) || rsize.fract() != 0.0 || count.fract() != 0.0 {
@@ -192,7 +192,13 @@ pub fn record_from_trailer(words: &[f64], axes: usize) -> Option<usize> {
     Some((record - 2) / axes - 1)
 }
 
-pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_et: f64) -> Option<(usize, usize)> {
+pub fn find_record(
+    words: &[f64],
+    size: usize,
+    axes: usize,
+    start_et: f64,
+    end_et: f64,
+) -> Option<(usize, usize)> {
     for width in 1..=48usize {
         let record = 2 + axes * width;
         if size < record {
@@ -204,7 +210,7 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
         }
         let mid0 = words[0];
         let radius0 = words[1];
-        if !(radius0 > 0.0) {
+        if radius0.is_nan() || radius0 <= 0.0 {
             continue;
         }
         if count == 1 {
@@ -218,7 +224,7 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
         }
         let mid1 = words[record];
         let radius1 = words[record + 1];
-        if !(radius1 > 0.0) || mid1 <= mid0 {
+        if radius1.is_nan() || radius1 <= 0.0 || mid1 <= mid0 {
             continue;
         }
         let expected = radius0 + radius1;
@@ -228,7 +234,7 @@ pub fn find_record(words: &[f64], size: usize, axes: usize, start_et: f64, end_e
         let base = (count - 1) * record;
         let mid_last = words[base];
         let radius_last = words[base + 1];
-        if !(radius_last > 0.0) || mid_last <= mid1 {
+        if radius_last.is_nan() || radius_last <= 0.0 || mid_last <= mid1 {
             continue;
         }
         let ends_at_end = (mid_last + radius_last - end_et).abs() <= 1.0;
@@ -369,11 +375,19 @@ pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
     if data.len() < 12 || &data[0..4] != MAGIC {
         return Err(std::io::Error::other("not an EPH2 container"));
     }
-    let version = u32::from_le_bytes(data[4..8].try_into().map_err(|_| std::io::Error::other("version"))?);
+    let version = u32::from_le_bytes(
+        data[4..8]
+            .try_into()
+            .map_err(|_| std::io::Error::other("version"))?,
+    );
     if version != VERSION {
         return Err(std::io::Error::other("unknown EPH2 version"));
     }
-    let count = u32::from_le_bytes(data[8..12].try_into().map_err(|_| std::io::Error::other("count"))?) as usize;
+    let count = u32::from_le_bytes(
+        data[8..12]
+            .try_into()
+            .map_err(|_| std::io::Error::other("count"))?,
+    ) as usize;
     let mut at = 12usize;
     let mut slices = Vec::with_capacity(count);
     for _ in 0..count {
@@ -381,14 +395,46 @@ pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
         if at + need > data.len() {
             return Err(std::io::Error::other("truncated segment head"));
         }
-        let target = i32::from_le_bytes(data[at..at + 4].try_into().map_err(|_| std::io::Error::other("target"))?);
-        let center = i32::from_le_bytes(data[at + 4..at + 8].try_into().map_err(|_| std::io::Error::other("center"))?);
-        let data_type = i32::from_le_bytes(data[at + 8..at + 12].try_into().map_err(|_| std::io::Error::other("type"))?);
-        let start_et = f64::from_le_bytes(data[at + 12..at + 20].try_into().map_err(|_| std::io::Error::other("start"))?);
-        let end_et = f64::from_le_bytes(data[at + 20..at + 28].try_into().map_err(|_| std::io::Error::other("end"))?);
-        let degree = u32::from_le_bytes(data[at + 28..at + 32].try_into().map_err(|_| std::io::Error::other("degree"))?) as usize;
-        let axes = u32::from_le_bytes(data[at + 32..at + 36].try_into().map_err(|_| std::io::Error::other("axes"))?) as usize;
-        let words = u32::from_le_bytes(data[at + 36..at + 40].try_into().map_err(|_| std::io::Error::other("words"))?) as usize;
+        let target = i32::from_le_bytes(
+            data[at..at + 4]
+                .try_into()
+                .map_err(|_| std::io::Error::other("target"))?,
+        );
+        let center = i32::from_le_bytes(
+            data[at + 4..at + 8]
+                .try_into()
+                .map_err(|_| std::io::Error::other("center"))?,
+        );
+        let data_type = i32::from_le_bytes(
+            data[at + 8..at + 12]
+                .try_into()
+                .map_err(|_| std::io::Error::other("type"))?,
+        );
+        let start_et = f64::from_le_bytes(
+            data[at + 12..at + 20]
+                .try_into()
+                .map_err(|_| std::io::Error::other("start"))?,
+        );
+        let end_et = f64::from_le_bytes(
+            data[at + 20..at + 28]
+                .try_into()
+                .map_err(|_| std::io::Error::other("end"))?,
+        );
+        let degree = u32::from_le_bytes(
+            data[at + 28..at + 32]
+                .try_into()
+                .map_err(|_| std::io::Error::other("degree"))?,
+        ) as usize;
+        let axes = u32::from_le_bytes(
+            data[at + 32..at + 36]
+                .try_into()
+                .map_err(|_| std::io::Error::other("axes"))?,
+        ) as usize;
+        let words = u32::from_le_bytes(
+            data[at + 36..at + 40]
+                .try_into()
+                .map_err(|_| std::io::Error::other("words"))?,
+        ) as usize;
         at += need;
         if at + words * 8 > data.len() {
             return Err(std::io::Error::other("truncated segment words"));
@@ -396,7 +442,11 @@ pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
         let mut values = Vec::with_capacity(words);
         for i in 0..words {
             let from = at + i * 8;
-            values.push(f64::from_le_bytes(data[from..from + 8].try_into().map_err(|_| std::io::Error::other("word"))?));
+            values.push(f64::from_le_bytes(
+                data[from..from + 8]
+                    .try_into()
+                    .map_err(|_| std::io::Error::other("word"))?,
+            ));
         }
         at += words * 8;
         slices.push(Slice {
@@ -464,8 +514,7 @@ mod tests {
     #[test]
     fn record_found_when_a_spare_record_begins_at_the_segment_end() {
         let words = [
-            10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-            30.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 30.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
             50.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         ];
         assert_eq!(find_record(&words, words.len(), 3, 0.0, 40.0), Some((8, 1)));

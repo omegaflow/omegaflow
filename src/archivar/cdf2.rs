@@ -1,11 +1,3 @@
-//! CDF 2.5/2.6 reader.
-//!
-//! CDF 3.0 lives in `cdf.rs`; the GFZ CHAMP products arrive as CDF 2.6 with
-//! 32-bit descriptor offsets and a 4-byte record size, so the two layouts do
-//! not share a parser. The offsets here follow the CDF 2.6 descriptor layout:
-//! CDR size at 8, GDR at the CDR's own GDR word, VDR chain from GDR, VXR chain
-//! from the VDR, data in VVR blocks.
-
 pub const MAGIC_CDF2: [[u8; 4]; 2] = [[0xCD, 0xF2, 0x60, 0x02], [0xCE, 0xF2, 0x60, 0x02]];
 
 pub const EPOCH_UNIX_OFFSET_S: f64 = 62_167_219_200.0;
@@ -48,7 +40,11 @@ impl Cdf2Var {
         if self.dim_sizes.is_empty() {
             self.num_elements
         } else {
-            self.dim_sizes.iter().map(|d| *d as usize).product::<usize>() * self.num_elements
+            self.dim_sizes
+                .iter()
+                .map(|d| *d as usize)
+                .product::<usize>()
+                * self.num_elements
         }
     }
 }
@@ -219,9 +215,11 @@ impl Cdf2File {
         }
         Ok(())
     }
-
-    /// Records as (record number, values). Absent records stay absent.
-    pub fn var_records(&self, bytes: &[u8], var: &Cdf2Var) -> Result<Vec<(usize, Vec<f64>)>, String> {
+    pub fn var_records(
+        &self,
+        bytes: &[u8],
+        var: &Cdf2Var,
+    ) -> Result<Vec<(usize, Vec<f64>)>, String> {
         let mut entries = Vec::new();
         if var.head_vxr > 0 {
             self.vxr_entries(bytes, var.head_vxr, &mut entries)?;
@@ -255,8 +253,6 @@ impl Cdf2File {
         out.sort_by_key(|(r, _)| *r);
         Ok(out)
     }
-
-    /// Per-record time in Unix seconds from an EPOCH variable.
     pub fn epoch_seconds(&self, bytes: &[u8]) -> Result<Vec<(usize, f64)>, String> {
         let var = self.var("EPOCH").ok_or("no EPOCH variable")?;
         let records = self.var_records(bytes, var)?;

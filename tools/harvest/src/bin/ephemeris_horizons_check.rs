@@ -188,13 +188,10 @@ fn check(name: &str, command: &str, args: &[String]) {
     for (jd, hp) in &horizons {
         let tdb = (*jd - J2000_EPOCH) * 86400.0;
         let position = match (&kernel, &container, target) {
-            (Some(spk), _, Some(id)) => {
-                state_ssb_multi(std::slice::from_ref(spk), id, tdb)
-                    .map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0])
-            }
-            (None, Some(slices), Some(id)) => {
-                chain_position(slices, id, tdb).map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0])
-            }
+            (Some(spk), _, Some(id)) => state_ssb_multi(std::slice::from_ref(spk), id, tdb)
+                .map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0]),
+            (None, Some(slices), Some(id)) => chain_position(slices, id, tdb)
+                .map(|s| [s[0] * 1000.0, s[1] * 1000.0, s[2] * 1000.0]),
             _ => body_barycenter_position(name, tdb, &map),
         };
         let Some(sp) = position else {

@@ -1,6 +1,4 @@
-use crate::archivar::{
-    Aperture, FieldConfig, J2000_EPOCH, J2000_UNIX_OFFSET, SECONDS_PER_DAY,
-};
+use crate::archivar::{Aperture, FieldConfig, J2000_EPOCH, J2000_UNIX_OFFSET, SECONDS_PER_DAY};
 
 pub const MAGIC: [u8; 4] = *b"MCON";
 pub const VERSION: u8 = 1;

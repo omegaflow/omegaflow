@@ -236,7 +236,9 @@ fn main() {
         file.read_f64_dataset("orbit_llr_geo"),
         file.read_f64_dataset("time_orbit"),
     ) {
-        (Ok(llr), Ok(orbit_time)) if !orbit_time.is_empty() && llr.len() >= orbit_time.len() * 3 => {
+        (Ok(llr), Ok(orbit_time))
+            if !orbit_time.is_empty() && llr.len() >= orbit_time.len() * 3 =>
+        {
             let orbit_fill = file.attr_f64("orbit_llr_geo", "_FillValue").unwrap_or(FILL);
             let mut orbit: Vec<[f64; 4]> = Vec::with_capacity(orbit_time.len());
             let mut dropped = 0usize;

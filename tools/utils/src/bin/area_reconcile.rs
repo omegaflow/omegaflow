@@ -695,12 +695,7 @@ mod tests {
     #[test]
     fn non_cdn_urls_carry_no_line_parts() {
         assert!(cdn_line_parts("https://api.wolfx.jp/jma_eew.json").is_none());
-        assert!(
-            cdn_line_parts("local/").is_none()
-        );
-        assert!(
-            cdn_line_parts("local/x.y/a/b.bin")
-                .is_none()
-        );
+        assert!(cdn_line_parts("local/").is_none());
+        assert!(cdn_line_parts("local/x.y/a/b.bin").is_none());
     }
 }

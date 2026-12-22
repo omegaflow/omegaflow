@@ -210,7 +210,8 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
                 let Some(rec) = by_time.get(&t.to_bits()).copied() else {
                     continue;
                 };
-                let (Some(&la), Some(&lo), Some(&al)) = (lat.get(&rec), lon.get(&rec), alt.get(&rec))
+                let (Some(&la), Some(&lo), Some(&al)) =
+                    (lat.get(&rec), lon.get(&rec), alt.get(&rec))
                 else {
                     continue;
                 };

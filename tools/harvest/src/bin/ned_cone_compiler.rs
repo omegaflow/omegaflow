@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::process::Command;
 
-use omegaflow::cdn::{print_block, keep_local};
+use omegaflow::cdn::{keep_local, print_block};
 
 const CONE_ENDPOINT: &str = "https://ned.ipac.caltech.edu/NED::API/ConeSearchByPosition";
 const CDN_TAG: &str = "ned.ipac.caltech.edu-ned";

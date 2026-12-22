@@ -1,8 +1,7 @@
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::rixs::{SpinBin, parse_spin_bin};
 
-const RIXS_SPIN_CDN: &str =
-    "crystallography.net/rixs_spin.bin";
+const RIXS_SPIN_CDN: &str = "crystallography.net/rixs_spin.bin";
 const MIN_N: usize = 30;
 const CHANNELS: [&str; 3] = ["Spin", "Lattice", "Supercurrent"];
 

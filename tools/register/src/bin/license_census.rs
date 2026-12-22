@@ -476,11 +476,6 @@ mod tests {
                    url local/c.org/z.bin\n\
                    terms CC-BY-4.0 https://c\n";
         let v = redistribution_violations(src);
-        assert_eq!(
-            v,
-            vec!["local/a.org/x.bin".to_string()],
-            "{:?}",
-            v
-        );
+        assert_eq!(v, vec!["local/a.org/x.bin".to_string()], "{:?}", v);
     }
 }

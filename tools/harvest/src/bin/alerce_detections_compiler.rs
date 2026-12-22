@@ -50,7 +50,9 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if has_flag(&args, "--selftest") {
-        eprintln!("alerce_detections_compiler: no fixture — the reader is measured against the live API");
+        eprintln!(
+            "alerce_detections_compiler: no fixture — the reader is measured against the live API"
+        );
         return;
     }
     let Some((src, bytes)) = load_source(&args, DEFAULT_URL) else {
@@ -104,7 +106,10 @@ mod tests {
     fn table_roundtrips_through_the_reader() {
         let table = parse_table(BODY.as_bytes()).expect("array parses");
         let bytes = omegaflow_harvest::table::write_bin(MAGIC, &table);
-        assert_eq!(omegaflow_harvest::table::parse_bin(MAGIC, &bytes), Some(table.clone()));
+        assert_eq!(
+            omegaflow_harvest::table::parse_bin(MAGIC, &bytes),
+            Some(table.clone())
+        );
         let parsed = parse_bin(&bytes).expect("reader parses the compiler output");
         assert_eq!(parsed.names, table.names);
         assert_eq!(parsed.rows, table.rows);

@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig };
+use crate::archivar::FieldConfig;
 
 pub const MAGIC: [u8; 4] = *b"GRRL";
 pub const HEADER_BYTES: usize = 8;

@@ -167,8 +167,10 @@ pub fn polynomial_fit(points: &[(f64, f64)], degree: usize) -> Option<Vec<f64>> 
         b.swap(column, pivot);
         for row in column + 1..n {
             let factor = a[row][column] / a[column][column];
-            for k in column..n {
-                a[row][k] -= factor * a[column][k];
+            let pivot_row = a[column].clone();
+            let row_slice = &mut a[row][column..n];
+            for (cell, &p) in row_slice.iter_mut().zip(&pivot_row[column..n]) {
+                *cell -= factor * p;
             }
             b[row] -= factor * b[column];
         }

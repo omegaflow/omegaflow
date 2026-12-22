@@ -279,8 +279,7 @@ fn run_sibling(name: &str, args: &[String]) {
 }
 
 fn jwst() {
-    let asset =
-        "local/ssd.jpl.nasa.gov/jwst_spectra.bin";
+    let asset = "local/ssd.jpl.nasa.gov/jwst_spectra.bin";
     let out = Command::new("curl")
         .args([
             "-sL",

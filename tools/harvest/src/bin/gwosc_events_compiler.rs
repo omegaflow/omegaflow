@@ -196,7 +196,9 @@ fn selftest() {
     let params = arr(obj(chosen).unwrap().get("parameters").unwrap()).unwrap();
     let best = |name: &str| {
         params.iter().find_map(|p| {
-            (str_of(p, "name").as_deref() == Some(name)).then(|| num_of(p, "best")).flatten()
+            (str_of(p, "name").as_deref() == Some(name))
+                .then(|| num_of(p, "best"))
+                .flatten()
         })
     };
     assert_eq!(best(FAR), Some(1e-7));
@@ -237,7 +239,10 @@ fn main() {
             .to_string_lossy()
             .into_owned(),
     };
-    let catalog = arg_value(&args, "--catalog").unwrap_or_else(|| DEFAULT_CATALOG.to_string());
+    let catalog = match arg_value(&args, "--catalog") {
+        Some(v) => v,
+        None => DEFAULT_CATALOG.to_string(),
+    };
     let limit = arg_value(&args, "--limit").and_then(|v| v.parse::<usize>().ok());
     if limit == Some(0) {
         eprintln!("--limit 0 carries no event");
@@ -254,10 +259,10 @@ fn main() {
     let with_far = events.iter().filter(|e| e.far.is_some()).count();
     let with_snr = events.iter().filter(|e| e.snr.is_some()).count();
     let with_distance = events.iter().filter(|e| e.distance.is_some()).count();
-    std::fs::write(&out, write_bin(&events)).unwrap_or_else(|e| {
+    if let Err(e) = std::fs::write(&out, write_bin(&events)) {
         eprintln!("{out}: {e}");
         std::process::exit(1);
-    });
+    }
     eprintln!(
         "{out}: {} events, {with_far} with far, {with_snr} with snr, {with_distance} with distance",
         events.len()

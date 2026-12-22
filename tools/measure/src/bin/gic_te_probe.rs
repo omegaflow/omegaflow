@@ -10,10 +10,8 @@ const STRIDE: usize = 3;
 const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
-const GIC_URL: &str =
-    "space.fmi.fi/fmi_gic.bin";
-const OMNI_URL: &str =
-    "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
+const GIC_URL: &str = "space.fmi.fi/fmi_gic.bin";
+const OMNI_URL: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
 
 fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()

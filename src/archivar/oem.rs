@@ -88,13 +88,13 @@ pub fn parse_oem(text: &str) -> Option<Vec<OemSegment>> {
             continue;
         }
         let Some((key, value)) = key_value(line) else {
-            if current.is_some() && !in_meta {
-                if let Some(record) = parse_record(line)
-                    && let Some(seg) = current.as_mut()
-                {
-                    saw_data = true;
-                    seg.records.push(record);
-                }
+            if current.is_some()
+                && !in_meta
+                && let Some(record) = parse_record(line)
+                && let Some(seg) = current.as_mut()
+            {
+                saw_data = true;
+                seg.records.push(record);
             }
             continue;
         };
@@ -240,8 +240,8 @@ pub fn position_at(points: &[OemPoint], seconds: f64) -> Option<[f64; 3]> {
             let h10 = s3 - 2.0 * s2 + s;
             let h01 = -2.0 * s3 + 3.0 * s2;
             let h11 = s3 - s2;
-            for axis in 0..3 {
-                out[axis] = a.position_km[axis] * h00
+            for (axis, slot) in out.iter_mut().enumerate() {
+                *slot = a.position_km[axis] * h00
                     + a.velocity_km_s[axis] * span * h10
                     + b.position_km[axis] * h01
                     + b.velocity_km_s[axis] * span * h11;
@@ -406,10 +406,7 @@ META_STOP
 
     #[test]
     fn a_broken_record_is_skipped_not_zeroed() {
-        let text = SAMPLE.replace(
-            "2005-02-17T14:03:25.73180234",
-            "2005-02-17T14:03:25.73180234",
-        ) + "2005-02-17T14:04:25.73180234  1.0 2.0\n";
+        let text = SAMPLE.to_string() + "2005-02-17T14:04:25.73180234  1.0 2.0\n";
         let segments = parse_oem(&text).expect("segments");
         assert_eq!(segments[0].records.len(), 2);
     }

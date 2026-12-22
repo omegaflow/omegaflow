@@ -338,10 +338,7 @@ pub fn parse_odf(bytes: &[u8]) -> Option<Vec<OdOrbit>> {
     }
     let bytes = &bytes[..full_blocks * PHYSICAL_RECORD];
     let label = PK_FILE_LABEL.to_be_bytes();
-    let Some(origin) = (0..8).find(|&i| bytes.get(i..i + 4).is_some_and(|slice| slice == label))
-    else {
-        return None;
-    };
+    let origin = (0..8).find(|&i| bytes.get(i..i + 4).is_some_and(|slice| slice == label))?;
     let mut out = Vec::new();
     let mut in_orbit = false;
     let n = (bytes.len() - origin) / RECORD_BYTES;
@@ -407,10 +404,7 @@ pub fn parse_odf_ramps(bytes: &[u8]) -> Option<Vec<RampRecord>> {
     }
     let bytes = &bytes[..full_blocks * PHYSICAL_RECORD];
     let label = PK_FILE_LABEL.to_be_bytes();
-    let Some(origin) = (0..8).find(|&i| bytes.get(i..i + 4).is_some_and(|slice| slice == label))
-    else {
-        return None;
-    };
+    let origin = (0..8).find(|&i| bytes.get(i..i + 4).is_some_and(|slice| slice == label))?;
     let mut out = Vec::new();
     let mut in_ramp = false;
     let n = (bytes.len() - origin) / RECORD_BYTES;

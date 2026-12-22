@@ -1781,8 +1781,7 @@ fn fill_sha(report_path: Option<&str>, max_bytes: u64) {
         let body = match cache.get(tag) {
             Some(b) => b.clone(),
             None => {
-                let api =
-                    format!("https://api.github.com/repos/local-cdn/releases/tags/{tag}");
+                let api = format!("https://api.github.com/repos/local-cdn/releases/tags/{tag}");
                 let rel = Command::new("curl")
                     .args(["-sS", "-H", &format!("Authorization: Bearer {token}"), &api])
                     .output();
@@ -1838,9 +1837,7 @@ fn fill_sha(report_path: Option<&str>, max_bytes: u64) {
             && asset_size > 0
             && asset_size <= max_bytes
         {
-            let dl = format!(
-                "https://api.github.com/repos/local-cdn/releases/assets/{asset_id}"
-            );
+            let dl = format!("https://api.github.com/repos/local-cdn/releases/assets/{asset_id}");
             let tmp = std::env::temp_dir().join(format!("omegaflow-sha-{asset_id}"));
             let got = Command::new("curl")
                 .args([
@@ -2137,8 +2134,7 @@ fn suggest_assets(path: &str, out_path: &str) {
         let names = match cache.get(tag) {
             Some(v) => v.clone(),
             None => {
-                let api =
-                    format!("https://api.github.com/repos/local-cdn/releases/tags/{tag}");
+                let api = format!("https://api.github.com/repos/local-cdn/releases/tags/{tag}");
                 let body = match Command::new("curl")
                     .args(["-sS", "-H", &format!("Authorization: Bearer {token}"), &api])
                     .output()

@@ -5,10 +5,8 @@ use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_e
 use omegaflow::wso_polar::parse_bin as parse_wso;
 use omegaflow_measure::absent;
 
-const WSO_CDN: &str =
-    "ssd.jpl.nasa.gov/wso_polar.bin";
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
+const WSO_CDN: &str = "ssd.jpl.nasa.gov/wso_polar.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
 const STRIDE_DAYS: i64 = 30;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;

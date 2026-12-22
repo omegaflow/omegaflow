@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 use crate::lsk::days_from_civil;
 
 pub const MAGIC: [u8; 4] = *b"SLCM";

@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig };
+use crate::archivar::FieldConfig;
 
 pub const MAGIC: [u8; 4] = *b"GWE1";
 pub const HEADER_BYTES: usize = 8;
@@ -14,7 +14,12 @@ pub const BIT_DISTANCE: u32 = 1 << 2;
 const COLUMNS: &[(u32, u32, &str, &str)] = &[
     (COMP_FAR, BIT_FAR, "gwosc_event_far_per_year", "a-1"),
     (COMP_SNR, BIT_SNR, "gwosc_event_snr", "1"),
-    (COMP_DISTANCE, BIT_DISTANCE, "gwosc_event_distance_mpc", "Mpc"),
+    (
+        COMP_DISTANCE,
+        BIT_DISTANCE,
+        "gwosc_event_distance_mpc",
+        "Mpc",
+    ),
 ];
 
 #[derive(Clone, Debug, PartialEq)]

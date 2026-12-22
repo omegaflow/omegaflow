@@ -1,5 +1,5 @@
 use omegaflow::archivar::{
-    JsonVal, fetch_raw, fetch_asset_bytes, parse_json, scalar_of, ymd_to_days,
+    JsonVal, fetch_asset_bytes, fetch_raw, parse_json, scalar_of, ymd_to_days,
 };
 use omegaflow::inflate::{gunzip, unzip};
 use omegaflow::lzw::uncompress_z;

@@ -45,7 +45,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (table, _) = FitsTable::parse(&buf, next).ok_or("table absent")?;
     let c_ra = table.column("RAJ2000").ok_or("RAJ2000 absent")?;
     let c_dec = table.column("DECJ2000").ok_or("DECJ2000 absent")?;
-    let c_mag = table.column("MAG_AUTO_CALIB").ok_or("MAG_AUTO_CALIB absent")?;
+    let c_mag = table
+        .column("MAG_AUTO_CALIB")
+        .ok_or("MAG_AUTO_CALIB absent")?;
     let c_z = table.column("zphot_ANNz2").ok_or("zphot absent")?;
     let c_masked = table.column("masked").ok_or("masked absent")?;
 

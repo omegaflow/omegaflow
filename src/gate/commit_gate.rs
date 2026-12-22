@@ -1475,7 +1475,7 @@ fn admitted_terms(token: &str) -> bool {
         include_str!("../archivar/licences.tsv")
             .lines()
             .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#')) 
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
             .filter_map(|line| {
                 let mut parts = line.split('\t');
                 let term = parts.next()?.trim().to_ascii_lowercase();
@@ -1488,7 +1488,9 @@ fn admitted_terms(token: &str) -> bool {
             .collect()
     });
     let needle = t.to_ascii_lowercase();
-    table.iter().any(|(term, verdict)| *term == needle && verdict == "admitted")
+    table
+        .iter()
+        .any(|(term, verdict)| *term == needle && verdict == "admitted")
 }
 
 fn check_phi_terms_admitted(path: &str, content: &str) -> Option<Verdict> {
@@ -2653,9 +2655,7 @@ pub fn unbacked_mirror_violations(added: &[&str]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < added.len() {
-        if !added[i].starts_with("url ")
-            || !added[i].contains("local/")
-        {
+        if !added[i].starts_with("url ") || !added[i].contains("local/") {
             i += 1;
             continue;
         }
@@ -2685,7 +2685,10 @@ pub fn unbacked_mirror_violations(added: &[&str]) -> Vec<(usize, String)> {
     out
 }
 
-pub fn ingest_terms_absent_violations(added: &[&str], delivery: Option<&str>) -> Vec<(usize, String)> {
+pub fn ingest_terms_absent_violations(
+    added: &[&str],
+    delivery: Option<&str>,
+) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < added.len() {
@@ -2739,12 +2742,16 @@ fn delivery_covers(delivery: Option<&str>, url: Option<&str>, sha: Option<&str>)
             continue;
         }
         if let Some(url) = url
-            && block.lines().any(|line| line.trim() == format!("url {url}"))
+            && block
+                .lines()
+                .any(|line| line.trim() == format!("url {url}"))
         {
             return true;
         }
         if let Some(sha) = sha
-            && block.lines().any(|line| line.trim() == format!("sha256 {sha}"))
+            && block
+                .lines()
+                .any(|line| line.trim() == format!("sha256 {sha}"))
         {
             return true;
         }
@@ -5415,15 +5422,9 @@ mod tests {
     fn fp_unbacked_mirror_requires_basis() {
         let bare = ["url local/tag/a.bin"];
         assert_eq!(unbacked_mirror_violations(&bare).len(), 1);
-        let origin = [
-            "url local/tag/a.bin",
-            "origin https://example.org/x",
-        ];
+        let origin = ["url local/tag/a.bin", "origin https://example.org/x"];
         assert!(unbacked_mirror_violations(&origin).is_empty());
-        let terms = [
-            "url local/tag/b.bin",
-            "terms CC BY-NC-SA",
-        ];
+        let terms = ["url local/tag/b.bin", "terms CC BY-NC-SA"];
         assert!(unbacked_mirror_violations(&terms).is_empty());
         let body_bare = [
             "url local/openneuro.org/x.bin",

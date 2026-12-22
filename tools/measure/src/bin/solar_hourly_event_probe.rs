@@ -6,10 +6,8 @@ use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const GOES_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_xrs.bin";
-const OMNI2_1H_CDN: &str =
-    "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
+const OMNI2_1H_CDN: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
 const GOES13_DIR: &str = "sources/ncei.noaa.gov/goes15_2013";
 const GOES14_DIR: &str = "sources/ncei.noaa.gov/goes15";
 const GOES15_DIR: &str = "sources/ncei.noaa.gov/goes15_2015";

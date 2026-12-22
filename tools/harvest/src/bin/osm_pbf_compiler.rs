@@ -128,10 +128,7 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::write(&out, &data).map_err(|e| format!("write {out} void: {e}"))?;
     match parse_bin(MAGIC_OSM_PBF, &data) {
         Some(parsed) if parsed.len() == records.len() => {
-            println!(
-                "url local/{netloc}/{}",
-                last_seg(&out)
-            );
+            println!("url local/{netloc}/{}", last_seg(&out));
             println!("origin {source}");
             println!("compiler tools/harvest/src/bin/osm_pbf_compiler.rs");
             println!("format {FORMAT}");

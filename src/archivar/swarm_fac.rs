@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 4] = *b"SWFC";
 pub const HEADER_BYTES: usize = 8;
@@ -143,7 +143,10 @@ mod tests {
 
     #[test]
     fn component_and_field_carry_the_read_site() {
-        assert_eq!(component_name(COMP_FAC), Some("field_aligned_current_density"));
+        assert_eq!(
+            component_name(COMP_FAC),
+            Some("field_aligned_current_density")
+        );
         assert_eq!(component_name(1), None);
         let fields = declared_fields(86400.0);
         assert_eq!(fields.len(), 1);

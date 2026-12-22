@@ -95,9 +95,9 @@ pub fn parse(text: &str) -> Option<AeDay> {
             values.clear();
             continue;
         }
-        match values_of_line(line) {
-            Some(v) => values.extend(v),
-            None => return None,
+        {
+            let v = values_of_line(line)?;
+            values.extend(v)
         }
     }
     if let Some((ivar, ib, ie, orbit)) = pending.take() {
@@ -199,10 +199,8 @@ pub fn write_bin(rows: &[AeSample]) -> Vec<u8> {
             }
         }
         buf.push(present);
-        for value in values {
-            if let Some(v) = value {
-                buf.extend_from_slice(&v.to_le_bytes());
-            }
+        for v in values.into_iter().flatten() {
+            buf.extend_from_slice(&v.to_le_bytes());
         }
     }
     buf

@@ -71,7 +71,10 @@ fn resolve_template(template: &str, env: &HashMap<String, String>) -> Result<Str
     Ok(out)
 }
 
-fn parse_headers(args: &[String], env: &HashMap<String, String>) -> Result<Vec<(String, String)>, String> {
+fn parse_headers(
+    args: &[String],
+    env: &HashMap<String, String>,
+) -> Result<Vec<(String, String)>, String> {
     let mut headers = Vec::new();
     for raw in arg_values(args, "--header") {
         let (name, value) = match raw.split_once(':') {
@@ -92,18 +95,18 @@ fn parse_headers(args: &[String], env: &HashMap<String, String>) -> Result<Vec<(
         if name.is_empty() || value.is_empty() {
             return Err(format!("--header '{raw}': name or value absent"));
         }
-        let resolved = resolve_template(value, env)
-            .map_err(|msg| format!("--header {name}: {msg}"))?;
+        let resolved =
+            resolve_template(value, env).map_err(|msg| format!("--header {name}: {msg}"))?;
         headers.push((name.to_string(), resolved));
     }
     Ok(headers)
 }
 
 fn fetch_json(url: &str, headers: &[(String, String)]) -> Result<JsonVal, String> {
-    let bytes = fetch_raw_bytes_headers(url, headers)
-        .ok_or_else(|| format!("{url}: fetch void"))?;
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|_| format!("{url}: body is not utf-8 — absent"))?;
+    let bytes =
+        fetch_raw_bytes_headers(url, headers).ok_or_else(|| format!("{url}: fetch void"))?;
+    let text =
+        std::str::from_utf8(&bytes).map_err(|_| format!("{url}: body is not utf-8 — absent"))?;
     parse_json(text).ok_or_else(|| format!("{url}: JSON parse void"))
 }
 
@@ -175,10 +178,7 @@ fn annotate_row(item: &JsonVal, station_id: &str) -> JsonVal {
         JsonVal::Obj(map) => {
             let mut out = map.clone();
             if !out.contains_key("station") && !out.contains_key("sourceId") {
-                out.insert(
-                    "station".to_string(),
-                    JsonVal::Str(station_id.to_string()),
-                );
+                out.insert("station".to_string(), JsonVal::Str(station_id.to_string()));
             }
             JsonVal::Obj(out)
         }
@@ -255,10 +255,12 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err("--url absent — the call names no per-station URL".to_string());
     };
     if !url_template.contains("{station}") {
-        return Err("--url carries no {station} marker — one station per body is the contract".to_string());
+        return Err(
+            "--url carries no {station} marker — one station per body is the contract".to_string(),
+        );
     }
-    let Some(raw_stations_url) = arg_value(args, "--stations-url")
-        .or_else(|| arg_value(args, "--stations"))
+    let Some(raw_stations_url) =
+        arg_value(args, "--stations-url").or_else(|| arg_value(args, "--stations"))
     else {
         return Err("--stations-url absent — the call names no station list".to_string());
     };
@@ -294,8 +296,8 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let env = load_env();
     let headers = parse_headers(args, &env)?;
-    let stations_url = resolve_template(&raw_stations_url, &env)
-        .map_err(|msg| format!("stations URL: {msg}"))?;
+    let stations_url =
+        resolve_template(&raw_stations_url, &env).map_err(|msg| format!("stations URL: {msg}"))?;
 
     run_with(
         args,
@@ -345,8 +347,8 @@ fn run_with(
         None => 0u64,
     };
 
-    let stations_json = fetch_json(stations_url, headers)
-        .map_err(|msg| format!("stations list: {msg}"))?;
+    let stations_json =
+        fetch_json(stations_url, headers).map_err(|msg| format!("stations list: {msg}"))?;
     let (mut stations, skipped) = parse_stations(
         &stations_json,
         stations_path,
@@ -437,8 +439,7 @@ fn run_with(
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("create {} void: {e}", parent.display()))?;
     }
-    std::fs::write(out, text.as_bytes())
-        .map_err(|e| format!("write {out} void: {e}"))?;
+    std::fs::write(out, text.as_bytes()).map_err(|e| format!("write {out} void: {e}"))?;
     eprintln!(
         "station_fanout_compiler: {station_count} stations fetched, {item_count} items, {} B → {out}",
         text.len()

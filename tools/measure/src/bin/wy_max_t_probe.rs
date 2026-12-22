@@ -10,10 +10,8 @@ const DAY: f64 = 86400.0;
 const MINUTE: f64 = 60.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const OMNI2_BIN: &str = "omni2_serie_1h.bin";
-const OMNI2_CDN_BASE: &str =
-    "ssd.jpl.nasa.gov";
-const IMAG_CDN_BASE: &str =
-    "imag-data.bgs.ac.uk";
+const OMNI2_CDN_BASE: &str = "ssd.jpl.nasa.gov";
+const IMAG_CDN_BASE: &str = "imag-data.bgs.ac.uk";
 const STATION_WORD: &str = "ABK";
 const HOUR_START_WORD: &str = "2024-01-01";
 const HOUR_END_WORD: &str = "2024-12-31";

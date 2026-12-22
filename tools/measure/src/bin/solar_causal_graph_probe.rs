@@ -6,14 +6,10 @@ use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800};
 use omegaflow::te::{gaussian, phase_randomized_surrogate, silverman, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const GOES_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
-const OMNI2_CDN: &str =
-    "ssd.jpl.nasa.gov/omni2_serie.bin";
-const EUVS_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_euvs.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const OMNI2_CDN: &str = "ssd.jpl.nasa.gov/omni2_serie.bin";
+const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const LAGS: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];

@@ -64,10 +64,8 @@ pub fn parse_records(bytes: &[u8]) -> Option<Vec<Mgd77Record>> {
             continue;
         };
         let days = days_from_civil(year, month, day);
-        let seconds = days as f64 * 86400.0
-            + hour as f64 * 3600.0
-            + minutes / 1000.0
-            - tz as f64 * 3600.0;
+        let seconds =
+            days as f64 * 86400.0 + hour as f64 * 3600.0 + minutes / 1000.0 - tz as f64 * 3600.0;
         out.push(Mgd77Record {
             t_utc: seconds,
             lat_deg: lat / 100000.0,
@@ -109,6 +107,8 @@ mod tests {
         assert!((r.lon_deg - 123.45678).abs() < 1e-9);
         assert!((r.gravity_mgal - 9795.0).abs() < 1e-9);
         let days = days_from_civil(1978, 10, 14);
-        assert!((r.t_utc - (days as f64 * 86400.0 + 8.0 * 3600.0 + 30.0 + 3.0 * 3600.0)).abs() < 1e-6);
+        assert!(
+            (r.t_utc - (days as f64 * 86400.0 + 8.0 * 3600.0 + 30.0 + 3.0 * 3600.0)).abs() < 1e-6
+        );
     }
 }

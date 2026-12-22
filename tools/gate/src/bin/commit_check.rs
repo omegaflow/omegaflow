@@ -569,8 +569,11 @@ fn main() {
             };
             let file_lines: Vec<&str> = content.lines().collect();
             let delivery = std::fs::read_to_string("phi/delivery.φ").ok();
-            for (line, message) in ingest_terms_absent_violations(&file_lines, delivery.as_deref()) {
-                eprintln!("commit_check: phi/measurements.φ:{line}: ingest-terms-absent - {message}");
+            for (line, message) in ingest_terms_absent_violations(&file_lines, delivery.as_deref())
+            {
+                eprintln!(
+                    "commit_check: phi/measurements.φ:{line}: ingest-terms-absent - {message}"
+                );
                 fail = true;
             }
         }

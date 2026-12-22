@@ -47,9 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         x..x + 1,
     ]))?;
     let series_ms = started.elapsed().as_secs_f64() * 1e3;
-    let times = time.retrieve_array_subset::<Vec<f64>>(&ArraySubset::new_with_ranges(&[
-        0..n_t,
-    ]))?;
+    let times = time.retrieve_array_subset::<Vec<f64>>(&ArraySubset::new_with_ranges(&[0..n_t]))?;
     let low = series.iter().cloned().fold(f64::INFINITY, f64::min);
     let high = series.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     println!(
@@ -67,8 +65,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fits_path = args.get(2);
     if let Some(path) = fits_path {
         let buf = fs::read(path)?;
-        let (image, _) = omegaflow::archivar::fits::FitsImage::parse(&buf, 0)
-            .ok_or("primary image void")?;
+        let (image, _) =
+            omegaflow::archivar::fits::FitsImage::parse(&buf, 0).ok_or("primary image void")?;
         let blank = image.blank();
         let mut worst = 0.0f64;
         let mut unlike = 0usize;

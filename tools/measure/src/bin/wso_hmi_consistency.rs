@@ -3,10 +3,8 @@ use omegaflow::hmi_polar::parse_bin as parse_hmi;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::wso_polar::parse_bin as parse_wso;
 
-const WSO_CDN: &str =
-    "ssd.jpl.nasa.gov/wso_polar.bin";
-const HMI_CDN: &str =
-    "ssd.jpl.nasa.gov/hmi_polar.bin";
+const WSO_CDN: &str = "ssd.jpl.nasa.gov/wso_polar.bin";
+const HMI_CDN: &str = "ssd.jpl.nasa.gov/hmi_polar.bin";
 const STRIDE_DAYS: i64 = 30;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {

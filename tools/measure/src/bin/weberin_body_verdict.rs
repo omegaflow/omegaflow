@@ -51,7 +51,10 @@ fn usage() {
 }
 
 fn cdn_parts(url: &str) -> Option<(String, String)> {
-    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).unwrap_or(url);
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or(url);
     let (netloc, asset) = rest.split_once('/')?;
     Some((netloc.to_string(), asset.to_string()))
 }

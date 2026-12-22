@@ -184,7 +184,9 @@ fn main() {
                 let v = args.get(i + 1).and_then(|s| s.parse::<usize>().ok());
                 match v {
                     Some(n) if n > 0 => limit = Some(n),
-                    _ => println!("lasair_ztf: --limit carries no positive count — all rows are read"),
+                    _ => println!(
+                        "lasair_ztf: --limit carries no positive count — all rows are read"
+                    ),
                 }
                 i += 1;
             }

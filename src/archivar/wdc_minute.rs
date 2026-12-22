@@ -25,8 +25,14 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         let day: i64 = line.get(16..18)?.trim().parse().ok()?;
         let element = line.get(18..19)?.chars().next()?;
         let hour: i64 = line.get(19..21)?.trim().parse().ok()?;
-        let century = line.get(25..26).and_then(|s| s.trim().parse::<i64>().ok())?;
-        let year = if century > 0 { century * 100 + year2 } else { 2000 + year2 };
+        let century = line
+            .get(25..26)
+            .and_then(|s| s.trim().parse::<i64>().ok())?;
+        let year = if century > 0 {
+            century * 100 + year2
+        } else {
+            2000 + year2
+        };
         let Some(code) = element_code(element) else {
             continue;
         };

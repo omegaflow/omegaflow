@@ -270,7 +270,9 @@ pub fn parse_imma1(text: &str, lsk: &LeapSeconds) -> Vec<GeoRec> {
         let alt = 0.0;
         if let Some(slp) = imma_num(bytes, 59, 5)
             .map(|v| v * 0.1 * 100.0)
-            .and_then(|v| comp_of("air_pressure_at_sea_level").and_then(|c| rec(t, lat, lon, alt, v, c)))
+            .and_then(|v| {
+                comp_of("air_pressure_at_sea_level").and_then(|c| rec(t, lat, lon, alt, v, c))
+            })
         {
             out.push(slp);
         }
@@ -288,7 +290,9 @@ pub fn parse_imma1(text: &str, lsk: &LeapSeconds) -> Vec<GeoRec> {
         }
         if let Some(dpt) = imma_num(bytes, 79, 4)
             .map(|v| v * 0.1 + 273.15)
-            .and_then(|v| comp_of("dew_point_temperature").and_then(|c| rec(t, lat, lon, alt, v, c)))
+            .and_then(|v| {
+                comp_of("dew_point_temperature").and_then(|c| rec(t, lat, lon, alt, v, c))
+            })
         {
             out.push(dpt);
         }

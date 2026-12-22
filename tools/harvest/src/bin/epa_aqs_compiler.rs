@@ -306,10 +306,7 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::write(&out, &bytes).map_err(|e| format!("write {out} void: {e}"))?;
     match parse_bin(magic, &bytes) {
         Some(parsed) if parsed.len() == records.len() => {
-            println!(
-                "url local/{netloc}/{}",
-                last_seg(&out)
-            );
+            println!("url local/{netloc}/{}", last_seg(&out));
             println!("origin {zip_source}");
             println!("compiler tools/harvest/src/bin/epa_aqs_compiler.rs");
             println!("format {format}");

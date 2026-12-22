@@ -1,5 +1,5 @@
-use std::collections::BTreeSet;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::env;
 use std::io::Cursor;
 
@@ -604,94 +604,94 @@ fn main() {
                     {
                         read_gaia_positions(&pos_text, &mut gaia);
                     }
-            for (name, src) in gaia.positions.iter_mut() {
-                if let Some(s) = sx.get(name) {
-                    src.name = name.clone();
-                    src.iers = s.iers.clone();
-                    src.defining = s.defining
-                        && k.get(name).map(|x| x.defining).unwrap_or(false)
-                        && xka.get(name).map(|x| x.defining).unwrap_or(false);
-                }
-                gaia_names.push(name.clone());
-            }
-            let in_triple = triple.iter().filter(|n| gaia.ids.contains_key(*n)).count();
-            println!(
-                "gcrf3xm rows {gaia_rows} | in triple intersection {in_triple}/{} | all three flags {}",
-                triple.len(),
-                gaia.all_three_flags
-            );
-            println!(
-                "Gaia positions loaded {} | triple-intersection coverage {:.1}%",
-                gaia.positions.len(),
-                100.0 * gaia.positions.len() as f64 / triple.len() as f64
-            );
-            if !gaia.positions.is_empty() {
-                let st = pair_stats(&gaia_names, &gaia.positions, &sx);
-                println!(
-                    "Gaia - S/X: n {} | median {:.3} | >3 {:.1}% ({}) | >5 {} | max {:.2}",
-                    st.n,
-                    st.median,
-                    pct(st.above3, st.n),
-                    st.above3,
-                    st.above5,
-                    st.max
-                );
-                let gd3: Vec<String> = gaia_names
-                    .iter()
-                    .filter(|n| gaia.positions.get(*n).map(|s| s.defining).unwrap_or(false))
-                    .cloned()
-                    .collect();
-                let r = fit_rotation(&gd3, &gaia.positions, &sx);
-                println!(
-                    "Gaia-S/X Rotation (D3 n {}): omega [{:+.3} {:+.3} {:+.3}] mas, sigma [{:.3} {:.3} {:.3}], chi2/dof {:.1} -> {}",
-                    r.n,
-                    r.omega_mas[0],
-                    r.omega_mas[1],
-                    r.omega_mas[2],
-                    r.sigma_mas[0],
-                    r.sigma_mas[1],
-                    r.sigma_mas[2],
-                    r.chi2_dof,
-                    verdikt(&r)
-                );
-            }
-            if let Some(path) = arg_value(&args, "--missing-out") {
-                let missing: Vec<&String> = triple
-                    .iter()
-                    .filter(|n| !gaia.positions.contains_key(*n))
-                    .collect();
-                let mut out = String::from("iers,ra_deg,dec_deg\n");
-                for name in &missing {
-                    if let Some(src) = sx.get(*name) {
-                        out.push_str(&format!(
-                            "{},{:.9},{:.9}\n",
-                            src.iers, src.ra_deg, src.dec_deg
-                        ));
+                    for (name, src) in gaia.positions.iter_mut() {
+                        if let Some(s) = sx.get(name) {
+                            src.name = name.clone();
+                            src.iers = s.iers.clone();
+                            src.defining = s.defining
+                                && k.get(name).map(|x| x.defining).unwrap_or(false)
+                                && xka.get(name).map(|x| x.defining).unwrap_or(false);
+                        }
+                        gaia_names.push(name.clone());
                     }
-                }
-                match std::fs::write(&path, out) {
-                    Ok(()) => {
-                        println!("missing Gaia anchors: {} -> {}", missing.len(), path)
+                    let in_triple = triple.iter().filter(|n| gaia.ids.contains_key(*n)).count();
+                    println!(
+                        "gcrf3xm rows {gaia_rows} | in triple intersection {in_triple}/{} | all three flags {}",
+                        triple.len(),
+                        gaia.all_three_flags
+                    );
+                    println!(
+                        "Gaia positions loaded {} | triple-intersection coverage {:.1}%",
+                        gaia.positions.len(),
+                        100.0 * gaia.positions.len() as f64 / triple.len() as f64
+                    );
+                    if !gaia.positions.is_empty() {
+                        let st = pair_stats(&gaia_names, &gaia.positions, &sx);
+                        println!(
+                            "Gaia - S/X: n {} | median {:.3} | >3 {:.1}% ({}) | >5 {} | max {:.2}",
+                            st.n,
+                            st.median,
+                            pct(st.above3, st.n),
+                            st.above3,
+                            st.above5,
+                            st.max
+                        );
+                        let gd3: Vec<String> = gaia_names
+                            .iter()
+                            .filter(|n| gaia.positions.get(*n).map(|s| s.defining).unwrap_or(false))
+                            .cloned()
+                            .collect();
+                        let r = fit_rotation(&gd3, &gaia.positions, &sx);
+                        println!(
+                            "Gaia-S/X Rotation (D3 n {}): omega [{:+.3} {:+.3} {:+.3}] mas, sigma [{:.3} {:.3} {:.3}], chi2/dof {:.1} -> {}",
+                            r.n,
+                            r.omega_mas[0],
+                            r.omega_mas[1],
+                            r.omega_mas[2],
+                            r.sigma_mas[0],
+                            r.sigma_mas[1],
+                            r.sigma_mas[2],
+                            r.chi2_dof,
+                            verdikt(&r)
+                        );
                     }
-                    Err(e) => println!("missing-out {path}: {e}"),
-                }
-            }
-            if let Some(path) = arg_value(&args, "--gaia-map-out") {
-                let mut out = String::from("iers,gaia_source_id,ra_deg,dec_deg\n");
-                for name in &triple {
-                    let (Some(id), Some(src)) = (gaia.ids.get(name), sx.get(name)) else {
-                        continue;
-                    };
-                    out.push_str(&format!(
-                        "{},{},{:.9},{:.9}\n",
-                        src.iers, id, src.ra_deg, src.dec_deg
-                    ));
-                }
-                match std::fs::write(&path, out) {
-                    Ok(()) => println!("Gaia anchor map -> {path}"),
-                    Err(e) => println!("gaia-map-out {path}: {e}"),
-                }
-            }
+                    if let Some(path) = arg_value(&args, "--missing-out") {
+                        let missing: Vec<&String> = triple
+                            .iter()
+                            .filter(|n| !gaia.positions.contains_key(*n))
+                            .collect();
+                        let mut out = String::from("iers,ra_deg,dec_deg\n");
+                        for name in &missing {
+                            if let Some(src) = sx.get(*name) {
+                                out.push_str(&format!(
+                                    "{},{:.9},{:.9}\n",
+                                    src.iers, src.ra_deg, src.dec_deg
+                                ));
+                            }
+                        }
+                        match std::fs::write(&path, out) {
+                            Ok(()) => {
+                                println!("missing Gaia anchors: {} -> {}", missing.len(), path)
+                            }
+                            Err(e) => println!("missing-out {path}: {e}"),
+                        }
+                    }
+                    if let Some(path) = arg_value(&args, "--gaia-map-out") {
+                        let mut out = String::from("iers,gaia_source_id,ra_deg,dec_deg\n");
+                        for name in &triple {
+                            let (Some(id), Some(src)) = (gaia.ids.get(name), sx.get(name)) else {
+                                continue;
+                            };
+                            out.push_str(&format!(
+                                "{},{},{:.9},{:.9}\n",
+                                src.iers, id, src.ra_deg, src.dec_deg
+                            ));
+                        }
+                        match std::fs::write(&path, out) {
+                            Ok(()) => println!("Gaia anchor map -> {path}"),
+                            Err(e) => println!("gaia-map-out {path}: {e}"),
+                        }
+                    }
                 } else {
                     println!("gcrf3xm absent or unreadable: {GCRF3XM_URL}");
                 }

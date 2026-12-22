@@ -336,7 +336,7 @@ DATA_STOP
         assert_eq!(seg.interpolation_degree, Some(9));
         assert_eq!(seg.records.len(), 2);
         let q = seg.records[0].quaternion_qc_last().expect("quaternion");
-        assert_eq!(q[3], -8.7302099660618959e-1);
+        assert_eq!(q[3], -8.730_209_966_061_896e-1);
     }
 
     #[test]

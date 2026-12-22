@@ -1,11 +1,10 @@
 use omegaflow::archivar::geo::{GeoRec, MAGIC_GIC, parse_bin};
-use omegaflow::archivar::{fetch_raw, fetch_asset_bytes};
+use omegaflow::archivar::{fetch_asset_bytes, fetch_raw};
 use omegaflow::lsk::days_from_civil;
 use std::collections::BTreeMap;
 
 const NUR_BASE: &str = "https://space.fmi.fi/image/www/data_download.php";
-const GIC_HOURLY_URL: &str =
-    "space.fmi.fi/fmi_gic.bin";
+const GIC_HOURLY_URL: &str = "space.fmi.fi/fmi_gic.bin";
 const DAY_S: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;

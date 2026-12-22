@@ -1,4 +1,4 @@
-use omegaflow::cdn::{print_block, keep_local};
+use omegaflow::cdn::{keep_local, print_block};
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::lsk::days_from_civil;
 use std::path::Path;

@@ -1,5 +1,5 @@
 use crate::archivar::json::{JsonVal, jstr, parse_json};
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 use crate::lsk::days_from_civil;
 
 pub const MAGIC: [u8; 4] = *b"SWRB";

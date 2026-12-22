@@ -1,5 +1,5 @@
 use omegaflow::archivar::omni2::{COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
-use omegaflow::archivar::{JsonVal, fetch_raw, fetch_asset_bytes, parse_json, scalar_of};
+use omegaflow::archivar::{JsonVal, fetch_asset_bytes, fetch_raw, parse_json, scalar_of};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use std::fmt::Write as _;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,10 +13,8 @@ const DAY: f64 = 86400.0;
 const KP_INTERVAL_H: f64 = 3.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const OMNI2_BIN: &str = "omni2_serie_1h.bin";
-const OMNI2_CDN_BASE: &str =
-    "ssd.jpl.nasa.gov";
-const IMAG_CDN_BASE: &str =
-    "imag-data.bgs.ac.uk";
+const OMNI2_CDN_BASE: &str = "ssd.jpl.nasa.gov";
+const IMAG_CDN_BASE: &str = "imag-data.bgs.ac.uk";
 const KP_URL: &str = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
 const DEFAULT_STATION: &str = "ABK";
 const DEFAULT_HOUR_START: &str = "2024-01-01";

@@ -151,14 +151,20 @@ fn main() {
     let register = match std::fs::read_to_string(&register_path) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("ephemeris_coverage: {} reads not: {e}", register_path.display());
+            eprintln!(
+                "ephemeris_coverage: {} reads not: {e}",
+                register_path.display()
+            );
             std::process::exit(2);
         }
     };
     let coverage_text = match std::fs::read_to_string(&coverage_path) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("ephemeris_coverage: {} reads not: {e}", coverage_path.display());
+            eprintln!(
+                "ephemeris_coverage: {} reads not: {e}",
+                coverage_path.display()
+            );
             std::process::exit(2);
         }
     };
@@ -212,13 +218,11 @@ fn main() {
     }
 
     if covered.is_empty() {
-        violations.push(format!(
-            "{} carries no family",
-            coverage_path.display()
-        ));
+        violations.push(format!("{} carries no family", coverage_path.display()));
     }
 
-    let mut generations: BTreeSet<String> = BTreeSet::new();    for block in &blocks {
+    let mut generations: BTreeSet<String> = BTreeSet::new();
+    for block in &blocks {
         if let Some(generation) = block.get("generation") {
             generations.insert(generation.to_string());
         }
@@ -230,7 +234,9 @@ fn main() {
             .filter(|b| b.get("generation") == Some(name.as_str()))
             .collect();
         if members.is_empty() {
-            violations.push(format!("{name}: covered family has no block in the register"));
+            violations.push(format!(
+                "{name}: covered family has no block in the register"
+            ));
             continue;
         }
         let copies = members
@@ -322,7 +328,10 @@ mod tests {
 
     #[test]
     fn a_span_needs_two_ordered_numbers() {
-        assert_eq!(parse_span("2396752.5..2506352.5"), Some((2396752.5, 2506352.5)));
+        assert_eq!(
+            parse_span("2396752.5..2506352.5"),
+            Some((2396752.5, 2506352.5))
+        );
         assert_eq!(parse_span("2506352.5..2396752.5"), None);
         assert_eq!(parse_span("2396752.5"), None);
     }

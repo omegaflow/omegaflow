@@ -3026,7 +3026,10 @@ fn test_swarm_tec_reader_positions_and_values() {
     std::fs::write(&path, &buf).unwrap();
     let src = source_fixture(
         "swarm_tec",
-        vec![Extract::Field(field_fixture("absolute_vertical_tec", 86400.0))],
+        vec![Extract::Field(field_fixture(
+            "absolute_vertical_tec",
+            86400.0,
+        ))],
     );
     let lsk = fixture_lsk();
     let body = path.to_string_lossy().into_owned();
@@ -4804,9 +4807,7 @@ fn test_load_gate_clips_records_outside_enclosure() {
         ),
         "a record beyond the receiver aperture is refused even inside the source reach"
     );
-    let no_law = FieldConfig {
-        ..fc.clone()
-    };
+    let no_law = FieldConfig { ..fc.clone() };
     assert!(
         super::record_in_enclosure(
             &near,
@@ -4912,9 +4913,7 @@ fn test_load_gate_clips_records_outside_enclosure() {
         ),
         "a record beyond the jump snap stays raw"
     );
-    let thermal = FieldConfig {
-        ..fc.clone()
-    };
+    let thermal = FieldConfig { ..fc.clone() };
     let earth_medium =
         crate::media::medium_params_of("earth").expect("the measured earth medium exists");
     assert!(
@@ -7097,7 +7096,8 @@ fn test_fetch_dispatch_gate_admits_em_source() {
         fold: None,
         aperture: super::Aperture::None,
     };
-    let reach = super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).expect("em carries a propagation law");
+    let reach =
+        super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).expect("em carries a propagation law");
     assert_eq!(reach, C_LIGHT * 60.0 * 64.0);
     let presences: Vec<PresenceSample> =
         vec![(8.0e8, 0.0, 0.0, 0.0, 1.0e12, 0.0, 0.0, 0.0, 0.0, 0.0)];
@@ -7873,7 +7873,8 @@ fn test_fetch_dispatch_gate_advective_uses_field_advection() {
         fold: None,
         aperture: super::Aperture::None,
     };
-    let reach = super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT).expect("advective carries a propagation law");
+    let reach = super::dispatch_reach(&[fc], 60.0, SLOT_ABSENT)
+        .expect("advective carries a propagation law");
     assert_eq!(reach, 400000.0 * 60.0 * 64.0);
 }
 
@@ -8167,10 +8168,7 @@ fn test_fetch_one_voids_without_cdn_when_live_voids() {
         std::env::remove_var("OMEGAFLOW_ZUSTAND");
     }
     handle.join().unwrap();
-    assert!(
-        body.is_none(),
-        "the live path voids without a CDN fallback"
-    );
+    assert!(body.is_none(), "the live path voids without a CDN fallback");
 }
 
 #[test]
@@ -8255,7 +8253,10 @@ fn test_fetch_one_with_age_voids_when_live_voids() {
         std::env::remove_var("OMEGAFLOW_ZUSTAND");
     }
     handle.join().unwrap();
-    assert!(result.is_none(), "the live path voids without a CDN fallback");
+    assert!(
+        result.is_none(),
+        "the live path voids without a CDN fallback"
+    );
 }
 
 fn set_cache_mtime(path: &str, unix_secs: u64) {
@@ -8745,8 +8746,7 @@ field 4 co2_ppm_weekly gaussian-inverse-square diffusion ppm 3600.0 0.0 0.0
     };
     let qbo_csv = transpose_qbo_table(&qbo_body);
     assert!(!qbo_csv.is_empty(), "qbo transposition must produce rows");
-    let qbo_block =
-        "url local/cpc.ncep.noaa.gov/qbo_30hpa.csv
+    let qbo_block = "url local/cpc.ncep.noaa.gov/qbo_30hpa.csv
 ttl 3600
 format text
 on earth 1.35 103.99 0

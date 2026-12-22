@@ -5,8 +5,8 @@ use arrow::array::{Float64Array, Int64Array};
 use arrow::datatypes::{DataType, Field, Schema};
 use arrow::record_batch::RecordBatch;
 use omegaflow::archivar::fits::{FitsHeader, FitsTable};
-use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -33,7 +33,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         times.push(table.cell_f64(&buf, row, time).ok_or("TIME cell void")?);
         ras.push(table.cell_f64(&buf, row, ra).ok_or("RA cell void")?);
         decs.push(table.cell_f64(&buf, row, dec).ok_or("DEC cell void")?);
-        energies.push(table.cell_f64(&buf, row, energy).ok_or("ENERGY cell void")?);
+        energies.push(
+            table
+                .cell_f64(&buf, row, energy)
+                .ok_or("ENERGY cell void")?,
+        );
     }
 
     let schema = Arc::new(Schema::new(vec![

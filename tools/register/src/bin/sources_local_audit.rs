@@ -213,11 +213,7 @@ mod tests {
     #[test]
     fn netloc_from_github_release() {
         assert_eq!(
-            netloc_of(
-                "local/wso.stanford.edu/wso_polar.bin",
-                ""
-            )
-            .as_deref(),
+            netloc_of("local/wso.stanford.edu/wso_polar.bin", "").as_deref(),
             Some("wso.stanford.edu")
         );
     }

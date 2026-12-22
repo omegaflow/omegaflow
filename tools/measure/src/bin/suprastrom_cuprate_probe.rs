@@ -1,8 +1,7 @@
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::suprastrom::{lambda_inv2_m2, parse_suprastrom_bin};
 
-const SRD62_SUPRASTROM_CDN: &str =
-    "srdata.nist.gov/srd62_suprastrom.bin";
+const SRD62_SUPRASTROM_CDN: &str = "srdata.nist.gov/srd62_suprastrom.bin";
 
 fn main() {
     let bytes = match fetch_asset_bytes(SRD62_SUPRASTROM_CDN) {

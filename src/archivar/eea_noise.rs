@@ -1,5 +1,5 @@
+use crate::archivar::FieldConfig;
 use crate::archivar::json::{JsonVal, jnum, jpath_val, parse_json};
-use crate::archivar::{FieldConfig };
 
 pub const EEA_SNLD55: u32 = 0;
 pub const EEA_SNLD65: u32 = 1;

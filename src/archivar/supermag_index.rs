@@ -1,6 +1,4 @@
-use crate::archivar::{
-    Aperture, FieldConfig, JsonVal, jpath, parse_json,
-};
+use crate::archivar::{Aperture, FieldConfig, JsonVal, jpath, parse_json};
 
 pub const MAGIC: [u8; 4] = *b"SMIX";
 pub const HEADER_BYTES: usize = 8;

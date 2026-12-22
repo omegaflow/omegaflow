@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig };
+use crate::archivar::FieldConfig;
 
 pub const RECORD_BYTES: usize = 2719;
 pub const OBT_OFFSET: usize = 22;

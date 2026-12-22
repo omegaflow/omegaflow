@@ -302,9 +302,7 @@ fn main() {
         }
     }
     if names.len() > 1 {
-        println!(
-            "url local/{NETLOC}/{PREFIX}.bin"
-        );
+        println!("url local/{NETLOC}/{PREFIX}.bin");
         println!("format {FORMAT}");
         println!("origin procedure: {BASE} (Live-Listing subdirectories)");
         println!("compiler tools/harvest/src/bin/gll_rss_odr_compiler.rs");

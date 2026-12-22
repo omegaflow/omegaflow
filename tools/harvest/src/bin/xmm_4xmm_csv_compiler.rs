@@ -4,7 +4,8 @@ use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use std::io::Write;
 
-const DEFAULT_URL: &str = "https://xmmssc.irap.omp.eu/Catalogue/4XMM-DR14/4XMM_slim_DR14cat_v1.0.csv.gz";
+const DEFAULT_URL: &str =
+    "https://xmmssc.irap.omp.eu/Catalogue/4XMM-DR14/4XMM_slim_DR14cat_v1.0.csv.gz";
 const NETLOC: &str = "xmmssc.irap.omp.eu";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -33,12 +34,24 @@ fn parse_csv(text: &str) -> Vec<String> {
     let mut rows = Vec::new();
     for line in lines {
         let cells = csv_fields(line);
-        let Some(ra_s) = cells.get(i_ra).map(|s| s.trim()) else { continue; };
-        let Some(dec_s) = cells.get(i_dec).map(|s| s.trim()) else { continue; };
-        let Some(flux_s) = cells.get(i_flux).map(|s| s.trim()) else { continue; };
-        let Ok(ra) = ra_s.parse::<f64>() else { continue; };
-        let Ok(dec) = dec_s.parse::<f64>() else { continue; };
-        let Ok(flux) = flux_s.parse::<f64>() else { continue; };
+        let Some(ra_s) = cells.get(i_ra).map(|s| s.trim()) else {
+            continue;
+        };
+        let Some(dec_s) = cells.get(i_dec).map(|s| s.trim()) else {
+            continue;
+        };
+        let Some(flux_s) = cells.get(i_flux).map(|s| s.trim()) else {
+            continue;
+        };
+        let Ok(ra) = ra_s.parse::<f64>() else {
+            continue;
+        };
+        let Ok(dec) = dec_s.parse::<f64>() else {
+            continue;
+        };
+        let Ok(flux) = flux_s.parse::<f64>() else {
+            continue;
+        };
         if !ra.is_finite() || !dec.is_finite() || !flux.is_finite() {
             continue;
         }
@@ -135,6 +148,9 @@ mod tests {
         let text = "srcid,sc_ra,sc_dec,sc_ep_8_flux\n1,10.5,-2.25,3.5e-13\n2,11.0,4.0,\n";
         let rows = parse_csv(text);
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0], "{\"ra\":10.5,\"dec\":-2.25,\"xmm_4xmm_flux_ergcm2s\":3.5e-13}");
+        assert_eq!(
+            rows[0],
+            "{\"ra\":10.5,\"dec\":-2.25,\"xmm_4xmm_flux_ergcm2s\":3.5e-13}"
+        );
     }
 }

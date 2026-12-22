@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use omegaflow::sha256::sha256_raw;
 use omegaflow::sha256::hex;
+use omegaflow::sha256::sha256_raw;
 
 fn fetch(url: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let run = |insecure: bool| {

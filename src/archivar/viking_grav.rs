@@ -1,5 +1,5 @@
+use crate::archivar::FieldConfig;
 use crate::archivar::pds3_table::parse_table;
-use crate::archivar::{FieldConfig };
 
 pub const COMP_LATITUDE: u32 = 0;
 pub const COMP_LONGITUDE: u32 = 1;

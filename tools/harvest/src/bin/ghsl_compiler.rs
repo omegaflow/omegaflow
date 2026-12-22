@@ -1003,10 +1003,7 @@ fn emit(args: &[String], records: &[GeoRec], source: &str, ci_mode: bool) -> Res
     std::fs::write(&out, &bytes).map_err(|e| format!("write {out} void: {e}"))?;
     match parse_bin(magic, &bytes) {
         Some(parsed) if parsed.len() == records.len() => {
-            println!(
-                "url local/{netloc}/{}",
-                last_seg(&out)
-            );
+            println!("url local/{netloc}/{}", last_seg(&out));
             println!("origin {source}");
             println!("compiler tools/harvest/src/bin/ghsl_compiler.rs");
             println!("format {FORMAT}");

@@ -23,8 +23,7 @@ fn julian_day(year: i64, month: u32, day: u32, hour: f64) -> f64 {
     };
     let a = (y as f64 / 100.0).floor();
     let b = 2.0 - a + (a / 4.0).floor();
-    (365.25 * (y as f64 + 4716.0)).floor() + (30.6001 * (m as f64 + 1.0)).floor() + day as f64
-        + b
+    (365.25 * (y as f64 + 4716.0)).floor() + (30.6001 * (m as f64 + 1.0)).floor() + day as f64 + b
         - 1524.5
         + hour / 24.0
 }
@@ -88,8 +87,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out = args.get(2).ok_or("zarr root absent")?;
     let width: usize = args.get(3).and_then(|v| v.parse().ok()).unwrap_or(512);
     let height: usize = args.get(4).and_then(|v| v.parse().ok()).unwrap_or(512);
-    let chunk_y: u64 = args.get(5).and_then(|v| v.parse().ok()).unwrap_or(height as u64);
-    let chunk_x: u64 = args.get(6).and_then(|v| v.parse().ok()).unwrap_or(width as u64);
+    let chunk_y: u64 = args
+        .get(5)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(height as u64);
+    let chunk_x: u64 = args
+        .get(6)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(width as u64);
 
     let mut names: Vec<String> = fs::read_dir(dir)?
         .filter_map(|e| e.ok())
@@ -110,11 +115,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let store = Arc::new(FilesystemStore::new(out)?);
     let mut root_attrs = serde_json::Map::new();
-    root_attrs.insert("title".into(), json!("Mount Wilson 5250 magnetograms, 1969"));
+    root_attrs.insert(
+        "title".into(),
+        json!("Mount Wilson 5250 magnetograms, 1969"),
+    );
     root_attrs.insert("observedProperty".into(), json!("iaga:blos"));
     root_attrs.insert("unit".into(), json!("G"));
     root_attrs.insert("procedure".into(), json!("mwo_150ft_spectromagnetograph"));
-    let mut objects = frames.iter().filter_map(|f| f.object.clone()).collect::<std::collections::BTreeSet<_>>();
+    let mut objects = frames
+        .iter()
+        .filter_map(|f| f.object.clone())
+        .collect::<std::collections::BTreeSet<_>>();
     if objects.len() == 1 {
         if let Some(object) = objects.pop_first() {
             root_attrs.insert("featureOfInterest".into(), json!(object));
@@ -173,15 +184,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     tile[n..n + chunk_x].copy_from_slice(&values[base..base + chunk_x]);
                     n += chunk_x;
                 }
-                blos.store_chunk(
-                    &[
-                        index as u64,
-                        0,
-                        ty as u64,
-                        tx as u64,
-                    ],
-                    tile.as_slice(),
-                )?;
+                blos.store_chunk(&[index as u64, 0, ty as u64, tx as u64], tile.as_slice())?;
             }
         }
     }
@@ -231,15 +234,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    let read_times = time.retrieve_array_subset::<Vec<f64>>(&ArraySubset::new_with_ranges(&[
-        0..n_t as u64,
-    ]))?;
+    let read_times =
+        time.retrieve_array_subset::<Vec<f64>>(&ArraySubset::new_with_ranges(&[0..n_t as u64]))?;
     println!(
         "time first {:.6} last {:.6} d",
         read_times[0],
         read_times[n_t - 1]
     );
-    println!("roundtrip: three frames read back, max |zarr - fits| = {worst:e} at frame {worst_at}");
+    println!(
+        "roundtrip: three frames read back, max |zarr - fits| = {worst:e} at frame {worst_at}"
+    );
     println!("{out}: blos [{n_t},1,{height},{width}] float64");
     Ok(())
 }

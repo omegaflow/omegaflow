@@ -18,7 +18,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let no_header = args.iter().any(|a| a == "--no-header");
 
     let file = std::fs::File::open(parquet)?;
-    let schema = ParquetRecordBatchReaderBuilder::try_new(file)?.schema().clone();
+    let schema = ParquetRecordBatchReaderBuilder::try_new(file)?
+        .schema()
+        .clone();
 
     let ctx = SessionContext::new();
     ctx.register_csv(
@@ -76,8 +78,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             array.as_any().downcast_ref::<arrow::array::StringArray>()
                         {
                             a.value(row).to_string()
-                        } else if let Some(a) =
-                            array.as_any().downcast_ref::<arrow::array::StringViewArray>()
+                        } else if let Some(a) = array
+                            .as_any()
+                            .downcast_ref::<arrow::array::StringViewArray>()
                         {
                             a.value(row).to_string()
                         } else {
@@ -102,7 +105,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             && raw.text_hi == tbl.text_hi;
         if !same {
             mismatches += 1;
-            println!("{}: differs raw present {} lo {:?} {:?} hi {:?} {:?} | tbl present {} lo {:?} {:?} hi {:?} {:?}", field.name(), raw.present, raw.lo, raw.text_lo, raw.hi, raw.text_hi, tbl.present, tbl.lo, tbl.text_lo, tbl.hi, tbl.text_hi);
+            println!(
+                "{}: differs raw present {} lo {:?} {:?} hi {:?} {:?} | tbl present {} lo {:?} {:?} hi {:?} {:?}",
+                field.name(),
+                raw.present,
+                raw.lo,
+                raw.text_lo,
+                raw.hi,
+                raw.text_hi,
+                tbl.present,
+                tbl.lo,
+                tbl.text_lo,
+                tbl.hi,
+                tbl.text_hi
+            );
         }
     }
     println!(

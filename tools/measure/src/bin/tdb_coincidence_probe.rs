@@ -15,10 +15,8 @@ fn eph_key(path: &str) -> &str {
 }
 const SUN_EPH_LOCAL: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.bin";
 const EARTH_EPH_LOCAL: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
-const SUN_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const EARTH_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.bin";
+const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 
 const JD_UNIX_OFFSET: f64 = 2440587.5;
 const DAY_S: f64 = 86400.0;

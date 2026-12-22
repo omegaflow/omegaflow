@@ -1945,10 +1945,7 @@ pub fn edf_emit_channels_with_electrodes(
             },
             None => position.clone(),
         };
-        for k in 0..samples.len() {
-            let Some(raw) = samples[k] else {
-                continue;
-            };
+        for raw in samples.iter().flatten().copied() {
             if !raw.is_finite() {
                 continue;
             }
@@ -1995,11 +1992,7 @@ pub fn extract_fields(ext: &Extract) -> Vec<FieldConfig> {
         | Extract::Path(fc)
         | Extract::Deep(fc)
         | Extract::Regex(fc) => vec![fc.clone()],
-        Extract::GeojsonEvents {
-            outputs,
-            tau,
-            ..
-        } => {
+        Extract::GeojsonEvents { outputs, tau, .. } => {
             if outputs.len() < 2 {
                 return Vec::new();
             }
@@ -7491,11 +7484,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                     }
                 }
             }
-            Extract::QuakeMlEvents {
-                outputs,
-                tau,
-                ..
-            } => {
+            Extract::QuakeMlEvents { outputs, tau, .. } => {
                 if outputs.len() >= 2 {
                     for ev in crate::archivar::quakeml::parse_quakeml(body) {
                         let Some(epoch) = lsk.unix_to_tdb(ev.time) else {

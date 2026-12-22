@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::json::{parse_json, JsonVal};
+use omegaflow::json::{JsonVal, parse_json};
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -147,10 +147,7 @@ fn main() {
             "{{\"t\": \"{}\", \"value\": [{x}, {y}, {z}]}}",
             escape(time)
         ));
-        magnitude_samples.push(format!(
-            "{{\"t\": \"{}\", \"value\": {f}}}",
-            escape(time)
-        ));
+        magnitude_samples.push(format!("{{\"t\": \"{}\", \"value\": {f}}}", escape(time)));
     }
 
     if start.is_empty() {

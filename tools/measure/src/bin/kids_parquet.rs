@@ -5,8 +5,8 @@ use arrow::array::{Float64Array, Int64Array, StringArray};
 use arrow::datatypes::{DataType, Field, Schema};
 use arrow::record_batch::RecordBatch;
 use omegaflow::archivar::fits::{FitsHeader, FitsTable};
-use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -20,7 +20,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let c_id = table.column("ID").ok_or("ID absent")?;
     let c_ra = table.column("RAJ2000").ok_or("RAJ2000 absent")?;
     let c_dec = table.column("DECJ2000").ok_or("DECJ2000 absent")?;
-    let c_mag = table.column("MAG_AUTO_CALIB").ok_or("MAG_AUTO_CALIB absent")?;
+    let c_mag = table
+        .column("MAG_AUTO_CALIB")
+        .ok_or("MAG_AUTO_CALIB absent")?;
     let c_err = table.column("MAGERR_AUTO").ok_or("MAGERR_AUTO absent")?;
     let c_z = table.column("zphot_ANNz2").ok_or("zphot_ANNz2 absent")?;
     let c_mask = table.column("MASK").ok_or("MASK absent")?;
@@ -36,7 +38,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut mask = Vec::with_capacity(n);
     let mut masked = Vec::with_capacity(n);
     for row in 0..n {
-        id.push(table.cell_str(&buf, row, c_id).ok_or("ID void")?.to_string());
+        id.push(
+            table
+                .cell_str(&buf, row, c_id)
+                .ok_or("ID void")?
+                .to_string(),
+        );
         ra.push(table.cell_f64(&buf, row, c_ra).ok_or("RA void")?);
         dec.push(table.cell_f64(&buf, row, c_dec).ok_or("DEC void")?);
         mag.push(table.cell_f64(&buf, row, c_mag).ok_or("MAG void")?);

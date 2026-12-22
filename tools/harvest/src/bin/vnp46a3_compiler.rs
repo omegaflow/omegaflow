@@ -71,10 +71,7 @@ fn fetch(url: &str, token: Option<&str>) -> Option<Vec<u8>> {
 fn read_source(source: &str) -> Result<Vec<u8>, String> {
     if source.starts_with("http://") || source.starts_with("https://") {
         let token = secret("EARTHDATA_EDL_TOKEN");
-        if let Some(b) = token
-            .as_deref()
-            .and_then(|t| fetch(source, Some(t)))
-        {
+        if let Some(b) = token.as_deref().and_then(|t| fetch(source, Some(t))) {
             return Ok(b);
         }
         fetch(source, None)
@@ -536,10 +533,7 @@ fn emit_axis_value(
     }
     ensure_parent(out)?;
     std::fs::write(out, text.as_bytes()).map_err(|e| format!("write {out} void: {e}"))?;
-    println!(
-        "url local/{netloc}/{}",
-        last_seg(out)
-    );
+    println!("url local/{netloc}/{}", last_seg(out));
     println!("origin {source}");
     println!("compiler tools/harvest/src/bin/vnp46a3_compiler.rs");
     println!("format {TEXT_FORMAT}");
@@ -757,10 +751,7 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::write(&out, &bytes).map_err(|e| format!("write {out} void: {e}"))?;
     match parse_bin(magic, &bytes) {
         Some(parsed) if parsed.len() == records.len() => {
-            println!(
-                "url local/{netloc}/{}",
-                last_seg(&out)
-            );
+            println!("url local/{netloc}/{}", last_seg(&out));
             println!("origin {source}");
             println!("compiler tools/harvest/src/bin/vnp46a3_compiler.rs");
             println!("format {FORMAT}");

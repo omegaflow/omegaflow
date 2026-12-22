@@ -462,9 +462,7 @@ fn main() {
     let manifest = cdn_manifest_map();
     let mut canonical_map: HashMap<String, String> = HashMap::new();
     for s in &sources {
-        let is_cdn = s
-            .url
-            .starts_with("local/");
+        let is_cdn = s.url.starts_with("local/");
         let name = if s.format == "reference" || is_cdn {
             reference_name_from_url(&s.url)
         } else {
@@ -799,15 +797,11 @@ mod tests {
     #[test]
     fn cdn_tag_from_url_extracts_the_release_tag() {
         assert_eq!(
-            cdn_tag_from_url(
-                "local/ssd.jpl.nasa.gov-de/ephemeris_de440_earth.bin"
-            ),
+            cdn_tag_from_url("local/ssd.jpl.nasa.gov-de/ephemeris_de440_earth.bin"),
             Some("ssd.jpl.nasa.gov-de")
         );
         assert_eq!(
-            cdn_tag_from_url(
-                "local/noaa-goes18/glm_l2.bin"
-            ),
+            cdn_tag_from_url("local/noaa-goes18/glm_l2.bin"),
             Some("noaa-goes18")
         );
     }
@@ -818,10 +812,7 @@ mod tests {
             cdn_tag_from_url("https://api.open-meteo.com/v1/forecast"),
             None
         );
-        assert_eq!(
-            cdn_tag_from_url("local//x.bin"),
-            None
-        );
+        assert_eq!(cdn_tag_from_url("local//x.bin"), None);
     }
 
     #[test]
@@ -893,10 +884,6 @@ origin https://example.com/origin-only
 ";
         let urls = raw_cdn_urls(content);
         assert_eq!(urls.len(), 1);
-        assert!(
-            urls.contains(
-                "local/zenodo.org/a.tif"
-            )
-        );
+        assert!(urls.contains("local/zenodo.org/a.tif"));
     }
 }

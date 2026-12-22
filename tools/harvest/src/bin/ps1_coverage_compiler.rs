@@ -4,7 +4,7 @@ use omegaflow::archivar::footprint::{
     parse_header, write_header,
 };
 use omegaflow::archivar::regrid::ZenithalRegrid;
-use omegaflow::cdn::{ps1_slab_tag, keep_local};
+use omegaflow::cdn::{keep_local, ps1_slab_tag};
 use omegaflow::witness::{FieldIdentity, magic_identity};
 use std::collections::HashMap;
 use std::f64::consts::PI;

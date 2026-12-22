@@ -1,7 +1,7 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{GeoRec, REC_BYTES, parse_bin, write_bin};
-use omegaflow::archivar::hdf5::{Hdf5Attribute, Hdf5File, Hdf5Note, Endian};
+use omegaflow::archivar::hdf5::{Endian, Hdf5Attribute, Hdf5File, Hdf5Note};
 use omegaflow::archivar::inflate::zip_members;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::units::cf_time_unix_seconds;
@@ -206,7 +206,10 @@ fn axis_var(file: &Hdf5File, pred: &dyn Fn(&str, Option<&str>) -> bool) -> Optio
             continue;
         };
         if obj.dataspace.as_ref().is_some_and(|d| d.dims.len() == 1)
-            && pred(&link.name, file_attr_text(file, &link.name, "standard_name").as_deref())
+            && pred(
+                &link.name,
+                file_attr_text(file, &link.name, "standard_name").as_deref(),
+            )
         {
             return Some(link.name.clone());
         }
@@ -247,7 +250,9 @@ fn find_flux_var(file: &Hdf5File, nlat: usize, nlon: usize) -> Result<(String, V
             }
         }
     }
-    let root = file.root().map_err(|e| format!("root absent ({})", note_text(&e)))?;
+    let root = file
+        .root()
+        .map_err(|e| format!("root absent ({})", note_text(&e)))?;
     for link in &root.links {
         if link.addr == u64::MAX {
             continue;
@@ -255,10 +260,7 @@ fn find_flux_var(file: &Hdf5File, nlat: usize, nlon: usize) -> Result<(String, V
         let Ok((_, ds, _)) = file.dataset(&link.name) else {
             continue;
         };
-        if ds.dims.len() == 2
-            && ds.dims[0] as usize == nlat
-            && ds.dims[1] as usize == nlon
-        {
+        if ds.dims.len() == 2 && ds.dims[0] as usize == nlat && ds.dims[1] as usize == nlon {
             return Ok((link.name.clone(), ds.dims.clone()));
         }
     }
@@ -308,8 +310,9 @@ fn read_flux_var(file: &Hdf5File, name: &str, dims: &[u64]) -> Result<FluxVar, S
 }
 
 fn unix_to_tdb(unix: f64) -> Result<f64, String> {
-    let lsk = embedded_lsk()
-        .ok_or_else(|| "the embedded naif0012.tls stays unread — the epoch stays untranslated".to_string())?;
+    let lsk = embedded_lsk().ok_or_else(|| {
+        "the embedded naif0012.tls stays unread — the epoch stays untranslated".to_string()
+    })?;
     lsk.unix_to_tdb(unix)
         .ok_or_else(|| format!("Unix {unix} stays untranslated to TDB"))
 }
@@ -318,8 +321,8 @@ fn time_axis(file: &Hdf5File, nt: usize) -> Result<Vec<f64>, String> {
     let Some(name) = axis_var(file, &|n, _| n.eq_ignore_ascii_case("time")) else {
         return Err("rank-3 flux dataset carries no time coordinate".to_string());
     };
-    let units = file_attr_text(file, &name, "units")
-        .ok_or_else(|| format!("{name}: units absent"))?;
+    let units =
+        file_attr_text(file, &name, "units").ok_or_else(|| format!("{name}: units absent"))?;
     let raw = read_axis(file, &name)?.values;
     if raw.len() != nt {
         return Err(format!("{name}: {} values against nt={nt}", raw.len()));
@@ -505,8 +508,7 @@ fn run(args: &[String]) -> Result<(), String> {
         .or_else(|| file_attr_f64(&file, "", "year"))
         .map(|y| y.to_string())
         .or_else(|| {
-            file_attr_text(&file, &var_name, "year")
-                .or_else(|| file_attr_text(&file, "", "year"))
+            file_attr_text(&file, &var_name, "year").or_else(|| file_attr_text(&file, "", "year"))
         }) {
         Some(value) => value,
         None => "absent".to_string(),
@@ -605,7 +607,8 @@ fn run(args: &[String]) -> Result<(), String> {
     if let Some(parent) = std::path::Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
     {
-        std::fs::create_dir_all(parent).map_err(|e| format!("create {} void: {e}", parent.display()))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("create {} void: {e}", parent.display()))?;
     }
     let bytes = write_bin(MAGIC, &records);
     std::fs::write(&out, &bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
@@ -661,7 +664,9 @@ fn main() {
             "usage: edgar_so2_compiler [--file <zip|nc> | --nc <nc> | --url <zip-url>] [--out <path>] [--stride N] [--limit N] [--netloc <netloc>] [--stat] [--inspect] [--ci-mode]"
         );
         eprintln!("  source: {URL}");
-        eprintln!("  member: v8.1_FT2022_AP_SO2_2022_TOTALS_flx.nc, variable fluxes [lat=1800, lon=3600]");
+        eprintln!(
+            "  member: v8.1_FT2022_AP_SO2_2022_TOTALS_flx.nc, variable fluxes [lat=1800, lon=3600]"
+        );
         eprintln!("  unit: kg m-2 s-1 (annual total flux, year 2022; no time dimension)");
         eprintln!("  output: GeoRec bin (magic EDG1) with comp 1 = edgar_v81_so2_emission_kg_m2_s");
         return;
@@ -679,6 +684,9 @@ mod tests {
     #[test]
     fn fixed_year_epoch_is_january_first_unix() {
         assert_eq!(year_unix(2022.0), Ok(1_640_995_200.0));
-        assert_eq!(year_unix(2022.5), Err("year 2022.5 is not a calendar year".to_string()));
+        assert_eq!(
+            year_unix(2022.5),
+            Err("year 2022.5 is not a calendar year".to_string())
+        );
     }
 }

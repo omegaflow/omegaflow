@@ -608,10 +608,7 @@ fn run(args: &[String]) -> Result<(), String> {
     ensure_parent(&out)?;
     std::fs::write(&out, text.as_bytes()).map_err(|e| format!("write {out} void: {e}"))?;
 
-    println!(
-        "url local/{netloc}/{}",
-        last_seg(&out)
-    );
+    println!("url local/{netloc}/{}", last_seg(&out));
     println!("origin {source}");
     println!("compiler tools/harvest/src/bin/osha_cehd_compiler.rs");
     println!("format {format}");

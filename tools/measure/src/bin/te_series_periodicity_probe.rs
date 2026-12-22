@@ -5,8 +5,7 @@ use omegaflow::archivar::omni2::{
 use omegaflow::lsk::days_from_civil;
 
 const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
-const OMNI2_INDICES_CDN: &str =
-    "ssd.jpl.nasa.gov/omni2_indices.bin";
+const OMNI2_INDICES_CDN: &str = "ssd.jpl.nasa.gov/omni2_indices.bin";
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const CARRINGTON_DAY: f64 = 27.2753;

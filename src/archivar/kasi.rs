@@ -1,5 +1,5 @@
+use crate::archivar::FieldConfig;
 use crate::archivar::json::{JsonVal, jnum, parse_json};
-use crate::archivar::{FieldConfig };
 
 pub const COMP_RA: u32 = 0;
 pub const COMP_DEC: u32 = 1;

@@ -259,7 +259,9 @@ fn compile(
     }
     let meta = pds4_binary::parse_label(label_text)?;
     if meta.columns.is_empty() {
-        eprintln!("{dat}: the label names no binary column — the record stays unwritten (0 honored)");
+        eprintln!(
+            "{dat}: the label names no binary column — the record stays unwritten (0 honored)"
+        );
         return None;
     }
     let mut raw_cols = meta.columns.clone();

@@ -6,15 +6,11 @@ use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 
-const GOES_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
-const OMNI2_CDN: &str =
-    "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
 const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
-const EUVS_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_euvs.bin";
+const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;

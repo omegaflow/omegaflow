@@ -180,7 +180,9 @@ fn lasair_window(lsk: &LeapSeconds, jd_start: f64) -> Vec<SkyDirection> {
             return Vec::new();
         }
         let Ok(text) = std::str::from_utf8(&body) else {
-            println!("skydirection: Lasair-ZTF window body is not UTF-8 — the parser stays pending");
+            println!(
+                "skydirection: Lasair-ZTF window body is not UTF-8 — the parser stays pending"
+            );
             return Vec::new();
         };
         let Some(JsonVal::Arr(page)) = parse_json(text) else {

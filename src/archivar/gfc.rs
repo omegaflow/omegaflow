@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 3] = [0xCF, 0x86, 0x09];
 pub const FRAME_HEADER: usize = 19;

@@ -1,5 +1,5 @@
 use crate::archivar::hapi_csv::parse_iso_seconds;
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 4] = *b"SBSM";
 pub const HEADER_BYTES: usize = 8;

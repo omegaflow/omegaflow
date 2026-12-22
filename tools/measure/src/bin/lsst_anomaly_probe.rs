@@ -66,10 +66,8 @@ const RATE_LIMIT_BACKOFF_MS: u64 = 3000;
 const OBJECT_PAUSE_MS: u64 = 250;
 const CONE_PAUSE_MS: u64 = 1000;
 
-const SUN_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const EARTH_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.bin";
+const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 const CERRO_PACHON_LAT_DEG: f64 = -30.24464;
 const CERRO_PACHON_LON_DEG: f64 = -70.74942;
 const CERRO_PACHON_ALT_M: f64 = 2682.0;

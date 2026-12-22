@@ -253,9 +253,7 @@ fn shard_ranges(data_bytes: &[usize], budget: usize) -> Vec<(usize, usize)> {
 }
 
 fn print_register_line(ord: usize) {
-    println!(
-        "url local/{NETLOC}/pds3_ring_occ_s{ord}.bin"
-    );
+    println!("url local/{NETLOC}/pds3_ring_occ_s{ord}.bin");
     println!("format pds3_ring_occ");
     println!("ttl 604800");
     println!("field signal_re pds3_ring_occ_signal_re inverse-square em count 604800 0.0 0.0");

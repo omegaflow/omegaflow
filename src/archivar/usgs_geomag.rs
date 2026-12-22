@@ -1,4 +1,4 @@
-use crate::archivar::{Aperture, FieldConfig };
+use crate::archivar::{Aperture, FieldConfig};
 
 pub const COMP_E_E: u32 = 0;
 pub const COMP_E_N: u32 = 1;

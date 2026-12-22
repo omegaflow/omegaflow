@@ -12,22 +12,14 @@ use omegaflow::wind::{self, RECEIVER_RAD1, RECEIVER_RAD2, RECEIVER_TNR};
 use omegaflow::wind_orbit;
 use std::collections::HashMap;
 
-const GOES_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str =
-    "ssd.jpl.nasa.gov/f107_penticton.bin";
-const OMNI2_CDN: &str =
-    "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
-const EUVS_CDN: &str =
-    "ssd.jpl.nasa.gov/goes_euvs.bin";
-const WIND_WAVES_CDN: &str =
-    "spdf.gsfc.nasa.gov/wind_waves.bin";
-const SUN_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const WIND_ORBIT_CDN: &str =
-    "spdf.gsfc.nasa.gov/wind_orbit.bin";
-const EARTH_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
+const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
+const WIND_WAVES_CDN: &str = "spdf.gsfc.nasa.gov/wind_waves.bin";
+const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.bin";
+const WIND_ORBIT_CDN: &str = "spdf.gsfc.nasa.gov/wind_orbit.bin";
+const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const AU: f64 = 1.495978707e11;

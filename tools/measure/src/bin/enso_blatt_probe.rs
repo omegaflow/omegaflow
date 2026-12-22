@@ -12,16 +12,12 @@ use omegaflow::te::{
 };
 use std::collections::HashMap;
 
-const OMNI_HRO_CDN: &str =
-    "cdaweb.gsfc.nasa.gov/omni_hro_1min.bin";
+const OMNI_HRO_CDN: &str = "cdaweb.gsfc.nasa.gov/omni_hro_1min.bin";
 const ERSSTV5_CDN: &str = "coastwatch.pfeg.noaa.gov/ersstv5_nino34.bin";
-const TAO_WND_CDN: &str =
-    "data.pmel.noaa.gov/tao_wnd_zonal.csv";
+const TAO_WND_CDN: &str = "data.pmel.noaa.gov/tao_wnd_zonal.csv";
 const USGS_COMCAT_CDN: &str = "earthquake.usgs.gov/usgs_comcat_m45.bin";
-const QBO_CDN: &str =
-    "cpc.ncep.noaa.gov/qbo_30hpa.csv";
-const D20_CDN: &str =
-    "data.pmel.noaa.gov/d20_thermocline.csv";
+const QBO_CDN: &str = "cpc.ncep.noaa.gov/qbo_30hpa.csv";
+const D20_CDN: &str = "data.pmel.noaa.gov/d20_thermocline.csv";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const N_SURR: usize = 100;
 const MAX_LAG_MONTHS: usize = 12;

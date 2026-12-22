@@ -486,9 +486,7 @@ fn main() {
         let oh = host_of(&b.origin);
         let oh_is = is_hostname(&oh);
         let rh = host_of(&b.terms_ref);
-        let is_cdn = b
-            .url
-            .starts_with("local/");
+        let is_cdn = b.url.starts_with("local/");
         let host = if oh_is {
             oh.clone()
         } else if is_cdn && is_hostname(&rh) {

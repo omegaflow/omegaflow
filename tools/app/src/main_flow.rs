@@ -1830,9 +1830,21 @@ pub fn main_flow() {
                         epoch,
                         ttl: src_ttl as f64,
                         tau: field.tau,
-                        kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
-                        channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
-                        absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                        kernel_id: field
+                            .model_binding()
+                            .0
+                            .map(|k| k as f64)
+                            .unwrap_or(SLOT_ABSENT),
+                        channel_ref: field
+                            .model_binding()
+                            .1
+                            .map(|c| c as f64)
+                            .unwrap_or(SLOT_ABSENT),
+                        absorption: src
+                            .medium
+                            .as_ref()
+                            .and_then(|m| m.absorption_measured())
+                            .unwrap_or(SLOT_ABSENT),
                         advection: src.advection(),
                         redshift: 0.0,
                         z_kind: 0,
@@ -1967,9 +1979,21 @@ pub fn main_flow() {
                             epoch,
                             ttl: src_ttl as f64,
                             tau: field.tau,
-                            kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
-                            channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
-                            absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                            kernel_id: field
+                                .model_binding()
+                                .0
+                                .map(|k| k as f64)
+                                .unwrap_or(SLOT_ABSENT),
+                            channel_ref: field
+                                .model_binding()
+                                .1
+                                .map(|c| c as f64)
+                                .unwrap_or(SLOT_ABSENT),
+                            absorption: src
+                                .medium
+                                .as_ref()
+                                .and_then(|m| m.absorption_measured())
+                                .unwrap_or(SLOT_ABSENT),
                             advection: src.advection(),
                             redshift: 0.0,
                             z_kind: 0,
@@ -2164,9 +2188,21 @@ pub fn main_flow() {
                             epoch,
                             ttl: src_ttl as f64,
                             tau: field.tau,
-                            kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
-                            channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
-                            absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                            kernel_id: field
+                                .model_binding()
+                                .0
+                                .map(|k| k as f64)
+                                .unwrap_or(SLOT_ABSENT),
+                            channel_ref: field
+                                .model_binding()
+                                .1
+                                .map(|c| c as f64)
+                                .unwrap_or(SLOT_ABSENT),
+                            absorption: src
+                                .medium
+                                .as_ref()
+                                .and_then(|m| m.absorption_measured())
+                                .unwrap_or(SLOT_ABSENT),
                             advection: src.advection(),
                             redshift: 0.0,
                             z_kind: 0,
@@ -2337,9 +2373,21 @@ pub fn main_flow() {
                             epoch: spec.epoch_tdb,
                             ttl: src_ttl as f64,
                             tau: field.tau,
-                            kernel_id: field.model_binding().0.map(|k| k as f64).unwrap_or(SLOT_ABSENT),
-                            channel_ref: field.model_binding().1.map(|c| c as f64).unwrap_or(SLOT_ABSENT),
-                            absorption: src.medium.as_ref().and_then(|m| m.absorption_measured()).unwrap_or(SLOT_ABSENT),
+                            kernel_id: field
+                                .model_binding()
+                                .0
+                                .map(|k| k as f64)
+                                .unwrap_or(SLOT_ABSENT),
+                            channel_ref: field
+                                .model_binding()
+                                .1
+                                .map(|c| c as f64)
+                                .unwrap_or(SLOT_ABSENT),
+                            absorption: src
+                                .medium
+                                .as_ref()
+                                .and_then(|m| m.absorption_measured())
+                                .unwrap_or(SLOT_ABSENT),
                             advection: src.advection(),
                             redshift: spec.redshift,
                             z_kind: spec.z_kind,
@@ -5635,9 +5683,11 @@ pub fn main_flow() {
             for ext in &archive.sources[i].extracts {
                 fields.extend(extract_fields(ext));
             }
-            let Some(r) =
-                dispatch_reach(&fields, archive.sources[i].ttl as f64, archive.sources[i].advection())
-            else {
+            let Some(r) = dispatch_reach(
+                &fields,
+                archive.sources[i].ttl as f64,
+                archive.sources[i].advection(),
+            ) else {
                 if fields.is_empty() {
                     eprintln!(
                         "source {} [{}]: carries no field lines — refused, retry in ttl/PHI",

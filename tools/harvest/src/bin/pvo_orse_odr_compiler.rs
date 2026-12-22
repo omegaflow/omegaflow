@@ -196,9 +196,7 @@ fn run_index(args: &[String]) {
         paths.push(path);
     }
     for name in &names {
-        println!(
-            "url local/pds-ppi.igpp.ucla.edu/{name}"
-        );
+        println!("url local/pds-ppi.igpp.ucla.edu/{name}");
         println!("format pvo_orse");
         println!("ttl 604800");
         println!();

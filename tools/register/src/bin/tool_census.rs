@@ -72,7 +72,10 @@ fn read_tree(path: &Path, out: &mut String) {
         if file_type.is_dir() {
             let name = entry.file_name();
             let name = name.to_string_lossy();
-            if matches!(name.as_ref(), ".git" | "target" | "sources" | "node_modules" | "build") {
+            if matches!(
+                name.as_ref(),
+                ".git" | "target" | "sources" | "node_modules" | "build"
+            ) {
                 continue;
             }
             read_tree(&p, out);
@@ -178,11 +181,7 @@ fn main() {
     let register = match fs::read_to_string(&register_path) {
         Ok(text) => text,
         Err(e) => {
-            eprintln!(
-                "tool_census: {} reads not: {}",
-                register_path.display(),
-                e
-            );
+            eprintln!("tool_census: {} reads not: {}", register_path.display(), e);
             std::process::exit(2);
         }
     };

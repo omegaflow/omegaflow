@@ -1,5 +1,5 @@
 use omegaflow::archivar::omni2::{COMP_BX, COMP_BY, COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
-use omegaflow::archivar::{JsonVal, fetch_raw, fetch_asset_bytes, parse_json, scalar_of};
+use omegaflow::archivar::{JsonVal, fetch_asset_bytes, fetch_raw, parse_json, scalar_of};
 use omegaflow::mathematikerin::wy_max_t;
 use omegaflow::te::{
     PcmciParams, TeEstimator, TeNull, kde_n_eff, pcmci_links, phase_randomized_surrogate,
@@ -25,8 +25,7 @@ const MINUTE: f64 = 60.0;
 const HOUR: f64 = 3600.0;
 const DAY: f64 = 86400.0;
 const OMNI2_BIN: &str = "omni2_serie.bin";
-const OMNI2_CDN_BASE: &str =
-    "ssd.jpl.nasa.gov";
+const OMNI2_CDN_BASE: &str = "ssd.jpl.nasa.gov";
 const FIRST_YEAR: i64 = 1994;
 const DEFAULT_STATION: &str = "ABK";
 const DEFAULT_HOUR_START: &str = "2024-01-01";
@@ -219,8 +218,7 @@ fn disk_cache(name: &str) -> String {
         .into_owned()
 }
 
-const IMAG_CDN_BASE: &str =
-    "imag-data.bgs.ac.uk";
+const IMAG_CDN_BASE: &str = "imag-data.bgs.ac.uk";
 
 fn load_cdn_station_dbdt(station: &str) -> Option<Vec<(f64, f64)>> {
     let asset = format!("{}_dbdt_1h.bin", station.to_lowercase());

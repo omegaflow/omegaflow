@@ -134,7 +134,9 @@ fn main() {
     let text = String::from_utf8_lossy(&body);
     let records = parse_csv(&text);
     if records.is_empty() {
-        eprintln!("ooi_pco2_compiler: the table carries no pCO2 sample — the bin stays unwritten (0 honored)");
+        eprintln!(
+            "ooi_pco2_compiler: the table carries no pCO2 sample — the bin stays unwritten (0 honored)"
+        );
         std::process::exit(1);
     }
     let bytes = write_bin(MAGIC_OOI, &records);

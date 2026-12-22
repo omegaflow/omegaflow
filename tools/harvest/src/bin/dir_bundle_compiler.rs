@@ -32,7 +32,8 @@ fn links(listing: &str, needles: &[String]) -> Vec<String> {
         let Some(name) = part.split('"').next() else {
             continue;
         };
-        if name.is_empty() || name.starts_with('?') || name.starts_with('/') || name.contains("..") {
+        if name.is_empty() || name.starts_with('?') || name.starts_with('/') || name.contains("..")
+        {
             continue;
         }
         if !needles.iter().any(|n| name.contains(n.as_str())) {
@@ -46,9 +47,17 @@ fn links(listing: &str, needles: &[String]) -> Vec<String> {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let base = arg_value(args, "--base").ok_or_else(|| "--base <listing url> absent".to_string())?;
-    let needles: Vec<String> = args.iter().enumerate().filter(|(_, a)| a.as_str() == "--name").filter_map(|(i, _)| args.get(i + 1).cloned()).collect();
-    if needles.is_empty() { return Err("--name <fragment> absent".to_string()); }
+    let base =
+        arg_value(args, "--base").ok_or_else(|| "--base <listing url> absent".to_string())?;
+    let needles: Vec<String> = args
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.as_str() == "--name")
+        .filter_map(|(i, _)| args.get(i + 1).cloned())
+        .collect();
+    if needles.is_empty() {
+        return Err("--name <fragment> absent".to_string());
+    }
     let out = arg_value(args, "--out").ok_or_else(|| "--out <asset> absent".to_string())?;
     let tag = arg_value(args, "--tag").ok_or_else(|| "--tag <netloc> absent".to_string())?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
@@ -68,8 +77,13 @@ fn run(args: &[String]) -> Result<(), String> {
         buf.extend_from_slice(&bytes);
     }
     let mut file = std::fs::File::create(&out).map_err(|e| format!("create {out}: {e}"))?;
-    file.write_all(&buf).map_err(|e| format!("write {out}: {e}"))?;
-    eprintln!("{base}: {} files, {} bytes -> {out}", names.len(), buf.len());
+    file.write_all(&buf)
+        .map_err(|e| format!("write {out}: {e}"))?;
+    eprintln!(
+        "{base}: {} files, {} bytes -> {out}",
+        names.len(),
+        buf.len()
+    );
     if ci_mode && !keep_local(&tag, &out) {
         return Err(format!("{out}: upload returned void"));
     }
@@ -80,7 +94,9 @@ fn main() {
     require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
-        eprintln!("usage: dir_bundle_compiler --base <listing url> --name <fragment> --tag <netloc> --out <asset> [--ci-mode]");
+        eprintln!(
+            "usage: dir_bundle_compiler --base <listing url> --name <fragment> --tag <netloc> --out <asset> [--ci-mode]"
+        );
         std::process::exit(2);
     }
     if let Err(msg) = run(&args) {

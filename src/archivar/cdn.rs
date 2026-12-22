@@ -409,9 +409,7 @@ mod tests {
         assert_eq!(normalize_tag("www.geoazur.fr"), "geoazur.fr");
         assert_eq!(normalize_tag("jvo.nao.ac.jp"), "jvo.nao.ac.jp");
         assert_eq!(
-            cdn_tag_of(
-                "local/ser.im-ldi.com/x.bin"
-            ),
+            cdn_tag_of("local/ser.im-ldi.com/x.bin"),
             Some("ser.im-ldi.com")
         );
         assert_eq!(cdn_tag_of("https://api.open-meteo.com/v1/forecast"), None);

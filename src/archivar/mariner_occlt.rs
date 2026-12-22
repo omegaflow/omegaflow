@@ -42,8 +42,8 @@ pub fn record(payload: &[u8]) -> Option<MarinerOccltRecord> {
         return None;
     }
     let mut bits = 0u64;
-    for i in 1..=9 {
-        bits = (bits << 6) | u64::from(payload[i] & 0x3f);
+    for &byte in &payload[1..=9] {
+        bits = (bits << 6) | u64::from(byte & 0x3f);
     }
     let bcd = |v: u64| ((v >> 8) & 0xf) * 100 + ((v >> 4) & 0xf) * 10 + (v & 0xf);
     let day = bcd((bits >> 44) & 0x3ff);
@@ -138,10 +138,7 @@ pub fn to_bin_row(
 const DAY_BASE_S: f64 = 1496.0 * 86400.0;
 
 fn row_epoch(r: &MarinerOccltRecord) -> f64 {
-    DAY_BASE_S
-        + r.clock_hh as f64 * 3600.0
-        + r.clock_mm as f64 * 60.0
-        + r.second as f64
+    DAY_BASE_S + r.clock_hh as f64 * 3600.0 + r.clock_mm as f64 * 60.0 + r.second as f64
 }
 
 pub fn write_mocc_bin(records: &[[f64; MOCC_STRIDE]]) -> Vec<u8> {

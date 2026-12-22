@@ -1660,10 +1660,7 @@ fn hapi_field_line(key: &str, _force: &str, unit: &str, interval: f64) -> Option
     if !interval.is_finite() {
         return None;
     }
-    Some(format!(
-        "field {} {} {} {}\n",
-        key, key, unit, interval
-    ))
+    Some(format!("field {} {} {} {}\n", key, key, unit, interval))
 }
 
 pub fn probe_csv(raw: &str) -> Option<String> {
@@ -4232,10 +4229,7 @@ mod probe_classify_tests {
             probe_classify("goes_abi_radiance"),
             ("em", "W/m2/sr/um", 3600.0)
         );
-        assert_eq!(
-            probe_classify("magnetic_field_f"),
-            ("em", "nT", 60.0)
-        );
+        assert_eq!(probe_classify("magnetic_field_f"), ("em", "nT", 60.0));
         assert_eq!(probe_classify("magnetic_field_x"), ("em", "nT", 60.0));
         assert_eq!(
             probe_classify("hydrosphere_drifter_sst_k"),

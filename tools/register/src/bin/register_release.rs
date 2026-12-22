@@ -65,7 +65,10 @@ fn build(text: &str) -> (String, usize, usize, usize) {
 }
 
 fn block_key(block: &str) -> String {
-    if let Some(u) = block.lines().find_map(|line| line.strip_prefix("accessURL ")) {
+    if let Some(u) = block
+        .lines()
+        .find_map(|line| line.strip_prefix("accessURL "))
+    {
         return u.split_whitespace().next().unwrap_or("").to_string();
     }
     block
@@ -133,7 +136,8 @@ fn licence_admitted(token: &str) -> bool {
     table.get(token).copied() == Some("admitted")
 }
 
-fn delivery_index() -> &'static std::collections::HashMap<String, std::collections::BTreeMap<String, String>> {
+fn delivery_index()
+-> &'static std::collections::HashMap<String, std::collections::BTreeMap<String, String>> {
     static TABLE: std::sync::OnceLock<
         std::collections::HashMap<String, std::collections::BTreeMap<String, String>>,
     > = std::sync::OnceLock::new();
@@ -220,7 +224,9 @@ fn block_is_evidenced(block: &str) -> bool {
         })
         .all(|line| {
             let prefix = format!("wasQuotedFrom {line}");
-            block.lines().any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
+            block
+                .lines()
+                .any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
         });
     if !dated {
         return false;
@@ -306,7 +312,6 @@ fn expand_artifacts(text: &str, require_evidence: bool) -> String {
     out
 }
 
-
 fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
     let src = work_root().join("phi/ephemerides.tsv");
     let text = match std::fs::read_to_string(&src) {
@@ -320,20 +325,21 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
     let mut blocks = 0usize;
     let mut excluded = 0usize;
     let mut current: Vec<String> = Vec::new();
-    let flush = |current: &mut Vec<String>, out: &mut String, blocks: &mut usize, excluded: &mut usize| {
-        if current.is_empty() {
-            return;
-        }
-        let is_copy = current.iter().any(|l| l == "format ephemeris_eph2");
-        if is_copy {
-            out.push_str(&current.join("\n"));
-            out.push_str("\n\n");
-            *blocks += 1;
-        } else {
-            *excluded += 1;
-        }
-        current.clear();
-    };
+    let flush =
+        |current: &mut Vec<String>, out: &mut String, blocks: &mut usize, excluded: &mut usize| {
+            if current.is_empty() {
+                return;
+            }
+            let is_copy = current.iter().any(|l| l == "format ephemeris_eph2");
+            if is_copy {
+                out.push_str(&current.join("\n"));
+                out.push_str("\n\n");
+                *blocks += 1;
+            } else {
+                *excluded += 1;
+            }
+            current.clear();
+        };
     for line in text.lines() {
         if line.starts_with('#') {
             continue;
@@ -557,7 +563,12 @@ fn jsonld_series() {
                 ", \"om:featureOfInterest\": {{\"@type\": \"sf:SamplingFeature\", \"dct:identifier\": \"{}\"}}",
                 json_escape(&station)
             ));
-        } else if let Some(anchor) = line("query ").or_else(|| line("on ")).or_else(|| line("orbit ")).or_else(|| line("sky ")).or_else(|| line("at ")) {
+        } else if let Some(anchor) = line("query ")
+            .or_else(|| line("on "))
+            .or_else(|| line("orbit "))
+            .or_else(|| line("sky "))
+            .or_else(|| line("at "))
+        {
             obj.push_str(&format!(
                 ", \"om:featureOfInterest\": {{\"@type\": \"sf:SamplingFeature\", \"dct:description\": \"{}\"}}",
                 json_escape(&anchor)
@@ -592,16 +603,16 @@ fn jsonld_series() {
             ));
         }
         if let Some(interval) = line("interval ") {
-            obj.push_str(&format!(", \"dcat:frequency\": \"{}\"", json_escape(&interval)));
+            obj.push_str(&format!(
+                ", \"dcat:frequency\": \"{}\"",
+                json_escape(&interval)
+            ));
         }
         if let Some(date) = lines.iter().find_map(|l| {
             l.split_whitespace()
                 .find(|t| t.len() == 10 && t.as_bytes().get(4) == Some(&b'-'))
         }) {
-            obj.push_str(&format!(
-                ", \"om:resultTime\": \"{}\"",
-                json_escape(date)
-            ));
+            obj.push_str(&format!(", \"om:resultTime\": \"{}\"", json_escape(date)));
         }
         if obj.ends_with(", ") {
             obj.truncate(obj.len() - 2);
@@ -621,11 +632,7 @@ fn jsonld_series() {
         let _ = std::fs::create_dir_all(parent);
     }
     match std::fs::write(&target, &out) {
-        Ok(()) => println!(
-            "register_release: {} series -> {}",
-            n,
-            target.display()
-        ),
+        Ok(()) => println!("register_release: {} series -> {}", n, target.display()),
         Err(e) => {
             eprintln!("register_release: write {}: {e}", target.display());
             std::process::exit(2);

@@ -305,9 +305,7 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, out: &str) {
             std::process::exit(1);
         }
     }
-    println!(
-        "url local/{NETLOC}/superdarn_cpcp_nc.bin"
-    );
+    println!("url local/{NETLOC}/superdarn_cpcp_nc.bin");
     println!("origin {ORIGIN}");
     println!("compiler {COMPILER}");
     println!(

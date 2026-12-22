@@ -5,8 +5,7 @@ use omegaflow::archivar::skymap::{
 use omegaflow::cdn::keep_local;
 
 const TAG: &str = "zenodo.org";
-const DEFAULT_URL: &str =
-    "local/zenodo.org/epta_dr2.zip";
+const DEFAULT_URL: &str = "local/zenodo.org/epta_dr2.zip";
 const OBLIQUITY_J2000_DEG: f64 = 23.4392911;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {

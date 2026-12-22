@@ -364,7 +364,7 @@ impl SpkType8 {
         let step = tail[1];
         let degree = tail[2] as usize;
         let n_states = tail[3] as usize;
-        if n_states == 0 || !(step > 0.0) || !first_epoch.is_finite() {
+        if n_states == 0 || step.is_nan() || step <= 0.0 || !first_epoch.is_finite() {
             return Err(SpkError::BadType2("type 8 trailer unusable"));
         }
         if degree + 1 > n_states {

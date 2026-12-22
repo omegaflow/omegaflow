@@ -144,7 +144,8 @@ fn main() {
             moon_ref[1] - earth_ref[1],
             moon_ref[2] - earth_ref[2],
         ];
-        let norm = (geo_ref[0] * geo_ref[0] + geo_ref[1] * geo_ref[1] + geo_ref[2] * geo_ref[2]).sqrt();
+        let norm =
+            (geo_ref[0] * geo_ref[0] + geo_ref[1] * geo_ref[1] + geo_ref[2] * geo_ref[2]).sqrt();
         if !(norm > 0.0) {
             continue;
         }
@@ -157,11 +158,7 @@ fn main() {
             let Some(earth) = chain_position(slices, 399, tdb) else {
                 continue;
             };
-            let geo = [
-                moon[0] - earth[0],
-                moon[1] - earth[1],
-                moon[2] - earth[2],
-            ];
+            let geo = [moon[0] - earth[0], moon[1] - earth[1], moon[2] - earth[2]];
             let dx = geo[0] - geo_ref[0];
             let dy = geo[1] - geo_ref[1];
             let dz = geo[2] - geo_ref[2];

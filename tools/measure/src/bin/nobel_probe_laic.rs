@@ -1,8 +1,7 @@
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::te::{PcmciParams, TeEstimator, TeNull, pcmci_links};
 
-const LAIC_CDN: &str =
-    "ssd.jpl.nasa.gov/laic.bin";
+const LAIC_CDN: &str = "ssd.jpl.nasa.gov/laic.bin";
 const BIN_MAGIC: u32 = 0x4C41_4943;
 const WINDOW_S: f64 = 259200.0;
 const CELL_S: f64 = 3600.0;

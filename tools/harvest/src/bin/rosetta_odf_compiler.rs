@@ -171,10 +171,7 @@ fn files_of(bundle: &str, sub: &str, headers: &[(String, String)]) -> Vec<String
     rels
 }
 
-fn files_by_bundle(
-    bundles: &[String],
-    headers: &[(String, String)],
-) -> Vec<(String, String)> {
+fn files_by_bundle(bundles: &[String], headers: &[(String, String)]) -> Vec<(String, String)> {
     let mut work: Vec<(usize, &str)> = Vec::new();
     for (bi, _) in bundles.iter().enumerate() {
         for sub in ODF_SUBDIRS {
@@ -238,10 +235,7 @@ fn harvest(url: &str, headers: &[(String, String)]) -> Vec<(f64, f64, f64)> {
         .collect()
 }
 
-fn harvest_all(
-    urls: &[String],
-    headers: &[(String, String)],
-) -> Vec<(f64, f64, f64)> {
+fn harvest_all(urls: &[String], headers: &[(String, String)]) -> Vec<(f64, f64, f64)> {
     let next = AtomicUsize::new(0);
     std::thread::scope(|s| {
         let mut handles = Vec::with_capacity(WORKERS);
@@ -356,9 +350,7 @@ fn main() {
     }
 
     for name in &names {
-        println!(
-            "url local/archives.esac.esa.int/{name}"
-        );
+        println!("url local/archives.esac.esa.int/{name}");
         println!("format {PREFIX}");
         println!("ttl 604800");
         println!(

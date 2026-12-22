@@ -1,5 +1,5 @@
 use crate::archivar::json::{JsonVal, jnum, jstr, parse_json};
-use crate::archivar::{FieldConfig, LeapSeconds };
+use crate::archivar::{FieldConfig, LeapSeconds};
 
 pub const FINK_RA: u32 = 0;
 pub const FINK_DEC: u32 = 1;

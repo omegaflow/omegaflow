@@ -418,8 +418,7 @@ mod tests {
              {ANCHOR}\n\
              field dmsp16_ssj_ele_total_energy_flux electron_energy_flux eV/cm2/ster/s source_column=4 alt_offset=0.0\n"
         );
-        let blocks =
-            omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
+        let blocks = omegaflow::archivar::parse_source_blocks(&block).expect("the block parses");
         assert!(matches!(
             &blocks[0].position,
             omegaflow::archivar::SourcePosition::Moving { lat_key, lon_key }
@@ -428,7 +427,6 @@ mod tests {
         assert_eq!(blocks[0].alt_key.as_deref(), Some("SC_GEOCENTRIC_R"));
         assert_eq!(blocks[0].time_key.as_deref(), Some("Epoch"));
         assert_eq!(blocks[0].datum.as_deref(), Some("earth_center"));
-        omegaflow::archivar::validate_source_blocks(&blocks)
-            .expect("the block validates");
+        omegaflow::archivar::validate_source_blocks(&blocks).expect("the block validates");
     }
 }

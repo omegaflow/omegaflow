@@ -734,7 +734,8 @@ impl SourceBlock {
     pub fn field(&self, key: &str) -> Option<&SourceField> {
         self.fields.iter().find(|field| field.key == key)
     }
-}#[derive(Clone)]
+}
+#[derive(Clone)]
 pub struct SourceConfig {
     pub ttl: u64,
     pub url: String,

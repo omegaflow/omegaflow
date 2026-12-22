@@ -72,6 +72,7 @@ fn usage() {
 enum RegisterKind {
     Sources,
     Disposition,
+    ModernSources,
 }
 
 #[derive(Clone)]
@@ -117,9 +118,16 @@ fn register_kind(first_line: &str) -> Result<RegisterKind, String> {
 }
 
 fn split_blocks(content: &str) -> Result<Vec<Block>, String> {
-    let kind = match content.lines().find(|l| !l.trim().is_empty()) {
-        Some(first) => register_kind(first)?,
+    let first = match content.lines().find(|l| !l.trim().is_empty()) {
+        Some(first) => first,
         None => return Ok(Vec::new()),
+    };
+    let kind = if content.lines().any(|l| l.starts_with("title "))
+        && content.lines().any(|l| l.starts_with("Dataset "))
+    {
+        RegisterKind::ModernSources
+    } else {
+        register_kind(first)?
     };
     let mut blocks: Vec<Block> = Vec::new();
     let mut current: Vec<String> = Vec::new();
@@ -143,7 +151,22 @@ fn build_block(lines: &[String], kind: RegisterKind) -> Result<Block, String> {
     match kind {
         RegisterKind::Sources => build_sources_block(lines),
         RegisterKind::Disposition => build_disposition_block(lines),
+        RegisterKind::ModernSources => build_modern_sources_block(lines),
     }
+}
+
+fn build_modern_sources_block(lines: &[String]) -> Result<Block, String> {
+    let title = lines
+        .iter()
+        .find_map(|line| line.strip_prefix("title ").map(str::trim))
+        .filter(|title| !title.is_empty())
+        .ok_or_else(|| format!("source block has no title line (opening '{}')", lines[0]))?;
+    Ok(Block {
+        lines: lines.to_vec(),
+        opener: "title".to_string(),
+        url: title.to_string(),
+        ttl: None,
+    })
 }
 
 fn build_sources_block(lines: &[String]) -> Result<Block, String> {

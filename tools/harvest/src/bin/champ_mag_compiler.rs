@@ -182,11 +182,15 @@ fn main() {
                 (yv, 1, 1, yv, 12, 31)
             }
             (Some(_), None, _) | (None, Some(_), _) => {
-                eprintln!("champ_mag_compiler: --start and --end belong together — one alone is refused");
+                eprintln!(
+                    "champ_mag_compiler: --start and --end belong together — one alone is refused"
+                );
                 std::process::exit(1);
             }
             _ => {
-                eprintln!("champ_mag_compiler: --year <YYYY> or --start/--end <YYYY-MM-DD> or --input/--url absent — refused");
+                eprintln!(
+                    "champ_mag_compiler: --year <YYYY> or --start/--end <YYYY-MM-DD> or --input/--url absent — refused"
+                );
                 std::process::exit(1);
             }
         };
@@ -219,7 +223,9 @@ fn main() {
     }
 
     if records.is_empty() {
-        eprintln!("champ_mag_compiler: no record carries a magnetic field — the bin stays unwritten (0 honored)");
+        eprintln!(
+            "champ_mag_compiler: no record carries a magnetic field — the bin stays unwritten (0 honored)"
+        );
         std::process::exit(1);
     }
     records.sort_by(|a, b| a.t.total_cmp(&b.t));

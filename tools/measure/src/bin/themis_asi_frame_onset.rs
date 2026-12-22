@@ -267,7 +267,9 @@ fn collect_inputs(args: &[String]) -> Result<Vec<PathBuf>, String> {
         for hh in start_hour..=stop_hour {
             for mm in 0..60 {
                 let name = format!("{date}_{hh:02}{mm:02}_{station}_full.pgm");
-                let url = format!("https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/{year}/{month}/{day}/{station}/ut{hh:02}/{name}.gz");
+                let url = format!(
+                    "https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/{year}/{month}/{day}/{station}/ut{hh:02}/{name}.gz"
+                );
                 let Some(bytes) = omegaflow::archivar::fetch::fetch_raw_bytes(&url) else {
                     continue;
                 };
@@ -282,7 +284,9 @@ fn collect_inputs(args: &[String]) -> Result<Vec<PathBuf>, String> {
         }
         inputs.sort();
         if inputs.is_empty() {
-            return Err(format!("no frame fetched for {station} {date} {start_hour:02}..{stop_hour:02}"));
+            return Err(format!(
+                "no frame fetched for {station} {date} {start_hour:02}..{stop_hour:02}"
+            ));
         }
         return Ok(inputs);
     }

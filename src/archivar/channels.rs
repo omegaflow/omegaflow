@@ -1399,6 +1399,7 @@ pub fn absorption_for_force(force: u8, declared: f64) -> f64 {
     0.0
 }
 
+#[expect(clippy::too_many_arguments)]
 pub fn anchor(
     channel: &Channel,
     sensor: &FieldConfig,

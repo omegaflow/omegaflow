@@ -474,14 +474,14 @@ mod tests {
 
     #[test]
     fn station_bytes_follow_the_measured_counts() {
-        assert_eq!(station_from_code(0x8088_80a), Some(2));
-        assert_eq!(station_from_code(0x80b7_60a), Some(13));
-        assert_eq!(station_from_code(0x8091_20a), Some(4));
-        assert_eq!(station_from_code(0x808c_e0a), Some(3));
-        assert_eq!(station_from_code(0x80b3_20a), Some(12));
-        assert_eq!(station_from_code(0x8084_60a), Some(1));
-        assert_eq!(station_from_code(0x8095_60a), Some(5));
-        assert_eq!(station_from_code(0x80bb_a0a), Some(14));
+        assert_eq!(station_from_code(0x0808_880a), Some(2));
+        assert_eq!(station_from_code(0x080b_760a), Some(13));
+        assert_eq!(station_from_code(0x0809_120a), Some(4));
+        assert_eq!(station_from_code(0x0808_ce0a), Some(3));
+        assert_eq!(station_from_code(0x080b_320a), Some(12));
+        assert_eq!(station_from_code(0x0808_460a), Some(1));
+        assert_eq!(station_from_code(0x0809_560a), Some(5));
+        assert_eq!(station_from_code(0x080b_ba0a), Some(14));
         assert_eq!(station_from_code(0xdead_beef), None);
     }
 

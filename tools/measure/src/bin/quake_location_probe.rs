@@ -14,8 +14,7 @@ const ORIGIN_UNIX: f64 = 1786744701.505;
 const START: &str = "2026-08-14T21:58:21";
 const END: &str = "2026-08-14T22:58:21";
 const ROUTE: &str = "https://service.earthscope.org/fdsnws/dataselect/1/query";
-const EARTH_EPH_CDN: &str =
-    "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
 
 const R_EARTH_M: f64 = 6371000.0;
 const PI: f64 = std::f64::consts::PI;

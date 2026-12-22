@@ -1421,10 +1421,7 @@ fn main() {
                             }
                         });
                     match n {
-                        Some(v)
-                            if v.is_finite()
-                                && limit.is_none_or(|l| (v as usize) <= l) =>
-                        {
+                        Some(v) if v.is_finite() && limit.is_none_or(|l| (v as usize) <= l) => {
                             out.push((a, b))
                         }
                         _ => {

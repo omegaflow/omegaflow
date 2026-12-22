@@ -1,4 +1,4 @@
-use crate::archivar::{FieldConfig };
+use crate::archivar::FieldConfig;
 
 pub const WQP_WATER_TEMPERATURE: u32 = 0;
 pub const WQP_PH: u32 = 1;

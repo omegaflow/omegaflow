@@ -5,7 +5,7 @@ use omegaflow::archivar::{
     BodyEphemeris, Motion, body_barycenter_position, fetch_asset_bytes, light_time_worldline,
     parse_ephemeris_binary,
 };
-use omegaflow::cdn::{EPHEMERIS_TAG};
+use omegaflow::cdn::EPHEMERIS_TAG;
 
 const DSN_DEFAULT_S1: i64 = 63;
 const DSN_DEFAULT_S2: i64 = 43;
