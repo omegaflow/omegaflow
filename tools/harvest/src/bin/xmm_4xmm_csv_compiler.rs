@@ -33,25 +33,18 @@ fn parse_csv(text: &str) -> Vec<String> {
     let mut rows = Vec::new();
     for line in lines {
         let cells = csv_fields(line);
-        let Some(ra) = cells.get(i_ra).and_then(|s| s.trim().parse::<f64>().ok()) else {
-            continue;
-        };
-        let Some(dec) = cells.get(i_dec).and_then(|s| s.trim().parse::<f64>().ok()) else {
-            continue;
-        };
-        let Some(flux) = cells
-            .get(i_flux)
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .filter(|v| v.is_finite())
-        else {
-            continue;
-        };
-        if !ra.is_finite() || !dec.is_finite() {
+        let Some(ra_s) = cells.get(i_ra).map(|s| s.trim()) else { continue; };
+        let Some(dec_s) = cells.get(i_dec).map(|s| s.trim()) else { continue; };
+        let Some(flux_s) = cells.get(i_flux).map(|s| s.trim()) else { continue; };
+        let Ok(ra) = ra_s.parse::<f64>() else { continue; };
+        let Ok(dec) = dec_s.parse::<f64>() else { continue; };
+        let Ok(flux) = flux_s.parse::<f64>() else { continue; };
+        if !ra.is_finite() || !dec.is_finite() || !flux.is_finite() {
             continue;
         }
         rows.push(format!(
             "{{\"ra\":{},\"dec\":{},\"xmm_4xmm_flux_ergcm2s\":{}}}",
-            ra, dec, flux
+            ra_s, dec_s, flux_s
         ));
     }
     rows
