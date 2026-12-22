@@ -176,7 +176,16 @@ mod tests {
         assert!(comps.contains(&COMP_DISTANCE_AU));
         assert!(comps.contains(&COMP_HGI_LAT_DEG));
         assert!(comps.contains(&COMP_HGI_LON_DEG));
-        assert!((rows[0].1 / 1.0 - 386.5).abs() < 0.01);
+        assert!(
+            (rows
+                .iter()
+                .find(|r| r.2 == COMP_SPEED_KM_S)
+                .expect("speed")
+                .1
+                - 386.5)
+                .abs()
+                < 0.01
+        );
     }
 
     #[test]

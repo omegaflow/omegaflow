@@ -102,8 +102,8 @@ FROM(05/03/01,02:16)TO(05/03/01,14:24)DSN( 74)SCID(226).   #S01
         let (start, end) = adjustments[0].span().expect("a span");
         let at_start = adjustments[0].at(start).expect("a value");
         let at_end = adjustments[0].at(end).expect("a value");
-        let expected_start = 0.6721 - 0.1052 + 1.6716;
-        let expected_end = 0.6721 + 0.1052 + 1.6716;
+        let expected_start = 0.6721 - (-0.1052) + 1.6716;
+        let expected_end = 0.6721 + (-0.1052) + 1.6716;
         assert!((at_start - expected_start).abs() < 1e-12);
         assert!((at_end - expected_end).abs() < 1e-12);
     }

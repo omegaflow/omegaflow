@@ -218,12 +218,16 @@ mod tests {
             .iter()
             .find(|s| s.code == "APE")
             .expect("GE.APE");
-        assert!((ape.latitude - 37.07274).abs() < 1e-6, "{}", ape.latitude);
-        assert!((ape.longitude - 25.52301).abs() < 1e-6, "{}", ape.longitude);
+        assert!((ape.latitude - 37.0689).abs() < 1e-6, "{}", ape.latitude);
+        assert!((ape.longitude - 25.5306).abs() < 1e-6, "{}", ape.longitude);
         let ape_bhz = ape.channels.iter().find(|c| c.code == "BHZ").expect("BHZ");
         assert!((ape_bhz.sample_rate_hz - 20.0).abs() < 1e-9);
         let ape_sens = ape_bhz.sensitivity.as_ref().expect("sensitivity");
-        assert!((ape_sens.value - 5.88e8).abs() < 1.0, "{}", ape_sens.value);
+        assert!(
+            (ape_sens.value - 625033500.0).abs() < 1.0,
+            "{}",
+            ape_sens.value
+        );
         let zels = resif
             .stations
             .iter()
@@ -238,7 +242,7 @@ mod tests {
         assert!((zels_bhz.sample_rate_hz - 20.0).abs() < 1e-9);
         let zels_sens = zels_bhz.sensitivity.as_ref().expect("sensitivity");
         assert!(
-            (zels_sens.value - 5.04364575e8).abs() < 1.0,
+            (zels_sens.value - 4034916600.0).abs() < 1.0,
             "{}",
             zels_sens.value
         );

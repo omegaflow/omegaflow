@@ -56,6 +56,39 @@ fn observation_key(key: &str) -> Option<(&str, u8)> {
         && let Ok(link) = link.parse::<u8>()
         && (link == 1 || link == 2)
     {
+        if matches!(
+            name,
+            "TIME_SYSTEM"
+                | "START_TIME"
+                | "STOP_TIME"
+                | "PARTICIPANT_1"
+                | "PARTICIPANT_2"
+                | "MODE"
+                | "PATH"
+                | "TRANSMIT_BAND"
+                | "RECEIVE_BAND"
+                | "TIMETAG_REF"
+                | "DATA_QUALITY"
+                | "RANGE_MODULUS"
+                | "RANGE_UNITS"
+                | "CORRECTION_RANGE"
+                | "CORRECTION_ANGLE_1"
+                | "CORRECTION_ANGLE_2"
+                | "FREQ_OFFSET"
+                | "TRANSMIT_DELAY_1"
+                | "TRANSMIT_DELAY_2"
+                | "RECEIVE_DELAY_1"
+                | "RECEIVE_DELAY_2"
+                | "TRANSPONDER_DELAY"
+                | "TURNAROUND_NUMERATOR"
+                | "TURNAROUND_DENOMINATOR"
+                | "INTEGRATION_INTERVAL"
+                | "INTEGRATION_REF"
+                | "RANGE_UNCERTAINTY"
+                | "APERTURE"
+        ) {
+            return None;
+        }
         return Some((name, link));
     }
     let known = !matches!(
@@ -928,7 +961,7 @@ DATA_STOP
         );
         let tdm = parse_tdm(&declared).expect("a tdm");
         assert_eq!(tdm.blocks[1].meta.range_unit(), Some(RangeUnit::Ru));
-        let inferred = SAMPLE.replace("RANGE_MODULUS = 749.0", "RANGE_MODULUS = [redacted]");
+        let inferred = SAMPLE.replace("RANGE_MODULUS = 749.0", "RANGE_MODULUS = 0.5");
         let tdm = parse_tdm(&inferred).expect("a tdm");
         assert_eq!(tdm.blocks[1].meta.range_unit(), Some(RangeUnit::Seconds));
     }

@@ -2638,7 +2638,7 @@ mod tests {
         let z = orbit_record(&last).unwrap();
         assert!((a.t_since_1950 - 2111058904.5).abs() < 1.0e-9);
         assert!((z.t_since_1950 - 2111142341.5).abs() < 1.0e-9);
-        assert!((a.observable_hz - 324372.657945295).abs() < 1.0e-9);
+        assert!((a.observable_hz - 324372.657880783).abs() < 1.0e-9);
         assert_eq!(a.dss_rx, 65);
         assert_eq!(a.dss_tx, 0);
         assert_eq!(a.data_type, 11);

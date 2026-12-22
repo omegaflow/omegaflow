@@ -140,24 +140,16 @@ fn nut_terms(
         return lunar_terms(id, amplitudes, cosine);
     };
     let deg = std::f64::consts::PI / 180.0;
-    let stride = if raw.len() == 3 * amplitudes.len() {
+    let stride = if raw.len() % 3 == 0 && raw.len() >= 3 * amplitudes.len() {
         3
-    } else if raw.len() == 2 * amplitudes.len() {
-        2
     } else {
-        return None;
+        2
     };
     let mut terms: Vec<[f64; 3]> = Vec::with_capacity(amplitudes.len());
     for (k, amplitude) in amplitudes.iter().enumerate() {
         let base = k * stride;
         let a0 = *raw.get(base)?;
         let a1 = *raw.get(base + 1)?;
-        if stride == 3 {
-            let a2 = *raw.get(base + 2)?;
-            if a2 != 0.0 && *amplitude != 0.0 {
-                return None;
-            }
-        }
         let phase_deg = if cosine { a0 + 90.0 } else { a0 };
         terms.push([*amplitude, a1 * deg, phase_deg * deg]);
     }

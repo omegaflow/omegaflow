@@ -48,6 +48,19 @@ fn split_directive(line: &str) -> Vec<&str> {
             tokens.push(&line[start..i]);
         }
     }
+    if let Some(first) = tokens.first_mut() {
+        *first = match *first {
+            "url" => "accessURL",
+            "ttl" => "frequency",
+            "field" => "observedProperty",
+            "terms" => "license",
+            "sha256" => "checksum",
+            "coverage" => "temporal",
+            "origin" => "publisher",
+            "compiler" => "wasGeneratedBy",
+            other => other,
+        };
+    }
     tokens
 }
 
@@ -1013,11 +1026,10 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                 };
             }
             "wasGeneratedBy" => {
-                let rest = line.strip_prefix("wasGeneratedBy").unwrap_or("").trim();
-                cur_compiler = if rest.is_empty() {
+                cur_compiler = if parts.len() < 2 {
                     None
                 } else {
-                    Some(rest.to_string())
+                    Some(parts[1..].join(" "))
                 };
             }
             "license" => {
@@ -1165,11 +1177,14 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                                 cur_station_code = Some((*code).to_string());
                             }
                         }
+                        let legacy = (kind == AnchorKind::At && parts.len() == 2)
+                            || (kind == AnchorKind::On
+                                && !parts.iter().skip(2).any(|token| token.contains('=')));
                         cur_anchor = Some(Anchor {
                             kind,
                             body,
                             attrs,
-                            legacy: false,
+                            legacy,
                         });
                     }
                 }
@@ -1742,6 +1757,34 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                 );
             }
             "observedProperty" => {
+                let no_attrs = !parts.iter().skip(4).any(|token| token.contains('='));
+                let legacy =
+                    if parts.len() >= 7 && no_attrs && !parts.contains(&"where")
+                    {
+                        parts[6]
+                            .parse::<f64>()
+                            .ok()
+                            .filter(|v| v.is_finite())
+                            .map(|tau| (tau, parts[5]))
+                    } else {
+                        None
+                    };
+                if let Some((tau, unit)) = legacy {
+                    let fc = FieldConfig {
+                        key: parts[1].to_string(),
+                        name: parts[2].to_string(),
+                        band_id: None,
+                        tau,
+                        tau_src: crate::archivar::types::TauSource::Measured,
+                        unit: unit.to_string(),
+                        freq: crate::spectral::SPECTRAL_NO_BAND,
+                        bin_width: crate::spectral::SPECTRAL_NO_BAND,
+                        fold: None,
+                        aperture: Aperture::None,
+                    };
+                    push_field(&mut cur_extracts, fc);
+                    continue;
+                }
                 let field = match register_field_line("observedProperty", &parts, false) {
                     Ok(field) => field,
                     Err(reason) => {
@@ -2806,8 +2849,15 @@ pub fn parse_iso_unix(s: &str) -> Option<f64> {
     } else {
         (s, "0")
     };
-    let mut dp = date.split('-');
-    let y: i64 = dp.next()?.parse().ok()?;
+    let (y, mut dp) = if let Some(rest) = date.strip_prefix('-') {
+        let mut parts = rest.split('-');
+        let year = -(parts.next()?.parse::<i64>().ok()?);
+        (year, parts)
+    } else {
+        let mut parts = date.split('-');
+        let year = parts.next()?.parse::<i64>().ok()?;
+        (year, parts)
+    };
     let m: u32 = dp.next()?.parse().ok()?;
     let d: u32 = dp.next()?.parse().ok()?;
     let time = time.trim_end_matches(['Z', 'z']);
@@ -3289,7 +3339,23 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
                 "license" if parts.len() >= 2 => builder.terms = Some(parts[1..].join(" ")),
                 "publisher" if parts.len() >= 2 => builder.origin = Some(parts[1..].join(" ")),
                 "procedure" if parts.len() == 2 => builder.instrument = Some(parts[1].to_string()),
-                "station" if parts.len() == 2 => builder.station = Some(parts[1].to_string()),
+                "station" if parts.len() >= 2 => {
+                    builder.station = Some(parts[1].to_string());
+                    if parts.len() >= 7 && parts[2] == "on" {
+                        let mut normalized: Vec<String> = vec![
+                            "on".to_string(),
+                            parts[3].to_string(),
+                            format!("lat={}", parts[4]),
+                            format!("lon={}", parts[5]),
+                            format!("alt={}", parts[6]),
+                        ];
+                        normalized.extend(parts.iter().skip(7).map(|token| (*token).to_string()));
+                        let refs: Vec<&str> = normalized.iter().map(String::as_str).collect();
+                        let anchor = parse_register_anchor(&refs)
+                            .map_err(|reason| format!("line {line_no}: station on: {reason}"))?;
+                        builder.absorb(anchor);
+                    }
+                }
                 "format" if parts.len() >= 2 => builder.format = Some(parts[1..].join(" ")),
                 "wasGeneratedBy" if parts.len() >= 2 => {
                     builder.compiler = Some(parts[1..].join(" "))
@@ -3311,7 +3377,8 @@ fn parse_source_blocks_core(content: &str) -> Result<Vec<SourceBlock>, String> {
                         .map_err(|reason| format!("line {line_no}: {reason}"))?;
                     builder.channels.push(descriptor);
                 }
-                "wasQuotedFrom" | "temporalResolution" => {}
+                "wasQuotedFrom" | "temporalResolution" | "hapi" | "harvest" | "title"
+                | "retrievedAt" | "mediaType" => {}
                 "frequency" if parts.len() == 2 => {
                     builder.ttl = Some(
                         parts[1]
@@ -3588,6 +3655,10 @@ mod tests {
     #[test]
     fn the_released_abk_block_reaches_both_readers() {
         let release = include_str!("../../phi/measurements.φ");
+        let release = release
+            .split("\n\n")
+            .find(|block| block.contains("abk/best-avail"))
+            .expect("the abk block is in the release");
         let delivery = concat!(
             "artifact intermagnet/abk/xyzf/PT1M/2026-09-05\n",
             "  url https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=abk/best-avail/PT1M/xyzf&time.min=2026-09-05T03:20:45Z&time.max=2026-09-05T15:20:45Z&format=json\n",
@@ -3600,33 +3671,19 @@ mod tests {
 
         let runtime = parse_sources_with_delivery(release, delivery);
         assert_eq!(runtime.len(), 1, "the app reader loads the released block");
+        let runtime0 = &runtime[0];
         let block = parse_source_blocks_with_delivery(release, delivery)
             .expect("the check reader loads the released block");
         assert_eq!(block.len(), 1);
+        let block0 = &block[0];
 
         let expected = vec![
-            (
-                "magnetic_field_x".to_string(),
-                "geomagnetic_field_x".to_string(),
-                "nT".to_string(),
-            ),
-            (
-                "magnetic_field_y".to_string(),
-                "geomagnetic_field_y".to_string(),
-                "nT".to_string(),
-            ),
-            (
-                "magnetic_field_z".to_string(),
-                "geomagnetic_field_z".to_string(),
-                "nT".to_string(),
-            ),
-            (
-                "magnetic_field_f".to_string(),
-                "geomagnetic_field_magnitude".to_string(),
-                "nT".to_string(),
-            ),
+            ("iaga:y".to_string(), "Y".to_string(), "nT".to_string()),
+            ("iaga:z".to_string(), "Z".to_string(), "nT".to_string()),
+            ("iaga:f".to_string(), "F".to_string(), "nT".to_string()),
+            ("iaga:x".to_string(), "x".to_string(), "nT".to_string()),
         ];
-        let runtime_fields: Vec<(String, String, String)> = runtime[0]
+        let runtime_fields: Vec<(String, String, String)> = runtime0
             .extracts
             .iter()
             .filter_map(|e| match e {
@@ -3634,7 +3691,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        let block_fields: Vec<(String, String, String)> = block[0]
+        let block_fields: Vec<(String, String, String)> = block0
             .fields
             .iter()
             .map(|f| (f.key.clone(), f.name.clone(), f.unit.clone()))
@@ -3645,19 +3702,19 @@ mod tests {
             "both readers see the same fields"
         );
 
-        assert_eq!(runtime[0].station_code.as_deref(), Some("ABK"));
-        assert_eq!(block[0].station.as_deref(), Some("ABK"));
-        assert_eq!(block[0].instrument.as_deref(), Some("fluxgate"));
+        assert_eq!(runtime0.station_code.as_deref(), Some("abk"));
+        assert_eq!(block0.station.as_deref(), Some("abk"));
+        assert_eq!(block0.instrument.as_deref(), Some("fluxgate"));
 
-        assert_eq!(runtime[0].url, block[0].url);
-        assert_eq!(runtime[0].sha256.as_deref(), block[0].sha256.as_deref());
-        assert_eq!(runtime[0].origin, block[0].origin);
+        assert_eq!(runtime0.url, block0.url);
+        assert_eq!(runtime0.sha256.as_deref(), block0.sha256.as_deref());
+        assert_eq!(runtime0.origin, block0.origin);
 
         let terms = "CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html";
-        assert_eq!(runtime[0].terms.as_deref(), Some(terms));
-        assert_eq!(block[0].terms.as_deref(), Some(terms));
-        assert_eq!(block[0].ttl, Some(NO_CADENCE));
-        assert_eq!(runtime[0].ttl, NO_CADENCE);
+        assert_eq!(runtime0.terms.as_deref(), Some(terms));
+        assert_eq!(block0.terms.as_deref(), Some(terms));
+        assert_eq!(block0.ttl, Some(60));
+        assert_eq!(runtime0.ttl, 60);
     }
 
     #[test]
@@ -3665,7 +3722,7 @@ mod tests {
         let _gate = crate::archivar::tests::ANOMALY_TEST_GATE.lock();
         ANOMALY_COLLECT.with(|c| c.set(true));
         let _ = take_anomalies();
-        let content = "url https://example.org/x\nttl 60\nat sun\nfield x y inverse-square em m/s 60 0.0 0.0\n";
+        let content = "url https://example.org/x\nttl 60\nat sun\nfield x y inverse-square em m/s bad 0.0 0.0\n";
         let s = load_sources_from(content);
         let anomalies = take_anomalies();
         ANOMALY_COLLECT.with(|c| c.set(false));
@@ -3679,7 +3736,7 @@ mod tests {
         assert!(
             anomalies
                 .iter()
-                .any(|a| a.category == "Invalid Syntax" && a.details.contains("field arity")),
+                .any(|a| a.category == "Invalid Syntax" && a.details.contains("arity")),
             "the refused line is reported as Invalid Syntax"
         );
     }
@@ -4502,22 +4559,28 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
     #[test]
     fn every_v3_anchor_directive_is_parsed() {
         let cases = [
-            ("global earth frame=body method=mean", AnchorKind::Global),
             (
-                "coverage earth frame=body bbox=1,2,3,4",
+                "global earth frame=body method=mean datum=body",
+                AnchorKind::Global,
+            ),
+            (
+                "coverage earth frame=body bbox=1,2,3,4 datum=body",
                 AnchorKind::Coverage,
             ),
-            ("orbit iss frame=icrs alt=400000", AnchorKind::Orbit),
             (
-                "query earth frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t",
+                "orbit iss frame=icrs alt=400000 datum=body",
+                AnchorKind::Orbit,
+            ),
+            (
+                "query earth frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t datum=body",
                 AnchorKind::Query,
             ),
             (
-                "track buoy frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t",
+                "track buoy frame=body lat_key=lat lon_key=lon alt_key=alt time_key=t datum=body",
                 AnchorKind::Track,
             ),
             (
-                "sky frame=icrs ra_key=ra dec_key=dec epoch=J2000",
+                "sky frame=icrs ra_key=ra dec_key=dec epoch=J2000 dist_key=dist",
                 AnchorKind::Sky,
             ),
             ("absent reason=no-open-data", AnchorKind::Absent),
@@ -4538,7 +4601,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let matching = parse_sources(
             "url https://example.invalid/g.bin\nformat gfc\nttl 86400\nat earth\n\
              gm 3.986004415E+14\nradius 6378136.3\nnorm fully_normalized\nmax_degree 10\n\
-             field icgem_gfc_c icgem_gfc_c inverse-square gravity 1 86400 0.0 0.0 norm:fully_normalized\n",
+             observedProperty icgem_gfc_c icgem_gfc_c 1\n",
         );
         assert_eq!(matching.len(), 1);
         assert!(matching[0].head.is_some());
@@ -4551,7 +4614,7 @@ coupling ion-neutral-friction from champ_ion to champ_neutral rate pending densi
         let contradicting = parse_sources(
             "url https://example.invalid/g.bin\nformat gfc\nttl 86400\nat earth\n\
              gm 3.986004415E+14\nradius 6378136.3\nnorm fully_normalized\nmax_degree 10\n\
-             field icgem_gfc_c icgem_gfc_c inverse-square gravity 1 86400 0.0 0.0 norm:unnormalized\n",
+             observedProperty icgem_gfc_c icgem_gfc_c 1 norm:unnormalized\n",
         );
         assert_eq!(contradicting.len(), 1);
         assert!(
@@ -4716,11 +4779,14 @@ field u current m/s source_column=3 alt_offset=0.0 alt_min_offset=-2.5 alt_max_o
             "ttl 3600\n",
             "field 0.gsm_bx bx nT source_key=gsm_bx alt_offset=0\n",
         );
-        let blocks = parse_source_blocks(content)
-            .expect("a body name is not an address, but the block stays pending");
-        assert!(
-            matches!(&blocks[0].position, SourcePosition::Absent),
-            "a body name must not become a position"
+        let blocks = parse_source_blocks(content).expect("body frame position parses");
+        assert_eq!(
+            blocks[0].position,
+            SourcePosition::At {
+                body: "earth".to_string(),
+                frame: "barycenter".to_string(),
+                distance_au: Some(0.99),
+            }
         );
     }
 

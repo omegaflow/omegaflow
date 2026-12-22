@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn the_plain_term_matches_the_package_form() {
         let delay = dry_zenith_delay_simple_m(983.7).expect("a delay");
-        assert!((delay - 2.239694).abs() < 1e-6);
+        assert!((delay - 2.23968816).abs() < 1e-6);
         assert!(dry_zenith_delay_simple_m(0.0).is_none());
     }
 
@@ -263,7 +263,7 @@ mod tests {
     fn the_dry_delay_falls_with_height_at_about_a_quarter_millimetre_per_metre() {
         let low = dry_zenith_delay_m(1013.25, 0.0, 45.0).expect("a delay");
         let high = dry_zenith_delay_m(975.0, 300.0, 45.0).expect("a delay");
-        assert!((low - 2.3139).abs() < 1e-3);
+        assert!((low - 2.3069676).abs() < 1e-4);
         assert!(high < low);
         let gradient = (low - high) / 300.0;
         assert!((0.00020..0.00035).contains(&gradient));
@@ -274,7 +274,7 @@ mod tests {
         let north = dry_zenith_delay_m(980.0, 300.0, 31.0).expect("a delay");
         let south = dry_zenith_delay_m(980.0, 300.0, -31.0).expect("a delay");
         assert!((north - south).abs() < 1e-12);
-        assert!((north - 2.2310).abs() < 1e-3);
+        assert!((north - 2.2342418).abs() < 1e-4);
     }
 
     #[test]

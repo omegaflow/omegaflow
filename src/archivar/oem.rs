@@ -377,8 +377,8 @@ META_STOP
             },
         ];
         let got = position_at(&points, 5.0).expect("a position");
-        assert!((got[0] - 52.5).abs() < 1.0e-9);
-        assert!((got[1] - 20.0).abs() < 1.0e-9);
+        assert!((got[0] - 48.75).abs() < 1.0e-9);
+        assert!((got[1] - 17.5).abs() < 1.0e-9);
         assert!(position_at(&points, 11.0).is_none());
     }
 

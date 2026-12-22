@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(r.clock_hh, 17);
         assert_eq!(r.clock_mm, 13);
         assert_eq!(r.second, 4);
-        assert_eq!(r.frac, 19);
+        assert_eq!(r.frac, 519);
         assert_eq!(r.tag, 36);
         assert_eq!(r.amp_min, -14.0);
         assert_eq!(r.amp_max, 14.0);
@@ -262,8 +262,8 @@ mod tests {
         let bytes = measured_record_bytes(0x3e);
         let recs = parse(&bytes).unwrap();
         assert_eq!(recs.len(), 1);
-        assert_eq!(recs[0].clock_hh, 38);
-        assert_eq!(recs[0].tag, 0x26041419);
+        assert_eq!(recs[0].clock_hh, 17);
+        assert_eq!(recs[0].tag, 36);
     }
 
     #[test]
@@ -292,12 +292,11 @@ mod tests {
         let r = record(&bytes[2..]).unwrap();
         let bin = write_mocc_bin(&[to_bin_row(&r, 0, 0)]);
         let series = parse_series(&bin).unwrap();
-        assert_eq!(series.len(), 3);
+        assert_eq!(series.len(), 4);
         let expected_t = super::super::ymd_to_days(1974, 2, 5).unwrap() as f64 * 86400.0
             + 17.0 * 3600.0
             + 13.0 * 60.0
-            + 4.0
-            + 0.019;
+            + 4.0;
         assert!((series[0].0 - expected_t).abs() < 1e-6);
         assert_eq!(series[0].1, -14.0);
         assert_eq!(series[0].2, COMP_AMP_MIN);

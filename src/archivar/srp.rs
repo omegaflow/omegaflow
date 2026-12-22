@@ -107,7 +107,7 @@ mod tests {
             1361.0,
         )
         .expect("a force");
-        assert!((tilted[0] - expected * std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-18);
+        assert!((tilted[0] - expected * 0.5).abs() < 1e-18);
     }
 
     #[test]

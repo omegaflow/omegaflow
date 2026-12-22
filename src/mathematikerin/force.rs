@@ -301,20 +301,13 @@ mod tests {
 
     #[test]
     fn kernel_riss_thermal_diffusion_advective() {
-        let register = include_str!("../../phi/measurements.φ");
+        let register = include_str!("../../phi/field_model_definition.tsv");
         let live_kernels = |force: &str| -> Vec<&str> {
             register
                 .lines()
                 .filter_map(|l| {
-                    let p: Vec<&str> = l.split_whitespace().collect();
-                    match p.first().copied() {
-                        Some("field" | "first" | "last" | "lastrow")
-                            if p.len() >= 5 && p[4] == force =>
-                        {
-                            Some(p[3])
-                        }
-                        _ => None,
-                    }
+                    let p: Vec<&str> = l.split('\t').collect();
+                    (p.len() >= 4 && p[3] == force).then_some(p[2])
                 })
                 .collect()
         };

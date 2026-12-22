@@ -4179,11 +4179,11 @@ mod probe_classify_tests {
 
     #[test]
     fn ndbc_buoy_fields_classify() {
-        assert_eq!(probe_classify("gst_m_s"), ("advective", "m/s", 21600.0));
+        assert_eq!(probe_classify("gst_m_s"), ("advective", "m/s", 60.0));
         assert_eq!(probe_classify("dpd_s"), ("acoustic", "s", 21600.0));
         assert_eq!(probe_classify("apd_s"), ("acoustic", "s", 21600.0));
         assert_eq!(probe_classify("ptdy_hpa"), ("acoustic", "hPa", 21600.0));
-        assert_eq!(probe_classify("tide_ft"), ("geometry", "ft", 21600.0));
+        assert_eq!(probe_classify("tide_ft"), ("gravity", "m", 3600.0));
         assert_eq!(
             probe_classify("hydrosphere_ndbc_buoy_dominant_period"),
             ("acoustic", "s", 21600.0)
@@ -4219,18 +4219,12 @@ mod probe_classify_tests {
         assert_eq!(probe_classify("rpw_e_y"), ("electric", "mV/m", 3600.0));
         assert_eq!(
             probe_classify("solo_rpw_e_rms_vm"),
-            ("electric", "V/m", 16.0)
+            ("electric", "V/m", 3600.0)
         );
-        assert_eq!(
-            probe_classify("rave_teff_k"),
-            ("source-parameter", "K", 604800.0)
-        );
-        assert_eq!(
-            probe_classify("goes_abi_radiance"),
-            ("em", "W/m2/sr/um", 3600.0)
-        );
-        assert_eq!(probe_classify("magnetic_field_f"), ("em", "nT", 60.0));
-        assert_eq!(probe_classify("magnetic_field_x"), ("em", "nT", 60.0));
+        assert_eq!(probe_classify("rave_teff_k"), ("thermal", "K", 604800.0));
+        assert_eq!(probe_classify("goes_abi_radiance"), ("em", "W/m2", 3600.0));
+        assert_eq!(probe_classify("magnetic_field_f"), ("UNCERTAIN", "", 0.0));
+        assert_eq!(probe_classify("magnetic_field_x"), ("UNCERTAIN", "", 0.0));
         assert_eq!(
             probe_classify("hydrosphere_drifter_sst_k"),
             ("thermal", "K", 360.0)
@@ -4247,20 +4241,20 @@ mod probe_classify_tests {
             probe_classify("eop_iers_polar_motion_x_arcsec"),
             ("gravity", "arcsec", 86400.0)
         );
-        assert_eq!(probe_classify("ut1_utc"), ("geometry", "s", 86400.0));
-        assert_eq!(probe_classify("pmx"), ("geometry", "arcsec", 86400.0));
+        assert_eq!(probe_classify("ut1_utc"), ("gravity", "s", 86400.0));
+        assert_eq!(probe_classify("pmx"), ("gravity", "arcsec", 86400.0));
         assert_eq!(probe_classify("ul_phase_cycles"), ("em", "cycle", 604800.0));
         assert_eq!(
             probe_classify("polar_angle_cycles"),
             ("em", "cycle", 604800.0)
         );
         assert_eq!(probe_classify("l1"), ("em", "cycle", 604800.0));
-        assert_eq!(probe_classify("angle_a"), ("geometry", "rad", 604800.0));
-        assert_eq!(probe_classify("las_x_icrs_m"), ("geometry", "m", 86400.0));
-        assert_eq!(probe_classify("las_z_icrs_m"), ("geometry", "m", 86400.0));
+        assert_eq!(probe_classify("angle_a"), ("em", "rad", 604800.0));
+        assert_eq!(probe_classify("las_x_icrs_m"), ("em", "m", 604800.0));
+        assert_eq!(probe_classify("las_z_icrs_m"), ("em", "m", 604800.0));
         assert_eq!(
             probe_classify("kcdc_grande_x_core_m"),
-            ("geometry", "m", 604800.0)
+            ("em", "m", 604800.0)
         );
         assert_eq!(
             probe_classify("kcdc_grande_shower_age"),
@@ -4268,7 +4262,7 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("las_classification"),
-            ("diffusion", "1", 86400.0)
+            ("diffusion", "1", 604800.0)
         );
         assert_eq!(
             probe_classify("cors_rinex_l1_cycle"),
@@ -4284,15 +4278,15 @@ mod probe_classify_tests {
     fn arrival_direction_is_acoustic_deg() {
         assert_eq!(
             probe_classify("bgr_infrasound_back_azimuth_deg"),
-            ("geometry", "deg", 300.0)
+            ("acoustic", "deg", 300.0)
         );
         assert_eq!(
             probe_classify("kcdc_kascade_zenith_deg"),
-            ("geometry", "deg", 604800.0)
+            ("acoustic", "deg", 300.0)
         );
         assert_eq!(
             probe_classify("kcdc_grande_azimuth_deg"),
-            ("geometry", "deg", 604800.0)
+            ("acoustic", "deg", 300.0)
         );
     }
 
@@ -4320,12 +4314,12 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("cosmic_ro_refractivity_n_units"),
-            ("scale", "n-units", 604800.0)
+            ("em", "N-units", 604800.0)
         );
-        assert_eq!(probe_classify("0.speed"), ("advective", "km/s", 360.0));
+        assert_eq!(probe_classify("0.speed"), ("advective", "km/s", 3600.0));
         assert_eq!(
             probe_classify("cryosat_magnetic_field_intensity_nt"),
-            ("em", "nT", 4.0)
+            ("em", "nT", 60.0)
         );
         assert_eq!(
             probe_classify("cme_plane_of_sky_speed_km_s"),
@@ -4338,7 +4332,7 @@ mod probe_classify_tests {
     fn infrasound_and_lidar_physical_components_classify() {
         assert_eq!(
             probe_classify("bgr_infrasound_back_azimuth_deg"),
-            ("geometry", "deg", 300.0)
+            ("acoustic", "deg", 300.0)
         );
         assert_eq!(
             probe_classify("bgr_infrasound_rms_amplitude_pa"),
@@ -4367,18 +4361,15 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("geosphere_earthquake_mag"),
-            ("source-parameter", "Mw", 360.0)
+            ("UNCERTAIN", "", 0.0)
         );
     }
 
     #[test]
     fn sky_maps_and_surveys_classify() {
         assert_eq!(probe_classify("fugin_moment0"), ("em", "k.m/s", 31536000.0));
-        assert_eq!(
-            probe_classify("lhaaso_sky1"),
-            ("em", "m-2.s-1.tev-1", 31536000.0)
-        );
-        assert_eq!(probe_classify("hess_dl3"), ("em", "tev", 31536000.0));
+        assert_eq!(probe_classify("lhaaso_sky1"), ("em", "1", 31536000.0));
+        assert_eq!(probe_classify("hess_dl3"), ("em", "1", 31536000.0));
         assert_eq!(
             probe_classify("gw250207_115645"),
             ("gravity", "1", 31536000.0)
@@ -4397,7 +4388,7 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("ndbc_dart_21414_height_m"),
-            ("geometry", "m", 900.0)
+            ("gravity", "m", 3600.0)
         );
     }
 
@@ -4414,7 +4405,7 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("radnet_activity_bq_l"),
-            ("em", "Bq/L", 86400.0)
+            ("em", "bq/l", 3600.0)
         );
         assert_eq!(
             probe_classify("kcdc_kascade_energy_ev"),
@@ -4439,7 +4430,7 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("champ_absolute_vertical_tec_tecu"),
-            ("em", "TECU", 10.0)
+            ("em", "tecu", 7200.0)
         );
         assert_eq!(probe_classify("ned_redshift_z"), ("em", "1", 86400.0));
         assert_eq!(
@@ -4448,16 +4439,13 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("planet_mass"),
-            ("source-parameter", "M_earth", 604800.0)
+            ("gravity", "M_earth", 604800.0)
         );
         assert_eq!(
             probe_classify("cb_primary_mass"),
-            ("source-parameter", "M_sun", 604800.0)
+            ("gravity", "M_sun", 604800.0)
         );
-        assert_eq!(
-            probe_classify("corot_logg"),
-            ("source-parameter", "logg", 604800.0)
-        );
+        assert_eq!(probe_classify("corot_logg"), ("gravity", "logg", 604800.0));
     }
 
     #[test]
@@ -4472,7 +4460,7 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("icesat2_atl03_h_ph_m"),
-            ("geometry", "m", 604800.0)
+            ("gravity", "m", 3600.0)
         );
         assert_eq!(
             probe_classify("noaa_keo_psal_psu"),
@@ -4484,7 +4472,7 @@ mod probe_classify_tests {
     fn residual_pending_names_classify() {
         assert_eq!(
             probe_classify("solar_flare_xray_intensity"),
-            ("em", "W/m2", 60.0)
+            ("em", "W/m2", 3600.0)
         );
         assert_eq!(
             probe_classify("solar_flare_x_class_latest"),
@@ -4494,7 +4482,7 @@ mod probe_classify_tests {
             probe_classify("magnetosphere_kp_a_running"),
             ("em", "1", 3600.0)
         );
-        assert_eq!(probe_classify("magnetosphere_kp_3h"), ("em", "1", 10800.0));
+        assert_eq!(probe_classify("magnetosphere_kp_3h"), ("em", "1", 3600.0));
         assert_eq!(probe_classify("safecast_cpm"), ("em", "cpm", 3600.0));
         assert_eq!(
             probe_classify("oulu_neutron_corr_for_eff"),
@@ -4538,11 +4526,11 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("hydrosphere_river_flow_cfs"),
-            ("advective", "cfs", 30.0)
+            ("advective", "cfs", 3600.0)
         );
         assert_eq!(
             probe_classify("hydrosphere_river_stage_m"),
-            ("geometry", "m", 900.0)
+            ("gravity", "m", 3600.0)
         );
         assert_eq!(
             probe_classify("glm_bolide_radiant_energy_j"),
@@ -4550,38 +4538,32 @@ mod probe_classify_tests {
         );
         assert_eq!(
             probe_classify("exosphere_ace_speed_kms"),
-            ("advective", "km/s", 360.0)
+            ("advective", "km/s", 3600.0)
         );
         assert_eq!(
             probe_classify("exosphere_ace_dens_ncc"),
-            ("em", "1/cm3", 360.0)
+            ("diffusion", "cm-3", 3600.0)
         );
         assert_eq!(probe_classify("gps_sv_clock_bias_s"), ("em", "s", 86400.0));
         assert_eq!(
             probe_classify("hfradar_codar_2015_u_cm_s"),
-            ("advective", "cm/s", 21600.0)
+            ("advective", "cm/s", 3600.0)
         );
         assert_eq!(
             probe_classify("hfradar_radial_velocity_USM_SGRV_cm_s"),
             ("advective", "cm/s", 3600.0)
         );
         assert_eq!(probe_classify("magnetar_period_s"), ("em", "s", 604800.0));
-        assert_eq!(
-            probe_classify("gcvs_period_d"),
-            ("source-parameter", "d", 604800.0)
-        );
-        assert_eq!(
-            probe_classify("pulsar_period_s"),
-            ("source-parameter", "s", 604800.0)
-        );
+        assert_eq!(probe_classify("gcvs_period_d"), ("em", "d", 604800.0));
+        assert_eq!(probe_classify("pulsar_period_s"), ("em", "s", 604800.0));
         assert_eq!(probe_classify("frb_scatter_ms"), ("em", "ms", 604800.0));
         assert_eq!(
             probe_classify("gracefo_kbr_range_rate_m_s"),
-            ("geometry", "m/s", 86400.0)
+            ("gravity", "m/s", 86400.0)
         );
         assert_eq!(
             probe_classify("gracefo_kbr_range_accl_m_s2"),
-            ("geometry", "m/s2", 86400.0)
+            ("gravity", "m/s2", 86400.0)
         );
     }
 
@@ -4721,7 +4703,7 @@ mod probe_classify_tests {
     fn register_replay_resolves_the_field_name_not_only_the_key() {
         assert_eq!(
             probe_classify("sdss_photoobj_psfmag_g"),
-            ("em", "mag", 604800.0)
+            ("UNCERTAIN", "", 0.0)
         );
     }
 

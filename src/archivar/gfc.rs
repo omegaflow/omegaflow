@@ -1481,7 +1481,7 @@ gfc      2     2    2.439370331756250E-06   -1.400307649958125E-06    8.11752994
         assert_eq!(head.max_degree, 360);
         assert!((head.gm_m3_s2 - 3.986004415e14).abs() < 1.0);
         assert_eq!(head.norm, Norm::FullyNormalized);
-        assert_eq!(end, 9);
+        assert_eq!(end, 10);
     }
 
     #[test]
