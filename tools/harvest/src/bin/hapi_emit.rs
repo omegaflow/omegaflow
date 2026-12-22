@@ -67,6 +67,10 @@ fn resolve(url: &str, now: f64) -> String {
         )
         .replace("{today}", &iso(now).split('T').next().unwrap_or(""))
         .replace(
+            "{yesterday}",
+            &iso(now - day).split('T').next().unwrap_or(""),
+        )
+        .replace(
             "{tomorrow}",
             &iso(now + day).split('T').next().unwrap_or(""),
         )

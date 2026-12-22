@@ -1,4 +1,7 @@
-use omegaflow::archivar::fetch::{RetryPolicy, curl_base, fetch_raw_to_file_with};
+use omegaflow::archivar::fetch::{
+    RetryPolicy, apply_time_markers, curl_base, fetch_raw_to_file_with, load_env, resolve_secret,
+    unresolved_key,
+};
 use omegaflow::archivar::md5::Md5;
 use omegaflow::archivar::sha256::{Sha256, sha256_hex};
 use omegaflow::cdn::{delete_release_asset, part_name, parts_manifest_name, keep_local};
@@ -419,12 +422,24 @@ fn mirror_windows(
 
 fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let url = arg_value(args, "--url").ok_or_else(|| {
+    let raw_url = arg_value(args, "--url").ok_or_else(|| {
         "--url <cdn release url> absent — the raw asset stays unmirrored".to_string()
     })?;
-    let origin = arg_value(args, "--origin").ok_or_else(|| {
+    let raw_origin = arg_value(args, "--origin").ok_or_else(|| {
         "--origin <source url> absent — the raw asset stays unmirrored".to_string()
     })?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .map_err(|_| "system clock lies before UNIX_EPOCH".to_string())?;
+    let env = load_env();
+    let url = resolve_secret(&apply_time_markers(&raw_url, now), &env);
+    let origin = resolve_secret(&apply_time_markers(&raw_origin, now), &env);
+    for (label, value) in [("--url", &url), ("--origin", &origin)] {
+        if let Some(key) = unresolved_key(value, &env) {
+            return Err(format!("{label}: marker {{{key}}} absent"));
+        }
+    }
     let gate = parse_gate(args)?;
 
     let (tag, name) = cdn_release_path(&url).ok_or_else(|| {

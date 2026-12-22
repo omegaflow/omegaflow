@@ -207,7 +207,13 @@ fn main() {
         eprintln!("url_fetch: --url absent");
         std::process::exit(2);
     };
-    let url = resolve_url(&raw_url);
+    let url = match resolve_secret_markers(&resolve_url(&raw_url)) {
+        Ok(v) => v,
+        Err(msg) => {
+            eprintln!("url_fetch: {msg}");
+            std::process::exit(2);
+        }
+    };
     if url.contains('{') {
         eprintln!("url_fetch: unresolved placeholder in {url}");
         std::process::exit(2);

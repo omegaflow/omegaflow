@@ -38,6 +38,9 @@ fn resolve_url(args: &[String]) -> String {
     if let Some(yesterday) = arg_value(args, "--yesterday") {
         url = url.replace("{yesterday}", &yesterday);
     }
+    if let Ok(d) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        url = omegaflow::archivar::fetch::apply_time_markers(&url, d.as_secs());
+    }
     url
 }
 
