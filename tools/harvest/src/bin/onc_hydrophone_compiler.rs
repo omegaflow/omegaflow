@@ -4,6 +4,7 @@ use omegaflow::lsk::parse as parse_lsk;
 use omegaflow::matfile::{MatArray, MatData, MatField, parse_mat};
 use std::env;
 use std::fs;
+use std::process::Command;
 
 const NETLOC: &str = "data.oceannetworks.ca";
 
@@ -72,11 +73,37 @@ fn main() {
     let out = arg_value(&args, "--out");
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
 
-    let bytes = match fs::read(&input) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("read {input}: {e}");
-            std::process::exit(1);
+    let bytes = if input.starts_with("http://") || input.starts_with("https://") {
+        let fetched = Command::new("curl")
+            .arg("-sSLf")
+            .arg("--retry")
+            .arg("2")
+            .arg("--max-time")
+            .arg("180")
+            .arg(&input)
+            .output();
+        match fetched {
+            Ok(out) if out.status.success() => out.stdout,
+            Ok(out) => {
+                eprintln!(
+                    "fetch {input}: ({}) {}",
+                    out.status,
+                    String::from_utf8_lossy(&out.stderr).trim()
+                );
+                std::process::exit(1);
+            }
+            Err(e) => {
+                eprintln!("fetch {input}: {e}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        match fs::read(&input) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("read {input}: {e}");
+                std::process::exit(1);
+            }
         }
     };
     let Some(arrays) = parse_mat(&bytes) else {

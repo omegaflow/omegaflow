@@ -44,18 +44,17 @@ fn secret(name: &str) -> Option<String> {
     parse_secret(&body, name)
 }
 
-fn fetch(url: &str, token: &str) -> Option<Vec<u8>> {
-    let out = Command::new("curl")
-        .arg("-sSLf")
+fn fetch(url: &str, token: Option<&str>) -> Option<Vec<u8>> {
+    let mut cmd = Command::new("curl");
+    cmd.arg("-sSLf")
         .arg("--retry")
         .arg("2")
         .arg("--max-time")
-        .arg("600")
-        .arg("-H")
-        .arg(format!("Authorization: Bearer {token}"))
-        .arg(url)
-        .output()
-        .ok()?;
+        .arg("600");
+    if let Some(token) = token {
+        cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
+    }
+    let out = cmd.arg(url).output().ok()?;
     if out.status.success() {
         Some(out.stdout)
     } else {
@@ -71,14 +70,15 @@ fn fetch(url: &str, token: &str) -> Option<Vec<u8>> {
 
 fn read_source(source: &str) -> Result<Vec<u8>, String> {
     if source.starts_with("http://") || source.starts_with("https://") {
-        let Some(token) = secret("EARTHDATA_EDL_TOKEN") else {
-            return Err(
-                "EARTHDATA_EDL_TOKEN absent — the environment and .secrets.local carry no token (0 honored)"
-                    .to_string(),
-            );
-        };
-        fetch(source, &token)
-            .ok_or_else(|| format!("{source}: read void — the granule stays pending"))
+        let token = secret("EARTHDATA_EDL_TOKEN");
+        if let Some(b) = token
+            .as_deref()
+            .and_then(|t| fetch(source, Some(t)))
+        {
+            return Ok(b);
+        }
+        fetch(source, None)
+            .ok_or_else(|| format!("{source}: public and authenticated reads both returned void — the granule stays pending"))
     } else {
         std::fs::read(source).map_err(|e| format!("{source}: read void ({e})"))
     }
