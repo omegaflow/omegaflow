@@ -2696,68 +2696,6 @@ fn secrets() -> BTreeMap<String, String> {
     omegaflow::archivar::fetch::load_env().into_iter().collect()
 }
 
-#[allow(dead_code)]
-fn auth_candidates(host: &str, env: &BTreeMap<String, String>) -> Vec<Vec<String>> {
-    let mut out: Vec<Vec<String>> = vec![Vec::new()];
-    if host.contains("frost") {
-        if let (Some(id), Some(secret)) =
-            (env.get("FROST_CLIENT_ID"), env.get("FROST_CLIENT_SECRET"))
-        {
-            if !id.is_empty() && !secret.is_empty() {
-                out.push(vec!["-u".to_string(), format!("{id}:{secret}")]);
-                return out;
-            }
-        }
-    }
-    let key = if host.contains("lasair") {
-        "LASAIR_TOKEN"
-    } else if host.contains("openaq") {
-        "OPENAQ_API_KEY"
-    } else if host.contains("entsoe") {
-        "ENTSOE_API_TOKEN"
-    } else if host.contains("earthdata") || host.contains("gesdisc") || host.contains("podaac") {
-        "EARTHDATA_EDL_TOKEN"
-    } else if host.contains("frost") {
-        "FROST_BASIC_AUTH"
-    } else if host.contains("tns") {
-        "TNS_API_KEY"
-    } else if host.contains("ncdc") || host.contains("noaa") {
-        "NOAA_CDO_TOKEN"
-    } else if host.contains("oceannetworks") {
-        "OCEANNETWORKS_TOKEN"
-    } else if host.contains("zenodo") {
-        "ZENODO_TOKEN"
-    } else if host.contains("copernicus") || host.contains("cmems") {
-        "CMEMS_PASS"
-    } else {
-        ""
-    };
-    if key.is_empty() {
-        return out;
-    }
-    if let Some(v) = env.get(key) {
-        if v.is_empty() {
-            return out;
-        }
-        let header = if host.contains("openaq") {
-            format!("X-API-Key: {v}")
-        } else if host.contains("ncdc") || host.contains("noaa") {
-            format!("token: {v}")
-        } else if host.contains("tns") {
-            format!("api_key: {v}")
-        } else if host.contains("earthdata") || host.contains("gesdisc") || host.contains("podaac")
-        {
-            format!("Authorization: Bearer {v}")
-        } else {
-            String::new()
-        };
-        if !header.is_empty() {
-            out.push(vec!["-H".to_string(), header]);
-        }
-    }
-    out
-}
-
 fn render_url(url: &str, anchor: &str, env: &BTreeMap<String, String>, today: &str) -> String {
     let mut s = url.to_string();
     for (k, v) in env {

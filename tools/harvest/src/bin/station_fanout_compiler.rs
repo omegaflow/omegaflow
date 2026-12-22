@@ -314,7 +314,7 @@ fn run(args: &[String]) -> Result<(), String> {
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn run_with(
     args: &[String],
     stations_url: &str,

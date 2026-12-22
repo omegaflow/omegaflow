@@ -1,4 +1,4 @@
-#![allow(mixed_script_confusables)]
+#![expect(mixed_script_confusables)]
 pub mod archivar;
 #[cfg(feature = "commit_gate")]
 pub mod gate;

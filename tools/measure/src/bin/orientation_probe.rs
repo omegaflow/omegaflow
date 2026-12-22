@@ -1,4 +1,4 @@
-#![allow(mixed_script_confusables)]
+#![expect(mixed_script_confusables)]
 
 use std::collections::HashMap;
 use std::path::Path;

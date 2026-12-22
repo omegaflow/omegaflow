@@ -1,4 +1,4 @@
-#![allow(mixed_script_confusables)]
+#![expect(mixed_script_confusables)]
 
 use omegaflow::archivar::{BodyEphemeris, J2000_EPOCH, parse_ephemeris_binary};
 
