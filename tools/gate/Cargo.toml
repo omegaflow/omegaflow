@@ -2,7 +2,7 @@
 name = "omegaflow-gate"
 version = "1.0.0"
 edition = "2024"
-license-file = "../../LICENSE"
+license = "PolyForm-Noncommercial-1.0.0"
 description = "the real-time A=A gate"
 
 [dependencies]
