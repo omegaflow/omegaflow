@@ -188,6 +188,7 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
                 })
         }
         "text" => !bytes.is_empty() && std::str::from_utf8(bytes).is_ok(),
+        "raw" => !bytes.is_empty(),
         _ => false,
     }
 }
