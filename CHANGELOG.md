@@ -6,6 +6,12 @@ Format follows Keep a Changelog 1.1, versions follow SemVer 2.0.0.
 
 ### Added
 
+- `archive_search --fetch <url>`: generischer URL-Reader mit Kette
+  Jina -> Firecrawl -> Exa Contents -> Tavily Extract -> Linkup Fetch ->
+  Cloudflare Browser Rendering -> direkter/proton-Proxy-Raw-Fallback; gibt
+  einheitlich Text/Markdown aus, binäre Antworten lassen sich mit
+  `--out <datei>` speichern, und alle Aufrufe nutzen die direkte ->
+  Proton-SOCKS-Leiter (bzw. `--proxy`).
 - `omegaflow-membrane` — the field as its own package: the omega loop, the two
   GPU workers, the radiators and their two probes. The core depends on no tool;
   `wgpu` lives there and nowhere else.

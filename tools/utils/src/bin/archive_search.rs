@@ -68,6 +68,8 @@ mod exoplanet_archive;
 mod fallback;
 #[path = "archive_search/fdsn.rs"]
 mod fdsn;
+#[path = "archive_search/fetch.rs"]
+mod fetch;
 #[path = "archive_search/figshare.rs"]
 mod figshare;
 #[path = "archive_search/filters.rs"]
@@ -332,6 +334,7 @@ enum Mode {
     Git,
     Verdict,
     Jina,
+    Fetch,
     Playwright,
     PdfImage,
     PdfText,
@@ -527,6 +530,7 @@ impl Mode {
             Mode::Git => "git",
             Mode::Verdict => "verdict",
             Mode::Jina => "jina",
+            Mode::Fetch => "fetch",
             Mode::Playwright => "playwright",
             Mode::PdfImage => "pdf-image",
             Mode::PdfText => "pdf-text",
@@ -594,6 +598,7 @@ fn main() {
     let mut serve_addr: Option<String> = None;
     let mut verdict_url: Option<String> = None;
     let mut jina_input: Option<String> = None;
+    let mut fetch_input: Option<String> = None;
     let mut playwright_input: Option<String> = None;
     let mut pdf_input: Option<String> = None;
     let mut pdf_out: Option<String> = None;
@@ -665,6 +670,13 @@ fn main() {
                     jina_input = Some(u.clone());
                 }
                 modes.push(Mode::Jina);
+            }
+            "--fetch" => {
+                i += 1;
+                if let Some(u) = args.get(i) {
+                    fetch_input = Some(u.clone());
+                }
+                modes.push(Mode::Fetch);
             }
             "--cacert" => {
                 i += 1;
@@ -1310,6 +1322,24 @@ fn main() {
                     }
                 };
                 let lines = jina::jina_lines(&url);
+                emit_hits(
+                    &mut sink,
+                    lines,
+                    mode.label(),
+                    fulltext_on,
+                    fulltext_limit,
+                    &mut fulltext_used,
+                );
+            }
+            Mode::Fetch => {
+                let url = match &fetch_input {
+                    Some(u) => u.clone(),
+                    None => {
+                        eprintln!("archive_search --fetch: the mode carries no url");
+                        std::process::exit(2);
+                    }
+                };
+                let lines = fetch::fetch_lines(&url, pdf_out.as_deref());
                 emit_hits(
                     &mut sink,
                     lines,
@@ -2604,7 +2634,9 @@ fn usage() {
     eprintln!("  observe:  [--report <path>] [--timings]");
     eprintln!("  profile:  [--profile <name|file>]");
     eprintln!("  proxy:    [--proxy <url>] or OMEGAFLOW_PROXY");
-    eprintln!("  page:     --jina <url> | --playwright <url|query> [--headed]");
+    eprintln!(
+        "  page:     --jina <url> | --fetch <url> [--out <file>] | --playwright <url|query> [--headed]"
+    );
     eprintln!("  files:    --pdf-text <file|url> | --pdf-image <file|url> [--out <dir>]");
     eprintln!("            --arxiv-src <id|url> [--out <dir>] | --sniff");
     eprintln!("  serve:    --serve [addr] (read-only display)");
@@ -2952,6 +2984,9 @@ fn usage_full() {
     );
     eprintln!(
         "  --jina      Jina Reader (r.jina.ai), keyless; the clean text of a page for a target url"
+    );
+    eprintln!(
+        "  --fetch <url>  generic URL reader chain: Jina -> Firecrawl -> Exa -> Tavily -> Linkup -> Cloudflare -> direct/proton raw fallback (markdown/text; --out <file> saves binary responses; provider calls and raw fetch use the direct -> proton SOCKS ladder)"
     );
     eprintln!(
         "  --duckduckgo-instant DuckDuckGo Instant Answer (api.duckduckgo.com), keyless; answer/abstract + related-topic url/title"
