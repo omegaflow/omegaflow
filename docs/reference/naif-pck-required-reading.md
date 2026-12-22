@@ -7,7 +7,7 @@
 -->
 PCK Required Reading
 
-[Index Page](index.html)
+[Index Page](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html)
 
 **PCK Required Reading**
 
@@ -117,25 +117,25 @@ This document is recommended reading for all users of PCK files.
   
   
 
-1. KERNEL Required Reading ([kernel.req](../req/kernel.html)).  
+1. KERNEL Required Reading ([kernel.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/kernel.html)).  
   
 
-2. NAIF IDS Required Reading ([naif\_ids.req](../req/naif_ids.html)).  
+2. NAIF IDS Required Reading ([naif\_ids.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/naif_ids.html)).  
   
 
-3. FRAMES Required Reading ([frames.req](../req/frames.html)).  
+3. FRAMES Required Reading ([frames.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html)).  
   
 
-4. SPK Required Reading ([spk.req](../req/spk.html)).  
+4. SPK Required Reading ([spk.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html)).  
   
 
-5. TIME Required Reading ([time.req](../req/time.html)).  
+5. TIME Required Reading ([time.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/time.html)).  
   
 
-6. ROTATIONS Required Reading ([rotation.req](../req/rotation.html)).  
+6. ROTATIONS Required Reading ([rotation.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/rotation.html)).  
   
 
-7. Double Precision Array Files Required Reading ([daf.req](../req/daf.html)).  
+7. Double Precision Array Files Required Reading ([daf.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/daf.html)).  
   
 
 8. \`\`Planetary Geodetic Control Using Satellite Imaging,'' Journal of Geophysical Research, Vol. 84, No. B3, March 10, 1979, by Thomas C. Duxbury.  
@@ -176,7 +176,7 @@ The purpose of the PCK and associated software is to provide SPICE users a conve
 
   
   
-NAIF software uses a system of integer codes to conveniently represent celestial bodies, locations such as barycenters, Lagrange points, and spacecraft. The NAIF IDS Required Reading document, [naif\_ids.req](../req/naif_ids.html), describes this system in detail.
+NAIF software uses a system of integer codes to conveniently represent celestial bodies, locations such as barycenters, Lagrange points, and spacecraft. The NAIF IDS Required Reading document, [naif\_ids.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/naif_ids.html), describes this system in detail.
 
 In this document, the following features of the code system will be relied on:
 
@@ -222,9 +222,9 @@ For example, the code for the Earth's moon (moon 1 of body 399) is 301, and the 
   
 Some constants that frequently appear in PCK files are associated with a particular epoch and with a particular reference frame. For example, PCK files released by NAIF typically contain constants that define the axes of various body-fixed planetocentric coordinate systems, given relative to a specified inertial reference frame, as a function of time. In this sort of definition, the independent variable, time, is measured relative to a specified reference epoch.
 
-Within CSPICE, reference frames are identified by short character strings such as 'J2000'. The names of the body-fixed reference frames are usually constructed by adding the prefix \`\`IAU\_'' to the name of the body, for example \`\`IAU\_MARS'' for Mars. The exception from this rule are body-fixed reference frames associated with high-precision orientation provided in binary PCK files. For more details see FRAMES Required Reading, [frames.req](../req/frames.html).
+Within CSPICE, reference frames are identified by short character strings such as 'J2000'. The names of the body-fixed reference frames are usually constructed by adding the prefix \`\`IAU\_'' to the name of the body, for example \`\`IAU\_MARS'' for Mars. The exception from this rule are body-fixed reference frames associated with high-precision orientation provided in binary PCK files. For more details see FRAMES Required Reading, [frames.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html).
 
-However, CSPICE also has a system of integer codes used by some routines to specify reference frames. This coding system is also described in detail in [frames.req](../req/frames.html).
+However, CSPICE also has a system of integer codes used by some routines to specify reference frames. This coding system is also described in detail in [frames.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html).
 
   
   
@@ -274,7 +274,7 @@ The use of PCK data in an application program requires three steps:
 
 Step 1 is not necessarily trivial since there may be no single set of \`\`best values'' for physical constants of interest; the \`\`best'' values - if such exist - depend on the problem. The user's judgment, supported by comments and usage notes in the PCK file, is required for this step.
 
-Step 2 is referred to as \`\`loading'' a PCK file. Text PCK files are loaded by calling the CSPICE subroutine [furnsh\_c](../cspice/furnsh_c.html) and supplying the name of the PCK file to load as the input argument or by loading a meta kernel that lists the PCK. All data in a text PCK file is read into memory when the file is loaded by an application program at run-time. Load binary PCKs in the same way. The program can access all loaded data during the program run, unless deliberately overwritten or unloaded. Multiple text and multiple binary PCKs can be used simultaneously.
+Step 2 is referred to as \`\`loading'' a PCK file. Text PCK files are loaded by calling the CSPICE subroutine [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) and supplying the name of the PCK file to load as the input argument or by loading a meta kernel that lists the PCK. All data in a text PCK file is read into memory when the file is loaded by an application program at run-time. Load binary PCKs in the same way. The program can access all loaded data during the program run, unless deliberately overwritten or unloaded. Multiple text and multiple binary PCKs can be used simultaneously.
 
 The data available from binary PCKs take precedence over that from text PCKs. If data for a requested planetary constant and time period is covered by a loaded binary PCK file, the subsystem returns and uses the binary data. If multiple binary PCK files are loaded, the most recently loaded file takes precedence, down to the binary file loaded earliest. The subsystem defaults to text PCK data when no binary PCK data is available. If the user loaded multiple text PCKs, and those PCKs contained variable assignments using the same variable name, the later loads overwrite the assignments defined by earlier loads.
 
@@ -282,7 +282,7 @@ Step 3, using loaded PCK data, is accomplished via calls to CSPICE routines. At 
 
 For text PCK files, the PCK software can be thought of as \`\`buffering'' all data loaded from PCK files: the data from these files is retained in memory. Therefore, repeated calls to the PCK access routines do not incur the inefficiency of re-reading data from files. For binary PCK file, like the case of the SPK and CK readers, only a portion of the most recently used information is buffered.
 
-The data structure used by CSPICE to maintain associations of text kernel variable names and values is called the \`\`kernel pool.'' Data loaded into memory via [furnsh\_c](../cspice/furnsh_c.html) is referred to as \`\`being present in the kernel pool.'' There is no analog to the kernel pool for binary PCK files.
+The data structure used by CSPICE to maintain associations of text kernel variable names and values is called the \`\`kernel pool.'' Data loaded into memory via [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) is referred to as \`\`being present in the kernel pool.'' There is no analog to the kernel pool for binary PCK files.
 
   
   
@@ -307,7 +307,7 @@ where
    \[ W \]
         i
 
-denotes the matrix that rotates a coordinate system by W radians about the ith coordinate axis (or rotates vectors by -W radians about the same axis), using the right hand rule. (This notation is explained in detail in [rotation.req](../req/rotation.html)).
+denotes the matrix that rotates a coordinate system by W radians about the ith coordinate axis (or rotates vectors by -W radians about the same axis), using the right hand rule. (This notation is explained in detail in [rotation.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/rotation.html)).
 
 In PCK files, the time arguments of functions that define orientation always refer to Barycentric Dynamical Time (TDB), measured in centuries or days past a specified epoch such as J2000, which is Julian ephemeris date 2451545.0. The time units expected by the CSPICE software are ephemeris days for prime meridian motion and ephemeris centuries for motion of the pole.
 
@@ -342,9 +342,9 @@ The various platforms supported by CSPICE use different end-of-line (EOL) indica
    PC DOS/Windows               <CR><LF>
    Mac OS X, Linux, Unix        <LF>
 
-As of CSPICE N0059, the CSPICE text kernel loaders, [furnsh\_c](../cspice/furnsh_c.html) and [ldpool\_c](../cspice/ldpool_c.html), can read and parse non-native text files. The FORTRAN SPICELIB does not include this capability.
+As of CSPICE N0059, the CSPICE text kernel loaders, [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) and [ldpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/ldpool_c.html), can read and parse non-native text files. The FORTRAN SPICELIB does not include this capability.
 
-Please be aware the CSPICE text file reader, [rdtext\_c](../cspice/rdtext_c.html), does not possess the capability to read non-native text files.
+Please be aware the CSPICE text file reader, [rdtext\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/rdtext_c.html), does not possess the capability to read non-native text files.
 
   
   
@@ -355,7 +355,7 @@ Please be aware the CSPICE text file reader, [rdtext\_c](../cspice/rdtext_c.html
 
   
   
-As of the CSPICE N0052 release (January, 2002), supported platforms are able to read DAF-based binary files (SPK, CK and binary PCK) written in a non-native, binary representation. This access is read-only; any operations requiring writing to the file (adding information to the comment area, or appending additional ephemeris data, for example) require prior conversion of the file to the native binary file format. See the Convert User's Guide, [convert.ug](../ug/convert.html), for details.
+As of the CSPICE N0052 release (January, 2002), supported platforms are able to read DAF-based binary files (SPK, CK and binary PCK) written in a non-native, binary representation. This access is read-only; any operations requiring writing to the file (adding information to the comment area, or appending additional ephemeris data, for example) require prior conversion of the file to the native binary file format. See the Convert User's Guide, [convert.ug](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/ug/convert.html), for details.
 
   
   
@@ -370,7 +370,7 @@ As of the CSPICE N0052 release (January, 2002), supported platforms are able to 
   
 Text PCK files express data as \`\`assignments''; in text PCKs, values are associated with name strings using a \`\`keyword = value'' format. These name strings, together with their associated values, are called \`\`kernel variables.'' The CSPICE routines that access text PCK data at run time use these associations established by loaded text PCK files to reference desired data values; these routines look up data \`\`by name.'' Therefore, programmers writing applications that use text PCKs must coordinate use of kernel variable names between their software and the text PCK files used by their software.
 
-Text PCK files conform to a flexible format called \`\`NAIF text kernel'' format. The SPICE file identification word provided by itself on the first line of the text PCK file, starting in the leftmost column, is \`\`KPL/PCK''. Both the NAIF text kernel format and SPICE file identification word are described in detail in the Kernel Required Reading document, [kernel.req](../req/kernel.html). For the reader's convenience, an overview of the NAIF text kernel format is provided here.
+Text PCK files conform to a flexible format called \`\`NAIF text kernel'' format. The SPICE file identification word provided by itself on the first line of the text PCK file, starting in the leftmost column, is \`\`KPL/PCK''. Both the NAIF text kernel format and SPICE file identification word are described in detail in the Kernel Required Reading document, [kernel.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/kernel.html). For the reader's convenience, an overview of the NAIF text kernel format is provided here.
 
 NAIF text kernels are, first of all, ASCII files. As such, they are human readable and can be easily modified by text editors. In addition, NAIF text kernels can be readily ported between computer systems, even when the systems in question have different file systems and file formats.
 
@@ -416,7 +416,7 @@ In addition to numbers, UTC strings can be assigned to variables. The \`\`@'' ch
 
    SCLK\_KERNEL\_ID            = ( @01-MAY-1991/16:25 )
 
-See [kernel.req](../req/kernel.html) for a complete discussion of the allowed form of assignments.
+See [kernel.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/kernel.html) for a complete discussion of the allowed form of assignments.
 
 The effect of an assignment in a text PCK file is to associate values with a name. The name is referred to as a \`\`kernel variable.'' When a text PCK file is loaded by an application, the associations of names and values established by the PCK are maintained: the values associated with a given name can be retrieved at any time.
 
@@ -433,7 +433,7 @@ The effect of an assignment in a text PCK file is to associate values with a nam
   
 Other than the limitations imposed by the PCK file formats, no absolute restrictions exist on the names or values of the variables used in PCK files. However, the SPICE kernel concept calls for the contents of PCK files to be limited to physical and cartographic constants describing extended solar system bodies: radii of bodies, constants defining orientation models, and masses or values of GM are examples of data appropriate for inclusion in PCKs.
 
-CSPICE includes a set of routines ([gipool\_c](../cspice/gipool_c.html), [gdpool\_c](../cspice/gdpool_c.html), gipool\_c) for general access to text PCK defined data. Another set ([bodvrd\_c](../cspice/bodvrd_c.html), [bodvcd\_c](../cspice/bodvcd_c.html), sxform\_c, [pxform\_c](../cspice/pxform_c.html)) recognizes and uses particular PCK data to return body constants or the matrices to transform position or state vectors between reference frames.
+CSPICE includes a set of routines ([gipool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gipool_c.html), [gdpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gdpool_c.html), gipool\_c) for general access to text PCK defined data. Another set ([bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html), [bodvcd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvcd_c.html), sxform\_c, [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html)) recognizes and uses particular PCK data to return body constants or the matrices to transform position or state vectors between reference frames.
 
 In this document, the formulas defining time-varying coordinate transformation matrices and Euler angles are referred to as \`\`orientation models'' since they define the orientation of an extended body with respect to specific inertial frames.
 
@@ -478,7 +478,7 @@ as an output argument, but CSPICE does not make use of this value.
 
 This value represents the offset between the longest axis of the triaxial ellipsoid used to model the shape of a body and the prime meridian of the body. Historically, IAU orientation models have had only zero offsets.
 
-CSPICE high-level geometry software that makes use of reference ellipsoids assumes that ellipsoid axes are aligned with those of the corresponding PCK reference frame. When this is not the case, a new TK reference frame can be defined that provides the correct reference ellipsoid orientation relative to the PCK frame. See the Frames Required Reading document [frames.req](../req/frames.html) for more information on TK frames.
+CSPICE high-level geometry software that makes use of reference ellipsoids assumes that ellipsoid axes are aligned with those of the corresponding PCK reference frame. When this is not the case, a new TK reference frame can be defined that provides the correct reference ellipsoid orientation relative to the PCK frame. See the Frames Required Reading document [frames.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html) for more information on TK frames.
 
 Defining a TK frame for reference ellipsoid orientation relative to the corresponding PCK frame is an effective way of representing such offsets. It enables user applications to pass the TK frame name to CSPICE APIs, so that those APIs will perform computations using the desired ellipsoid orientation.
 
@@ -744,7 +744,7 @@ Modifying orientation models for satellites requires attention to consistency be
 
   
   
-The binary PCK file format is built upon the SPICE DAF (Double precision Array File) architecture. Readers who are not familiar with this architecture are referred to the DAF Required Reading document, [daf.req](../req/daf.html), which describes the common aspects of all DAF formats, as well as a collection of CSPICE subroutines that support the DAF architecture. The SPICE file identification word occupying the first eight bytes of a properly created binary PCK file is \`\`DAF/PCK ''. For more information on SPICE identification words refer to the Kernel Required Reading document, [kernel.req](../req/kernel.html). Most users will not need to understand the details of the structure of binary PCK files.
+The binary PCK file format is built upon the SPICE DAF (Double precision Array File) architecture. Readers who are not familiar with this architecture are referred to the DAF Required Reading document, [daf.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/daf.html), which describes the common aspects of all DAF formats, as well as a collection of CSPICE subroutines that support the DAF architecture. The SPICE file identification word occupying the first eight bytes of a properly created binary PCK file is \`\`DAF/PCK ''. For more information on SPICE identification words refer to the Kernel Required Reading document, [kernel.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/kernel.html). Most users will not need to understand the details of the structure of binary PCK files.
 
   
   
@@ -767,7 +767,7 @@ The data in each segment are stored as a single array. The summary for the array
 
 The descriptor has five integer components:
 
-1. The frame class ID of the PCK reference frame for which the segment provides orientation data. See the Frames Required Reading document [frames.req](../req/frames.html) for further information on frame class IDs.  
+1. The frame class ID of the PCK reference frame for which the segment provides orientation data. See the Frames Required Reading document [frames.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html) for further information on frame class IDs.  
   
 
 Some older SPICE documentation refers to this ID code as as a \`\`body'' ID code.  
@@ -1104,17 +1104,17 @@ The are generally three steps to creating a binary PCK file.
 3. Close the file.  
   
 
-The subroutine [pckopn\_c](../cspice/pckopn_c.html) is used to open a new binary PCK file. Below is an example of a call to [pckopn\_c](../cspice/pckopn_c.html). \`\`name'' is the name of the file to be opened, \`\`ifname'' is the internal file name, \`\`handle'' is the handle of the opened SPK file. We use \`\`i'' for the number of records to reserve for comments.
+The subroutine [pckopn\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckopn_c.html) is used to open a new binary PCK file. Below is an example of a call to [pckopn\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckopn_c.html). \`\`name'' is the name of the file to be opened, \`\`ifname'' is the internal file name, \`\`handle'' is the handle of the opened SPK file. We use \`\`i'' for the number of records to reserve for comments.
 
-   [pckopn\_c](../cspice/pckopn_c.html) ( file, ifname, i, &handle );
+   [pckopn\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckopn_c.html) ( file, ifname, i, &handle );
 
 The method for beginning the segment, adding data to the segment and closing the segment differs with the PCK type.
 
-For type 2, CSPICE includes a segment writing routine called [pckw02\_c](../cspice/pckw02_c.html). This routine takes as input arguments the handle of an PCK file that is open for writing, the information needed to construct the segment descriptor, and the data to be stored in the segment. The header of the subroutine provides a complete description of the input arguments and an example of its usage.
+For type 2, CSPICE includes a segment writing routine called [pckw02\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckw02_c.html). This routine takes as input arguments the handle of an PCK file that is open for writing, the information needed to construct the segment descriptor, and the data to be stored in the segment. The header of the subroutine provides a complete description of the input arguments and an example of its usage.
 
-An example of a call to [pckw02\_c](../cspice/pckw02_c.html):
+An example of a call to [pckw02\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckw02_c.html):
 
-   [pckw02\_c](../cspice/pckw02_c.html) ( handle, clssid, frame,  first, last, segid,
+   [pckw02\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckw02_c.html) ( handle, clssid, frame,  first, last, segid,
               intlen, n,      polydg, cdata, btime       );
 
 For type 3, there are three subroutines used in creating a binary PCK file. They are pck03b\_, which begins a type 3 segment, PCK03A, which adds data to segment, and pck03e\_, which ends a segment. The type 3 subroutines can be used in a loop, where pck03a\_ is called to add data to the segment. Here is a code fragment that begins a type 3 segment, writes data to that segment in a loop, and then closes the segment.
@@ -1141,9 +1141,9 @@ An example of a call to pckw20\_:
                 &tscale, &initjd, &initfr,
                 strlen(frame), strlen(segid) );
 
-When a user finishes writing segments of any type to a binary PCK, the PCK must be closed with the subroutine [pckcls\_c](../cspice/pckcls_c.html).
+When a user finishes writing segments of any type to a binary PCK, the PCK must be closed with the subroutine [pckcls\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcls_c.html).
 
-   [pckcls\_c](../cspice/pckcls_c.html)( handle );
+   [pckcls\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcls_c.html)( handle );
 
   
   
@@ -1183,11 +1183,11 @@ It is also wise to avoid designing data processing systems that effectively plac
 
   
   
-As earlier mentioned, in order to use text PCK files in an application, the data in the files must be read into memory. This is accomplished by calling the CSPICE routine [furnsh\_c](../cspice/furnsh_c.html). The name of the text PCK file to load is supplied as an input to [furnsh\_c](../cspice/furnsh_c.html), for example:
+As earlier mentioned, in order to use text PCK files in an application, the data in the files must be read into memory. This is accomplished by calling the CSPICE routine [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html). The name of the text PCK file to load is supplied as an input to [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html), for example:
 
-   [furnsh\_c](../cspice/furnsh_c.html) ( "example\_pck.tcp" );
+   [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) ( "example\_pck.tcp" );
 
-File names supplied to [furnsh\_c](../cspice/furnsh_c.html) will generally be system-dependent. It is good programming practice to not use hard-coded file names in calls to [furnsh\_c](../cspice/furnsh_c.html). Instead, applications should obtain kernel file names by one of the following methods:
+File names supplied to [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) will generally be system-dependent. It is good programming practice to not use hard-coded file names in calls to [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html). Instead, applications should obtain kernel file names by one of the following methods:
 
 \-- Reading the kernel file names from a meta-kernel, a file containing the names. (This allows users to change the kernel files without re-compiling and re-linking the application.)  
   
@@ -1208,9 +1208,9 @@ Each time a text PCK is loaded, the assignments made in the file are maintained 
 
   
   
-The routine [furnsh\_c](../cspice/furnsh_c.html) maintains a database of loaded binary PCK files. The calling program indicates which files are to be used by passing their names to [furnsh\_c](../cspice/furnsh_c.html).
+The routine [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) maintains a database of loaded binary PCK files. The calling program indicates which files are to be used by passing their names to [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html).
 
-   [furnsh\_c](../cspice/furnsh_c.html) ( "example\_binary\_pck.tcp" );
+   [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) ( "example\_binary\_pck.tcp" );
 
 Once an PCK file has been loaded, it may be accessed by the PCK software. Each set of constants is computed from a distinct segment.
 
@@ -1225,9 +1225,9 @@ A PCK file may contain any number of segments. In fact, the same file may contai
 
   
   
-It is possible, though unlikely, that a program would need to make use of many binary PCK files in the course of a single execution. On the other hand, the number of binary PCK files that may be open at any one time is limited, so such a program might need to unload some PCK files to make room for others. A binary PCK file may be unloaded by supplying its name to subroutine [unload\_c](../cspice/unload_c.html). The call to this subroutine is shown below,
+It is possible, though unlikely, that a program would need to make use of many binary PCK files in the course of a single execution. On the other hand, the number of binary PCK files that may be open at any one time is limited, so such a program might need to unload some PCK files to make room for others. A binary PCK file may be unloaded by supplying its name to subroutine [unload\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unload_c.html). The call to this subroutine is shown below,
 
-   [unload\_c](../cspice/unload_c.html) ( "example\_binary\_pck.tcp" );
+   [unload\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unload_c.html) ( "example\_binary\_pck.tcp" );
 
   
   
@@ -1242,11 +1242,11 @@ It is possible, though unlikely, that a program would need to make use of many b
   
 CSPICE includes two functions for obtaining information about the contents of a binary PCK file from within an application.
 
-The [pckfrm\_c](../cspice/pckfrm_c.html) function provides an API via which an application can find the set of reference frames for which a specified binary PCK file contains data. The reference frame class ID codes are returned in a SPICE \`\`set'' data structure (see [sets.req](../req/sets.html)).
+The [pckfrm\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckfrm_c.html) function provides an API via which an application can find the set of reference frames for which a specified binary PCK file contains data. The reference frame class ID codes are returned in a SPICE \`\`set'' data structure (see [sets.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/sets.html)).
 
-The [pckcov\_c](../cspice/pckcov_c.html) function provides an API via which an application can find the time periods for which a specified binary PCK file provides data for a reference frame of interest. The coverage information is a set of disjoint time intervals returned in a SPICE \`\`window'' data structure (see [windows.req](../req/windows.html)).
+The [pckcov\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcov_c.html) function provides an API via which an application can find the time periods for which a specified binary PCK file provides data for a reference frame of interest. The coverage information is a set of disjoint time intervals returned in a SPICE \`\`window'' data structure (see [windows.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/windows.html)).
 
-Refer to the headers of [pckfrm\_c](../cspice/pckfrm_c.html) and [pckcov\_c](../cspice/pckcov_c.html) for details on the use of those routines.
+Refer to the headers of [pckfrm\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckfrm_c.html) and [pckcov\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcov_c.html) for details on the use of those routines.
 
   
   
@@ -1272,11 +1272,11 @@ All of the routines listed here make use of the orientation models discussed in 
 
   
   
-To obtain the matrix that transforms 3-vectors from a specified reference frame to another frame, at a specified ephemeris time, use the routine [pxform\_c](../cspice/pxform_c.html). The calling sequence is
+To obtain the matrix that transforms 3-vectors from a specified reference frame to another frame, at a specified ephemeris time, use the routine [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html). The calling sequence is
 
-   [pxform\_c](../cspice/pxform_c.html) ( from, to,  et,  rotate );
+   [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html) ( from, to,  et,  rotate );
 
-In the argument list for [pxform\_c](../cspice/pxform_c.html):
+In the argument list for [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html):
 
 **\`from'**  
   
@@ -1298,7 +1298,7 @@ is the epoch in ephemeris seconds past the epoch of J2000 (TDB) at which the pos
 
 is the matrix that transforms position vectors from the reference frame \`from' to the frame \`to' at epoch \`et'.  
 
-The fundamental quantities defined by PCK orientation models are actually Euler angles, not matrices. These Euler angles, which we call \`\`RA, DEC, and W,'' are related to the transformation operator returned from [pxform\_c](../cspice/pxform_c.html) by the equation
+The fundamental quantities defined by PCK orientation models are actually Euler angles, not matrices. These Euler angles, which we call \`\`RA, DEC, and W,'' are related to the transformation operator returned from [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html) by the equation
 
    rotate = \[ W \]   \[ Pi/2 - DEC \]   \[ Pi/2 + RA \]
                  3                1               3
@@ -1339,11 +1339,11 @@ is the positive west longitude, measured from the prime meridian of body, of the
 
 Currently, the only body having a non-zero value of LAMBDA is Mars (see Duxbury 1979). CSPICE software does not currently make use of \`\`lambda''.
 
-CSPICE provides a routine analogous to [pxform\_c](../cspice/pxform_c.html) that returns the matrix to transform state vectors between reference frames for a particular time. This routine is called [sxform\_c](../cspice/sxform_c.html); the calling sequence being
+CSPICE provides a routine analogous to [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html) that returns the matrix to transform state vectors between reference frames for a particular time. This routine is called [sxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sxform_c.html); the calling sequence being
 
-   [sxform\_c](../cspice/sxform_c.html) ( from, to, et, rotate );
+   [sxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sxform_c.html) ( from, to, et, rotate );
 
-The input arguments \`\`from'', \`\`to'', and \`\`et'' have the same meanings as in the argument list of [pxform\_c](../cspice/pxform_c.html). The output argument \`\`rotate'' is the 6x6 matrix required to transform state vectors from inertial to body-fixed coordinates. Left multiplication of a state vector by \`\`rotate'' will transform it from the frame specified by \`\`from'' to the frame specified by \`\`to'' at time \`\`et''.
+The input arguments \`\`from'', \`\`to'', and \`\`et'' have the same meanings as in the argument list of [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html). The output argument \`\`rotate'' is the 6x6 matrix required to transform state vectors from inertial to body-fixed coordinates. Left multiplication of a state vector by \`\`rotate'' will transform it from the frame specified by \`\`from'' to the frame specified by \`\`to'' at time \`\`et''.
 
   
   
@@ -1354,13 +1354,13 @@ The input arguments \`\`from'', \`\`to'', and \`\`et'' have the same meanings as
 
   
   
-WARNING: These low-level access routines for text PCK files only search the text kernel pool for these values. Values found in loaded binary PCK files will NOT be found by these routines. The values retrieved from a binary PCK file take precedence over the values found in text PCK kernels. Therefore, if binary kernels have been loaded, values returned by these low level routines may not be the same values used by higher level routines like [sxform\_c](../cspice/sxform_c.html) and [pxform\_c](../cspice/pxform_c.html). We recommend the user who loads binary PCKs NOT USE these low-level routines!
+WARNING: These low-level access routines for text PCK files only search the text kernel pool for these values. Values found in loaded binary PCK files will NOT be found by these routines. The values retrieved from a binary PCK file take precedence over the values found in text PCK kernels. Therefore, if binary kernels have been loaded, values returned by these low level routines may not be the same values used by higher level routines like [sxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sxform_c.html) and [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html). We recommend the user who loads binary PCKs NOT USE these low-level routines!
 
-The lowest-level CSPICE PCK access routines are [gipool\_c](../cspice/gipool_c.html), [gdpool\_c](../cspice/gdpool_c.html) and [gcpool\_c](../cspice/gcpool_c.html). These are general-purpose routines for retrieving any text kernel data by data type (integer, double precision, and character string, respectively) loaded via [furnsh\_c](../cspice/furnsh_c.html). The calling sequences for the routines:
+The lowest-level CSPICE PCK access routines are [gipool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gipool_c.html), [gdpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gdpool_c.html) and [gcpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gcpool_c.html). These are general-purpose routines for retrieving any text kernel data by data type (integer, double precision, and character string, respectively) loaded via [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html). The calling sequences for the routines:
 
-   [gcpool\_c](../cspice/gcpool_c.html) ( name, start, room, lenout, &n, vals, &found );
-   [gdpool\_c](../cspice/gdpool_c.html) ( name, start, room,         &n, vals, &found );
-   [gipool\_c](../cspice/gipool_c.html) ( name, start, room,         &n, vals, &found );
+   [gcpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gcpool_c.html) ( name, start, room, lenout, &n, vals, &found );
+   [gdpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gdpool_c.html) ( name, start, room,         &n, vals, &found );
+   [gipool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gipool_c.html) ( name, start, room,         &n, vals, &found );
 
 The meanings of the arguments are follows:
 
@@ -1399,23 +1399,23 @@ is the return arrays of sufficient size and correct type to contain the data cor
 
 is a logical flag indicating whether the kernel variable designated by name was actually loaded.  
 
-The [gipool\_c](../cspice/gipool_c.html), [gdpool\_c](../cspice/gdpool_c.html), and [gcpool\_c](../cspice/gcpool_c.html) set is frequently used by other CSPICE routines; however, CSPICE users will usually find it more convenient to use the PCK access routines that return double precision body constants, e.g radius, RA/DEC of the spin axis, the GM value, etc.
+The [gipool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gipool_c.html), [gdpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gdpool_c.html), and [gcpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gcpool_c.html) set is frequently used by other CSPICE routines; however, CSPICE users will usually find it more convenient to use the PCK access routines that return double precision body constants, e.g radius, RA/DEC of the spin axis, the GM value, etc.
 
 In text PCKs produced by NAIF, PCK variables will have names conforming to the naming convention used in CSPICE, that is, the kernel variable names have the form
 
    BODYnnn\_<item name>
 
-[bodvrd\_c](../cspice/bodvrd_c.html) and [bodvcd\_c](../cspice/bodvcd_c.html) retrieve the values of such variables from the kernel pool; [bodvrd\_c](../cspice/bodvrd_c.html) accepts as inputs the body name and a string making up the portion of the item's name following the prefix:
+[bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html) and [bodvcd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvcd_c.html) retrieve the values of such variables from the kernel pool; [bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html) accepts as inputs the body name and a string making up the portion of the item's name following the prefix:
 
-   [bodvrd\_c](../cspice/bodvrd_c.html) ( bodynm, item, maxn, &dim, values );
+   [bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html) ( bodynm, item, maxn, &dim, values );
 
-[bodvcd\_c](../cspice/bodvcd_c.html) functions in the same manner as [bodvrd\_c](../cspice/bodvrd_c.html) except bodvcd\_c accepts as inputs the body NAIF ID and the string, \`\`item'', as described for [bodvrd\_c](../cspice/bodvrd_c.html):
+[bodvcd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvcd_c.html) functions in the same manner as [bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html) except bodvcd\_c accepts as inputs the body NAIF ID and the string, \`\`item'', as described for [bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html):
 
-   [bodvcd\_c](../cspice/bodvcd_c.html) ( bodyid, item, maxn, &dim, values );
+   [bodvcd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvcd_c.html) ( bodyid, item, maxn, &dim, values );
 
-It is possible to test whether a kernel variable has been loaded by calling the CSPICE logical function [bodfnd\_c](../cspice/bodfnd_c.html), as long as the variables in question follow the CSPICE naming convention. The calling sequence is
+It is possible to test whether a kernel variable has been loaded by calling the CSPICE logical function [bodfnd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodfnd_c.html), as long as the variables in question follow the CSPICE naming convention. The calling sequence is
 
-   found = [bodfnd\_c](../cspice/bodfnd_c.html) ( body, item );
+   found = [bodfnd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodfnd_c.html) ( body, item );
 
 where body is the NAIF integer code of the body, and \`\`item'' is the string making up the portion of the item's name following the prefix
 
@@ -1435,35 +1435,35 @@ where body is the NAIF integer code of the body, and \`\`item'' is the string ma
   
 
    bodeul\_  ( Return Euler angles for a body )
-   [bodfnd\_c](../cspice/bodfnd_c.html) ( Find values from the kernel pool )
-   [bodvcd\_c](../cspice/bodvcd_c.html) ( Return d.p. values from the kernel pool )
-   [bodvrd\_c](../cspice/bodvrd_c.html) ( Return d.p. values from the kernel pool )
-   [furnsh\_c](../cspice/furnsh_c.html) ( Furnish a program with SPICE kernels )
-   [gcpool\_c](../cspice/gcpool_c.html) ( Get character data from the kernel pool )
-   [gdpool\_c](../cspice/gdpool_c.html) ( Get d.p. values from the kernel pool )
-   [gipool\_c](../cspice/gipool_c.html) ( Get integers from the kernel pool )
+   [bodfnd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodfnd_c.html) ( Find values from the kernel pool )
+   [bodvcd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvcd_c.html) ( Return d.p. values from the kernel pool )
+   [bodvrd\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/bodvrd_c.html) ( Return d.p. values from the kernel pool )
+   [furnsh\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/furnsh_c.html) ( Furnish a program with SPICE kernels )
+   [gcpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gcpool_c.html) ( Get character data from the kernel pool )
+   [gdpool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gdpool_c.html) ( Get d.p. values from the kernel pool )
+   [gipool\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/gipool_c.html) ( Get integers from the kernel pool )
    pck03a\_  ( PCK, add data to a type 3 segment )
    pck03b\_  ( PCK, begin a type 3 segment )
    pck03e\_  ( PCK, end a type 3 segment )
-   [pckcls\_c](../cspice/pckcls_c.html) ( PCK, close file )
-   [pckcov\_c](../cspice/pckcov_c.html) ( PCK, coverage )
+   [pckcls\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcls_c.html) ( PCK, close file )
+   [pckcov\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckcov_c.html) ( PCK, coverage )
    pcke02\_  ( PCK, evaluate data record from type 2 segment )
    pcke03\_  ( PCK, evaluate data record from type 3 segment )
    pcke20\_  ( PCK, evaluate data record from type 20 segment )
    pckeul\_  ( PCK, get Euler angles at time from PCK file )
-   [pckfrm\_c](../cspice/pckfrm_c.html) ( PCK, get reference frame class ID set )
-   [pcklof\_c](../cspice/pcklof_c.html) ( PCK Kernel, Load binary file )
-   [pckopn\_c](../cspice/pckopn_c.html) ( PCK, open new file )
+   [pckfrm\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckfrm_c.html) ( PCK, get reference frame class ID set )
+   [pcklof\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pcklof_c.html) ( PCK Kernel, Load binary file )
+   [pckopn\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckopn_c.html) ( PCK, open new file )
    pckr02\_  ( PCK, read record from type 2 segment )
    pckr03\_  ( PCK, read record from type 3 segment )
    pckr20\_  ( PCK, read record from type 20 segment )
    pcksfs\_  ( PCK, select file and segment )
    pckuof\_  ( PCK Kernel, Unload binary file )
-   [pckw02\_c](../cspice/pckw02_c.html) ( PCK, write type 2 segment )
+   [pckw02\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pckw02_c.html) ( PCK, write type 2 segment )
    pckw20\_  ( PCK, write type 20 segment )
-   [pxform\_c](../cspice/pxform_c.html) ( Position Transformation Matrix )
-   [sxform\_c](../cspice/sxform_c.html) ( State Transformation Matrix )
-   [unload\_c](../cspice/unload_c.html) ( Unload a kernel )
+   [pxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/pxform_c.html) ( Position Transformation Matrix )
+   [sxform\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/sxform_c.html) ( State Transformation Matrix )
+   [unload\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/unload_c.html) ( Unload a kernel )
 
   
   
@@ -1508,7 +1508,7 @@ The values of the frame specifier variables
    BODY<id code>\_CONSTANTS\_REF\_FRAME
    BODY<id code>\_CONSTS\_REF\_FRAME
 
-are the frames IDs for the inertial reference frames coded into the Frames subsystem. Refer to the Frames Required Reading document, [frames.req](../req/frames.html), for a list of the inertial reference frames and the corresponding frame IDs.
+are the frames IDs for the inertial reference frames coded into the Frames subsystem. Refer to the Frames Required Reading document, [frames.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html), for a list of the inertial reference frames and the corresponding frame IDs.
 
 For example, to use constants referenced to the FK4 frame (frame ID 3) for the asteroid Gaspra (ID code = 9511010), the PCK file containing the constants should include one of the assignments
 

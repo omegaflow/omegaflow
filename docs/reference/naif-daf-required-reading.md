@@ -7,7 +7,7 @@
 -->
 Double Precision Array Files (DAF)
 
-[Index Page](index.html)
+[Index Page](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/index.html)
 
 **Double Precision Array Files (DAF)**
 
@@ -126,7 +126,7 @@ This document is a reference guide for the SPICE DAF subsystem. Here you'll find
   
 This document is intended for users that require detailed knowledge of the DAF format, such as the SPK, binary PCK, and CK formats already mentioned. It is also intended for users of the SPICE library who wish to create their own DAF-based file formats.
 
-Nominally, users of DAF will not need to understand the material presented in this document. For example, users of SPICE SPK and CKs who wish to read state vectors and pointing angles from those files will normally do so using only subroutines and programs designed specifically for those formats. These subroutines are documented in the NAIF [spk.req](../req/spk.html) and [ck.req](../req/ck.html) Required Reading files.
+Nominally, users of DAF will not need to understand the material presented in this document. For example, users of SPICE SPK and CKs who wish to read state vectors and pointing angles from those files will normally do so using only subroutines and programs designed specifically for those formats. These subroutines are documented in the NAIF [spk.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html) and [ck.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/ck.html) Required Reading files.
 
   
   
@@ -139,25 +139,25 @@ Nominally, users of DAF will not need to understand the material presented in th
   
 The following NAIF documents contain material closely related to the subject of this document.
 
-1. SPK Required Reading ([spk.req](../req/spk.html))  
+1. SPK Required Reading ([spk.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html))  
   
 
 This document describes how the DAF structure is used in making the SPICE Satellite Planet Kernel (SPK) containing trajectory and ephemeris data.  
   
 
-2. CK Required Reading ([ck.req](../req/ck.html))  
+2. CK Required Reading ([ck.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/ck.html))  
   
 
 This document describes how the DAF structure is used in making the SPICE C Kernel (CK) containing spacecraft or instrument orientation (pointing).  
   
 
-3. PCK Required Reading ([pck.req](../req/pck.html))  
+3. PCK Required Reading ([pck.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/pck.html))  
   
 
 This document describes how the DAF structure is used to store data in binary SPICE PCK.  
   
 
-4. SPC Required Reading ([spc.req](../req/spc.html))  
+4. SPC Required Reading ([spc.req](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spc.html))  
   
 
 This document describes how labels, descriptive text and other comments may be added to or removed from a DAF.  
@@ -610,7 +610,7 @@ Any DAF can contain a number of reserved records for use as a comment area. The 
 
 The DAF subsystem includes routines to programmatically manipulate reserved records. NAIF recommends against use of these routines, rather use those routines designed to manipulate the DAF comment area.
 
-NAIF also provides utilities to manipulate a DAF comment area. Refer to the commnt User's Guide ([commnt.ug](../ug/commnt.html)) and spacit User's Guide ([spacit.ug](../ug/spacit.html)) for relevant information.
+NAIF also provides utilities to manipulate a DAF comment area. Refer to the commnt User's Guide ([commnt.ug](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/ug/commnt.html)) and spacit User's Guide ([spacit.ug](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/ug/spacit.html)) for relevant information.
 
   
   
@@ -778,7 +778,7 @@ NAIF modified the DAF specification for the N0052 release of the SPICE Toolkit (
 
   
   
-On supported platforms, the DAF readers are able to read DAFs (SPK, CK and binary PCK) written using a non-native, binary representation. This access is read-only; any operations requiring writing to the file (adding information to the comment area, or appending additional ephemeris data, for example) require prior conversion of the file to the native binary file format. See the Convert User's Guide ([convert.ug](../ug/convert.html)) or the BINGO User's Guide for details (standard Toolkit distributions do not include "bingo," download the executable and User's Guide at the URL http://naif.jpl.nasa.gov/naif/utilities.html.)
+On supported platforms, the DAF readers are able to read DAFs (SPK, CK and binary PCK) written using a non-native, binary representation. This access is read-only; any operations requiring writing to the file (adding information to the comment area, or appending additional ephemeris data, for example) require prior conversion of the file to the native binary file format. See the Convert User's Guide ([convert.ug](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/ug/convert.html)) or the BINGO User's Guide for details (standard Toolkit distributions do not include "bingo," download the executable and User's Guide at the URL http://naif.jpl.nasa.gov/naif/utilities.html.)
 
   
   
@@ -816,8 +816,8 @@ SPICELIB (Fortran)
 
 CSPICE (C)
 
-   [dafopr\_c](../cspice/dafopr_c.html) ( fname, &handle )
-   [dafopw\_c](../cspice/dafopw_c.html) ( fname, &handle )
+   [dafopr\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafopr_c.html) ( fname, &handle )
+   [dafopw\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafopw_c.html) ( fname, &handle )
 
 Icy (IDL)
 
@@ -837,7 +837,7 @@ SPICELIB (Fortran)
 
 CSPICE (C)
 
-   [dafcls\_c](../cspice/dafcls_c.html) ( handle )
+   [dafcls\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafcls_c.html) ( handle )
 
 Icy (IDL)
 
@@ -1066,13 +1066,13 @@ SPICELIB (Fortran)
 
 CSPICE (C)
 
-   [dafbfs\_c](../cspice/dafbfs_c.html) ( handle );
-   [daffna\_c](../cspice/daffna_c.html) ( &found );
+   [dafbfs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafbfs_c.html) ( handle );
+   [daffna\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffna_c.html) ( &found );
  
    while ( found )
       {
        ...
-      [daffna\_c](../cspice/daffna_c.html) ( &found );
+      [daffna\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffna_c.html) ( &found );
       }
 
 Icy (IDL)
@@ -1109,13 +1109,13 @@ SPICELIB (Fortran)
 
 CSPICE (C)
 
-   [dafbbs\_c](../cspice/dafbbs_c.html) ( handle );
-   [daffpa\_c](../cspice/daffpa_c.html) ( &found );
+   [dafbbs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafbbs_c.html) ( handle );
+   [daffpa\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffpa_c.html) ( &found );
  
    while ( found )
       {
        ...
-      [daffpa\_c](../cspice/daffpa_c.html) ( &found );
+      [daffpa\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffpa_c.html) ( &found );
       }
 
 Icy (IDL)
@@ -1155,22 +1155,22 @@ After the pointer has been moved to a new array, the summary and name of the arr
 
 CSPICE (C)
 
-   [dafbfs\_c](../cspice/dafbfs_c.html) ( handle );
-   [daffna\_c](../cspice/daffna_c.html) ( &found );
+   [dafbfs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafbfs_c.html) ( handle );
+   [daffna\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffna_c.html) ( &found );
  
    while ( found )
       {
-      [dafgs\_c](../cspice/dafgs_c.html) ( sum  );
-      [dafus\_c](../cspice/dafus_c.html) ( sum, ND, NI, dc, ic );
-      [dafgn\_c](../cspice/dafgn_c.html) ( name );
+      [dafgs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgs_c.html) ( sum  );
+      [dafus\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafus_c.html) ( sum, ND, NI, dc, ic );
+      [dafgn\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgn_c.html) ( name );
        ...
-      [daffna\_c](../cspice/daffna_c.html) ( &found );
+      [daffna\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffna_c.html) ( &found );
       }
 
-The Icy (IDL) and Matlab (Mice) implementations of the [dafgs\_c](../cspice/dafgs_c.html) interface do not require an explicit call to unpack the summary. I.e., a call to cspice\_dafgs equates to the C calls:
+The Icy (IDL) and Matlab (Mice) implementations of the [dafgs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgs_c.html) interface do not require an explicit call to unpack the summary. I.e., a call to cspice\_dafgs equates to the C calls:
 
-   [dafgs\_c](../cspice/dafgs_c.html)( sum );
-   [dafus\_c](../cspice/dafus_c.html)( sum, nd, ni, dc, ic );
+   [dafgs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgs_c.html)( sum );
+   [dafus\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafus_c.html)( sum, nd, ni, dc, ic );
 
 without use of the 'sum' variable.
 
@@ -1703,26 +1703,26 @@ The routines DAFGDA and DAFGSR supersede DAFRDA.
   
   
 
-   [dafac\_c](../cspice/dafac_c.html)              Add comments
-   [dafbbs\_c](../cspice/dafbbs_c.html)             Begin backward search
-   [dafbfs\_c](../cspice/dafbfs_c.html)             Begin forward search
-   [dafcls\_c](../cspice/dafcls_c.html)             Close
-   [dafcs\_c](../cspice/dafcs_c.html)              Continue search
-   [dafdc\_c](../cspice/dafdc_c.html)              Delete comments
-   [dafec\_c](../cspice/dafec_c.html)              Extract comments
-   [daffna\_c](../cspice/daffna_c.html)             Find next array
-   [daffpa\_c](../cspice/daffpa_c.html)             Find previous array
-   [dafgda\_c](../cspice/dafgda_c.html)             Read data from address
-   [dafgn\_c](../cspice/dafgn_c.html)              Get array name
-   [dafgs\_c](../cspice/dafgs_c.html)              Get summary
-   [dafgsr\_c](../cspice/dafgsr_c.html)             Get summary/descriptor record
-   [dafopr\_c](../cspice/dafopr_c.html)             Open for read
-   [dafopw\_c](../cspice/dafopw_c.html)             Open for write
-   [dafps\_c](../cspice/dafps_c.html)              Pack summary
-   [dafrda\_c](../cspice/dafrda_c.html)             Read data from address
-   [dafrfr\_c](../cspice/dafrfr_c.html)             Read file record
-   [dafrs\_c](../cspice/dafrs_c.html)              Replace summary
-   [dafus\_c](../cspice/dafus_c.html)              Unpack summary
+   [dafac\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafac_c.html)              Add comments
+   [dafbbs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafbbs_c.html)             Begin backward search
+   [dafbfs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafbfs_c.html)             Begin forward search
+   [dafcls\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafcls_c.html)             Close
+   [dafcs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafcs_c.html)              Continue search
+   [dafdc\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafdc_c.html)              Delete comments
+   [dafec\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafec_c.html)              Extract comments
+   [daffna\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffna_c.html)             Find next array
+   [daffpa\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/daffpa_c.html)             Find previous array
+   [dafgda\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgda_c.html)             Read data from address
+   [dafgn\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgn_c.html)              Get array name
+   [dafgs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgs_c.html)              Get summary
+   [dafgsr\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafgsr_c.html)             Get summary/descriptor record
+   [dafopr\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafopr_c.html)             Open for read
+   [dafopw\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafopw_c.html)             Open for write
+   [dafps\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafps_c.html)              Pack summary
+   [dafrda\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafrda_c.html)             Read data from address
+   [dafrfr\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafrfr_c.html)             Read file record
+   [dafrs\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafrs_c.html)              Replace summary
+   [dafus\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafus_c.html)              Unpack summary
 
   
   
@@ -1734,7 +1734,7 @@ The routines DAFGDA and DAFGSR supersede DAFRDA.
   
   
 
-   [dafrda\_c](../cspice/dafrda_c.html)             Read data from address
+   [dafrda\_c](https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/cspice/dafrda_c.html)             Read data from address
 
   
   
