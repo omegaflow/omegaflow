@@ -33,7 +33,7 @@ fn main() {
     };
     let mut rows: Vec<(f64, f64, u8)> = Vec::new();
     if let Some(nc_path) = arg_value(&args, "--input-nc") {
-        let bytes = match std::fs::read(&nc_path) {
+        let bytes = match omegaflow::archivar::fetch::read_bytes_source(&nc_path) {
             Ok(b) => b,
             Err(_) => {
                 eprintln!("read {} returned void", nc_path);
@@ -109,7 +109,7 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        let text = match std::fs::read_to_string(&input) {
+        let text = match omegaflow::archivar::fetch::read_text_source(&input) {
             Ok(t) => t,
             Err(_) => {
                 eprintln!("read {} returned void", input);
@@ -166,7 +166,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let lsk_text = match arg_value(&args, "--lsk").and_then(|p| std::fs::read_to_string(p).ok()) {
+    let lsk_text = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
         Some(t) => t,
         None => {
             eprintln!("--lsk absent — the TDB conversion stays void (no fabricated epoch)");

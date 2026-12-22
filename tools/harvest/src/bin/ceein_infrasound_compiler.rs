@@ -508,7 +508,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let lsk = match arg_value(&args, "--lsk").and_then(|p| fs::read_to_string(p).ok()) {
+    let lsk = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
         Some(t) => t,
         None => {
             eprintln!("ceein: --lsk <naif0012.tls> — the TDB clock stays unread");

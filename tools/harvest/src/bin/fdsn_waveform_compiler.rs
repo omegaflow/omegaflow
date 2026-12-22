@@ -127,7 +127,7 @@ fn load_stations(path: &str) -> (HashMap<(String, String), StationAnchor>, usize
     let mut map = HashMap::new();
     let mut rows = 0usize;
     let mut rejected = 0usize;
-    let body = match fs::read_to_string(path) {
+    let body = match omegaflow::archivar::fetch::read_text_source(path) {
         Ok(b) => b,
         Err(_) => {
             eprintln!("fdsnwf: station table {} stayed unread", path);
@@ -735,7 +735,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let lsk = match &emit_bin_path {
         Some(_) => {
-            let text = match arg_value(&args, "--lsk").and_then(|p| fs::read_to_string(p).ok()) {
+            let text = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
                 Some(t) => t,
                 None => {
                     eprintln!(

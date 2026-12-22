@@ -496,7 +496,7 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        let bytes = match std::fs::read(&input) {
+        let bytes = match omegaflow::archivar::fetch::read_bytes_source(&input) {
             Ok(b) => b,
             Err(_) => {
                 eprintln!("read {} returned void", input);
@@ -639,7 +639,7 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        let data = match std::fs::read(&input) {
+        let data = match omegaflow::archivar::fetch::read_bytes_source(&input) {
             Ok(b) => b,
             Err(_) => {
                 eprintln!("read {} returned void", input);

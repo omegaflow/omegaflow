@@ -3,6 +3,7 @@ use omegaflow::cdn::keep_local;
 use omegaflow::keogram::{brightness_columns, parse_bin, write_bin};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const HOST: &str = "space.fmi.fi";
 const BASE: &str = "https://space.fmi.fi/MIRACLE/ASC/ASC_keograms";
@@ -181,20 +182,39 @@ fn main() {
             DEFAULT_STATION.to_string()
         }
     };
-    let (start, stop) = match (arg_value(&args, "--start"), arg_value(&args, "--stop")) {
-        (Some(s), Some(e)) => (s, e),
-        _ => {
-            eprintln!("keogram_compiler needs --start <YYYY-MM-DD> and --stop <YYYY-MM-DD>");
-            std::process::exit(2);
-        }
-    };
-    let (start_day, stop_day) = match (parse_date(&start), parse_date(&stop)) {
-        (Some(s), Some(e)) => (s, e),
-        _ => {
-            eprintln!("--start/--stop must be YYYY-MM-DD");
-            std::process::exit(2);
-        }
-    };
+    let (start, stop, start_day, stop_day) =
+        match (arg_value(&args, "--start"), arg_value(&args, "--stop")) {
+            (Some(s), Some(e)) => match (parse_date(&s), parse_date(&e)) {
+                (Some(sd), Some(ed)) => (s, e, sd, ed),
+                _ => {
+                    eprintln!("--start/--stop must be YYYY-MM-DD");
+                    std::process::exit(2);
+                }
+            },
+            (None, None) => {
+                let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
+                    Ok(d) => d.as_secs() as i64,
+                    Err(_) => {
+                        eprintln!("system clock lies before UNIX_EPOCH");
+                        std::process::exit(1);
+                    }
+                };
+                let yesterday = now.div_euclid(86_400) - 1;
+                let (y, m, d) = match civil_from_days(yesterday) {
+                    Some(v) => v,
+                    None => {
+                        eprintln!("UTC yesterday stays unbuilt");
+                        std::process::exit(1);
+                    }
+                };
+                let label = format!("{y:04}-{m:02}-{d:02}");
+                (label.clone(), label, yesterday, yesterday)
+            }
+            _ => {
+                eprintln!("keogram_compiler needs --start and --stop as a pair");
+                std::process::exit(2);
+            }
+        };
     if stop_day < start_day {
         eprintln!("--stop must not lie before --start");
         std::process::exit(2);

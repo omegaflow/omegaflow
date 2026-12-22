@@ -521,7 +521,7 @@ fn run() -> Result<(), String> {
             .ok_or("--out <file.bin> absent — the output path is never silent")?;
         let lsk_path = arg_value(&args, "--lsk")
             .ok_or("--lsk <naif0012.tls> absent — the TDB clock stays unread")?;
-        let lsk_text = fs::read_to_string(&lsk_path)
+        let lsk_text = omegaflow::archivar::fetch::read_text_source(&lsk_path)
             .map_err(|e| format!("{lsk_path}: {e} — the TDB clock stays unread"))?;
         let lsk = parse_lsk(&lsk_text).ok_or(format!("{lsk_path}: leap table parses void"))?;
         let ci = args.iter().any(|a| a == "--ci-mode");

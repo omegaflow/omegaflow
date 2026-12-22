@@ -3,7 +3,9 @@ use omegaflow::archivar::geo::{COMP_NOHR_SNOWFALL, GeoRec, MAGIC_NOHR, parse_bin
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::lsk::days_from_civil;
+use omegaflow::spectral::civil_from_days;
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const NETLOC: &str = "nohrsc.noaa.gov";
 const BASE: &str = "https://www.nohrsc.noaa.gov/snowfall/data";
@@ -50,15 +52,27 @@ fn run(args: &[String]) -> Result<(), String> {
         "the embedded naif0012.tls stays unread — the date→TDB step is unavailable".to_string()
     })?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let year = arg_value(args, "--year")
-        .and_then(|v| v.parse::<i64>().ok())
-        .ok_or_else(|| "--year (e.g. 2026) required".to_string())?;
-    let month = arg_value(args, "--month")
-        .and_then(|v| v.parse::<i64>().ok())
-        .ok_or_else(|| "--month (1-12) required".to_string())?;
-    let day = arg_value(args, "--day")
-        .and_then(|v| v.parse::<i64>().ok())
-        .ok_or_else(|| "--day (1-31) required".to_string())?;
+    let (year, month, day) = match (
+        arg_value(args, "--year"),
+        arg_value(args, "--month"),
+        arg_value(args, "--day"),
+    ) {
+        (Some(y), Some(m), Some(d)) => (
+            y.parse::<i64>().map_err(|_| "--year carries no year".to_string())?,
+            m.parse::<i64>().map_err(|_| "--month carries no month".to_string())?,
+            d.parse::<i64>().map_err(|_| "--day carries no day".to_string())?,
+        ),
+        (None, None, None) => {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs() as i64)
+                .map_err(|_| "system clock lies before UNIX_EPOCH".to_string())?;
+            let (y, m, d) = civil_from_days(now.div_euclid(86_400))
+                .ok_or_else(|| "UTC date stays unread".to_string())?;
+            (y as i64, m as i64, d as i64)
+        }
+        _ => return Err("--year/--month/--day come as a triple or all absent".to_string()),
+    };
     let stride = arg_value(args, "--stride")
         .and_then(|v| v.parse::<usize>().ok())
         .unwrap_or(32);

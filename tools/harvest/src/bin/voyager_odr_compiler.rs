@@ -102,7 +102,7 @@ fn run_index(args: &[String]) {
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let dir = arg_value(args, "--dir");
-    let text = match std::fs::read_to_string(&index_path) {
+    let text = match omegaflow::archivar::fetch::read_text_source(&index_path) {
         Ok(t) => t,
         Err(e) => {
             eprintln!("read {index_path} returned void: {e}");

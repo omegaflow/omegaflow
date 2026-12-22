@@ -931,11 +931,19 @@ fn run_harvest(args: &[String]) {
     let mut chosen: Vec<Chosen> = Vec::new();
     if cmr {
         let version = arg_value(args, "--version").unwrap_or(GEDI_VERSION.to_string());
-        let Some(day) = arg_value(args, "--day") else {
-            eprintln!(
-                "usage: gedi_l2a_compiler --cmr --day <YYYY.MM.DD> [--version 002] [--limit N] [--beams N] [--out <path>] [--ci-mode] — refused"
-            );
-            std::process::exit(2);
+        let day = match arg_value(args, "--day") {
+            Some(day) => day,
+            None => {
+                let unix = match SystemTime::now().duration_since(UNIX_EPOCH) {
+                    Ok(d) => d.as_secs() as i64,
+                    Err(_) => {
+                        eprintln!("system clock lies before UNIX_EPOCH");
+                        std::process::exit(1);
+                    }
+                };
+                let (y, m, d) = civil_from_days(unix.div_euclid(86_400) - 1);
+                format!("{y:04}.{m:02}.{d:02}")
+            }
         };
         let Some((start, end)) = day_temporal(&day) else {
             eprintln!("gedi-l2a: --day {day} carries no civil date (YYYY.MM.DD) — refused");

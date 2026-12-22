@@ -1349,7 +1349,7 @@ fn deployment_depth(bucket: &str, dep: &str, meta_body: &str) -> Option<f64> {
 }
 
 fn run_emit_bin(args: &[String], bucket: &str, prefix: &str, out_path: &str, ci: bool) -> usize {
-    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| fs::read_to_string(p).ok()) else {
+    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) else {
         eprintln!("noaa-nodd: --emit-bin needs --lsk <naif0012.tls> — the TDB clock stays unread");
         std::process::exit(1);
     };

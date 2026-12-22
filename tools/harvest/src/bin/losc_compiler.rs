@@ -168,7 +168,7 @@ fn emit_records(records: &mut Vec<[f64; 26]>, out: &str) {
 }
 
 fn compile(input: &str, out: &str, force_type: u8, presence: f64, ttl_s: f64) {
-    let bytes = match std::fs::read(input) {
+    let bytes = match omegaflow::archivar::fetch::read_bytes_source(input) {
         Ok(b) => b,
         Err(_) => {
             eprintln!("{input}: the file stays unread");

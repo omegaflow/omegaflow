@@ -1454,6 +1454,31 @@ fn main() {
                         std::process::exit(1);
                     }
                 }
+                if let Some(bin) = arg_value(&args, "--bin") {
+                    let exe = match std::env::current_exe() {
+                        Ok(e) => e,
+                        Err(e) => {
+                            eprintln!("jaxa: current_exe void: {e}");
+                            std::process::exit(1);
+                        }
+                    };
+                    let mut child = Command::new(exe);
+                    child.arg("--granule").arg(&path).arg("--bin").arg(&bin);
+                    if args.iter().any(|a| a == "--ci-mode") {
+                        child.arg("--ci-mode");
+                    }
+                    match child.status() {
+                        Ok(st) if st.success() => std::process::exit(0),
+                        Ok(st) => {
+                            eprintln!("jaxa: granule compile exited {st}");
+                            std::process::exit(1);
+                        }
+                        Err(e) => {
+                            eprintln!("jaxa: granule compile spawn void: {e}");
+                            std::process::exit(1);
+                        }
+                    }
+                }
             }
         } else {
             eprintln!(

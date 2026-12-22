@@ -598,7 +598,7 @@ fn bgc_rows(bytes: &[u8], lsk: &omegaflow::lsk::LeapSeconds) -> Vec<GeoRec> {
 }
 
 fn run_emit_bin(args: &[String], bgc: &[IndexRow], out_path: &str, ci: bool) {
-    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| fs::read_to_string(p).ok()) else {
+    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) else {
         eprintln!("argo_bgc: --out-bin needs --lsk <naif0012.tls> — the TDB clock stays unread");
         std::process::exit(1);
     };

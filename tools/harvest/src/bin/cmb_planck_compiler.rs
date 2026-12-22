@@ -486,7 +486,7 @@ fn main() {
                 );
                 std::process::exit(1);
             };
-            match std::fs::read(&input) {
+            match omegaflow::archivar::fetch::read_bytes_source(&input) {
                 Ok(b) => b,
                 Err(e) => {
                     eprintln!("read {input} returned void: {e}");

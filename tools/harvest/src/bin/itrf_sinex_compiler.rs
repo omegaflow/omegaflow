@@ -56,7 +56,7 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => format!("data/{NETLOC}/{FORMAT}.bin"),
     };
 
-    let raw = std::fs::read(&input).map_err(|e| format!("{input}: read void ({e})"))?;
+    let raw = omegaflow::archivar::fetch::read_bytes_source(&input).map_err(|e| format!("{input}: read void ({e})"))?;
     let bytes = if input.ends_with(".gz") {
         gunzip(&raw).ok_or_else(|| format!("{input}: the gzip stream carries no inflate"))?
     } else {

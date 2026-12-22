@@ -48,24 +48,42 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
 
-    let dir =
-        std::fs::read_dir(&input).map_err(|e| format!("read_dir {input} returned void: {e}"))?;
-    let mut names = BTreeSet::new();
-    for entry in dir {
-        let entry = entry.map_err(|e| format!("read_dir {input} returned void: {e}"))?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("PAO") && name.ends_with(".json") {
-            names.insert(name);
+    let mut entries = BTreeSet::<(String, String)>::new();
+    if input.starts_with("http://") || input.starts_with("https://") || input.ends_with(".zip") {
+        let bytes = omegaflow::archivar::fetch::read_bytes_source(&input)?;
+        let mut found = false;
+        omegaflow::inflate::zip_members(&bytes, |member, body| {
+            let name = member.rsplit('/').next().unwrap_or(member);
+            if name.starts_with("PAO") && name.ends_with(".json") {
+                found = true;
+                entries.insert((
+                    name.to_string(),
+                    String::from_utf8_lossy(body).into_owned(),
+                ));
+            }
+        });
+        if !found {
+            return Err(format!("{input}: no PAO*.json member in the zip — refused"));
+        }
+    } else {
+        let dir =
+            std::fs::read_dir(&input).map_err(|e| format!("read_dir {input} returned void: {e}"))?;
+        for entry in dir {
+            let entry = entry.map_err(|e| format!("read_dir {input} returned void: {e}"))?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("PAO") && name.ends_with(".json") {
+                let text = std::fs::read_to_string(format!("{input}/{name}"))
+                    .map_err(|e| format!("read {input}/{name} returned void: {e}"))?;
+                entries.insert((name, text));
+            }
         }
     }
 
     let mut records: Vec<AugerRecord> = Vec::new();
     let mut census_skip = [0u64; 6];
     let mut id_census = std::collections::BTreeMap::<String, u64>::new();
-    for name in &names {
-        let text = std::fs::read_to_string(format!("{input}/{name}"))
-            .map_err(|e| format!("read {input}/{name} returned void: {e}"))?;
-        let parsed = match parse_json(&text) {
+    for (name, text) in &entries {
+        let parsed = match parse_json(text) {
             Some(j) => j,
             None => {
                 census_skip[0] += 1;
@@ -169,7 +187,7 @@ fn run(args: &[String]) -> Result<(), String> {
     eprintln!(
         "{out_path}: {} events from {} PAO*.json files, header {} — roundtrip verified",
         records.len(),
-        names.len(),
+        entries.len(),
         n_rows
     );
     eprintln!(
@@ -192,11 +210,11 @@ fn run(args: &[String]) -> Result<(), String> {
         census_skip[5]
     );
     eprintln!("highest recorded energy {max_energy:.2} EeV");
-    if id_census.len() != names.len() {
+    if id_census.len() != entries.len() {
         eprintln!(
             "event ids seen {}, PAO files {} — duplicate ids held",
             id_census.len(),
-            names.len()
+            entries.len()
         );
     }
     if ci_mode && !keep_local("opendata.auger.org", &out_path) {

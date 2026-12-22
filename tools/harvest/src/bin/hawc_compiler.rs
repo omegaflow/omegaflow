@@ -123,7 +123,7 @@ fn records_of(sources: Vec<Source>) -> Vec<SkymapRecord> {
 }
 
 fn gather(input: &str) -> Result<Vec<SkymapRecord>, String> {
-    let text = std::fs::read_to_string(input).map_err(|e| format!("read {input}: {e}"))?;
+    let text = omegaflow::archivar::fetch::read_text_source(input).map_err(|e| format!("read {input}: {e}"))?;
     let sources = parse_yaml(&text);
     let total = sources.len();
     let records = records_of(sources);

@@ -293,6 +293,40 @@ fn mat_dump(path: &str) {
     }
 }
 
+fn materialize_zip(src: &str) -> Option<(String, Option<std::path::PathBuf>)> {
+    if !(src.starts_with("http://") || src.starts_with("https://")) {
+        return Some((src.to_string(), None));
+    }
+    let bytes = omegaflow::archivar::fetch_raw_bytes(src)?;
+    let dir = std::path::PathBuf::from(omegaflow::temp_path("crystal_zip"));
+    std::fs::create_dir_all(&dir).ok()?;
+    let mut any = 0usize;
+    omegaflow::inflate::zip_members(&bytes, |name, data| {
+        let p = dir.join(name);
+        if let Some(parent) = p.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if std::fs::write(&p, data).is_ok() {
+            any += 1;
+        }
+    });
+    if any == 0 {
+        let _ = std::fs::remove_dir_all(&dir);
+        return None;
+    }
+    Some((dir.to_string_lossy().into_owned(), Some(dir)))
+}
+
+fn materialize_file(src: &str) -> Option<(String, Option<std::path::PathBuf>)> {
+    if !(src.starts_with("http://") || src.starts_with("https://")) {
+        return Some((src.to_string(), None));
+    }
+    let bytes = omegaflow::archivar::fetch_raw_bytes(src)?;
+    let path = std::path::PathBuf::from(omegaflow::temp_path("crystal_file"));
+    std::fs::write(&path, bytes).ok()?;
+    Some((path.to_string_lossy().into_owned(), Some(path)))
+}
+
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -408,7 +442,14 @@ fn main() {
         compiled += 1;
     }
     for dir in &rixs_dirs {
-        let spectra = harvest_rixs(dir);
+        let Some((work, temp)) = materialize_zip(dir) else {
+            eprintln!("crystal_compiler: --rixs {} fetch/zip stayed unread", dir);
+            continue;
+        };
+        let spectra = harvest_rixs(&work);
+        if let Some(t) = temp {
+            let _ = std::fs::remove_dir_all(t);
+        }
         if spectra.is_empty() {
             eprintln!("crystal_compiler: --rixs {} carries no sw_spin.txt", dir);
             continue;
@@ -437,7 +478,14 @@ fn main() {
         compiled += 1;
     }
     for dir in &plasmon_dirs {
-        let spectra = harvest_plasmon(dir);
+        let Some((work, temp)) = materialize_zip(dir) else {
+            eprintln!("crystal_compiler: --plasmon {} fetch/zip stayed unread", dir);
+            continue;
+        };
+        let spectra = harvest_plasmon(&work);
+        if let Some(t) = temp {
+            let _ = std::fs::remove_dir_all(t);
+        }
         if spectra.is_empty() {
             eprintln!(
                 "crystal_compiler: --plasmon {} carries no RIXS meV spectra",
@@ -480,10 +528,24 @@ fn main() {
         compiled += 1;
     }
     for f in &mat_files {
-        mat_dump(f);
+        let Some((work, temp)) = materialize_file(f) else {
+            eprintln!("crystal_compiler: --mat {} stayed unread", f);
+            continue;
+        };
+        mat_dump(&work);
+        if let Some(t) = temp {
+            let _ = std::fs::remove_file(t);
+        }
     }
     for f in &eels_files {
-        let spectra = harvest_eels(f);
+        let Some((work, temp)) = materialize_file(f) else {
+            eprintln!("crystal_compiler: --eels {} stayed unread", f);
+            continue;
+        };
+        let spectra = harvest_eels(&work);
+        if let Some(t) = temp {
+            let _ = std::fs::remove_file(t);
+        }
         if spectra.is_empty() {
             continue;
         }

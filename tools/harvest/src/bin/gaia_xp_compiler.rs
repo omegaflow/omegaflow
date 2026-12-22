@@ -239,7 +239,7 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            match std::fs::read_to_string(&p) {
+            match omegaflow::archivar::fetch::read_text_source(&p) {
                 Ok(t) => (p, t),
                 Err(_) => {
                     eprintln!("read {} returned void", p);

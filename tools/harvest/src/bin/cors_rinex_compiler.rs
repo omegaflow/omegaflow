@@ -73,7 +73,7 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err("--lsk <naif0012.tls>: the TDB conversion stays void — refused".into());
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let lsk = std::fs::read_to_string(&lsk_path)
+    let lsk = omegaflow::archivar::fetch::read_text_source(&lsk_path)
         .map_err(|e| format!("read {lsk_path} returned void: {e}"))
         .and_then(|t| {
             parse_lsk(&t).ok_or_else(|| format!("{lsk_path}: leap seconds stay unread"))

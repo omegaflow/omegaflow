@@ -330,7 +330,7 @@ fn current_year() -> Option<i64> {
 }
 
 fn run_loop(args: &[String]) -> i32 {
-    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| std::fs::read_to_string(p).ok())
+    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
     else {
         eprintln!("wod: --lsk <naif0012.tls> stays unread — the TDB clock stays unread");
         return 1;
@@ -424,7 +424,7 @@ fn main() {
         eprintln!("wod_compiler: --out absent");
         std::process::exit(1);
     };
-    let Some(lsk_text) = arg_value(&args, "--lsk").and_then(|p| std::fs::read_to_string(p).ok())
+    let Some(lsk_text) = arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
     else {
         eprintln!("wod: --lsk <naif0012.tls> stays unread — the TDB clock stays unread");
         std::process::exit(1);

@@ -26,7 +26,7 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let lsk = match arg_value(args, "--lsk") {
         Some(path) => {
-            let text = std::fs::read_to_string(&path)
+            let text = omegaflow::archivar::fetch::read_text_source(&path)
                 .map_err(|e| format!("--lsk {path} reads void: {e}"))?;
             parse_lsk(&text).ok_or_else(|| format!("--lsk {path} carries no leap-second table"))?
         }

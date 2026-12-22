@@ -98,7 +98,7 @@ fn angular_sep_deg(ra1: f64, dec1: f64, ra2: f64, dec2: f64) -> f64 {
 }
 
 fn join_catalog(rows: &mut Vec<String>, join_path: &str, key: &str, max_sep_deg: f64) -> usize {
-    let Ok(body) = std::fs::read_to_string(join_path) else {
+    let Ok(body) = omegaflow::archivar::fetch::read_text_source(join_path) else {
         eprintln!("join {} read returned void", join_path);
         return 0;
     };
@@ -151,7 +151,7 @@ fn tevcat(
     join_dist: Option<&str>,
     join_dist2: Option<(&str, f64)>,
 ) -> usize {
-    let body = match std::fs::read_to_string(input) {
+    let body = match omegaflow::archivar::fetch::read_text_source(input) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("read {}: {}", input, e);
@@ -248,7 +248,7 @@ fn split_csv(line: &str) -> Vec<String> {
 }
 
 fn magnetar(input: &str, out_path: &str, probe: Option<&str>) -> usize {
-    let body = match std::fs::read_to_string(input) {
+    let body = match omegaflow::archivar::fetch::read_text_source(input) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("read {}: {}", input, e);

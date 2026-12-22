@@ -47,7 +47,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
 
     let text =
-        std::fs::read_to_string(&input).map_err(|e| format!("read {input} returned void: {e}"))?;
+        omegaflow::archivar::fetch::read_text_source(&input).map_err(|e| format!("read {input} returned void: {e}"))?;
     let rows = parse_dat(&text);
     if rows.is_empty() {
         return Err(format!(

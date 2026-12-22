@@ -101,7 +101,7 @@ fn main() {
             }
         }
     };
-    let lsk = match arg_value(&args, "--lsk").and_then(|p| std::fs::read_to_string(p).ok()) {
+    let lsk = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
         Some(t) => match parse_lsk(&t) {
             Some(l) => l,
             None => {

@@ -16,6 +16,7 @@ enum Mode {
     File(String),
     Finalize,
     FileList,
+    HarvestAll,
 }
 
 fn main() {
@@ -39,6 +40,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "--stdin" => mode = Some(Mode::Stdin),
             "--finalize" => mode = Some(Mode::Finalize),
             "--file-list" => mode = Some(Mode::FileList),
+            "--harvest-all" => mode = Some(Mode::HarvestAll),
             "--file" => {
                 i += 1;
                 let v = args.get(i).ok_or("--file without path — refused")?;
@@ -79,6 +81,23 @@ fn run(args: &[String]) -> Result<(), String> {
             &out.ok_or("--finalize without --out — refused")?,
             ci,
         ),
+        Some(Mode::HarvestAll) => {
+            let sel = selection
+                .as_ref()
+                .ok_or("--harvest-all without --selection — the selection is never silent — refused")?;
+            let rows_path = rows.ok_or("--harvest-all without --rows — refused")?;
+            let out_path = out.ok_or("--harvest-all without --out — refused")?;
+            let _ = std::fs::remove_file(&rows_path);
+            let _ = std::fs::remove_file(seen_path(&rows_path));
+            for name in file_list() {
+                let url = format!("https://irsa.ipac.caltech.edu/2MASS/download/allsky/{name}");
+                let bytes = omegaflow::archivar::fetch::read_bytes_source(&url)?;
+                let plain = gunzip(&bytes).ok_or(format!("{url}: gunzip void"))?;
+                let mut reader = BufReader::new(plain.as_slice());
+                harvest(&mut reader, sel, &rows_path)?;
+            }
+            finalize(&rows_path, &out_path, ci)
+        }
         Some(Mode::Stdin) => {
             let sel = selection
                 .as_ref()

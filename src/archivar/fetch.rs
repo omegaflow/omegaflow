@@ -330,6 +330,22 @@ pub fn fetch_raw_bytes(url: &str) -> Option<Vec<u8>> {
     fetch_raw_bytes_with(url, RetryPolicy::Transient, TRANSFER_BOUND_S)
 }
 
+pub fn read_bytes_source(spec: &str) -> Result<Vec<u8>, String> {
+    if spec.starts_with("http://") || spec.starts_with("https://") {
+        fetch_raw_bytes(spec).ok_or_else(|| format!("{spec}: fetch returned void"))
+    } else {
+        std::fs::read(spec).map_err(|e| format!("read {spec}: {e}"))
+    }
+}
+
+pub fn read_text_source(spec: &str) -> Result<String, String> {
+    read_bytes_source(spec).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+pub fn read_text_url_or_file(spec: &str) -> Option<String> {
+    read_text_source(spec).ok()
+}
+
 pub fn register_asset_url(asset: &str) -> Option<String> {
     let filename = asset.rsplit('/').next()?;
     if let Ok(content) = std::fs::read_to_string("phi/sources.tsv") {

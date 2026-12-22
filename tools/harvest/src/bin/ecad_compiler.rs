@@ -8,7 +8,6 @@ use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::{body_url, keep_local};
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use std::collections::HashMap;
-use std::io::Read;
 use std::path::Path;
 
 const NETLOC: &str = "ecad.eu";
@@ -182,14 +181,16 @@ fn fetch_text(url: &str) -> Result<String, String> {
 }
 
 fn read_member(path: &str, member: &str) -> Result<Vec<u8>, String> {
-    let mut f = std::fs::File::open(path).map_err(|e| format!("open {path} returned void: {e}"))?;
+    let data = omegaflow::archivar::fetch::read_bytes_source(path)
+        .map_err(|e| format!("{path}: {e}"))?;
+    let mut pos = 0usize;
     loop {
-        let mut hdr = [0u8; 30];
-        if f.read_exact(&mut hdr).is_err() {
+        if pos + 30 > data.len() {
             return Err(format!(
                 "{path}: the local headers end before {member} — the series stays unread"
             ));
         }
+        let hdr = &data[pos..pos + 30];
         if &hdr[0..4] != b"PK\x03\x04" {
             return Err(format!(
                 "{path}: no local header reads before {member} — the series stays unread"
@@ -200,24 +201,25 @@ fn read_member(path: &str, member: &str) -> Result<Vec<u8>, String> {
         let comp_size = u32::from_le_bytes([hdr[18], hdr[19], hdr[20], hdr[21]]) as usize;
         let name_len = u16::from_le_bytes([hdr[26], hdr[27]]) as usize;
         let extra_len = u16::from_le_bytes([hdr[28], hdr[29]]) as usize;
-        let mut name = vec![0u8; name_len];
-        f.read_exact(&mut name)
-            .map_err(|e| format!("read name in {path} returned void: {e}"))?;
-        let mut extra = vec![0u8; extra_len];
-        f.read_exact(&mut extra)
-            .map_err(|e| format!("read extra in {path} returned void: {e}"))?;
-        if String::from_utf8_lossy(&name) == member {
+        pos += 30;
+        if pos + name_len + extra_len > data.len() {
+            return Err(format!("{path}: header of {member} stays incomplete"));
+        }
+        let name = &data[pos..pos + name_len];
+        pos += name_len + extra_len;
+        if pos + comp_size > data.len() {
+            return Err(format!("{path}: body of {member} stays incomplete"));
+        }
+        if String::from_utf8_lossy(name) == member {
             if flags & 0x08 != 0 && comp_size == 0 {
                 return Err(format!(
                     "{path}: {member} carries a streaming data descriptor — the series stays unread"
                 ));
             }
-            let mut comp = vec![0u8; comp_size];
-            f.read_exact(&mut comp)
-                .map_err(|e| format!("read body in {path} returned void: {e}"))?;
+            let comp = &data[pos..pos + comp_size];
             return match method {
-                0 => Ok(comp),
-                8 => omegaflow::inflate::inflate(&comp).ok_or_else(|| {
+                0 => Ok(comp.to_vec()),
+                8 => omegaflow::inflate::inflate(comp).ok_or_else(|| {
                     format!("{path}: {member} deflate stays unread — the series stays unread")
                 }),
                 other => Err(format!(
@@ -225,14 +227,7 @@ fn read_member(path: &str, member: &str) -> Result<Vec<u8>, String> {
                 )),
             };
         }
-        let mut remaining = comp_size as u64;
-        while remaining > 0 {
-            let step = remaining.min(65536) as usize;
-            let mut skip = vec![0u8; step];
-            f.read_exact(&mut skip)
-                .map_err(|e| format!("skip in {path} returned void: {e}"))?;
-            remaining -= step as u64;
-        }
+        pos += comp_size;
     }
 }
 

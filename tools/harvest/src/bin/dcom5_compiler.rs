@@ -58,34 +58,24 @@ fn json_string(s: &str) -> String {
     o
 }
 
-fn open_records(input: &str) -> Option<(std::fs::File, Vec<omegaflow::dastcom::CometRec>)> {
-    let mut file = std::fs::File::open(input).ok()?;
-    let mut header = [0u8; COMET_RECORD_BYTES];
-    std::io::Read::read_exact(&mut file, &mut header).ok()?;
-    let ftyp = header[79];
-    if ftyp != b'5' {
-        eprintln!(
-            "header FTYP byte 80 = {} (not '5' — not a DASTCOM5 comet file)",
-            ftyp as char
-        );
+fn read_records(input: &str) -> Option<Vec<omegaflow::dastcom::CometRec>> {
+    let bytes = omegaflow::archivar::fetch::read_bytes_source(input).ok()?;
+    if bytes.len() < COMET_RECORD_BYTES || bytes[79] != b'5' {
+        if bytes.len() >= 80 {
+            eprintln!(
+                "header FTYP byte 80 = {} (not '5' — not a DASTCOM5 comet file)",
+                bytes[79] as char
+            );
+        }
         return None;
     }
     let mut recs = Vec::new();
-    let mut buf = [0u8; COMET_RECORD_BYTES];
-    loop {
-        match std::io::Read::read_exact(&mut file, &mut buf) {
-            Ok(()) => match parse_comet_record(&buf) {
-                Some(r) => recs.push(r),
-                None => {}
-            },
-            Err(_) => break,
+    for chunk in bytes.chunks_exact(COMET_RECORD_BYTES) {
+        if let Some(r) = parse_comet_record(chunk) {
+            recs.push(r);
         }
     }
-    Some((file, recs))
-}
-
-fn read_records(input: &str) -> Option<Vec<omegaflow::dastcom::CometRec>> {
-    open_records(input).map(|(_, recs)| recs)
+    Some(recs)
 }
 
 fn primary_key(rec: &omegaflow::dastcom::CometRec) -> String {

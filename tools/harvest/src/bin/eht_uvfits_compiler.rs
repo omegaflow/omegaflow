@@ -52,10 +52,10 @@ fn pair_readable(bytes: &[u8], pair: (&str, &str)) -> bool {
 }
 
 fn read_file(path: &str) -> Vec<u8> {
-    match std::fs::read(path) {
+    match omegaflow::archivar::fetch::read_bytes_source(path) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("eht_uvfits_compiler: {path}: read returned void: {e}");
+            eprintln!("eht_uvfits_compiler: {path}: {e}");
             exit(2);
         }
     }
@@ -299,10 +299,10 @@ fn report_member(name: &str, bytes: &[u8], pair: (&str, &str)) {
 }
 
 fn run(path: &str, pair: (&str, &str), out: Option<&str>, ci_mode: bool) {
-    let file = match std::fs::File::open(path) {
-        Ok(f) => f,
+    let file = match omegaflow::archivar::fetch::read_bytes_source(path) {
+        Ok(bytes) => std::io::Cursor::new(bytes),
         Err(e) => {
-            eprintln!("eht_uvfits_compiler: {path}: open returned void: {e}");
+            eprintln!("eht_uvfits_compiler: {path}: {e}");
             exit(2);
         }
     };

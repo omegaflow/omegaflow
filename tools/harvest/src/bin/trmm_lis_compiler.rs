@@ -336,7 +336,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let lsk_text = match std::fs::read_to_string(&lsk_path) {
+    let lsk_text = match omegaflow::archivar::fetch::read_text_source(&lsk_path) {
         Ok(t) => t,
         Err(e) => {
             eprintln!(

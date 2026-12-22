@@ -1,7 +1,9 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::cdn::keep_local;
 use omegaflow::hapi_csv::parse_iso_seconds;
+use omegaflow::spectral::civil_from_days;
 use omegaflow::swpc_efield::{COMP_EX, COMP_EY, parse_bin, parse_frame, write_bin};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const BASE: &str = "https://services.swpc.noaa.gov/json/lists/rgeojson/US-Canada-1D/";
 const SUFFIX: &str = "-15-Efield-US-Canada.json";
@@ -47,16 +49,50 @@ fn filename_unix(name: &str) -> Option<f64> {
     parse_iso_seconds(&iso)
 }
 
+fn iso_utc(unix: i64) -> Option<String> {
+    let days = unix.div_euclid(86_400);
+    let secs = unix.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days)?;
+    Some(format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        secs / 3600,
+        (secs % 3600) / 60,
+        secs % 60
+    ))
+}
+
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let (start, stop) = match (arg_value(&args, "--start"), arg_value(&args, "--stop")) {
         (Some(s), Some(e)) => (s, e),
+        (None, None) => {
+            let now = match SystemTime::now().duration_since(UNIX_EPOCH) {
+                Ok(d) => d.as_secs() as i64,
+                Err(_) => {
+                    eprintln!("system clock lies before UNIX_EPOCH");
+                    std::process::exit(1);
+                }
+            };
+            let start = match iso_utc(now.saturating_sub(12 * 3600)) {
+                Some(v) => v,
+                None => {
+                    eprintln!("UTC start time stays unbuilt");
+                    std::process::exit(1);
+                }
+            };
+            let stop = match iso_utc(now) {
+                Some(v) => v,
+                None => {
+                    eprintln!("UTC stop time stays unbuilt");
+                    std::process::exit(1);
+                }
+            };
+            (start, stop)
+        }
         _ => {
-            eprintln!(
-                "swpc_efield_compiler needs --start <iso> and --stop <iso> (YYYY-MM-DDTHH:MM:SSZ)"
-            );
+            eprintln!("--start/--stop come as a pair");
             std::process::exit(2);
         }
     };

@@ -71,7 +71,7 @@ fn alert_direction(lsk: &LeapSeconds, row: &JsonVal) -> Option<(SkyDirection, bo
 }
 
 fn compile_into(input: &str, lsk: &LeapSeconds, out: &mut Vec<SkyDirection>) -> CompileCounts {
-    let bytes = match std::fs::read(input) {
+    let bytes = match omegaflow::archivar::fetch::read_bytes_source(input) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("gaia_alerts: read {} returned void: {}", input, e);

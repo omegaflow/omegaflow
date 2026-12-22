@@ -243,7 +243,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
 
-    let bytes = std::fs::read(&input).map_err(|e| format!("read {input} returned void: {e}"))?;
+    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input).map_err(|e| format!("read {input} returned void: {e}"))?;
     let (table, col) = read_table(&bytes, column).ok_or("the table stayed unread — refused")?;
     if nside_out <= 0 || nside_out > table.nside || table.nside % nside_out != 0 {
         return Err(format!(

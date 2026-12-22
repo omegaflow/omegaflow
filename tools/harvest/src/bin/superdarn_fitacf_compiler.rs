@@ -2060,7 +2060,7 @@ fn main() {
     }
     if let Some(bin_path) = arg_value(&args, "--out-bin") {
         let ci = args.iter().any(|a| a == "--ci-mode");
-        let Some(lsk_text) = arg_value(&args, "--lsk").and_then(|p| fs::read_to_string(p).ok())
+        let Some(lsk_text) = arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
         else {
             eprintln!(
                 "superdarn: --out-bin needs --lsk <naif0012.tls> — the TDB clock stays unread"
