@@ -4,7 +4,7 @@ use omegaflow::archivar::fetch::{
 };
 use omegaflow::archivar::md5::Md5;
 use omegaflow::archivar::sha256::{Sha256, sha256_hex};
-use omegaflow::cdn::{delete_release_asset, part_name, parts_manifest_name, keep_local};
+use omegaflow::cdn::{delete_release_asset, keep_local, part_name, parts_manifest_name};
 use std::io::{BufReader, Read, Write};
 use std::process::Command;
 
@@ -443,9 +443,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let gate = parse_gate(args)?;
 
     let (tag, name) = cdn_release_path(&url).ok_or_else(|| {
-        format!(
-            "{url}: carries no /local/<tag>/<asset> — the release path stays unread"
-        )
+        format!("{url}: carries no /local/<tag>/<asset> — the release path stays unread")
     })?;
 
     let known = arg_value(args, "--origin-size").and_then(|v| v.parse::<u64>().ok());
@@ -537,18 +535,14 @@ mod tests {
     #[test]
     fn release_path_splits_tag_and_asset() {
         assert_eq!(
-            cdn_release_path(
-                "local/ser.im-ldi.com/mariner_m10_camera_angles.txt"
-            ),
+            cdn_release_path("local/ser.im-ldi.com/mariner_m10_camera_angles.txt"),
             Some((
                 "ser.im-ldi.com".to_string(),
                 "mariner_m10_camera_angles.txt".to_string()
             ))
         );
         assert_eq!(
-            cdn_release_path(
-                "local/zenodo.org/jades_early_galaxies.tar"
-            ),
+            cdn_release_path("local/zenodo.org/jades_early_galaxies.tar"),
             Some((
                 "zenodo.org".to_string(),
                 "jades_early_galaxies.tar".to_string()
@@ -562,14 +556,8 @@ mod tests {
             cdn_release_path("https://ser.im-ldi.com/M10/camera_angles.txt"),
             None
         );
-        assert_eq!(
-            cdn_release_path("local/tag"),
-            None
-        );
-        assert_eq!(
-            cdn_release_path("local/tag/a/b"),
-            None
-        );
+        assert_eq!(cdn_release_path("local/tag"), None);
+        assert_eq!(cdn_release_path("local/tag/a/b"), None);
     }
 
     #[test]

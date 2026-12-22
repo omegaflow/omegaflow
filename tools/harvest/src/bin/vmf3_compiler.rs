@@ -131,7 +131,8 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => format!("data/{NETLOC}/{stem}.bin"),
     };
 
-    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input).map_err(|e| format!("{input}: read void ({e})"))?;
+    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input)
+        .map_err(|e| format!("{input}: read void ({e})"))?;
     if grid {
         run_grid(&input, &out, &bytes, ci_mode)
     } else {

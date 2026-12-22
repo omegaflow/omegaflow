@@ -1229,9 +1229,7 @@ fn main() {
             GPM_KU_MAGIC[0],
             GPM_KU_MAGIC[1]
         );
-        println!(
-            "url local/{NETLOC}/{GPM_KU_ASSET}"
-        );
+        println!("url local/{NETLOC}/{GPM_KU_ASSET}");
         println!("format {GPM_KU_FORMAT}");
         println!("origin {CATALOG_URL}");
         println!("ttl {}", TTL_S as u64);

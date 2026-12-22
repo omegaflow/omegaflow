@@ -58,9 +58,12 @@ fn run(args: &[String]) -> Result<(), String> {
         arg_value(args, "--day"),
     ) {
         (Some(y), Some(m), Some(d)) => (
-            y.parse::<i64>().map_err(|_| "--year carries no year".to_string())?,
-            m.parse::<i64>().map_err(|_| "--month carries no month".to_string())?,
-            d.parse::<i64>().map_err(|_| "--day carries no day".to_string())?,
+            y.parse::<i64>()
+                .map_err(|_| "--year carries no year".to_string())?,
+            m.parse::<i64>()
+                .map_err(|_| "--month carries no month".to_string())?,
+            d.parse::<i64>()
+                .map_err(|_| "--day carries no day".to_string())?,
         ),
         (None, None, None) => {
             let now = SystemTime::now()

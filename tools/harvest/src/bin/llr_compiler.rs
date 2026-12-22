@@ -49,7 +49,8 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => format!("data/{NETLOC}/{FORMAT}.bin"),
     };
 
-    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input).map_err(|e| format!("{input}: read void ({e})"))?;
+    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input)
+        .map_err(|e| format!("{input}: read void ({e})"))?;
     let records = if carries_crd_marker(&bytes) {
         llr::parse_crd(&bytes)
     } else {

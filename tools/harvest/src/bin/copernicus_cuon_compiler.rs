@@ -3,9 +3,9 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{GeoRec, MAGIC_CDM, parse_bin, write_bin};
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Attribute, Hdf5File};
-use omegaflow::lsk::parse as parse_lsk;
 use omegaflow::lsk::LeapSeconds;
-use omegaflow::spectral::{SPECTRAL_NO_BAND};
+use omegaflow::lsk::parse as parse_lsk;
+use omegaflow::spectral::SPECTRAL_NO_BAND;
 
 const DATASET: &str = "insitu-comprehensive-upper-air-observation-network";
 const NETLOC: &str = "cds.climate.copernicus.eu";
@@ -93,30 +93,57 @@ fn attr_text(a: &Hdf5Attribute) -> Option<String> {
 }
 
 fn read_f64_range(file: &Hdf5File<'_>, name: &str) -> Option<Vec<f64>> {
-    file.read_f64_dataset(name)
-        .ok()
-        .or_else(|| file.read_f32_dataset(name).ok().map(|v| v.into_iter().map(|x| x as f64).collect()))
+    file.read_f64_dataset(name).ok().or_else(|| {
+        file.read_f32_dataset(name)
+            .ok()
+            .map(|v| v.into_iter().map(|x| x as f64).collect())
+    })
 }
 
 fn parse_cuon_netcdf(bytes: &[u8], lsk: &LeapSeconds) -> Vec<GeoRec> {
     let Ok(file) = Hdf5File::parse(bytes) else {
         return Vec::new();
     };
-    let Some(time) = read_f64_range(&file, "time") else { return Vec::new(); };
-    let Some(lat) = read_f64_range(&file, "latitude") else { return Vec::new(); };
-    let Some(lon) = read_f64_range(&file, "longitude") else { return Vec::new(); };
-    let Some(plev) = read_f64_range(&file, "plev") else { return Vec::new(); };
-    let Some(temp) = read_f64_range(&file, "temperature") else { return Vec::new(); };
-    let Some(q) = read_f64_range(&file, "specific_humidity") else { return Vec::new(); };
-    let Some(gh) = read_f64_range(&file, "geopotential_height") else { return Vec::new(); };
-    let Some(units) = file.attribute("time", "units").and_then(attr_text) else { return Vec::new(); };
-    let Some(rest) = units.strip_prefix("days since ") else { return Vec::new(); };
+    let Some(time) = read_f64_range(&file, "time") else {
+        return Vec::new();
+    };
+    let Some(lat) = read_f64_range(&file, "latitude") else {
+        return Vec::new();
+    };
+    let Some(lon) = read_f64_range(&file, "longitude") else {
+        return Vec::new();
+    };
+    let Some(plev) = read_f64_range(&file, "plev") else {
+        return Vec::new();
+    };
+    let Some(temp) = read_f64_range(&file, "temperature") else {
+        return Vec::new();
+    };
+    let Some(q) = read_f64_range(&file, "specific_humidity") else {
+        return Vec::new();
+    };
+    let Some(gh) = read_f64_range(&file, "geopotential_height") else {
+        return Vec::new();
+    };
+    let Some(units) = file.attribute("time", "units").and_then(attr_text) else {
+        return Vec::new();
+    };
+    let Some(rest) = units.strip_prefix("days since ") else {
+        return Vec::new();
+    };
     let mut it = rest.splitn(3, '-');
     let y = it.next().and_then(|v| v.parse::<i64>().ok());
     let m = it.next().and_then(|v| v.parse::<i64>().ok());
-    let d = it.next().and_then(|v| v.trim().get(0..2)).and_then(|x| x.parse::<i64>().ok());
-    let (Some(y), Some(m), Some(d)) = (y, m, d) else { return Vec::new(); };
-    let Some(days) = omegaflow::lsk::days_from_civil(y, m, d) else { return Vec::new(); };
+    let d = it
+        .next()
+        .and_then(|v| v.trim().get(0..2))
+        .and_then(|x| x.parse::<i64>().ok());
+    let (Some(y), Some(m), Some(d)) = (y, m, d) else {
+        return Vec::new();
+    };
+    let Some(days) = omegaflow::lsk::days_from_civil(y, m, d) else {
+        return Vec::new();
+    };
     let base = days as f64 * 86400.0;
     let nt = time.len();
     let nl = lon.len();
@@ -134,19 +161,33 @@ fn parse_cuon_netcdf(bytes: &[u8], lsk: &LeapSeconds) -> Vec<GeoRec> {
     let comp_g = omegaflow::archivar::copernicus::comp_of("geopotential_height");
     let mut out = Vec::new();
     for ti in 0..nt {
-        let Some(t) = lsk.unix_to_tdb(base + time[ti] * 86400.0) else { continue; };
+        let Some(t) = lsk.unix_to_tdb(base + time[ti] * 86400.0) else {
+            continue;
+        };
         for li in 0..nl {
             for ai in 0..na {
                 for pi in 0..np {
                     let idx = ((ti * nl + li) * na + ai) * np + pi;
-                    let Some(&alt) = gh.get(idx) else { continue; };
+                    let Some(&alt) = gh.get(idx) else {
+                        continue;
+                    };
                     if !alt.is_finite() || alt.abs() >= 1e30 {
                         continue;
                     }
                     let mut push = |comp: Option<u32>, val: f64| {
                         if let Some(comp) = comp {
                             if val.is_finite() && val.abs() < 1e30 {
-                                out.push(GeoRec { t, lat: lat[ai], lon: lon[li], alt, freq: SPECTRAL_NO_BAND, bin_width: SPECTRAL_NO_BAND, val, comp, station: 0 });
+                                out.push(GeoRec {
+                                    t,
+                                    lat: lat[ai],
+                                    lon: lon[li],
+                                    alt,
+                                    freq: SPECTRAL_NO_BAND,
+                                    bin_width: SPECTRAL_NO_BAND,
+                                    val,
+                                    comp,
+                                    station: 0,
+                                });
                             }
                         }
                     };
@@ -190,7 +231,8 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let lsk = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    let lsk = match arg_value(&args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
         .and_then(|t| parse_lsk(&t))
     {
         Some(l) => l,

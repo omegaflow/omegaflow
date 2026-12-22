@@ -99,7 +99,9 @@ fn resolve_url(url: &str) -> String {
         );
         let yday = date_from_days(days - 1);
         let week_ago = civil_from_days(days - 7);
-        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        let months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
         let prev_mon = months[(m as usize + 10) % 12];
         out = out
             .replace("{today}", &today)
@@ -151,12 +153,10 @@ fn host_of(url: &str) -> String {
 fn valid(format: &str, bytes: &[u8]) -> bool {
     match format {
         "csv_gz" => {
-            bytes.starts_with(&[0x1f, 0x8b])
-                && gunzip(bytes).is_some_and(|text| !text.is_empty())
+            bytes.starts_with(&[0x1f, 0x8b]) && gunzip(bytes).is_some_and(|text| !text.is_empty())
         }
         "tar_gz_yaml" => {
-            bytes.starts_with(&[0x1f, 0x8b])
-                && gunzip(bytes).is_some_and(|text| !text.is_empty())
+            bytes.starts_with(&[0x1f, 0x8b]) && gunzip(bytes).is_some_and(|text| !text.is_empty())
         }
         "eea_aq_parquet" => parse_parquet(bytes).is_some(),
         "igra_zip" => zip_members(bytes, |_, _| {}).is_some_and(|n| n > 0),
@@ -181,11 +181,7 @@ fn valid(format: &str, bytes: &[u8]) -> bool {
                     let t = l.trim();
                     !t.is_empty() && !t.starts_with('#') && !t.starts_with(';')
                 })
-                .any(|l| {
-                    l.contains(',')
-                        || l.contains(';')
-                        || l.split_whitespace().count() >= 2
-                })
+                .any(|l| l.contains(',') || l.contains(';') || l.split_whitespace().count() >= 2)
         }
         "text" => !bytes.is_empty() && std::str::from_utf8(bytes).is_ok(),
         "raw" => !bytes.is_empty(),

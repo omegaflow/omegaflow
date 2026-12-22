@@ -138,7 +138,8 @@ fn run(args: &[String]) -> Result<(), String> {
         _ => format!("data/{NETLOC}/{FORMAT}.bin"),
     };
 
-    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input).map_err(|e| format!("{input}: read void ({e})"))?;
+    let bytes = omegaflow::archivar::fetch::read_bytes_source(&input)
+        .map_err(|e| format!("{input}: read void ({e})"))?;
     let (img, img_hdr) = find_image(&bytes)
         .ok_or_else(|| format!("{input}: carries no readable image array — refused"))?;
     let primary = FitsHeader::parse(&bytes, 0).map(|(h, _)| h);

@@ -223,7 +223,6 @@ pub fn fetch_raw_bytes_with(
     let mut cmd = curl_base(retry, transfer_bound_s, 0);
     if let Ok(token) = std::env::var("GH_TOKEN")
         && !token.is_empty()
-       
     {
         cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
@@ -294,7 +293,6 @@ pub fn fetch_raw_to_file_with(
         let mut cmd = curl_base(retry, transfer_bound_s, 0);
         if let Ok(token) = std::env::var("GH_TOKEN")
             && !token.is_empty()
-           
         {
             cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
         }
@@ -641,7 +639,10 @@ pub fn fetch_head_status(url: &str, headers: &[(String, String)]) -> Option<u16>
             .arg("--connect-timeout")
             .arg("5");
         if with_range {
-            cmd.arg("-r").arg("0-0").arg("--max-filesize").arg("8388608");
+            cmd.arg("-r")
+                .arg("0-0")
+                .arg("--max-filesize")
+                .arg("8388608");
         } else {
             cmd.arg("-I");
         }
@@ -651,7 +652,10 @@ pub fn fetch_head_status(url: &str, headers: &[(String, String)]) -> Option<u16>
         append_ca(&mut cmd);
         cmd.arg(url);
         let out = cmd.output().ok()?;
-        let code = String::from_utf8_lossy(&out.stdout).trim().parse::<u16>().ok()?;
+        let code = String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse::<u16>()
+            .ok()?;
         if code > 0 && (out.status.success() || (200..400).contains(&code)) {
             Some(code)
         } else {

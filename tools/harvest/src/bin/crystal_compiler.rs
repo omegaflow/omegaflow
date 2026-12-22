@@ -479,7 +479,10 @@ fn main() {
     }
     for dir in &plasmon_dirs {
         let Some((work, temp)) = materialize_zip(dir) else {
-            eprintln!("crystal_compiler: --plasmon {} fetch/zip stayed unread", dir);
+            eprintln!(
+                "crystal_compiler: --plasmon {} fetch/zip stayed unread",
+                dir
+            );
             continue;
         };
         let spectra = harvest_plasmon(&work);

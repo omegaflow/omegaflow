@@ -72,10 +72,18 @@ static FPI_COLS: [ColSpec; 4] = [
     },
 ];
 static PSP_MERGED_COLS: [ColSpec; 7] = [
-    ColSpec { opts: &[("BR", None)] },
-    ColSpec { opts: &[("BT", None)] },
-    ColSpec { opts: &[("BN", None)] },
-    ColSpec { opts: &[("B", None)] },
+    ColSpec {
+        opts: &[("BR", None)],
+    },
+    ColSpec {
+        opts: &[("BT", None)],
+    },
+    ColSpec {
+        opts: &[("BN", None)],
+    },
+    ColSpec {
+        opts: &[("B", None)],
+    },
     ColSpec {
         opts: &[("ProtonSpeed", None)],
     },
@@ -179,7 +187,9 @@ static WIND_GSM_COLS: [ColSpec; 3] = [
     },
 ];
 static WIND_SWE_H0_COLS: [ColSpec; 3] = [
-    ColSpec { opts: &[("Te", None)] },
+    ColSpec {
+        opts: &[("Te", None)],
+    },
     ColSpec {
         opts: &[("el_bulk_vel_magn", None)],
     },
@@ -197,7 +207,9 @@ static WIND_SWE_K0_COLS: [ColSpec; 4] = [
     ColSpec {
         opts: &[("V_GSE", Some(2))],
     },
-    ColSpec { opts: &[("Np", None)] },
+    ColSpec {
+        opts: &[("Np", None)],
+    },
 ];
 
 fn spec_for(key: &str) -> Option<Spec> {
@@ -461,18 +473,16 @@ fn archive_urls(spec: &Spec, dates: &[(i64, i64, i64)]) -> Vec<String> {
                 } else {
                     format!("{y:04}{m:02}{d:02}")
                 };
-                let best = years
-                    .get(&y)
-                    .and_then(|keys| {
-                        keys.iter()
-                            .filter(|k| {
-                                k.rsplit('/')
-                                    .next()
-                                    .is_some_and(|n| n.contains(&token) && n.ends_with(".cdf"))
-                            })
-                            .max()
-                            .cloned()
-                    });
+                let best = years.get(&y).and_then(|keys| {
+                    keys.iter()
+                        .filter(|k| {
+                            k.rsplit('/')
+                                .next()
+                                .is_some_and(|n| n.contains(&token) && n.ends_with(".cdf"))
+                        })
+                        .max()
+                        .cloned()
+                });
                 if let Some(key) = best {
                     let url = format!("https://gov-nasa-hdrl-data1.s3.amazonaws.com/{key}");
                     if seen.insert(url.clone()) {
@@ -526,11 +536,7 @@ fn find_var3<'a>(file: &'a CdfFile, name: &str) -> Option<&'a CdfVar> {
         return Some(v);
     }
     let lower = name.to_ascii_lowercase();
-    if let Some(v) = file
-        .vars
-        .iter()
-        .find(|v| v.name.eq_ignore_ascii_case(name))
-    {
+    if let Some(v) = file.vars.iter().find(|v| v.name.eq_ignore_ascii_case(name)) {
         return Some(v);
     }
     file.vars
@@ -547,11 +553,7 @@ fn find_var25<'a>(file: &'a Cdf25File, name: &str) -> Option<&'a Cdf25Var> {
         return Some(v);
     }
     let lower = name.to_ascii_lowercase();
-    if let Some(v) = file
-        .vars
-        .iter()
-        .find(|v| v.name.eq_ignore_ascii_case(name))
-    {
+    if let Some(v) = file.vars.iter().find(|v| v.name.eq_ignore_ascii_case(name)) {
         return Some(v);
     }
     file.vars
@@ -687,7 +689,10 @@ fn collect_cdf25(
     let mut added = false;
     for (comp, col) in spec.cols.iter().enumerate() {
         let Some((var, sub)) = resolve25(&file, col) else {
-            eprintln!("archive: CDF2.5/2.6 variable absent for column {}", comp + 1);
+            eprintln!(
+                "archive: CDF2.5/2.6 variable absent for column {}",
+                comp + 1
+            );
             continue;
         };
         let Ok(records) = file.var_records(bytes, var) else {
@@ -713,12 +718,7 @@ fn collect_cdf25(
     added
 }
 
-fn collect_saber(
-    bytes: &[u8],
-    tmin: f64,
-    tmax: f64,
-    out: &mut Vec<(f64, f64, u32)>,
-) -> bool {
+fn collect_saber(bytes: &[u8], tmin: f64, tmax: f64, out: &mut Vec<(f64, f64, u32)>) -> bool {
     let Ok(file) = NetcdfFile::parse(bytes) else {
         return false;
     };
@@ -815,14 +815,7 @@ fn collect_file(
     collect_cdf25(bytes, spec, tmin, tmax, out)
 }
 
-pub fn run(
-    key: &str,
-    args: &[String],
-    out_path: &str,
-    netloc: &str,
-    ci_mode: bool,
-    now: f64,
-) {
+pub fn run(key: &str, args: &[String], out_path: &str, netloc: &str, ci_mode: bool, now: f64) {
     let Some(spec) = spec_for(key) else {
         eprintln!("hapi_emit: archive {key} is not known");
         std::process::exit(2);
@@ -858,7 +851,9 @@ pub fn run(
         }
     }
     if recs.is_empty() {
-        eprintln!("hapi_emit: archive {key} carried no sample — the bin stays unwritten (0 honored)");
+        eprintln!(
+            "hapi_emit: archive {key} carried no sample — the bin stays unwritten (0 honored)"
+        );
         std::process::exit(1);
     }
     let nchan = match spec.nchan {

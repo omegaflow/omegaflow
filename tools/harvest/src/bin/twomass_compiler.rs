@@ -82,9 +82,9 @@ fn run(args: &[String]) -> Result<(), String> {
             ci,
         ),
         Some(Mode::HarvestAll) => {
-            let sel = selection
-                .as_ref()
-                .ok_or("--harvest-all without --selection — the selection is never silent — refused")?;
+            let sel = selection.as_ref().ok_or(
+                "--harvest-all without --selection — the selection is never silent — refused",
+            )?;
             let rows_path = rows.ok_or("--harvest-all without --rows — refused")?;
             let out_path = out.ok_or("--harvest-all without --out — refused")?;
             let _ = std::fs::remove_file(&rows_path);

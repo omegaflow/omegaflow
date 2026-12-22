@@ -181,8 +181,8 @@ fn fetch_text(url: &str) -> Result<String, String> {
 }
 
 fn read_member(path: &str, member: &str) -> Result<Vec<u8>, String> {
-    let data = omegaflow::archivar::fetch::read_bytes_source(path)
-        .map_err(|e| format!("{path}: {e}"))?;
+    let data =
+        omegaflow::archivar::fetch::read_bytes_source(path).map_err(|e| format!("{path}: {e}"))?;
     let mut pos = 0usize;
     loop {
         if pos + 30 > data.len() {

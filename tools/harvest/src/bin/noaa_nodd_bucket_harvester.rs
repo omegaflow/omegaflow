@@ -436,7 +436,10 @@ fn parse_station_table(text: &str) -> Vec<(String, f64, f64)> {
         if cols.len() < 5 || cols[0] == "code" || cols[4] != "nrs" {
             continue;
         }
-        let Some(inner) = cols[1].strip_prefix("POINT Z (").and_then(|v| v.strip_suffix(')')) else {
+        let Some(inner) = cols[1]
+            .strip_prefix("POINT Z (")
+            .and_then(|v| v.strip_suffix(')'))
+        else {
             continue;
         };
         let mut it = inner.split_whitespace();
@@ -1349,7 +1352,9 @@ fn deployment_depth(bucket: &str, dep: &str, meta_body: &str) -> Option<f64> {
 }
 
 fn run_emit_bin(args: &[String], bucket: &str, prefix: &str, out_path: &str, ci: bool) -> usize {
-    let Some(lsk_text) = arg_value(args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) else {
+    let Some(lsk_text) = arg_value(args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    else {
         eprintln!("noaa-nodd: --emit-bin needs --lsk <naif0012.tls> — the TDB clock stays unread");
         std::process::exit(1);
     };

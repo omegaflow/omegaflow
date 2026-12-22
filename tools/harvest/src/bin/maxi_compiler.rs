@@ -46,8 +46,8 @@ fn run(args: &[String]) -> Result<(), String> {
     let dec_deg = angle_deg(&dec_raw, "dec")?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
 
-    let text =
-        omegaflow::archivar::fetch::read_text_source(&input).map_err(|e| format!("read {input} returned void: {e}"))?;
+    let text = omegaflow::archivar::fetch::read_text_source(&input)
+        .map_err(|e| format!("read {input} returned void: {e}"))?;
     let rows = parse_dat(&text);
     if rows.is_empty() {
         return Err(format!(

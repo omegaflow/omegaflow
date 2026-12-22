@@ -322,7 +322,9 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let Some(lsk_text) = arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) else {
+    let Some(lsk_text) = arg_value(&args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    else {
         eprintln!("--lsk absent — the TDB conversion stays void");
         std::process::exit(1);
     };

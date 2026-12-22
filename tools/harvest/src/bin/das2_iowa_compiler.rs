@@ -208,7 +208,9 @@ fn main() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
     let lsk = match arg_value(&args, "--lsk") {
-        Some(p) => match omegaflow::archivar::fetch::read_text_url_or_file(&p).and_then(|t| parse_lsk(&t)) {
+        Some(p) => match omegaflow::archivar::fetch::read_text_url_or_file(&p)
+            .and_then(|t| parse_lsk(&t))
+        {
             Some(l) => l,
             None => {
                 eprintln!("--lsk {p} parses void — the leap-second table stays unread");

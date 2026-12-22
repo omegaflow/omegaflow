@@ -195,8 +195,7 @@ fn main() {
         Some(p) => p,
         None => "rpw_efield.bin".to_string(),
     };
-    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min")
-        .and_then(|v| v.parse().ok());
+    let decimate_min: Option<f64> = arg_value(&args, "--decimate-min").and_then(|v| v.parse().ok());
     if let Some(m) = decimate_min {
         let width = m * 60.0;
         if m < 0.0 || !width.is_finite() {
@@ -234,7 +233,9 @@ fn main() {
             }
         },
     };
-    let lsk_text = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
+    let lsk_text = match arg_value(&args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    {
         Some(t) => t,
         None => {
             eprintln!("--lsk absent — the TDB conversion stays void (no fabricated epoch)");

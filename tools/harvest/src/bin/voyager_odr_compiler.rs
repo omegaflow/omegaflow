@@ -183,9 +183,7 @@ fn run_index(args: &[String]) {
         paths.push(path);
     }
     for name in &names {
-        println!(
-            "url local/pds-ppi.igpp.ucla.edu/{name}"
-        );
+        println!("url local/pds-ppi.igpp.ucla.edu/{name}");
         println!("format voyager_odr");
         println!("ttl 604800");
         println!("field sample voyager_odr_sample_count inverse-square em count 604800 0.0 0.0");

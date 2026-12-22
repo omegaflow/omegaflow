@@ -256,7 +256,9 @@ fn main() {
         Some(v) => v,
         None => "gong_modes.bin".to_string(),
     };
-    let lsk_text = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
+    let lsk_text = match arg_value(&args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    {
         Some(t) => t,
         None => {
             eprintln!("--lsk absent — the TDB conversion stays void (no fabricated epoch)");

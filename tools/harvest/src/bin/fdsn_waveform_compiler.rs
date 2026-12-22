@@ -735,7 +735,9 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let lsk = match &emit_bin_path {
         Some(_) => {
-            let text = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
+            let text = match arg_value(&args, "--lsk")
+                .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+            {
                 Some(t) => t,
                 None => {
                     eprintln!(

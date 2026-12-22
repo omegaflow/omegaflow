@@ -242,8 +242,8 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let lsk = embedded_lsk()
         .ok_or("the embedded leap-second table stays unread — MJD epochs stay unassigned")?;
-    let text =
-        omegaflow::archivar::fetch::read_text_source(&input).map_err(|e| format!("read {input} returned void: {e}"))?;
+    let text = omegaflow::archivar::fetch::read_text_source(&input)
+        .map_err(|e| format!("read {input} returned void: {e}"))?;
     let mut lines = text.lines();
     let header_line = match lines.next() {
         Some(h) => h,

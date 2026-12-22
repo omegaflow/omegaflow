@@ -449,7 +449,9 @@ fn main() {
             }
         },
     };
-    let lsk_text = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p)) {
+    let lsk_text = match arg_value(&args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    {
         Some(t) => t,
         None => {
             eprintln!("--lsk absent — the TDB conversion stays void (no fabricated epoch)");
@@ -513,14 +515,7 @@ fn main() {
                     }
                     let day = days[i];
                     let path = index[&day].clone();
-                    harvest_day(
-                        day,
-                        &path,
-                        decimate_s,
-                        lsk_ref,
-                        &records,
-                        &outcomes,
-                    );
+                    harvest_day(day, &path, decimate_s, lsk_ref, &records, &outcomes);
                     let n = done.fetch_add(1, Ordering::SeqCst) + 1;
                     if n % 40 == 0 || n == total {
                         eprintln!("{n}/{total} days harvested");

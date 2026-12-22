@@ -56,18 +56,15 @@ fn run(args: &[String]) -> Result<(), String> {
             let name = member.rsplit('/').next().unwrap_or(member);
             if name.starts_with("PAO") && name.ends_with(".json") {
                 found = true;
-                entries.insert((
-                    name.to_string(),
-                    String::from_utf8_lossy(body).into_owned(),
-                ));
+                entries.insert((name.to_string(), String::from_utf8_lossy(body).into_owned()));
             }
         });
         if !found {
             return Err(format!("{input}: no PAO*.json member in the zip — refused"));
         }
     } else {
-        let dir =
-            std::fs::read_dir(&input).map_err(|e| format!("read_dir {input} returned void: {e}"))?;
+        let dir = std::fs::read_dir(&input)
+            .map_err(|e| format!("read_dir {input} returned void: {e}"))?;
         for entry in dir {
             let entry = entry.map_err(|e| format!("read_dir {input} returned void: {e}"))?;
             let name = entry.file_name().to_string_lossy().into_owned();

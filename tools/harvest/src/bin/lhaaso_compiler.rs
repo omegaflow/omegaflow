@@ -37,7 +37,8 @@ fn col_index(header: &str, name: &str) -> Option<usize> {
 }
 
 fn gather(input: &str, component: &str) -> Result<Vec<SkymapRecord>, String> {
-    let text = omegaflow::archivar::fetch::read_text_source(input).map_err(|e| format!("read {input}: {e}"))?;
+    let text = omegaflow::archivar::fetch::read_text_source(input)
+        .map_err(|e| format!("read {input}: {e}"))?;
     let mut lines = text
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));

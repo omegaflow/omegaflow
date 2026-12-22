@@ -43,7 +43,8 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let lsk = match arg_value(&args, "--lsk").and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
+    let lsk = match arg_value(&args, "--lsk")
+        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
         .and_then(|t| parse_lsk(&t))
     {
         Some(l) => l,
