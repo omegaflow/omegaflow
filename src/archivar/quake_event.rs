@@ -197,12 +197,18 @@ mod tests {
 
     #[test]
     fn pixel_of_accepts_plausible_coordinates() {
-        assert!(QuakeEvent::pixel_of(0.0, 0.0).is_some());
-        assert!(QuakeEvent::pixel_of(90.0, 0.0).is_some());
-        assert!(QuakeEvent::pixel_of(-90.0, 0.0).is_some());
-        assert!(QuakeEvent::pixel_of(35.8, 140.7).is_some());
-        assert!(QuakeEvent::pixel_of(-31.5695, -71.6543).is_some());
-        assert!(QuakeEvent::pixel_of(37.7453, 141.7494).is_some());
+        for (lat, lon) in [
+            (0.0, 0.0),
+            (90.0, 0.0),
+            (-90.0, 0.0),
+            (35.8, 140.7),
+            (-31.5695, -71.6543),
+            (37.7453, 141.7494),
+        ] {
+            let (order, pix) = QuakeEvent::pixel_of(lat, lon).expect("plausible coordinate");
+            assert_eq!(order, NSIDE.trailing_zeros() as u8);
+            assert!(i64::from(pix) < 12 * NSIDE * NSIDE);
+        }
     }
 
     #[test]

@@ -173,9 +173,17 @@ mod tests {
             "Sydney",
             "Townsville",
         ];
+        let mut located = 0usize;
         for id in ids {
-            assert!(station_coords(id).is_some(), "station {id} has no coords");
+            let (lat, lon) = station_coords(id).expect("station coordinates");
+            assert!((-90.0..=90.0).contains(&lat), "station {id} latitude {lat}");
+            assert!(
+                (-180.0..=180.0).contains(&lon),
+                "station {id} longitude {lon}"
+            );
+            located += 1;
         }
+        assert_eq!(located, 17);
     }
 
     #[test]

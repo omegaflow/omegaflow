@@ -293,6 +293,8 @@ mod tests {
             "Which omegaflow force maps to the unit m/s",
             "the advective force carries m/s in the register",
         );
-        let _ = (te, pe);
+        let te = te.expect("transfer entropy resolves");
+        let pe = pe.expect("permutation entropy resolves");
+        assert!(te.is_finite() && pe.is_finite());
     }
 }

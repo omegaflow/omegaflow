@@ -3206,7 +3206,9 @@ mod tests {
             Boundary::Dirichlet,
             "Pa",
         );
-        assert!(d.mode_wavenumbers(2).is_some());
+        let k = d.mode_wavenumbers(2).expect("rectangle modes resolve");
+        assert_eq!(k.len(), 2);
+        assert!(k.iter().all(|v| v.is_finite() && *v > 0.0));
     }
 
     #[test]

@@ -5256,7 +5256,11 @@ mod tests {
     #[test]
     fn fp_pii_device_mac_path_blocked() {
         let mut g = test_gate();
-        assert!(g.check_text(&fx("pii_device_mac_path")).is_some());
+        let v = g
+            .check_text(&fx("pii_device_mac_path"))
+            .expect("device mac path blocked");
+        assert_eq!(v.rule, "pii");
+        assert_eq!(v.severity, Severity::Hard);
     }
 
     #[test]

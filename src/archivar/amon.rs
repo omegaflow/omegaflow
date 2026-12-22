@@ -161,11 +161,17 @@ mod tests {
 
     #[test]
     fn pixel_of_north_pole_and_equator_are_valid() {
-        assert!(AmonRecord::pixel_of(0.0, 90.0).is_some());
-        assert!(AmonRecord::pixel_of(0.0, -90.0).is_some());
-        assert!(AmonRecord::pixel_of(0.0, 0.0).is_some());
-        assert!(AmonRecord::pixel_of(360.0, 0.0).is_some());
-        assert!(AmonRecord::pixel_of(86.31, 8.1199).is_some());
+        for (ra, dec) in [
+            (0.0, 90.0),
+            (0.0, -90.0),
+            (0.0, 0.0),
+            (360.0, 0.0),
+            (86.31, 8.1199),
+        ] {
+            let (order, pix) = AmonRecord::pixel_of(ra, dec).expect("plausible coordinate");
+            assert_eq!(order, NSIDE.trailing_zeros() as u8);
+            assert!(i64::from(pix) < 12 * NSIDE * NSIDE);
+        }
     }
 
     #[test]

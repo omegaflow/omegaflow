@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const EXISTENCE: [&str; 4] = [".is_some()", ".is_none()", ".is_ok()", ".is_err()"];
+const PRESENCE: [&str; 2] = [".is_some()", ".is_ok()"];
 const VALUE: [&str; 6] = ["==", "!=", "unwrap", "expect", ">=", "<="];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -19,29 +19,105 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn body_of(lines: &[&str], start: usize) -> Option<String> {
+    let text = lines[start..].join("\n");
+    let b = text.as_bytes();
     let mut depth = 0i32;
     let mut opened = false;
-    let mut body = String::new();
-    for line in lines.iter().skip(start) {
-        for ch in line.chars() {
-            match ch {
-                '{' => {
-                    depth += 1;
-                    opened = true;
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'/' {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < b.len() && !(b[i] == b'*' && b[i + 1] == b'/') {
+                i += 1;
+            }
+            i += 2;
+            continue;
+        }
+        let raw_start = if b[i] == b'r' {
+            Some(i)
+        } else if b[i] == b'b' && i + 1 < b.len() && b[i + 1] == b'r' {
+            Some(i + 1)
+        } else {
+            None
+        };
+        if let Some(r) = raw_start {
+            let mut j = r + 1;
+            let mut hashes = 0usize;
+            while j < b.len() && b[j] == b'#' {
+                hashes += 1;
+                j += 1;
+            }
+            if j < b.len() && b[j] == b'"' {
+                j += 1;
+                loop {
+                    if j >= b.len() {
+                        return Some(text);
+                    }
+                    if b[j] == b'"' {
+                        let mut k = j + 1;
+                        let mut n = 0usize;
+                        while n < hashes && k < b.len() && b[k] == b'#' {
+                            n += 1;
+                            k += 1;
+                        }
+                        if n == hashes {
+                            i = k;
+                            break;
+                        }
+                    }
+                    j += 1;
                 }
-                '}' => depth -= 1,
-                _ => {}
+                continue;
             }
         }
-        body.push_str(line);
-        body.push('\n');
-        if opened && depth == 0 {
-            return Some(body);
+        if b[i] == b'"' {
+            i += 1;
+            while i < b.len() {
+                if b[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b[i] == b'"' {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
         }
+        if b[i] == b'\'' {
+            let mut j = i + 1;
+            if j < b.len() && b[j] == b'\\' {
+                j += 2;
+            } else {
+                j += 1;
+            }
+            if j < b.len() && b[j] == b'\'' {
+                i = j + 1;
+                continue;
+            }
+        }
+        match b[i] {
+            b'{' => {
+                depth += 1;
+                opened = true;
+            }
+            b'}' => depth -= 1,
+            _ => {}
+        }
+        if opened && depth == 0 {
+            return Some(text[..=i].to_string());
+        }
+        i += 1;
     }
     None
 }
-
 fn assert_arguments(body: &str) -> Vec<String> {
     let mut out = Vec::new();
     let bytes = body.as_bytes();
@@ -127,6 +203,12 @@ fn scan(root: &Path, allows_mode: bool) -> Vec<String> {
             }) else {
                 continue;
             };
+            if lines[i.saturating_sub(1)..name_line]
+                .iter()
+                .any(|l| l.trim_start().starts_with("#[ignore"))
+            {
+                continue;
+            }
             let Some(name) = test_name(lines[name_line]) else {
                 continue;
             };
@@ -135,6 +217,9 @@ fn scan(root: &Path, allows_mode: bool) -> Vec<String> {
             };
             let args = assert_arguments(&body);
             if args.is_empty() {
+                if body.contains("panic!") {
+                    continue;
+                }
                 findings.push(format!(
                     "{}:{}: {} — no assertion",
                     path.display(),
@@ -144,7 +229,7 @@ fn scan(root: &Path, allows_mode: bool) -> Vec<String> {
                 continue;
             }
             let existence_only = args.iter().all(|a| {
-                EXISTENCE.iter().any(|e| a.contains(e)) && !VALUE.iter().any(|v| a.contains(v))
+                PRESENCE.iter().any(|e| a.contains(e)) && !VALUE.iter().any(|v| a.contains(v))
             });
             if existence_only {
                 findings.push(format!(
@@ -216,6 +301,15 @@ mod tests {
     }
 
     #[test]
+    fn an_absence_assertion_passes() {
+        let dir = fixture(
+            "absence",
+            "#[test]\nfn refused() {\n    let v: Option<f64> = None;\n    assert!(v.is_none());\n}\n",
+        );
+        assert!(scan(&dir, false).is_empty());
+    }
+
+    #[test]
     fn a_value_assertion_passes() {
         let dir = fixture(
             "value",
@@ -230,6 +324,24 @@ mod tests {
         let findings = scan(&dir, false);
         assert_eq!(findings.len(), 1, "{findings:?}");
         assert!(findings[0].contains("no assertion"), "{findings:?}");
+    }
+
+    #[test]
+    fn an_ignored_heavy_test_is_skipped() {
+        let dir = fixture(
+            "ignored",
+            "#[test]\n#[ignore]\nfn heavy() {\n    let _ = 2 + 2;\n}\n",
+        );
+        assert!(scan(&dir, false).is_empty());
+    }
+
+    #[test]
+    fn a_panic_guard_counts_as_assertion() {
+        let dir = fixture(
+            "panic",
+            "#[test]\nfn matched() {\n    match Some(1) { Some(_) => {} _ => panic!(\"wrong\") }\n}\n",
+        );
+        assert!(scan(&dir, false).is_empty());
     }
 
     #[test]

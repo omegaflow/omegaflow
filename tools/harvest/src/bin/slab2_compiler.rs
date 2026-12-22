@@ -690,6 +690,7 @@ mod tests {
         let path = omegaflow::temp_path("slab2_roundtrip_test.bin");
         write_asset(path, &recs).unwrap();
         verify_asset(path, 2).unwrap();
+        assert!(path.exists(), "the written asset stays on disk");
         std::fs::remove_file(path).ok();
     }
 

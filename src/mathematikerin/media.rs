@@ -57,8 +57,13 @@ mod tests {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let name = line.split_whitespace().next().expect("a body name");
-            assert!(super::medium_params_of(name).is_some());
+            let mut it = line.split_whitespace();
+            let name = it.next().expect("a body name");
+            let expected: Vec<f64> = it
+                .map(|s| s.parse::<f64>().expect("numeric media column"))
+                .collect();
+            let params = super::medium_params_of(name).expect("row present");
+            assert_eq!(&params.wire()[..], expected.as_slice());
         }
     }
 

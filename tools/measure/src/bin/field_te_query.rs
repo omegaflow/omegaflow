@@ -6950,9 +6950,9 @@ mod tests {
 
     #[test]
     fn url_template_guard_passes_a_resolved_url() {
-        assert!(
-            guard_url_template_resolved("https://example.org/data?start=2026-01-01").is_ok(),
-            "a url without a template slot passes the guard"
+        assert_eq!(
+            guard_url_template_resolved("https://example.org/data?start=2026-01-01"),
+            Ok(())
         );
     }
 

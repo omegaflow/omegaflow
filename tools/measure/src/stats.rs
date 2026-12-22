@@ -137,6 +137,7 @@ mod tests {
             (2.042, 30.0),
             (2.021, 40.0),
         ];
+        assert_eq!(crit.len(), 6);
         for (t, df) in crit {
             close(t_two_p(*t, *df), 0.05, 1.5e-3);
         }

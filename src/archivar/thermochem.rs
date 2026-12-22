@@ -2235,9 +2235,11 @@ mod tests {
             let GasGibbs::Shomate { segs } = &spec.g else {
                 panic!("{} not shomate", spec.name);
             };
+            let (h298, s298) = seg_value(segs, 298.15).expect("298.15 covered");
+            let (h500, _) = seg_value(segs, 500.0).expect("500 K covered");
             assert!(
-                seg_value(segs, 298.15).is_some() && seg_value(segs, 500.0).is_some(),
-                "{} must reach 500 K",
+                h298.is_finite() && s298.is_finite() && s298 > 0.0 && h500.is_finite(),
+                "{} must carry finite Shomate values at 298.15 and 500 K",
                 spec.name
             );
         }

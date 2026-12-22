@@ -529,6 +529,7 @@ mod tests {
         let data = synthetic_daf_with_idword(b"NAIF/DAF");
         let daf = DafFile::from_data(data).unwrap();
         check(&daf);
+        assert_eq!(daf.summaries().unwrap().len(), 1);
     }
 
     #[test]
@@ -569,6 +570,11 @@ mod tests {
         std::fs::write(&path, &data).unwrap();
         let opened = DafFile::open(&path).unwrap();
         check(&opened);
+        let saved = from_data.summaries().unwrap();
+        let loaded = opened.summaries().unwrap();
+        assert_eq!(loaded.len(), saved.len());
+        assert_eq!(loaded[0].doubles, saved[0].doubles);
+        assert_eq!(loaded[0].integers, saved[0].integers);
         let _ = std::fs::remove_file(&path);
     }
 }

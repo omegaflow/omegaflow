@@ -2352,7 +2352,9 @@ mod tests {
     proptest! {
         #[test]
         fn arbitrary_bytes_never_panic_the_reader(bytes in proptest::collection::vec(any::<u8>(), 0..2048)) {
-            let _ = FitsHeader::parse(&bytes, 0);
+            if let Some((_, end)) = FitsHeader::parse(&bytes, 0) {
+                prop_assert!(end <= bytes.len());
+            }
             let _ = FitsImage::parse(&bytes, 0);
             let _ = FitsTable::parse(&bytes, 0);
         }

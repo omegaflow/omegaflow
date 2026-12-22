@@ -4428,9 +4428,11 @@ fn test_parse_station_entries_flatten_filter() {
 
 #[test]
 fn temp_port_convert_check() {
-    let Ok(content) = std::fs::read_to_string("phi/pipeline/queue/master.φ") else {
+    let path = "phi/pipeline/queue/master.φ";
+    if !std::path::Path::new(path).exists() {
         return;
-    };
+    }
+    let content = std::fs::read_to_string(path).expect("master queue is readable");
     let mut blocks = 0usize;
     let mut parsed = 0usize;
     let mut with_extracts = 0usize;
@@ -4450,6 +4452,7 @@ fn temp_port_convert_check() {
         block.push_str(line);
         block.push('\n');
     }
+    assert!(blocks > 0, "the master queue carries at least one block");
     eprintln!(
         "port convert: {} blocks, {} parsed, {} with extracts",
         blocks, parsed, with_extracts

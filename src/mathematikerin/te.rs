@@ -5277,30 +5277,21 @@ mod tests {
                 }
             })
             .collect();
-        let ksg_verdict = topological_te_phase(&b, &a, 3, 3, seed);
-        assert!(
-            ksg_verdict.is_some(),
-            "KSG phase estimate must resolve for the AR(1) fixture"
-        );
-        let ksg = ksg_verdict.unwrap();
+        let ksg = topological_te_phase(&b, &a, 3, 3, seed)
+            .expect("KSG phase estimate must resolve for the AR(1) fixture");
+        assert!(ksg.te.is_finite());
         let xf: Vec<f64> = b.iter().map(|&v| v as f64).collect();
         let yf: Vec<f64> = a.iter().map(|&v| v as f64).collect();
         let tau_x = find_mi_lag(&xf).expect("driver MI-lag resolves");
         let tau_y = find_mi_lag(&yf).expect("target MI-lag resolves");
         let emb_x = embed_series(&xf, tau_x, 3);
         let emb_y = embed_series(&yf, tau_y, 3);
-        let kde_estimate = transfer_entropy_embedded_kde(&xf, &emb_x, &emb_y, tau_x, tau_y);
-        assert!(
-            kde_estimate.is_some(),
-            "KDE estimate must resolve for the AR(1) fixture"
-        );
-        let kde = kde_estimate.unwrap();
-        let reduced_estimate = transfer_entropy_reduced_normalized(&xf, &yf, 1, 1, 4);
-        assert!(
-            reduced_estimate.is_some(),
-            "reduced-TE estimate must resolve for the AR(1) fixture"
-        );
-        let reduced = reduced_estimate.unwrap();
+        let kde = transfer_entropy_embedded_kde(&xf, &emb_x, &emb_y, tau_x, tau_y)
+            .expect("KDE estimate must resolve for the AR(1) fixture");
+        assert!(kde.is_finite());
+        let reduced = transfer_entropy_reduced_normalized(&xf, &yf, 1, 1, 4)
+            .expect("reduced-TE estimate must resolve for the AR(1) fixture");
+        assert!(reduced.is_finite());
         println!(
             "split recording: ksg={:.6} kde={:.6} reduced_te_rhat={:.6}",
             ksg.te, kde, reduced
