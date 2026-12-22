@@ -217,6 +217,103 @@ pub fn parse_cdm_obs(text: &str, lsk: &LeapSeconds) -> Vec<GeoRec> {
     out
 }
 
+fn imma_field(line: &[u8], off: usize, len: usize) -> Option<&str> {
+    let bytes = line.get(off..off + len)?;
+    std::str::from_utf8(bytes).ok().map(str::trim)
+}
+
+fn imma_num(line: &[u8], off: usize, len: usize) -> Option<f64> {
+    let s = imma_field(line, off, len)?;
+    if s.is_empty() {
+        return None;
+    }
+    s.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+pub fn parse_imma1(text: &str, lsk: &LeapSeconds) -> Vec<GeoRec> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let bytes = line.as_bytes();
+        if bytes.len() < 108 {
+            continue;
+        }
+        let Some(year) = imma_num(bytes, 0, 4).map(|v| v as i64) else {
+            continue;
+        };
+        let Some(month) = imma_num(bytes, 4, 2).map(|v| v as i64) else {
+            continue;
+        };
+        let Some(day) = imma_num(bytes, 6, 2).map(|v| v as i64) else {
+            continue;
+        };
+        let Some(hour) = imma_num(bytes, 8, 4) else {
+            continue;
+        };
+        let Some(days) = days_from_civil(year, month, day) else {
+            continue;
+        };
+        let unix = days as f64 * DAY_S + (hour / 100.0) * 3600.0;
+        let Some(t) = lsk.unix_to_tdb(unix) else {
+            continue;
+        };
+        let Some(lat) = imma_num(bytes, 12, 5).map(|v| v * 0.01) else {
+            continue;
+        };
+        let Some(lon_raw) = imma_num(bytes, 17, 6).map(|v| v * 0.01) else {
+            continue;
+        };
+        let lon = if lon_raw > 180.0 {
+            lon_raw - 360.0
+        } else {
+            lon_raw
+        };
+        let alt = 0.0;
+        if let Some(slp) = imma_num(bytes, 59, 5)
+            .map(|v| v * 0.1 * 100.0)
+            .and_then(|v| comp_of("air_pressure_at_sea_level").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(slp);
+        }
+        if let Some(at) = imma_num(bytes, 69, 4)
+            .map(|v| v * 0.1 + 273.15)
+            .and_then(|v| comp_of("air_temperature").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(at);
+        }
+        if let Some(wbt) = imma_num(bytes, 74, 4)
+            .map(|v| v * 0.1 + 273.15)
+            .and_then(|v| comp_of("wet_bulb_temperature").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(wbt);
+        }
+        if let Some(dpt) = imma_num(bytes, 79, 4)
+            .map(|v| v * 0.1 + 273.15)
+            .and_then(|v| comp_of("dew_point_temperature").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(dpt);
+        }
+        if let Some(sst) = imma_num(bytes, 85, 4)
+            .map(|v| v * 0.1 + 273.15)
+            .and_then(|v| comp_of("water_temperature").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(sst);
+        }
+        if let Some(dir) = imma_num(bytes, 46, 3)
+            .filter(|v| *v >= 1.0 && *v <= 360.0)
+            .and_then(|v| comp_of("wind_from_direction").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(dir);
+        }
+        if let Some(spd) = imma_num(bytes, 50, 3)
+            .map(|v| v * 0.1)
+            .and_then(|v| comp_of("wind_speed").and_then(|c| rec(t, lat, lon, alt, v, c)))
+        {
+            out.push(spd);
+        }
+    }
+    out
+}
+
 fn json_string(body: &str, key: &str) -> Option<String> {
     let needle = format!("\"{}\":\"", key);
     let start = body.find(&needle)? + needle.len();
@@ -314,6 +411,45 @@ index,observation_id,longitude,latitude,observation_height_above_station_surface
         assert_eq!(records[0].alt, 0.0);
         assert_eq!(records[1].alt, 42.0);
         assert_eq!(records[2].comp, comp_of("wind_speed").unwrap());
+    }
+
+    #[test]
+    fn parses_imma1_core_fields() {
+        let mut rec_line = vec![b' '; 108];
+        let mut put = |off: usize, value: &[u8]| {
+            rec_line[off..off + value.len()].copy_from_slice(value);
+        };
+        put(0, b"2020");
+        put(4, b" 1");
+        put(6, b" 1");
+        put(8, b"   0");
+        put(12, b" 8660");
+        put(17, b" 11810");
+        put(46, b"140");
+        put(50, b" 80");
+        put(59, b" 9994");
+        put(69, b"-304");
+        put(79, b"-333");
+        put(85, b" -17");
+        let records = parse_imma1(&String::from_utf8(rec_line).unwrap(), &lsk());
+        assert_eq!(records.len(), 6);
+        let at = records
+            .iter()
+            .find(|r| r.comp == comp_of("air_temperature").unwrap())
+            .unwrap();
+        assert!((at.val - 242.75).abs() < 1e-9);
+        assert!((at.lat - 86.60).abs() < 1e-9);
+        assert!((at.lon - 118.10).abs() < 1e-9);
+        let slp = records
+            .iter()
+            .find(|r| r.comp == comp_of("air_pressure_at_sea_level").unwrap())
+            .unwrap();
+        assert!((slp.val - 99940.0).abs() < 1e-9);
+        let wind = records
+            .iter()
+            .find(|r| r.comp == comp_of("wind_speed").unwrap())
+            .unwrap();
+        assert!((wind.val - 8.0).abs() < 1e-9);
     }
 
     #[test]

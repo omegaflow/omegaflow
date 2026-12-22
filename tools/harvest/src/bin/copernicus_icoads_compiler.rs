@@ -1,6 +1,8 @@
-use omegaflow::archivar::copernicus::{parse_cdm_obs, retrieve};
+use omegaflow::archivar::copernicus::{parse_cdm_obs, parse_imma1, retrieve};
+use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{MAGIC_CDM, parse_bin, write_bin};
 use omegaflow::cdn::keep_local;
+use omegaflow::inflate::gunzip;
 use omegaflow::lsk::parse as parse_lsk;
 
 const DATASET: &str = "insitu-observations-surface-marine";
@@ -80,10 +82,12 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
+    let source = arg_value(&args, "--source");
     let year = match arg_value(&args, "--year") {
         Some(v) => v,
+        None if source.is_some() => String::new(),
         None => {
-            eprintln!("--year (e.g. 2020) required");
+            eprintln!("--year (e.g. 2020) required unless --source is given");
             std::process::exit(1);
         }
     };
@@ -114,23 +118,56 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let token = match secret("CDS_API_KEY") {
-        Some(t) => t,
-        None => {
-            eprintln!("CDS_API_KEY absent (.secrets.local) — the bin stays unwritten");
-            std::process::exit(1);
-        }
+    let records = if let Some(source) = source.as_deref() {
+        let raw = if source.starts_with("http://") || source.starts_with("https://") {
+            match fetch_raw_bytes(source) {
+                Some(b) => b,
+                None => {
+                    eprintln!("{source}: fetch void — the bin stays unwritten");
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            match std::fs::read(source) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("read {source}: {e}");
+                    std::process::exit(1);
+                }
+            }
+        };
+        let bytes = if raw.starts_with(&[0x1f, 0x8b]) {
+            match gunzip(&raw) {
+                Some(b) => b,
+                None => {
+                    eprintln!("{source}: gzip read void — the bin stays unwritten");
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            raw
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        parse_imma1(&text, &lsk)
+    } else {
+        let token = match secret("CDS_API_KEY") {
+            Some(t) => t,
+            None => {
+                eprintln!("CDS_API_KEY absent (.secrets.local) — the bin stays unwritten");
+                std::process::exit(1);
+            }
+        };
+        let inputs = build_inputs(&year, month.as_deref(), day.as_deref(), area);
+        let csv = match retrieve(DATASET, &inputs, &token) {
+            Some(b) => b,
+            None => {
+                eprintln!("{DATASET}: retrieval void — the bin stays unwritten");
+                std::process::exit(1);
+            }
+        };
+        let text = String::from_utf8_lossy(&csv);
+        parse_cdm_obs(&text, &lsk)
     };
-    let inputs = build_inputs(&year, month.as_deref(), day.as_deref(), area);
-    let csv = match retrieve(DATASET, &inputs, &token) {
-        Some(b) => b,
-        None => {
-            eprintln!("{DATASET}: retrieval void — the bin stays unwritten");
-            std::process::exit(1);
-        }
-    };
-    let text = String::from_utf8_lossy(&csv);
-    let records = parse_cdm_obs(&text, &lsk);
     if records.is_empty() {
         eprintln!("{DATASET}: no measured records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
