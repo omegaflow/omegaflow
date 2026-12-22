@@ -448,7 +448,7 @@ case "$subject" in
         if printf '%s\n' "$msg" | grep -qiE '\b(und|nicht|ist|wird|sind|eine|einen|fuer|ueber|auch|aber|der|das|den|dem|des|von|mit|bei|aus|auf|zum|zur|nur|noch|schon|mehr|werden|wurde|wurden|dass|weil|wenn|dann|nach|vor|ein|einer|kein|keine|im)\b'; then
             echo "commit: Nachricht — deutsches Stoppwort" >&2; fail=1
         fi
-        if printf '%s\n' "$msg" | grep -qE '/home/|omegaflow-private|omegaflow-personal|johannestyroller|\+49'; then
+        if printf '%s\n' "$msg" | grep -qE '[/]home/|omegaflow-private|omegaflow-personal|johannestyroller|\+49'; then
             echo "commit: Nachricht — Personendaten" >&2; fail=1
         fi
         ;;

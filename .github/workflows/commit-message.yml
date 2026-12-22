@@ -82,7 +82,7 @@ jobs:
               echo "        the message carries a German stopword"
               fail=1
             fi
-            if printf '%s\n%s\n' "$subject" "$body" | grep -qE '/home/|omegaflow-private|omegaflow-personal|johannestyroller|\+49'; then
+            if printf '%s\n%s\n' "$subject" "$body" | grep -qE '[/]home/|omegaflow-private|omegaflow-personal|johannestyroller|\+49'; then
               echo "RULE 7  $where"
               echo "        the message carries a personal path, handle or number"
               fail=1
