@@ -121,7 +121,7 @@
     "enclosure_version": "1",
     "model_version": "channel-descriptor-v1",
     "catalog_version": "phi/sources.tsv",
-    "ephemeris_version": "earth-iau2006-2000a",
+    "ephemeris_version": "receiver-iau2006-2000a",
     "eop_version": "src/archivar/kernels/eop.tsv",
     "lsk_version": "src/archivar/kernels/naif0012.tls",
     "rho_m": 299792458,
