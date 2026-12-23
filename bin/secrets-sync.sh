@@ -8,6 +8,9 @@
 # Das umgeht das harte 100-Secret-Cap pro Repo: der ganze lokale Bestand liegt
 # in einem Secret, nicht in hundert.
 #
+# Die Secrets dienen Abruf und Prüfung beim Lauf. Es gibt keinen CDN-Harvest
+# und keine Release-Assets; die Workflows schreiben keine Daten in ein CDN.
+#
 # Der 0-Kanon: ein leerer Wert in .secrets.local ist `absent`, kein Secret —
 # leere Werte werden übersprungen, nie als leeres Secret geschrieben.
 #
@@ -22,6 +25,11 @@ WRITE=0
 [ "${1:-}" = "--set" ] && WRITE=1
 
 [ -f "$SECRETS" ] || { echo "secrets-sync: $SECRETS fehlt" >&2; exit 2; }
+
+if [ "$WRITE" -eq 1 ] && [ -z "${GH_TOKEN:-}" ]; then
+  tok="$(awk -F= '$1=="OMEGAFLOW_TOKEN"{sub(/^[^=]*=/,""); print; exit}' "$SECRETS")"
+  [ -n "$tok" ] && export GH_TOKEN="$tok"
+fi
 
 set_secret() {
   local name="$1" value="$2"

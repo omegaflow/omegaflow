@@ -1,34 +1,42 @@
 # API keys
 
-Keys live as GitHub secrets and never in the repository, an image or the
-server environment.
+Keys live as GitHub secrets and never in the repository, an image, a log or
+the Rust server environment.
 
-The harvest workflows read the secrets, fetch the protected data and publish it
-as release assets on per-domain releases in the data repository. The Rust
-server (Archivar) reads only those release assets and never sees a key. A
-missing secret means the source is skipped, not filled.
+Workflows read secrets as environment variables through `${{ secrets.NAME }}`
+and use them to fetch or check protected sources at run time. They do not
+upload data into a CDN or into release assets. The register in `phi/sources.*`
+points to the source URLs; the server reads the source bytes directly. A
+missing secret leaves the protected source skipped or pending, never filled.
 
 ## Where a secret goes
 
 GitHub → Settings → Secrets and variables → Actions → New repository secret.
 
-| Secret | Data file | Registration |
+| Secret | Used for | Registration |
 |---|---|---|
-| `EBIRD_API_KEY` | `biosphere_ebird_recent.json` | https://ebird.org/api/keygen |
-| `OPENAQ_API_KEY` | `atmosphere_openaq_pm25.json`, `atmosphere_openaq_pm10.json` | https://explore.openaq.org/register |
-| `FIRMS_MAP_KEY` | `geosphere_firms_viirs_global_nrt.csv`, `geosphere_firms_modis_global_nrt.csv` | https://firms.modaps.eosdis.nasa.gov/api/area/ |
-| `EARTHDATA_EDL_TOKEN` | `astro_nasa_cmr_*.json` via `cmr.earthdata.nasa.gov` | https://urs.earthdata.nasa.gov |
-| `OMEGAFLOW_TOKEN` | release uploads to the data repository | a classic PAT with `public_repo` |
+| `EARTHDATA_EDL_TOKEN` | Earthdata protected granules (GHRC, PO.DAAC, LAADS, CMR, ICESat-2) | https://urs.earthdata.nasa.gov |
+| `CDS_API_KEY` | Copernicus CDS retrieve API (CUON, CAMS, IGRA and other CDS datasets) | https://cds.climate.copernicus.eu/how-to-api |
+| `EUMETSAT_KEY`, `EUMETSAT_SECRET` | EUMETSAT OAuth client-credentials token for MTG LI products | https://user.eumetsat.int |
+| `FIRMS_MAP_KEY` | NASA FIRMS API | https://firms.modaps.eosdis.nasa.gov/api/area/ |
+| `OPENAQ_API_KEY` | OpenAQ API | https://explore.openaq.org/register |
+| `EBIRD_API_KEY` | eBird API | https://ebird.org/api/keygen |
+| `OCEANNETWORKS_TOKEN` | ONC Oceans 3.0 API | https://data.oceannetworks.ca |
+| `OMEGAFLOW_SECRETS_FILE` | base64 mirror of the local secrets file for `bin/secrets-sync.sh` | local file |
+| `OMEGAFLOW_TOKEN` | classic PAT with `repo` scope for `bin/secrets-sync.sh --set` | GitHub → Settings → Developer settings |
 
 ## The flow
 
-1. Set the secrets above.
-2. Actions → the harvest workflow for the source → Run workflow, or wait for the
-   schedule.
-3. The workflow creates or updates the per-domain releases.
-4. The server reads the release assets as ordinary sources (`phi/sources.φ`).
+1. Put the value into the local `.secrets.local` (never committed).
+2. Run `bin/secrets-sync.sh --set`; it uses `OMEGAFLOW_TOKEN` from
+   `.secrets.local` when `GH_TOKEN` is not already set, writes
+   `OMEGAFLOW_SECRETS_FILE` and the individual secrets referenced by workflows.
+3. A workflow that needs a secret maps it explicitly as
+   `NAME: ${{ secrets.NAME }}` under `env:`.
+4. The workflow fetches or checks the source; it never publishes a CDN copy.
 
 ## Local work
 
-`cargo run` works without secrets. A protected source simply delivers no
-samples until its release exists.
+The binaries check the environment variable first and fall back to
+`.secrets.local` in the working directory. A protected source without a secret
+stays pending; it is not filled with an invented value.
