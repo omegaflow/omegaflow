@@ -113,6 +113,8 @@ tethys	solid	ice	-	3900	1950	7.244e-6	-
 # Phobos/Deimos P/S: PROXY from Mars InSight regolith (Brinkman et al. 2022, doi:10.1029/2022JE007229):
 # Vp 119 +45/-21, Vs 63 +11/-7 m/s; upper tens of cm, not body measurements, microgravity not scaled.
 # Phobos regolith thermal: DERIVED at 200 K from Viking Gamma 37.66-66.94 SI, rho=1600 kg/m3, cp=651.64 J/kgK (UTPS-TB simulant) -> 1.3e-9..4.1e-9, active midpoint;
-# Lunine 1982, Miyamoto 2021, Biele 2022. Deimos thermal: Gamma measured but density/cp absent -> thermal absent.
+# Lunine 1982, Miyamoto 2021, Biele 2022.
+# Deimos thermal: PROXY from CM2 carbonaceous chondrites at 200 K (Opeil et al. 2020, doi:10.1111/maps.13556):
+# five samples 3.37e-7..8.15e-7 m2/s, active mean 5.15e-7; dense meteorite, not porous Deimos regolith, microgravity not scaled.
 phobos	solid	regolith	-	119	63	2.7e-9	-
-deimos	solid	regolith	-	119	63	-	-
+deimos	solid	regolith	-	119	63	5.15e-7	-
