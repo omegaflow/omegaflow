@@ -12,7 +12,9 @@ mercury	solid	mantle	-	-	-	7e-7	-
 # Venus: Oberfläche, 735.3 K, 9.209 MPa, 96.5% CO2; Venus-GRAM User Guide NASA/TM-20210022168, Sample Record #1.
 # Venus molecular: DERIVED MD model CO2-N2 at 92.1 bar, 735.5 K, Gao et al. 2023 (doi:10.3847/1538-4357/ace622);
 # Cordier et al. 2019 gives ~1e-7 m2/s (700 K/100 bar, Wilke-Chang), contradiction factor ~10 documented.
-venus	fluid	atmosphere	419.043	-	-	-	1.0425e-6
+# Venus atmosphere thermal: DERIVED supercritical CO2 correlations at 735 K, 92 bar (Vesovic 1990 doi:10.1063/1.555875,
+# Span & Wagner 1996 doi:10.1063/1.555991; k~0.054 W/mK, rho~65 kg/m3, cp~1150 J/kgK) -> ~7.0e-7 (pure CO2 ~7.2e-7).
+venus	fluid	atmosphere	419.043	-	-	7.0e-7	1.0425e-6
 # Venus thermal: DERIVED model parameter mantle/lithosphere 1e-6 m2/s, Garcia et al. 2026 (doi:10.3847/PSJ/ae5248); atmosphere absent.
 venus	solid	lithosphere	-	-	-	1e-6	-
 # Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
@@ -48,15 +50,20 @@ jupiter	fluid	atmosphere	900.217	-	-	5.31e-5	4.78e-5
 saturn	fluid	atmosphere	856.0	-	-	3.42e-5	3.29e-5
 # Uranus: 1 bar, 76 K; derived ideal-gas value with gamma=1.442 (NASA NSSDC Uranus Fact Sheet).
 # Direct Uranus-GRAM sample at -200 km, 238.9 K, 3.959 MPa: 1064.646 m/s (NASA/TM-20240011228), different condition.
-# Uranus thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.11e-5 m2/s (uncertain); molecular H2-H2 outside 115-295 K -> absent.
-uranus	fluid	atmosphere	587.4	-	-	1.11e-5	-
+# Uranus thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.11e-5 m2/s (uncertain);
+# molecular: DERIVED H2-H2 kinetic-theory/Marrero-Mason extrapolation at 76 K/1 bar -> 1.21e-5 m2/s (outside NIST 115-295 K, uncertain).
+uranus	fluid	atmosphere	587.4	-	-	1.11e-5	1.21e-5
 # Neptune: 1 bar, 73.2 K, 22°N; Neptune-GRAM 2026 User Guide NASA/TM-20260008847, Sample Record #1.
-# Neptune thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.03e-5 m2/s (uncertain); molecular H2-H2 outside 115-295 K -> absent.
-neptune	fluid	atmosphere	628.089	-	-	1.03e-5	-
+# Neptune thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.03e-5 m2/s (uncertain);
+# molecular: DERIVED H2-H2 kinetic-theory/Marrero-Mason extrapolation at 73 K/1 bar -> 1.12e-5 m2/s (outside NIST 115-295 K, uncertain).
+neptune	fluid	atmosphere	628.089	-	-	1.03e-5	1.12e-5
 # Pluto sound: DERIVED N2 ideal gas (gamma=1.4, M=0.0280134 kg/mol) at T=37 K surface value
 # (Gladstone et al. 2016, doi:10.1126/science.aad8866; REX exit extrapolation 45+/-3 K gives ~137 m/s,
 # surface model set to 37 K); c = sqrt(gamma*R*T/M) = 124 m/s. No direct sound-speed measurement.
-pluto	fluid	atmosphere	124	-	-	-	-
+# Pluto atmosphere transport: DERIVED dilute-gas Chapman-Enskog/LJ kinetics at 37 K, 1.3 Pa (13 microbar), N2:
+# thermal alpha = k/(rho cp) ~ 0.0280 m2/s, self-diffusion D ~ 0.0269 m2/s (Neufeld et al. 1972, Marrero & Mason 1972);
+# no direct measurement at Pluto conditions.
+pluto	fluid	atmosphere	124	-	-	0.0280	0.0269
 # Pluto thermal: DERIVED N2 ice at 37 K, Morison et al. 2021 (doi:10.1038/s41586-021-04095-w): k=0.26, rho=990, cp => 1.44e-7 m2/s;
 # alternative Jackson & Desch 2021 (arXiv:2103.08788) gives ~2.4e-7 m2/s at ~30 K (different T/parameters, not averaged).
 pluto	solid	n2_ice	-	-	-	1.44e-7	-
@@ -66,20 +73,21 @@ io	solid	rock	-	-	-	3.0e-7	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
 # ocean thermal: DERIVED pure-water reference range 1.20e-7..1.45e-7 at 260-298 K, 0.1 MPa (IAPWS SR6-08 Tab. 8), active value is midpoint;
 # ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s);
-# ice thermal: DERIVED generic ice Ih reference at 273.15 K, 101325 Pa: k=612/T (Wolfenbarger 2021) + IAPWS density/cp -> 1.166e-6 m2/s.
+# ice thermal: DERIVED cold ice Ih reference at 100 K: k=567/T (Klinger 1980; Hobbs 1974) with rho~934 kg/m3, cp~838 J/kgK -> 7.244e-6 m2/s;
+# warm reference at 273.15 K/101325 Pa is 1.166e-6 m2/s (Wolfenbarger 2021 k=612/T + IAPWS), not used as shell value.
 europa	fluid	ocean	1500	-	-	1.325e-7	-
-europa	solid	ice	-	3900	1950	1.166e-6	-
+europa	solid	ice	-	3900	1950	7.244e-6	-
 # Ganymede/Callisto/Rhea/Dione/Tethys: assumed water ice Ih shell, derived reference 3900/1950 m/s (Lee 2003 App. A);
-# thermal uses the same generic ice Ih 273.15 K / 101325 Pa reference (Wolfenbarger 2021 + IAPWS), not a surface-temperature value.
-ganymede	solid	ice	-	3900	1950	1.166e-6	-
-callisto	solid	ice	-	3900	1950	1.166e-6	-
+# thermal uses the cold ice Ih 100 K reference (Klinger 1980 k=567/T, rho~934, cp~838), not a body-specific shell temperature.
+ganymede	solid	ice	-	3900	1950	7.244e-6	-
+callisto	solid	ice	-	3900	1950	7.244e-6	-
 # Titan: surface atmosphere 194.0 m/s at ~94 K (Rosenberg 2008, doi:10.21954/ou.ro.0000fd4e; Hagermann 2007);
 # atmosphere thermal: DERIVED Hathi 2008 Tab. I lambda 0.0105-0.0113 W/mK at 92.96 K/145.9 kPa -> range 1.90e-6..2.04e-6, active midpoint 1.97e-6;
 # atmosphere molecular: DERIVED CH4-N2 binary from NIST TN 2317 at 92.96 K/145.9 kPa -> 1.65e-6 m2/s;
 # ice Ih shell 46 km model layer p 3900, s 2000 m/s (Staehler 2018 Table 5, doi:10.1002/2017JE005338);
 # ice molecular: CH4 in polycrystalline ice Ih at 257 K, (5.2 +/- 1.4)e-11 m2/s (Noguchi 2019), general reference not Titan shell at 94 K.
 titan	fluid	atmosphere	194.0	-	-	1.97e-6	1.65e-6
-titan	solid	ice	-	3900	2000	1.166e-6	5.2e-11
+titan	solid	ice	-	3900	2000	7.244e-6	5.2e-11
 # Triton: surface N2 atmosphere 125.7 m/s, T=38 K, ideal gas gamma=1.4 (Tyler 1989; Broadfoot 1989); Wang et al. 2026 profile 0-1000 km gives 130-200 m/s (not surface).
 # Triton thermal: DERIVED atmosphere near surface (not ice shell) from Wang et al. 2026 (A&A 708, A331, doi:10.1051/0004-6361/202558830):
 # nu_m=2.51e-8 km2/s = 2.51e-2 m2/s, Pr=0.69 -> kappa=nu/Pr=3.64e-2 m2/s; model profile, not measurement.
@@ -87,12 +95,13 @@ triton	fluid	atmosphere	125.7	-	-	3.64e-2	-
 # Triton N2 ice thermal: PROXY solid N2 at 36 K (Pluto Sputnik Planum), McKinnon et al. 2016 (doi:10.1038/nature18289) -> 1.33e-7 m2/s.
 triton	solid	n2_ice	-	-	-	1.33e-7	-
 # Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
-# ocean thermal: midpoint of pure-water reference range 1.20e-7..1.45e-7 (IAPWS); ice thermal generic 1.166e-6 at 273.15 K (Wolfenbarger 2021 + IAPWS).
+# ocean thermal: midpoint of pure-water reference range 1.20e-7..1.45e-7 (IAPWS; salty/high-pressure ~1.35e-7..1.5e-7, Sharqawy 2010/TEOS-10);
+# ice thermal cold ice Ih 100 K reference 7.244e-6 (Klinger 1980 k=567/T, rho~934, cp~838).
 enceladus	fluid	ocean	1500	-	-	1.325e-7	-
-enceladus	solid	ice	-	3890	1975	1.166e-6	-
-rhea	solid	ice	-	3900	1950	1.166e-6	-
-dione	solid	ice	-	3900	1950	1.166e-6	-
-tethys	solid	ice	-	3900	1950	1.166e-6	-
+enceladus	solid	ice	-	3890	1975	7.244e-6	-
+rhea	solid	ice	-	3900	1950	7.244e-6	-
+dione	solid	ice	-	3900	1950	7.244e-6	-
+tethys	solid	ice	-	3900	1950	7.244e-6	-
 # Phobos regolith thermal: DERIVED at 200 K from Viking Gamma 37.66-66.94 SI, rho=1600 kg/m3, cp=651.64 J/kgK (UTPS-TB simulant) -> 1.3e-9..4.1e-9, active midpoint;
 # Lunine 1982, Miyamoto 2021, Biele 2022; p/s absent. Deimos: Gamma measured but density/cp absent -> thermal absent.
 phobos	solid	regolith	-	-	-	2.7e-9	-
