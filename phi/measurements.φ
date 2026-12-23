@@ -1069,6 +1069,8 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url 'https://archive.podaa
 Dataset sha256:32ff642b8d5f1ef3f06f83fbbbc73624b17bb5df8c6e2bec3dde9541430c2f77
 title archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/GRACEFO_L1B_ASCII_GRAV_JPL_RL04/gracefo_1B_2026-08-14_RL04.ascii.noLRI.tgz
 accessURL https://isdc-data.gfz.de/grace-fo/Level-1B/JPL/INSTRUMENT/RL04/2026/gracefo_1B_2026-08-14_RL04.ascii.noLRI.tgz
+accessURL https://icgem.gfz.de/home
+accessURL https://www2.csr.utexas.edu/grace/
 checksum ace2cf19d7e08ab0f5fd7c6ebccf55895bd2af9661c9832e59f99f94b239557c
 wasQuotedFrom accessURL https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/GRACEFO_L1B_ASCII_GRAV_JPL_RL04/gracefo_1B_2026-08-14_RL04.ascii.noLRI.tgz - -
 publisher https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-protected/GRACEFO_L1B_ASCII_GRAV_JPL_RL04/gracefo_1B_2026-08-14_RL04.ascii.noLRI.tgz
@@ -10342,6 +10344,7 @@ harvest tools/harvest/src/bin/copernicus_cuon_compiler.rs --source https://webda
 Dataset sha256:c2fd4fcdee48472fea2d063e9ad6935d39c114abddabe8ca90877651c3e71c75
 title cds.climate.copernicus.eu/copernicus_cuon_2020-01-01.bin
 accessURL https://webdata.wolke.img.univie.ac.at/haimberger/CUON_1.2.1.1/pressure/cuon_grid_plev_adjusted_2020-01.nc
+accessURL https://www.ncei.noaa.gov/pub/data/igra/
 accessURL https://cds.climate.copernicus.eu/api/retrieve/v1/processes/insitu-comprehensive-upper-air-observation-network
 publisher https://cds.climate.copernicus.eu/
 wasQuotedFrom publisher https://cds.climate.copernicus.eu/api - -
@@ -12480,6 +12483,7 @@ harvest tools/harvest/src/bin/carisma_mag_compiler.rs --url https://data.carisma
 Dataset sha256:6c5d461fe333ce0940aa82b83664174c4510b6bdd90b815221e685be61725b19
 title donnees-data.asc-csa.gc.ca/carisma_mag.bin
 accessURL https://data.carisma.ca/FGM/1Hz/2024/01/01/20240101DAWS.F01.gz
+accessURL https://cdaweb.gsfc.nasa.gov/pub/data/themis/thg/l2/mag/gill/2009/
 publisher https://donnees-data.asc-csa.gc.ca/
 license OGL-Canada-2.0 https://open.canada.ca/en/open-government-licence-canada
 mediaType application/octet-stream
@@ -89590,6 +89594,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.or
 Dataset sha256:fbdde9c225f5dab6aa0badbc55134925eff94e98d7d95e562fdc12e4b7490eba
 title web.archive.org/OBN2000.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
@@ -89632,6 +89637,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.or
 Dataset sha256:86f505b36ec105af8cdd51c1d072b8e17e4d5df53e74740848c4429982fa7f9a
 title web.archive.org/OBN2000_6.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
@@ -89674,6 +89680,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.or
 Dataset sha256:86f505b36ec105af8cdd51c1d072b8e17e4d5df53e74740848c4429982fa7f9a
 title web.archive.org/OBN2000_65.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
@@ -89715,6 +89722,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.or
 Dataset sha256:13f06281b577bb05f26648c4609f9c7289e3ad64e79b6555d8a4e7d5781b553f
 title web.archive.org/OBN2000_7.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
@@ -90072,6 +90080,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url http://www.ceme.gsras.
 Dataset sha256:f8568d709e868f865cd081d941127729743af17e410ca934f9a621b7a10d64b8
 title web.archive.org/bul200001_2.dat
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL https://web.archive.org/web/20030513014037id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/Obninsk/bulletin/2000/bul200001_2.dat
 publisher https://web.archive.org/
 wasQuotedFrom publisher https://web.archive.org/web/20030513014037id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/Obninsk/bulletin/2000/bul200001_2.dat - -
@@ -90105,6 +90114,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url http://www.ceme.gsras.
 Dataset sha256:f8568d709e868f865cd081d941127729743af17e410ca934f9a621b7a10d64b8
 title web.archive.org/bul200001_3.dat
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL https://web.archive.org/web/20030513014119id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/Obninsk/bulletin/2000/bul200001_3.dat
 publisher https://web.archive.org/
 wasQuotedFrom publisher https://web.archive.org/web/20030513014119id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/Obninsk/bulletin/2000/bul200001_3.dat - -
@@ -90852,6 +90862,7 @@ harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.or
 Dataset sha256:d734e85ed1b4d25df5440f00c50218ef69689bd127d00517910edf938dbb3d4e
 title web.archive.org/cat200001.dat
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 publisher https://web.archive.org/
 wasQuotedFrom publisher https://web.archive.org/web/20030514061309id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/Obninsk/catalog/2000/cat200001.dat - -
 license CC-BY-NC-4.0 http://creativecommons.org/licenses/by-nc/4.0/deed.ru
@@ -91489,6 +91500,7 @@ harvest tools/harvest/src/bin/raw_mirror.rs --url https://web.archive.org/web/20
 Dataset sha256:8e3dcf1f7be3130b4a0b364afbd108eadc08b12da620940e94c2fec298b7ee5e
 title web.archive.org/web/20020622175149id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/OBN2000_6.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
@@ -91533,6 +91545,7 @@ harvest tools/harvest/src/bin/raw_mirror.rs --url https://web.archive.org/web/20
 Dataset sha256:8e3dcf1f7be3130b4a0b364afbd108eadc08b12da620940e94c2fec298b7ee5e
 title web.archive.org/web/20020622175428id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/OBN2000_65.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
@@ -91606,6 +91619,7 @@ harvest tools/harvest/src/bin/raw_mirror.rs --url https://web.archive.org/web/20
 Dataset sha256:8e3dcf1f7be3130b4a0b364afbd108eadc08b12da620940e94c2fec298b7ee5e
 title web.archive.org/web/20020624191812id_/http://zeus.wdcb.ru/wdcb/sep/data/sdata/OBN2000_7.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m01.txt
+accessURL https://eq.gsras.ru/
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m02.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m03.txt
 accessURL http://www.ceme.gsras.ru/ftp/Teleseismic_Catalog/2000/00m04.txt
