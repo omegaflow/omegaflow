@@ -2868,7 +2868,9 @@ fn station_weather_cache_put(key: String, value: &Value) {
     let cache = STATION_WEATHER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(mut guard) = cache.lock() {
         if guard.len() > 128 {
-            guard.retain(|_, (at, _)| at.elapsed() <= Duration::from_secs(STATION_WEATHER_CACHE_TTL_S));
+            guard.retain(|_, (at, _)| {
+                at.elapsed() <= Duration::from_secs(STATION_WEATHER_CACHE_TTL_S)
+            });
         }
         guard.insert(key, (Instant::now(), value.clone()));
     }
