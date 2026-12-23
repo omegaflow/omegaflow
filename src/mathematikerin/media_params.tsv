@@ -72,7 +72,10 @@ neptune	fluid	atmosphere	628.089	-	-	1.03e-5	1.13e-5
 pluto	fluid	atmosphere	124	-	-	0.0280	0.0269
 # Pluto thermal: DERIVED N2 ice at 37 K, Morison et al. 2021 (doi:10.1038/s41586-021-04095-w): k=0.26, rho=990, cp => 1.44e-7 m2/s;
 # alternative Jackson & Desch 2021 (arXiv:2103.08788) gives ~2.4e-7 m2/s at ~30 K (different T/parameters, not averaged).
-pluto	solid	n2_ice	-	-	-	1.44e-7	-
+# Pluto N2 ice P/S: Bezuglyi et al. 1969 via Sagmiller & Hartwig 2020 OSF dataset jzkap: at 37 K Vl=1561 m/s, Vt=839 m/s (polycrystalline N2, beta phase).
+# Pluto N2 ice molecular: DERIVED Arrhenius from Estève & Sullivan 1981 via Sagmiller dataset jzkap: D0=1.6e-7 m2/s, dH*/k=1030+/-25 K
+# -> D(37 K)=1.30e-19 m2/s; no direct Pluto measurement.
+pluto	solid	n2_ice	-	1561	839	1.44e-7	1.30e-19
 # Io crust/mantle: MODEL background structure (Bierson & Nimmo 2016, doi:10.1002/2016JE005005):
 # crust rho=3000, mantle rho=3300 kg/m3, mu=60 GPa; Vs=sqrt(mu/rho), Vp with Poisson-solid K=(5/3)mu assumption;
 # partial melt lowers Vs; no seismology. Thermal is basalt vacuum proxy 100-500 K (3e-7 m2/s, Robertson 1988).
@@ -101,7 +104,10 @@ titan	solid	ice	-	3900	2000	7.244e-6	5.2e-11
 # nu_m=2.51e-8 km2/s = 2.51e-2 m2/s, Pr=0.69 -> kappa=nu/Pr=3.64e-2 m2/s; model profile, not measurement.
 triton	fluid	atmosphere	125.7	-	-	3.64e-2	-
 # Triton N2 ice thermal: PROXY solid N2 at 36 K (Pluto Sputnik Planum), McKinnon et al. 2016 (doi:10.1038/nature18289) -> 1.33e-7 m2/s.
-triton	solid	n2_ice	-	-	-	1.33e-7	-
+# Triton N2 ice P/S: DERIVED linear interpolation of Bezuglyi et al. 1969 at 38 K between 37 K (1561/839) and 40 K (1550/837 m/s),
+# via Sagmiller & Hartwig 2020 OSF dataset jzkap; proxy, not Triton-specific measurement.
+# Triton N2 ice molecular: same Estève & Sullivan 1981 Arrhenius at 38 K -> 2.71e-19 m2/s; lab proxy, not Triton measurement.
+triton	solid	n2_ice	-	1557	838	1.33e-7	2.71e-19
 # Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
 # ocean thermal: midpoint of pure-water reference range 1.20e-7..1.45e-7 (IAPWS; salty/high-pressure ~1.35e-7..1.5e-7, Sharqawy 2010/TEOS-10);
 # ice thermal cold ice Ih 100 K reference 7.244e-6 (Klinger 1980 k=567/T, rho~934, cp~838).
