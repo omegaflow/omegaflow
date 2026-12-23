@@ -1758,17 +1758,15 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
             }
             "observedProperty" => {
                 let no_attrs = !parts.iter().skip(4).any(|token| token.contains('='));
-                let legacy =
-                    if parts.len() >= 7 && no_attrs && !parts.contains(&"where")
-                    {
-                        parts[6]
-                            .parse::<f64>()
-                            .ok()
-                            .filter(|v| v.is_finite())
-                            .map(|tau| (tau, parts[5]))
-                    } else {
-                        None
-                    };
+                let legacy = if parts.len() >= 7 && no_attrs && !parts.contains(&"where") {
+                    parts[6]
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|v| v.is_finite())
+                        .map(|tau| (tau, parts[5]))
+                } else {
+                    None
+                };
                 if let Some((tau, unit)) = legacy {
                     let fc = FieldConfig {
                         key: parts[1].to_string(),
