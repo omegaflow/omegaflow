@@ -23,6 +23,13 @@ env:
   OCEANNETWORKS_TOKEN: ${{ secrets.OCEANNETWORKS_TOKEN }}
   NASA_API_KEY: ${{ secrets.NASA_API_KEY }}
   FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+  CDS_API_KEY: ${{ secrets.CDS_API_KEY }}
+  EUMETSAT_KEY: ${{ secrets.EUMETSAT_KEY }}
+  EUMETSAT_SECRET: ${{ secrets.EUMETSAT_SECRET }}
+  EARTHDATA_EDL_TOKEN: ${{ secrets.EARTHDATA_EDL_TOKEN }}
+  KNMI_API_KEY: ${{ secrets.KNMI_API_KEY }}
+  COSMOS_BASIC_AUTH: ${{ secrets.COSMOS_BASIC_AUTH }}
+  OPENTOPOGRAPHY_API_KEY: ${{ secrets.OPENTOPOGRAPHY_API_KEY }}
   OMEGAFLOW_STATE: data/state
 jobs:
   verify:
