@@ -88,14 +88,14 @@ pluto	solid	n2_ice	-	1561	839	1.44e-7	1.30e-19
 io	solid	crust	-	7746	4472	3.0e-7	-
 io	solid	mantle	-	7385	4264	-	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
-# ocean thermal: DERIVED high-pressure pure water at 273.16 K/50 MPa (NIST WebBook: rho=1023.82, cp=4025.40, k=0.589631 -> 1.430e-7 m2/s);
-# salty high-pressure estimate 270 K/100 MPa range 1.35e-7..1.55e-7, not measured; active pure-water high-pressure value.
+# ocean thermal: DERIVED seawater at 273.15 K/100 MPa, S=35.165 g/kg (IAPWS R13-08 Gibbs + G10-15 conductivity):
+# rho=1070.92645 kg/m3, cp=3771.90387 J/kgK, k=0.6122275 W/mK -> 1.516e-7 m2/s; model, not in-situ measurement.
 # ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s);
 # ice thermal: DERIVED cold ice Ih reference at 100 K: k=567/T (Klinger 1980; Hobbs 1974) with rho~934 kg/m3, cp~838 J/kgK -> 7.244e-6 m2/s;
 # warm reference at 273.15 K/101325 Pa is 1.166e-6 m2/s (Wolfenbarger 2021 k=612/T + IAPWS), not used as shell value.
 # ice molecular: MODEL N2 in ice Ih (Ikeda-Fukazawa et al. 2004: D(248 K)=1.7e-11 m2/s, E_D=5.1 kJ/mol) extrapolated to 100 K -> 4.37e-13;
 # generic, not a Europa shell measurement.
-europa	fluid	ocean	1500	-	-	1.43e-7	-
+europa	fluid	ocean	1500	-	-	1.516e-7	-
 europa	solid	ice	-	3900	1950	7.244e-6	4.37e-13
 # Ganymede/Callisto/Rhea/Dione/Tethys: assumed water ice Ih shell, derived reference 3900/1950 m/s (Lee 2003 App. A);
 # thermal uses the cold ice Ih 100 K reference (Klinger 1980 k=567/T, rho~934, cp~838), not a body-specific shell temperature.
@@ -122,10 +122,10 @@ triton	fluid	atmosphere	125.7	-	-	3.64e-2	-
 # Triton N2 ice molecular: same Estève & Sullivan 1981 Arrhenius at 38 K -> 2.71e-19 m2/s; lab proxy, not Triton measurement.
 triton	solid	n2_ice	-	1557	838	1.33e-7	2.71e-19
 # Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
-# ocean thermal: high-pressure pure water at 273.16 K/50 MPa 1.430e-7 (NIST WebBook; rho=1023.82, cp=4025.40, k=0.589631);
-# salty high-pressure estimate 1.35e-7..1.55e-7 at 270 K/100 MPa, not measured.
+# ocean thermal: seawater at 273.15 K/100 MPa, S=35.165 g/kg (IAPWS R13-08 + G10-15):
+# rho=1070.92645, cp=3771.90387, k=0.6122275 -> 1.516e-7 m2/s; model, not measured.
 # ice thermal cold ice Ih 100 K reference 7.244e-6 (Klinger 1980 k=567/T, rho~934, cp~838); ice molecular 4.37e-13 generic N2-in-ice model at 100 K.
-enceladus	fluid	ocean	1500	-	-	1.43e-7	-
+enceladus	fluid	ocean	1500	-	-	1.516e-7	-
 enceladus	solid	ice	-	3890	1975	7.244e-6	4.37e-13
 rhea	solid	ice	-	3900	1950	7.244e-6	4.37e-13
 dione	solid	ice	-	3900	1950	7.244e-6	4.37e-13
