@@ -4,9 +4,15 @@
 # One row is one medium layer of a body; fields from different layers are never
 # combined into one wire. phase is fluid, solid or plasma.
 # Sonne: Photosphäre r/R=1.0, T=5777.5 K; Model S (Christensen-Dalsgaard et al. 1996, doi:10.1126/science.272.5266.1286).
-sun	plasma	photosphere	7892.55	-	-	-	-
+# Sonne thermal: DERIVED microscopic Spitzer-Harm electron-conduction estimate at T=5778 K, rho=2e-4 kg/m3, cp~1.64e4 J/kgK, ln Lambda 6-8:
+# 0.0203..0.0237 m2/s, active midpoint 0.022; not the effective radiative/convective diffusivity (which is much larger in the convection zone).
+# Spitzer & Harm 1953 (doi:10.1103/PhysRev.89.977). Molecular diffusion is not defined for fully ionized plasma -> absent.
+sun	plasma	photosphere	7892.55	-	-	0.022	-
 # Merkur: Exosphäre, Oberflächendruck <5e-15 bar (NASA NSSDC Mercury Fact Sheet).
 mercury	fluid	exosphere	-	-	-	-	-
+# Merkur crust: MODEL constant 100 km crust, Vp 7900 / Vs 4550 m/s, densities 2900 or 3300 kg/m3 (Rivoldini et al. 2009,
+# doi:10.1016/j.icarus.2008.12.020, PDF p. 5); not a measurement, mantle velocities vary radially.
+mercury	solid	crust	-	7900	4550	-	-
 # Merkur thermal: DERIVED model parameter, mantle density 3500 kg/m3, Michel et al. 2013 (doi:10.1002/jgre.20049); not regolith.
 mercury	solid	mantle	-	-	-	7e-7	-
 # Venus: Oberfläche, 735.3 K, 9.209 MPa, 96.5% CO2; Venus-GRAM User Guide NASA/TM-20210022168, Sample Record #1.
