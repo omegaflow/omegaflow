@@ -9,7 +9,7 @@ mercury	solid	crust	p_wave_m_s	modell	Rivoldini et al. 2009, doi:10.1016/j.icaru
 mercury	solid	crust	s_wave_m_s	modell	Rivoldini et al. 2009, doi:10.1016/j.icarus.2008.12.020	Constant 100 km crust model, densities 2900 or 3300 kg/m3
 mercury	solid	mantle	thermal_diffusivity_m2_s	modell	Michel et al. 2013, doi:10.1002/jgre.20049	Mantle model parameter, density 3500 kg/m3; not regolith
 venus	fluid	atmosphere	sound_m_s	modell	Venus-GRAM User Guide NASA/TM-20210022168, Sample Record #1	Surface 735.3 K, 9.209 MPa, 96.5% CO2
-venus	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Vesovic et al. 1990, doi:10.1063/1.555875; Span & Wagner 1996, doi:10.1063/1.555991	Supercritical CO2 at 735 K, 92 bar: k~0.054 W/mK, rho~65 kg/m3, cp~1150 J/kgK; pure CO2 ~7.2e-7, with 3.5% N2 ~7.0e-7
+venus	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	NIST Chemistry WebBook CO2 fluid data (Span & Wagner 1996, doi:10.1063/1.555991; Huber et al. 2016, doi:10.1063/1.4940892)	Pure CO2 at 735 K, 92 bar: rho=65.8937 kg/m3, cp=1183.48 J/kgK, k=0.0539685 W/mK -> alpha=6.920e-7 m2/s (N2 fraction not included)
 venus	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	Gao et al. 2023, doi:10.3847/1538-4357/ace622	CO2-N2 MD model at 92.1 bar, 735.5 K; Cordier et al. 2019 gives ~1e-7 alternative
 venus	solid	lithosphere	thermal_diffusivity_m2_s	modell	Garcia et al. 2026, doi:10.3847/PSJ/ae5248	Mantle/lithosphere model parameter, not atmosphere
 earth	fluid	air	sound_m_s	belegt	Engineering Toolbox Air - Speed of Sound vs. Temperature, https://www.engineeringtoolbox.com/air-speed-sound-d_603.html	Dry air, 15 C, 1 atm
@@ -33,13 +33,13 @@ saturn	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Hansen 1979, NTRS 19
 saturn	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	NIST TN 2279, doi:10.6028/NIST.TN.2279, Tab. 1a (H2-H2 proxy)	1 atm, 134 K, H2-H2 0.3292 cm2/s -> 3.29e-5 m2/s
 uranus	fluid	atmosphere	sound_m_s	abgeleitet	NASA NSSDC Uranus Fact Sheet	1 bar, 76 K, ideal gas gamma=1.442
 uranus	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Hansen 1979, NTRS 19790013791, Tab. 3; linear extrapolation	1 bar, 76 K, H2 linear extrapolation below 100-1000 K source range; uncertain
-uranus	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	Marrero & Mason 1972, doi:10.1063/1.3253094; kinetic-theory extrapolation	1 bar, 76 K, H2-H2 outside NIST 115-295 K range; uncertain
+uranus	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	NIST TN 2279, doi:10.6028/NIST.TN.2279, Tab. 1a H2-H2 (Marrero & Mason 1972, doi:10.1063/1.3253094)	Extrapolated H2-H2 correlation ln(D/cm2/s)=-9.309-8.028/T+1.686*ln(T) at 76 K, 1 bar -> 1.2087e-5 m2/s; outside stated range 115-295 K
 neptune	fluid	atmosphere	sound_m_s	modell	Neptune-GRAM 2026 User Guide NASA/TM-20260008847, Sample Record #1	1 bar, 73.2 K, 22 N
 neptune	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Hansen 1979, NTRS 19790013791, Tab. 3; linear extrapolation	1 bar, 73.2 K, H2 linear extrapolation below 100-1000 K source range; uncertain
-neptune	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	Marrero & Mason 1972, doi:10.1063/1.3253094; kinetic-theory extrapolation	1 bar, 73 K, H2-H2 outside NIST 115-295 K range; uncertain
+neptune	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	NIST TN 2279, doi:10.6028/NIST.TN.2279, Tab. 1a H2-H2 (Marrero & Mason 1972, doi:10.1063/1.3253094)	Extrapolated H2-H2 correlation ln(D/cm2/s)=-9.309-8.028/T+1.686*ln(T) at 73.2 K, 1 bar -> 1.1300e-5 m2/s; outside stated range 115-295 K
 pluto	fluid	atmosphere	sound_m_s	abgeleitet	Gladstone et al. 2016, doi:10.1126/science.aad8866	N2 ideal gas gamma=1.4, M=0.0280134 kg/mol, T=37 K surface value; exit 45+/-3 K gives ~137 m/s
-pluto	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Neufeld et al. 1972, doi:10.1063/1.1678363; Marrero & Mason 1972, doi:10.1063/1.3253094	Dilute-gas Chapman-Enskog/LJ at 37 K, 1.3 Pa, N2 -> 0.0280 m2/s; no direct measurement
-pluto	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	Neufeld et al. 1972, doi:10.1063/1.1678363; Marrero & Mason 1972, doi:10.1063/1.3253094	Dilute-gas Chapman-Enskog/LJ at 37 K, 1.3 Pa, N2 self-diffusion -> 0.0269 m2/s; no direct measurement
+pluto	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Neufeld et al. 1972, doi:10.1063/1.1678363; Chapman-Enskog/Eucken kinetics	Recomputed at 37 K, 1.3 Pa, N2 (sigma=3.667 A, eps/k=99.8 K, T*=0.37074, Omega22=2.6158): alpha=0.028012 m2/s; no direct measurement
+pluto	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	Neufeld et al. 1972, doi:10.1063/1.1678363; Chapman-Enskog self-diffusion	Recomputed at 37 K, 1.3 Pa, N2 (sigma=3.667 A, eps/k=99.8 K, T*=0.37074, Omega11=2.4038): D=0.026954 m2/s; no direct measurement
 pluto	solid	n2_ice	thermal_diffusivity_m2_s	abgeleitet	Morison et al. 2021, doi:10.1038/s41586-021-04095-w	N2 ice at 37 K, k=0.26 W/mK, rho=990 kg/m3 -> 1.44e-7; Jackson 2021 ~2.4e-7 at ~30 K alternative
 io	solid	rock	thermal_diffusivity_m2_s	proxy	Robertson 1988, USGS OFR 88-441 (Horai & Winkler 1976), doi:10.3133/ofr88441	Basalt vacuum proxy 100-500 K, ~1e-4 Pa; not Io material
 europa	fluid	ocean	sound_m_s	modell	Lee et al. 2003, doi:10.1016/S0019-1035(03)00150-7	Subsurface ocean model ~1500 m/s
@@ -61,7 +61,7 @@ titan	solid	ice	s_wave_m_s	modell	Staehler et al. 2018, doi:10.1002/2017JE005338
 titan	solid	ice	thermal_diffusivity_m2_s	abgeleitet	Klinger 1980; Hobbs 1974 (k=567/T)	Cold ice Ih reference 100 K generic -> 7.244e-6 m2/s
 titan	solid	ice	molecular_diffusivity_m2_s	belegt	Noguchi et al. 2019, doi:10.2343/geochemj.2.0537, Tab. 2	CH4 in polycrystalline ice Ih at 257 K, (5.2 +/- 1.4)e-11 m2/s; general ice reference, not Titan shell at 94 K
 triton	fluid	atmosphere	sound_m_s	abgeleitet	Tyler et al. 1989; Broadfoot et al. 1989	N2 ideal gas gamma=1.4, M=0.0280134 kg/mol, T=38 K -> 125.7 m/s; Wang 2026 profile 130-200 m/s (0-1000 km) is not surface
-triton	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Wang et al. 2026, A&A 708 A331, doi:10.1051/0004-6361/202558830	Atmosphere near surface model profile: nu_m=2.51e-8 km2/s=2.51e-2 m2/s, Pr=0.69 -> kappa=3.64e-2 m2/s
+triton	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Wang et al. 2026, A&A 708 A331, doi:10.1051/0004-6361/202558830 (full-text quote verified)	Near surface nu_m=2.51e-8 km2/s=2.51e-2 m2/s and Pr=0.69 -> kappa=nu/Pr=3.64e-2 m2/s; model profile, no direct measurement
 triton	solid	n2_ice	thermal_diffusivity_m2_s	proxy	McKinnon et al. 2016, doi:10.1038/nature18289	Proxy solid N2 at 36 K (Pluto Sputnik Planum) -> 1.33e-7 m2/s
 enceladus	fluid	ocean	sound_m_s	abgeleitet	Vance et al. 2018 Fig. 8, doi:10.1002/2017JE005341	Ocean model range 1450-1550 m/s; active midpoint 1500
 enceladus	fluid	ocean	thermal_diffusivity_m2_s	abgeleitet	IAPWS SR6-08 Tab. 8	Pure water 260-298.15 K, 0.1 MPa range 1.20e-7..1.45e-7 midpoint; salty/high-pressure ~1.35e-7..1.5e-7 documented

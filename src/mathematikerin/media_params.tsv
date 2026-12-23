@@ -18,9 +18,9 @@ mercury	solid	mantle	-	-	-	7e-7	-
 # Venus: Oberfläche, 735.3 K, 9.209 MPa, 96.5% CO2; Venus-GRAM User Guide NASA/TM-20210022168, Sample Record #1.
 # Venus molecular: DERIVED MD model CO2-N2 at 92.1 bar, 735.5 K, Gao et al. 2023 (doi:10.3847/1538-4357/ace622);
 # Cordier et al. 2019 gives ~1e-7 m2/s (700 K/100 bar, Wilke-Chang), contradiction factor ~10 documented.
-# Venus atmosphere thermal: DERIVED supercritical CO2 correlations at 735 K, 92 bar (Vesovic 1990 doi:10.1063/1.555875,
-# Span & Wagner 1996 doi:10.1063/1.555991; k~0.054 W/mK, rho~65 kg/m3, cp~1150 J/kgK) -> ~7.0e-7 (pure CO2 ~7.2e-7).
-venus	fluid	atmosphere	419.043	-	-	7.0e-7	1.0425e-6
+# Venus atmosphere thermal: DERIVED from NIST Chemistry WebBook CO2 fluid data at 735 K, 92 bar
+# (Span & Wagner 1996 EOS; Huber et al. 2016 thermal conductivity): k=0.0539685 W/mK, rho=65.8937 kg/m3, cp=1183.48 J/kgK -> 6.920e-7 m2/s.
+venus	fluid	atmosphere	419.043	-	-	6.92e-7	1.0425e-6
 # Venus thermal: DERIVED model parameter mantle/lithosphere 1e-6 m2/s, Garcia et al. 2026 (doi:10.3847/PSJ/ae5248); atmosphere absent.
 venus	solid	lithosphere	-	-	-	1e-6	-
 # Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
@@ -61,8 +61,8 @@ saturn	fluid	atmosphere	856.0	-	-	3.42e-5	3.29e-5
 uranus	fluid	atmosphere	587.4	-	-	1.11e-5	1.21e-5
 # Neptune: 1 bar, 73.2 K, 22°N; Neptune-GRAM 2026 User Guide NASA/TM-20260008847, Sample Record #1.
 # Neptune thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.03e-5 m2/s (uncertain);
-# molecular: DERIVED H2-H2 kinetic-theory/Marrero-Mason extrapolation at 73 K/1 bar -> 1.12e-5 m2/s (outside NIST 115-295 K, uncertain).
-neptune	fluid	atmosphere	628.089	-	-	1.03e-5	1.12e-5
+# molecular: DERIVED NIST TN 2279 H2-H2 correlation extrapolated to 73.2 K/1 bar -> 1.13e-5 m2/s (outside NIST 115-295 K, uncertain).
+neptune	fluid	atmosphere	628.089	-	-	1.03e-5	1.13e-5
 # Pluto sound: DERIVED N2 ideal gas (gamma=1.4, M=0.0280134 kg/mol) at T=37 K surface value
 # (Gladstone et al. 2016, doi:10.1126/science.aad8866; REX exit extrapolation 45+/-3 K gives ~137 m/s,
 # surface model set to 37 K); c = sqrt(gamma*R*T/M) = 124 m/s. No direct sound-speed measurement.
