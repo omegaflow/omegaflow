@@ -3075,6 +3075,7 @@ name = "omegaflow-register"
 version = "1.0.0"
 dependencies = [
  "omegaflow",
+ "serde_json",
 ]
 
 [[package]]

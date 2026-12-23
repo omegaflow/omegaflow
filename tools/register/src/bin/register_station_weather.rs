@@ -3,10 +3,13 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::inflate::inflate;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::path::Path;
+use std::sync::Arc;
 
 const SCHEMA: &str = "nebra.register.measurement.v1";
-const DEFAULT_RADIUS_KM: f64 = 500.0;
+const DEFAULT_RADIUS_KM: f64 = 250.0;
 
 struct FieldDef {
     key: &'static str,
@@ -124,7 +127,7 @@ fn has_flag(args: &[String], flag: &str) -> bool {
 }
 
 fn usage() -> &'static str {
-    "usage: register_station_weather --lat <deg> --lon <deg> [--radius-km <km>] [--register <path>] [--stations <path>] [--out <path>]"
+    "usage: register_station_weather --lat <deg> --lon <deg> [--radius-km <km>] [--register <path>] [--stations <path>] [--out <path>]\n       register_station_weather --listen <addr> [--radius-km <km>] [--register <path>] [--stations <path>]"
 }
 
 fn parse_register(text: &str) -> Vec<RegisterBlock> {
@@ -727,26 +730,178 @@ fn collect_stations(
     stations
 }
 
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn parse_query(query: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        out.insert(percent_decode(key), percent_decode(value));
+    }
+    out
+}
+
+fn serve_connection(
+    mut stream: std::net::TcpStream,
+    blocks: Arc<Vec<RegisterBlock>>,
+    coords: Arc<HashMap<String, StationCoord>>,
+    default_radius_km: f64,
+) {
+    let mut request_line = String::new();
+    let read = BufReader::new(match stream.try_clone() {
+        Ok(clone) => clone,
+        Err(e) => {
+            eprintln!("connection clone: {e}");
+            return;
+        }
+    })
+    .read_line(&mut request_line);
+    if let Err(e) = read {
+        eprintln!("request read: {e}");
+        return;
+    }
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let target = parts.next().unwrap_or("");
+    if method != "GET" && method != "HEAD" {
+        let _ = stream.write_all(
+            b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+        return;
+    }
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    if path != "/api/register/station-weather" && path != "/register/station-weather" {
+        let body = "{\"error\":\"not found\"}";
+        let _ = write!(
+            stream,
+            "HTTP/1.1 404 Not Found\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            if method == "HEAD" { "" } else { body }
+        );
+        return;
+    }
+    let params = parse_query(query);
+    let lat = params
+        .get("lat")
+        .and_then(|v| v.parse::<f64>().ok())
+        .filter(|v| (-90.0..=90.0).contains(v));
+    let lon = params
+        .get("lon")
+        .and_then(|v| v.parse::<f64>().ok())
+        .filter(|v| (-180.0..=180.0).contains(v));
+    let (Some(lat), Some(lon)) = (lat, lon) else {
+        let body = "{\"error\":\"lat and lon must be numeric in range\"}";
+        let _ = write!(
+            stream,
+            "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            if method == "HEAD" { "" } else { body }
+        );
+        return;
+    };
+    let radius_km = match params.get("radius_km") {
+        Some(raw) => match raw
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+        {
+            Some(value) => value,
+            None => {
+                let body = "{\"error\":\"radius_km must be positive\"}";
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    if method == "HEAD" { "" } else { body }
+                );
+                return;
+            }
+        },
+        None => default_radius_km,
+    };
+    let generated_at = match iso_now() {
+        Some(value) => value,
+        None => {
+            let body = "{\"error\":\"system clock returned void\"}";
+            let _ = write!(
+                stream,
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                if method == "HEAD" { "" } else { body }
+            );
+            return;
+        }
+    };
+    let stations = collect_stations(&blocks, &coords, lat, lon, radius_km);
+    let payload = build_payload(lat, lon, radius_km, stations, &generated_at);
+    let Ok(body) = serde_json::to_string(&payload) else {
+        let body = "{\"error\":\"payload serialization returned void\"}";
+        let _ = write!(
+            stream,
+            "HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            if method == "HEAD" { "" } else { body }
+        );
+        return;
+    };
+    let _ = write!(
+        stream,
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        if method == "HEAD" { "" } else { body.as_str() }
+    );
+}
+
+fn serve(
+    listen_addr: &str,
+    blocks: Arc<Vec<RegisterBlock>>,
+    coords: Arc<HashMap<String, StationCoord>>,
+    default_radius_km: f64,
+) -> Result<(), String> {
+    let listener =
+        TcpListener::bind(listen_addr).map_err(|e| format!("bind {listen_addr}: {e}"))?;
+    eprintln!("register_station_weather: listening on {listen_addr}");
+    for stream in listener.incoming() {
+        match stream {
+            Ok(stream) => {
+                let blocks = Arc::clone(&blocks);
+                let coords = Arc::clone(&coords);
+                std::thread::spawn(move || {
+                    serve_connection(stream, blocks, coords, default_radius_km)
+                });
+            }
+            Err(e) => eprintln!("accept returned void: {e}"),
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if has_flag(&args, "-h") || has_flag(&args, "--help") {
         println!("{}", usage());
         return;
     }
-    let lat = match arg_value(&args, "--lat").and_then(|v| v.parse::<f64>().ok()) {
-        Some(v) if (-90.0..=90.0).contains(&v) => v,
-        _ => {
-            eprintln!("--lat <deg> required");
-            std::process::exit(2);
-        }
-    };
-    let lon = match arg_value(&args, "--lon").and_then(|v| v.parse::<f64>().ok()) {
-        Some(v) if (-180.0..=180.0).contains(&v) => v,
-        _ => {
-            eprintln!("--lon <deg> required");
-            std::process::exit(2);
-        }
-    };
     let radius_km = match arg_value(&args, "--radius-km") {
         Some(raw) => match raw
             .parse::<f64>()
@@ -782,6 +937,27 @@ fn main() {
         Err(e) => {
             eprintln!("stations {stations_path}: {e}");
             HashMap::new()
+        }
+    };
+    if let Some(addr) = arg_value(&args, "--listen") {
+        if let Err(e) = serve(&addr, Arc::new(blocks), Arc::new(coords), radius_km) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let lat = match arg_value(&args, "--lat").and_then(|v| v.parse::<f64>().ok()) {
+        Some(v) if (-90.0..=90.0).contains(&v) => v,
+        _ => {
+            eprintln!("--lat <deg> required");
+            std::process::exit(2);
+        }
+    };
+    let lon = match arg_value(&args, "--lon").and_then(|v| v.parse::<f64>().ok()) {
+        Some(v) if (-180.0..=180.0).contains(&v) => v,
+        _ => {
+            eprintln!("--lon <deg> required");
+            std::process::exit(2);
         }
     };
     let stations = collect_stations(&blocks, &coords, lat, lon, radius_km);
