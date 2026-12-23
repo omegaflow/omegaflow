@@ -8828,13 +8828,13 @@ frequency 40
 wasQuotedFrom frequency 40 2026-12-19 "https://zenodo.org/records/20410541 — For over four decades now, the Birmingham Solar Oscillation Network (BiSON) has provided Sun-as-a-star radial velocities with 40-second cadence"
 featureOfInterest at sun
 wasQuotedFrom at sun - -
-format bison_velocity
-wasQuotedFrom format bison_velocity - -
-wasGeneratedBy tools/harvest/src/bin/bison_compiler.rs
-wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/bison_compiler.rs - -
-harvest tools/harvest/src/bin/bison_compiler.rs --out bison_pmode.bin --origin https://bison.ph.bham.ac.uk/downloads/data/allsites-alldata-waverage-fill.fits.gz
-Dataset sha256:7e28c464a61c25729fe5b5b1c7c215dcb1b126c7ecabb3bef95ee3d9b8ed7e0d
-title bison.ph.bham.ac.uk/bison_pmode.bin
+format fits_velocity
+wasQuotedFrom format fits_velocity - -
+wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
+wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs - -
+harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://bison.ph.bham.ac.uk/downloads/data/allsites-alldata-waverage-fill.fits.gz --out data/bison.ph.bham.ac.uk/allsites-alldata-waverage-fill.fits.gz --format raw
+Dataset sha256:21fc1f25f40cac8a06fc6a610bdd750ed1d77a0705ff0d28cfe7ff0f8bfd2c99
+title bison.ph.bham.ac.uk/allsites-alldata-waverage-fill.fits.gz
 accessURL https://bison.ph.bham.ac.uk/downloads/data/allsites-alldata-waverage-fill.fits.gz
 checksum 21fc1f25f40cac8a06fc6a610bdd750ed1d77a0705ff0d28cfe7ff0f8bfd2c99
 publisher https://bison.ph.bham.ac.uk/
