@@ -323,6 +323,35 @@ mod tests {
             assert!(kernel_ok(p[2]), "field_model_definition carries undeclared kernel: {line}");
             assert!(kind_ok(p[3]), "field_model_definition carries undeclared force/kind: {line}");
         }
+        for line in include_str!("../../phi/field_model_fold.tsv").lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            let p: Vec<&str> = t.split('\t').collect();
+            assert_eq!(p.len(), 8, "field_model_fold row has 8 columns: {line}");
+            assert!(kernel_ok(p[4]), "field_model_fold carries undeclared kernel: {line}");
+            assert!(
+                force_id_of(p[5]).is_some(),
+                "field_model_fold carries undeclared force: {line}"
+            );
+            assert!(
+                p[7].parse::<f64>().is_ok_and(|v| v.is_finite() && v > 0.0),
+                "field_model_fold carries non-positive tau: {line}"
+            );
+        }
+        for line in include_str!("../../phi/field_model_force.tsv").lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            let p: Vec<&str> = t.split('\t').collect();
+            assert_eq!(p.len(), 2, "field_model_force row has 2 columns: {line}");
+            assert!(
+                force_id_of(p[1]).is_some(),
+                "field_model_force carries undeclared force: {line}"
+            );
+        }
     }
 
     #[test]

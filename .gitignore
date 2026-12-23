@@ -57,6 +57,8 @@ phi/*
 !phi/field_model_definition.tsv
 !phi/field_model_quarantine.tsv
 !phi/field_model_definition_quarantine.tsv
+!phi/field_model_fold.tsv
+!phi/field_model_force.tsv
 !phi/field_model_derived.tsv
 !phi/field_model_default.tsv
 !phi/licences.tsv

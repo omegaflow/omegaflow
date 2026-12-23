@@ -1,0 +1,6 @@
+# Model layer: fold transformations for measurement formats; never measurement rows.
+# format	op	key	source_key	kernel	force	unit	tau
+fixed_19_met	sin_deg	WDIR	WDIR	inverse-square	advective	1	21600
+fixed_19_met	cos_deg	WDIR	WDIR	inverse-square	advective	1	21600
+fixed_19_met	sin_deg	MWD	MWD	inverse-square	advective	1	21600
+fixed_19_met	cos_deg	MWD	MWD	inverse-square	advective	1	21600

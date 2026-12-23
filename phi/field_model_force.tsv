@@ -1,0 +1,9 @@
+# Model layer: source-block force claims migrated out of the measurement rows.
+# title	force
+dataverse.harvard.edu/icecube_dr2_events.s2e1	em
+icecube.wisc.edu/amanda.s2e1	em
+data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml	em
+data.hawc-observatory.org/datasets/3hwc-survey/3HWC.yaml	em
+gracedb.ligo.org/api-superevents-S250207bg-files.json	gravity
+gsaweb.ast.cam.ac.uk/alerts/alertsindex	em
+zenodo.org/api/records/21859473/files/Fig4_eels_and_peakfitting.mat/content	em

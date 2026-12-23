@@ -11379,7 +11379,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness s2-direction
 record sky1
-force em
 no-sampling
 harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.org/web/20240915025321id_/https://data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml --out data/data.hawc-observatory.org/datasets/2hwc-survey/2HWC.yaml --format raw
 Dataset sha256:bba4c2c41c620722a4be64ae8575fe8865ccb14166b131ab717986715e01e159
@@ -11396,7 +11395,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness s2-direction
 record sky1
-force em
 no-sampling
 harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://web.archive.org/web/20220813011353id_/https://data.hawc-observatory.org/datasets/3hwc-survey/3HWC.yaml --out data/data.hawc-observatory.org/datasets/3hwc-survey/3HWC.yaml --format raw
 Dataset sha256:bba4c2c41c620722a4be64ae8575fe8865ccb14166b131ab717986715e01e159
@@ -12204,7 +12202,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness s2-direction
 record s2e1 sky1
-force em
 no-sampling
 wasGeneratedBy tools/harvest/src/bin/icecube_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/icecube_compiler.rs - -
@@ -14687,7 +14684,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness s2-direction
 record sky1
-force gravity
 no-sampling
 wasGeneratedBy tools/harvest/src/bin/raw_mirror.rs
 harvest tools/harvest/src/bin/raw_mirror.rs --sha256 ffd959f322098d37aac63fc222ab8d67e98ae72f73414496713529e27b236aff --url https://gracedb.ligo.org/api/superevents/S250207bg/files/ --origin https://gracedb.ligo.org/api/superevents/S250207bg/files/ --origin-size 8948
@@ -14737,7 +14733,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness s2-direction
 record skydirection
-force em
 no-sampling
 wasGeneratedBy tools/harvest/src/bin/gaia_alerts_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gaia_alerts_compiler.rs - -
@@ -20630,7 +20625,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness s2-direction
 record s2e1 sky1
-force em
 no-sampling
 format amanda_7yr
 wasQuotedFrom format amanda_7yr - -
@@ -28012,10 +28006,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/15006.txt --out ndbc_15006.txt
 Dataset sha256:007f56b5b9495d5f01182a7d2c6defdb933129fc159aba0b078e2fc38bc963c1
@@ -28076,10 +28066,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/stdmet/Jul/4100172026.txt.gz --out ndbc_41001.txt
 Dataset sha256:cc3ec99a4206edb8a5f0e6bd3c0639f9eafac6a3e04c390ac60646e2f7c1ff4e
@@ -28142,10 +28128,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/stdmet/Oct/41002a2026.txt.gz --out ndbc_41002.txt
 Dataset sha256:262b5f7dae88d6729d9f572d1f971c5a346aa3f233a35b1d83bad93be1cf59b3
@@ -28212,10 +28194,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/41010.txt --out ndbc_41010.txt
 Dataset sha256:4b78a30e5cee57400a782cfdfb8d1888f79d7e0bd045ec4f9525cc38153c0390
@@ -28283,10 +28261,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/41043.txt --out ndbc_41043.txt
 Dataset sha256:c29caf7b879da3989ee86b1d8bdaa37c8c68c9e2eb8b6f20051e05bb62f04701
@@ -28354,10 +28328,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/41049.txt --out ndbc_41049.txt
 Dataset sha256:7180daeec3098cc187c34b0bce6f415fc225d60a90209ca33a46fe3a3c7ebb18
@@ -28425,10 +28395,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/42001.txt --out ndbc_42001.txt
 Dataset sha256:d6f2048dcc39abf80e89177e8ec247dad70c468bafb4cfaa9dfd5204b5e42607
@@ -28496,10 +28462,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/42002.txt --out ndbc_42002.txt
 Dataset sha256:99e1d9f1d24d45e40ab7082abe660024e4e71200775ff9fef9da47fbb1425066
@@ -28567,10 +28529,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/42036.txt --out ndbc_42036.txt
 Dataset sha256:4e7b67c71986ed2274f1b3c339a57c1c26b1a4bd2849c19629f61c89c94de862
@@ -28638,10 +28596,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/42055.txt --out ndbc_42055.txt
 Dataset sha256:d5b39cc2cdcc8ae0ef62080beff0aaf7c9d108b628f425145a78a54f1bd866f7
@@ -28709,10 +28663,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/44009.txt --out ndbc_44009.txt
 Dataset sha256:9f2be6b25c1f7ffdc6d610089246fc8ac02b8cda95a0aaf0be1cec980512c170
@@ -28780,10 +28730,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/44013.txt --out ndbc_44013.txt
 Dataset sha256:150a96ff847cfa9d5240cc3bffeae87c68156b92c779f81df1ad641d5faae36d
@@ -28851,10 +28797,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/45001.txt --out ndbc_45001.txt
 Dataset sha256:b7041ff3864a4a563d3c9c440d142959eee18922378d3a5c536db8248fb9b796
@@ -28922,10 +28864,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/45161.txt --out ndbc_45161.txt
 Dataset sha256:49005670bf502557bcd5a252f60ea7603cb9d44d6bfe9ebac6babca81263986d
@@ -28991,10 +28929,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/stdmet/Sep/4517892026.txt.gz --out ndbc_45178.txt
 Dataset sha256:b79bb3e756aea133224e664a74ae82c1bc26e8b39b19bed4d371d3b4a0c54a71
@@ -29061,10 +28995,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/45186.txt --out ndbc_45186.txt
 Dataset sha256:7180083efb06dca804e382af571a0d93b84d5d4ebf9b0f975f32851fffb78d0a
@@ -29132,10 +29062,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/45207.txt --out ndbc_45207.txt
 Dataset sha256:5cba8e25fb1bf9bfdaed330527f06f6b2a1e2116892b8797a5ccde1742c3df2a
@@ -29203,10 +29129,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46001.txt --out ndbc_46001.txt
 Dataset sha256:5cef3719e71cf08b76e24a1c7ddb303cf8c140127f8a8bdc6fd65d2de88d49f5
@@ -29274,10 +29196,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46002.txt --out ndbc_46002.txt
 Dataset sha256:4e81fc3f71e41093cccda82ca8b3be7797b985032da8928b1c77e396e0dbd082
@@ -29345,10 +29263,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46005.txt --out ndbc_46005.txt
 Dataset sha256:b1cf5d0229b648810f912a95c98434c143b0bcce6278478c7e1d2e31435c6447
@@ -29416,10 +29330,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46012.txt --out ndbc_46012.txt
 Dataset sha256:573e1799fb5afb02ebe128e1738366e206fb2984925e20ca099a38db79fd63d4
@@ -29487,10 +29397,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46022.txt --out ndbc_46022.txt
 Dataset sha256:4dca82298d9ef1158074248aac4df648660a364c412ffa41bf37af74ab8ef0f4
@@ -29558,10 +29464,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46025.txt --out ndbc_46025.txt
 Dataset sha256:252afaa7c268cb437193be716447153630a05b8b4789729467006386cfc99a77
@@ -29629,10 +29531,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46026.txt --out ndbc_46026.txt
 Dataset sha256:d5acc7307830c8d6e56426f0bf3bdf72df3a0341978a5f3754de78bf94eba605
@@ -29700,10 +29598,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46029.txt --out ndbc_46029.txt
 Dataset sha256:fa4b1a4d98cff1d3b402b0752cf92473522c5d476c997ba3e196f24716a99fbc
@@ -29771,10 +29665,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46035.txt --out ndbc_46035.txt
 Dataset sha256:64bbbe24ac09e187d299d4cde81e845b6f87aff2e21d66a43d599422faf319bb
@@ -29842,10 +29732,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46047.txt --out ndbc_46047.txt
 Dataset sha256:4121e4fa7abf91ea946897516c9edec3b2ed7ea15487dfa2570331148c5d7da9
@@ -29913,10 +29799,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46053.txt --out ndbc_46053.txt
 Dataset sha256:aa014adf9e0f949b966da89d3a440ad0d9607dfff41249011b208efb18a508ad
@@ -29984,10 +29866,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46054.txt --out ndbc_46054.txt
 Dataset sha256:ac3e27a4737074a6822827a6c573f5b90b53042740d09e11b306b4038c9a5388
@@ -30055,10 +29933,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46059.txt --out ndbc_46059.txt
 Dataset sha256:91fcf4ef3436aeda289a2610c7d1f0818098442815d16a14f43174ebae1fe94b
@@ -30126,10 +30000,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46069.txt --out ndbc_46069.txt
 Dataset sha256:ae57d77eec7f7ae4f685a91ebdf306e8c2b0238298c66f8c02318035c2e8dc72
@@ -30197,10 +30067,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46071.txt --out ndbc_46071.txt
 Dataset sha256:cce27720158e3aea385f1fff294eeea7a5d519afb5f67ebbec68ff9007634a5b
@@ -30268,10 +30134,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46075.txt --out ndbc_46075.txt
 Dataset sha256:71b4d14ae0078aa1d58a022b630390ee1dc00aa0687d7536df41a4853ef5e260
@@ -30339,10 +30201,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/46086.txt --out ndbc_46086.txt
 Dataset sha256:90dd61aeddb56a6338172900c3c743309186aa1b6733218a4c80fbe5b6a3daec
@@ -30410,10 +30268,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/51000.txt --out ndbc_51000.txt
 Dataset sha256:4d76aa36de2b30759d3c6bb5f7a8fb56632ec8a630271547a69378e8b002640f
@@ -30481,10 +30335,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/realtime2/51001.txt --out ndbc_51001.txt
 Dataset sha256:be3b4087c093755d0c384e7eb95bf699ee45be975641cf87337152e5e915dc8c
@@ -30597,10 +30447,6 @@ gate TIDE -99 99
 gate VIS 0 99
 gate WDIR -1.0001 1.0001
 gate MWD -1.0001 1.0001
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
-fold cos_deg WDIR WDIR inverse-square advective 1 21600
-fold sin_deg MWD MWD inverse-square advective 1 21600
-fold cos_deg MWD MWD inverse-square advective 1 21600
 wasGeneratedBy tools/harvest/src/bin/fixed_19_compiler.rs
 harvest tools/harvest/src/bin/fixed_19_compiler.rs --url https://www.ndbc.noaa.gov/data/historical/stdmet/51004h{prev_year}.txt.gz --out ndbc_51004.txt
 Dataset sha256:74d86fb5c15751a0879e73b10f25600ef221b14b21f68434e377b50aab5d0198
@@ -93348,7 +93194,6 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 witness substance
 record eels
-force em
 no-sampling
 harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://zenodo.org/api/records/21859473/files/Fig4_eels_and_peakfitting.mat/content --out data/zenodo.org/api/records/21859473/files/Fig4_eels_and_peakfitting.mat/content --format raw
 Dataset sha256:ccf2542b2cb438e9708499ea2799bbff7a9548d9e73fb5667d1a017265222ab4

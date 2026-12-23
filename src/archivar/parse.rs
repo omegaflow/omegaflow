@@ -775,6 +775,99 @@ fn field_config_from(field: &SourceField, definition: &str) -> Option<FieldConfi
     })
 }
 
+struct ModelFold {
+    op: u8,
+    op_name: &'static str,
+    key: &'static str,
+    source_key: &'static str,
+    unit: &'static str,
+    tau: f64,
+}
+
+fn field_model_folds() -> &'static std::collections::HashMap<&'static str, Vec<ModelFold>> {
+    static MODEL: std::sync::OnceLock<std::collections::HashMap<&'static str, Vec<ModelFold>>> =
+        std::sync::OnceLock::new();
+    MODEL.get_or_init(|| {
+        let mut m: std::collections::HashMap<&'static str, Vec<ModelFold>> =
+            std::collections::HashMap::new();
+        for line in include_str!("../../phi/field_model_fold.tsv").lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let p: Vec<&str> = line.split('\t').collect();
+            if p.len() != 8 {
+                eprintln!("field model fold refused: {} columns, needs 8: {line}", p.len());
+                continue;
+            }
+            let op = match p[1] {
+                "mean" => 1u8,
+                "diff" => 2,
+                "sum" => 3,
+                "sin_deg" => 4,
+                "cos_deg" => 5,
+                other => {
+                    eprintln!("field model fold refused: unknown op {other}");
+                    continue;
+                }
+            };
+            if kernel_id_of(p[4]).is_none() || force_id_of(p[5]).is_none() {
+                eprintln!("field model fold refused: undeclared kernel/force: {line}");
+                continue;
+            }
+            let tau = match p[7].parse::<f64>() {
+                Ok(v) if v.is_finite() && v > 0.0 => v,
+                _ => {
+                    eprintln!("field model fold refused: tau not positive: {line}");
+                    continue;
+                }
+            };
+            m.entry(p[0]).or_default().push(ModelFold {
+                op,
+                op_name: p[1],
+                key: p[2],
+                source_key: p[3],
+                unit: p[6],
+                tau,
+            });
+        }
+        m
+    })
+}
+
+fn apply_model_folds(extracts: &mut [Extract], format: &str) {
+    let Some(specs) = field_model_folds().get(format) else {
+        return;
+    };
+    let holder = extracts.iter_mut().rev().find_map(|e| match e {
+        Extract::Map { fields, .. }
+        | Extract::CelestialMap { fields, .. }
+        | Extract::Flatten { fields, .. }
+        | Extract::Rows { fields, .. } => Some(fields),
+        _ => None,
+    });
+    let Some(fields) = holder else {
+        if !specs.is_empty() {
+            eprintln!("field model fold refused: no field holder for format {format}");
+        }
+        return;
+    };
+    for spec in specs {
+        fields.push(FieldConfig {
+            key: spec.key.to_string(),
+            name: format!("fold_{}_{}_{}", spec.op_name, spec.key, spec.source_key),
+            band_id: None,
+            tau: spec.tau,
+            tau_src: TauSource::Pending,
+            unit: spec.unit.to_string(),
+            freq: crate::spectral::SPECTRAL_NO_BAND,
+            bin_width: crate::spectral::SPECTRAL_NO_BAND,
+            fold: Some((spec.op, spec.source_key.to_string())),
+            aperture: Aperture::None,
+        });
+    }
+}
+
 pub fn parse_sources(content: &str) -> Vec<SourceConfig> {
     parse_sources_with_delivery(content, "")
 }
@@ -866,6 +959,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                             cur_url
                         );
                     } else {
+                        apply_model_folds(&mut cur_extracts, &cur_format);
                         sources.push(SourceConfig {
                             ttl: cur_ttl,
                             url: std::mem::take(&mut cur_url),
