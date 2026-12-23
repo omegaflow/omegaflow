@@ -534,7 +534,13 @@ impl ChannelDescriptor {
     }
 
     pub fn mode_frequencies_hz_for_body(&self, body_name: &str, count: usize) -> Option<Vec<f64>> {
-        let params = super::media::medium_params_of(body_name);
+        let phase = match self.medium {
+            Medium::Vacuum => None,
+            Medium::Fluid => Some(super::media::MediumPhase::Fluid),
+            Medium::ElasticSolid => Some(super::media::MediumPhase::Solid),
+            Medium::Plasma => Some(super::media::MediumPhase::Plasma),
+        };
+        let params = phase.and_then(|p| super::media::medium_params_for(body_name, p));
         match self.family {
             ModeFamily::Scalar => {
                 let speed = characteristic_speed(self.medium, params.as_ref())?;
@@ -3508,7 +3514,7 @@ mod tests {
         let v_p = d
             .phase_velocity_m_s()
             .expect("scalar branch carries a velocity");
-        let params = crate::media::medium_params_of("earth");
+        let params = crate::media::medium_params_for("earth", crate::media::MediumPhase::Fluid);
         let c = characteristic_speed(Medium::Fluid, params.as_ref()).expect("earth sound speed");
         assert!(k > 0.0);
         assert!((v_p - c).abs() < 1e-9, "v_p {v_p} vs c {c}");

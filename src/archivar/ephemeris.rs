@@ -455,7 +455,7 @@ pub fn write_binary(
     wgccre: &PckBody,
     omega_g: Option<(f64, f64)>,
 ) -> bool {
-    let medium_wire = crate::media::medium_params_of(body_name).and_then(|m| m.wire());
+    let medium_wire = crate::media::medium_wire_of(body_name);
     let mut n_sections: u32 = if medium_wire.is_some() { 3 } else { 2 };
     if !rotations.is_empty() {
         n_sections += 1;

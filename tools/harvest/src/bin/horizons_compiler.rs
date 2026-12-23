@@ -100,7 +100,7 @@ fn write_binary(
     gm_m3_s2: Option<f64>,
 ) {
     let has_props = gm_m3_s2.is_some();
-    let medium_wire = omegaflow::media::medium_params_of(body_name).and_then(|m| m.wire());
+    let medium_wire = omegaflow::media::medium_wire_of(body_name);
     let mut n_sections: u32 = 1;
     if medium_wire.is_some() {
         n_sections += 1;
