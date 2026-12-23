@@ -1,5 +1,12 @@
+use arrow::array::{
+    Array, ArrayRef, Float32Array, Float64Array, Int16Array, Int32Array, Int64Array,
+    LargeStringArray, StringArray, TimestampMicrosecondArray, TimestampMillisecondArray,
+    TimestampNanosecondArray, TimestampSecondArray, UInt8Array, UInt16Array, UInt32Array,
+    UInt64Array,
+};
 use omegaflow::archivar::civil_date;
 use omegaflow::inflate::inflate;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
@@ -329,12 +336,21 @@ fn raw_value(token: &str, unit: &'static str) -> Option<RawValue> {
     })
 }
 
-fn http_get_bytes(url: &str) -> Option<Vec<u8>> {
+fn http_get_bytes_timeout(url: &str, seconds: u64) -> Option<Vec<u8>> {
     let headers = [(
         "User-Agent".to_string(),
         "omegaflow-station-weather/1.0".to_string(),
     )];
-    omegaflow::archivar::fetch_raw_bytes_headers(url, &headers)
+    omegaflow::archivar::fetch_raw_bytes_headers_with(
+        url,
+        &headers,
+        omegaflow::archivar::RetryPolicy::Transient,
+        seconds,
+    )
+}
+
+fn http_get_bytes(url: &str) -> Option<Vec<u8>> {
+    http_get_bytes_timeout(url, 15)
 }
 
 fn fresh_iso(raw: &str, max_hours: i64) -> bool {
@@ -2004,6 +2020,524 @@ fn fetch_synop(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
     out
 }
 
+fn erddap_csv_field(raw: &str) -> Option<f64> {
+    let t = raw.trim().trim_matches('"');
+    if t.is_empty() || t.eq_ignore_ascii_case("nan") || t.eq_ignore_ascii_case("null") {
+        return None;
+    }
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+fn erddap_wind_kmh(v: f64, unit: &str) -> f64 {
+    let u = unit.to_ascii_lowercase();
+    if u.contains("knot") || u == "kt" || u == "kts" {
+        v * 1.852
+    } else if u.contains("mile") || u.contains("mph") {
+        v * 1.609_344
+    } else if (u.contains("km") && !u.contains("m/s")) || u.contains("km h") || u.contains("km/h") {
+        v
+    } else {
+        v * 3.6
+    }
+}
+
+fn erddap_temp_c(v: f64, unit: &str) -> f64 {
+    let u = unit.to_ascii_lowercase();
+    if u.contains("fahrenheit") || u.contains("degf") || u == "f" {
+        (v - 32.0) * 5.0 / 9.0
+    } else {
+        v
+    }
+}
+
+fn erddap_pressure_hpa(v: f64, unit: &str) -> f64 {
+    let u = unit.to_ascii_lowercase();
+    if u.contains("kpa") {
+        v * 10.0
+    } else if u.contains("pascal") || u == "pa" {
+        v / 100.0
+    } else if u.contains("bar") && !u.contains("millibar") && !u.contains("mbar") {
+        v * 1000.0
+    } else {
+        v
+    }
+}
+
+fn erddap_height_m(v: f64, unit: &str) -> f64 {
+    let u = unit.to_ascii_lowercase();
+    if u == "ft" || u.contains("feet") || u.contains("foot") {
+        v * 0.3048
+    } else if u.contains("cm") {
+        v / 100.0
+    } else {
+        v
+    }
+}
+
+fn erddap_precip_mmh(v: f64, unit: &str) -> f64 {
+    let u = unit.to_ascii_lowercase();
+    if u.contains("mm h") || u.contains("mm/h") {
+        v
+    } else if u.contains("m s") || u.contains("m/s") {
+        v * 3.6e6
+    } else {
+        v
+    }
+}
+
+fn erddap_cloud_pct(v: f64, unit: &str) -> f64 {
+    let u = unit.to_ascii_lowercase();
+    if u.contains("okta") {
+        (v / 8.0 * 100.0).clamp(0.0, 100.0)
+    } else if v <= 1.0 && (u.contains("fraction") || u.contains("1")) {
+        (v * 100.0).clamp(0.0, 100.0)
+    } else {
+        v.clamp(0.0, 100.0)
+    }
+}
+
+fn fetch_marine_osmc(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
+    let max_dist = radius_km.min(150.0);
+    let secs = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => d.as_secs() as i64,
+        Err(_) => return Vec::new(),
+    };
+    let Some(since) = iso_from_unix(secs - 6 * 3600) else {
+        return Vec::new();
+    };
+    let query_radius = max_dist + 15.0;
+    let dlat = query_radius / 111.0;
+    let dlon = dlat / lat.to_radians().cos().abs().max(0.25);
+    let cols = "platform_id,time,latitude,longitude,sst,atmp,slp,windspd,winddir,wvht,clouds,dewpoint,hur,rainfall_rate";
+    let query = format!(
+        "{cols}&time%3E={since}&latitude%3E={:.4}&latitude%3C={:.4}&longitude%3E={:.4}&longitude%3C={:.4}",
+        lat - dlat,
+        lat + dlat,
+        lon - dlon,
+        lon + dlon
+    );
+    let bases = [
+        (
+            "https://erddap.aoml.noaa.gov/gdp/erddap/tabledap/OSMC_RealTime.csv",
+            10,
+        ),
+        (
+            "https://ingestion-erddap.emodnet-physics.eu/erddap/tabledap/OSMC_REALTIME.csv",
+            8,
+        ),
+    ];
+    let mut text = None;
+    for (base, timeout) in bases {
+        let url = format!("{base}?{query}");
+        let Some(bytes) = http_get_bytes_timeout(&url, timeout) else {
+            continue;
+        };
+        let Ok(body) = std::str::from_utf8(&bytes) else {
+            continue;
+        };
+        if body.trim().is_empty() {
+            return Vec::new();
+        }
+        if body.starts_with("platform_id,") || body.starts_with("time,") {
+            text = Some(body.to_string());
+            break;
+        }
+    }
+    let Some(text) = text else {
+        return Vec::new();
+    };
+    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+    let Some(head_line) = lines.next() else {
+        return Vec::new();
+    };
+    let header: Vec<String> = head_line
+        .split(',')
+        .map(|s| s.trim().trim_matches('"').to_string())
+        .collect();
+    let Some(units_line) = lines.next() else {
+        return Vec::new();
+    };
+    let units: Vec<String> = units_line
+        .split(',')
+        .map(|s| s.trim().trim_matches('"').to_string())
+        .collect();
+    let idx = |name: &str| header.iter().position(|h| h == name);
+    let (Some(i_time), Some(i_pid), Some(i_lat), Some(i_lon)) = (
+        idx("time"),
+        idx("platform_id"),
+        idx("latitude"),
+        idx("longitude"),
+    ) else {
+        return Vec::new();
+    };
+    let unit_at = |i: usize| -> &str {
+        match units.get(i) {
+            Some(u) => u.as_str(),
+            None => "",
+        }
+    };
+    let mut latest: HashMap<String, (String, f64, f64, BTreeMap<&'static str, RawValue>)> =
+        HashMap::new();
+    for line in lines {
+        let cols: Vec<&str> = line
+            .split(',')
+            .map(|s| s.trim().trim_matches('"'))
+            .collect();
+        let Some(ts) = cols.get(i_time).map(|s| s.trim()) else {
+            continue;
+        };
+        if !fresh_iso(ts, 6) {
+            continue;
+        }
+        let Some(pid) = cols.get(i_pid).and_then(|s| erddap_csv_field(s)) else {
+            continue;
+        };
+        let pid = format!("{pid:.0}");
+        let Some(plat) = cols.get(i_lat).and_then(|s| erddap_csv_field(s)) else {
+            continue;
+        };
+        let Some(plon) = cols.get(i_lon).and_then(|s| erddap_csv_field(s)) else {
+            continue;
+        };
+        if let Some((old_ts, _, _, _)) = latest.get(&pid)
+            && old_ts.as_str() > ts
+        {
+            continue;
+        }
+        let mut values = BTreeMap::new();
+        let mut add =
+            |field: &'static str, name: &str, unit: &'static str, f: fn(f64, &str) -> f64| {
+                let Some(i) = idx(name) else {
+                    return;
+                };
+                let Some(raw) = cols.get(i).and_then(|s| erddap_csv_field(s)) else {
+                    return;
+                };
+                let value = f(raw, unit_at(i));
+                values.insert(
+                    field,
+                    RawValue {
+                        value,
+                        raw: Value::from(value).to_string(),
+                        unit,
+                    },
+                );
+            };
+        add("water_temperature", "sst", "°C", erddap_temp_c);
+        add("air_temperature", "atmp", "°C", erddap_temp_c);
+        add("pressure", "slp", "hPa", erddap_pressure_hpa);
+        add("wind_speed", "windspd", "km/h", erddap_wind_kmh);
+        add("wave_height", "wvht", "m", erddap_height_m);
+        add("dew_point", "dewpoint", "°C", erddap_temp_c);
+        add("precipitation", "rainfall_rate", "mm/h", erddap_precip_mmh);
+        add("cloud_cover", "clouds", "%", erddap_cloud_pct);
+        if let Some(i) = idx("winddir")
+            && let Some(raw) = cols.get(i).and_then(|s| erddap_csv_field(s))
+        {
+            values.insert(
+                "wind_direction",
+                RawValue {
+                    value: raw,
+                    raw: Value::from(raw).to_string(),
+                    unit: "°",
+                },
+            );
+        }
+        if let Some(i) = idx("hur")
+            && let Some(raw) = cols.get(i).and_then(|s| erddap_csv_field(s))
+        {
+            values.insert(
+                "relative_humidity",
+                RawValue {
+                    value: raw,
+                    raw: Value::from(raw).to_string(),
+                    unit: "%",
+                },
+            );
+        }
+        latest.insert(pid, (ts.to_string(), plat, plon, values));
+    }
+    let mut out = Vec::new();
+    for (pid, (ts, plat, plon, values)) in latest {
+        if values.is_empty() {
+            continue;
+        }
+        let mut out_lon = plon;
+        if out_lon > 180.0 {
+            out_lon -= 360.0;
+        }
+        let Some(dist) = distance_km(lat, lon, plat, out_lon) else {
+            continue;
+        };
+        if dist > max_dist {
+            continue;
+        }
+        out.push(StationRead {
+            id: format!("osmc:{pid}"),
+            name: format!("OSMC/GTS Station {pid}"),
+            lat: plat,
+            lon: out_lon,
+            distance_km: dist,
+            source_id: "emodnet_osmc",
+            source_label: "EMODnet Physics OSMC (GTS)",
+            attribution: "EMODnet Physics / NOAA AOML GDP · public data".to_string(),
+            observed_at: ts,
+            values,
+        });
+    }
+    out.sort_by(|a, b| a.distance_km.total_cmp(&b.distance_km));
+    out.truncate(3);
+    out
+}
+
+fn column_index(batch: &arrow::record_batch::RecordBatch, name: &str) -> Option<usize> {
+    batch
+        .schema()
+        .fields()
+        .iter()
+        .position(|field| field.name() == name)
+}
+
+fn column_string(col: &ArrayRef, row: usize) -> Option<String> {
+    if col.is_null(row) {
+        return None;
+    }
+    let any = col.as_any();
+    if let Some(array) = any.downcast_ref::<StringArray>() {
+        return Some(array.value(row).to_string());
+    }
+    if let Some(array) = any.downcast_ref::<LargeStringArray>() {
+        return Some(array.value(row).to_string());
+    }
+    None
+}
+
+fn column_f64(col: &ArrayRef, row: usize) -> Option<f64> {
+    if col.is_null(row) {
+        return None;
+    }
+    let any = col.as_any();
+    let value = if let Some(a) = any.downcast_ref::<Float64Array>() {
+        a.value(row)
+    } else if let Some(a) = any.downcast_ref::<Float32Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<Int64Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<Int32Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<Int16Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<UInt64Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<UInt32Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<UInt16Array>() {
+        a.value(row) as f64
+    } else if let Some(a) = any.downcast_ref::<UInt8Array>() {
+        a.value(row) as f64
+    } else {
+        return None;
+    };
+    value.is_finite().then_some(value)
+}
+
+fn column_time_ms(col: &ArrayRef, row: usize) -> Option<i64> {
+    if col.is_null(row) {
+        return None;
+    }
+    let any = col.as_any();
+    if let Some(a) = any.downcast_ref::<TimestampNanosecondArray>() {
+        return Some(a.value(row) / 1_000_000);
+    }
+    if let Some(a) = any.downcast_ref::<TimestampMicrosecondArray>() {
+        return Some(a.value(row) / 1_000);
+    }
+    if let Some(a) = any.downcast_ref::<TimestampMillisecondArray>() {
+        return Some(a.value(row));
+    }
+    if let Some(a) = any.downcast_ref::<TimestampSecondArray>() {
+        return Some(a.value(row) * 1_000);
+    }
+    None
+}
+
+struct MetaStation {
+    id: String,
+    name: String,
+    lat: f64,
+    lon: f64,
+}
+
+#[derive(Clone, Default)]
+struct MetaObs {
+    time_ms: i64,
+    temp_c: Option<f64>,
+    rhum_pct: Option<f64>,
+    prcp_mm: Option<f64>,
+    wdir_deg: Option<f64>,
+    wspd_kmh: Option<f64>,
+    wpgt_kmh: Option<f64>,
+    pres_hpa: Option<f64>,
+    cldc_pct: Option<f64>,
+}
+
+fn meteostat_catalog() -> &'static [MetaStation] {
+    static CAT: OnceLock<Vec<MetaStation>> = OnceLock::new();
+    CAT.get_or_init(|| {
+        let Some(bytes) = http_get_bytes("https://data.meteostat.net/stations.parquet") else {
+            eprintln!("meteostat: station catalog fetch void");
+            return Vec::new();
+        };
+        let Ok(reader) = ParquetRecordBatchReaderBuilder::try_new(bytes::Bytes::from(bytes))
+            .and_then(|b| b.build())
+        else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for batch in reader.flatten() {
+            let (Some(i_id), Some(i_name), Some(i_lat), Some(i_lon)) = (
+                column_index(&batch, "id"),
+                column_index(&batch, "name"),
+                column_index(&batch, "latitude"),
+                column_index(&batch, "longitude"),
+            ) else {
+                continue;
+            };
+            for row in 0..batch.num_rows() {
+                let Some(id) = column_string(batch.column(i_id), row) else {
+                    continue;
+                };
+                let Some(lat) = column_f64(batch.column(i_lat), row) else {
+                    continue;
+                };
+                let Some(lon) = column_f64(batch.column(i_lon), row) else {
+                    continue;
+                };
+                let name = match column_string(batch.column(i_name), row) {
+                    Some(value) if !value.is_empty() => value,
+                    _ => id.clone(),
+                };
+                out.push(MetaStation { id, name, lat, lon });
+            }
+        }
+        out
+    })
+    .as_slice()
+}
+
+fn meteostat_observations() -> &'static HashMap<String, MetaObs> {
+    static OBS: OnceLock<HashMap<String, MetaObs>> = OnceLock::new();
+    OBS.get_or_init(|| {
+        let Some(bytes) = http_get_bytes("https://data.meteostat.net/observations.parquet") else {
+            eprintln!("meteostat: observations fetch void");
+            return HashMap::new();
+        };
+        let Ok(reader) = ParquetRecordBatchReaderBuilder::try_new(bytes::Bytes::from(bytes))
+            .and_then(|b| b.build())
+        else {
+            return HashMap::new();
+        };
+        let mut best: HashMap<String, MetaObs> = HashMap::new();
+        for batch in reader.flatten() {
+            let (Some(i_station), Some(i_time)) = (
+                column_index(&batch, "station"),
+                column_index(&batch, "time"),
+            ) else {
+                continue;
+            };
+            let col = |name: &str| column_index(&batch, name);
+            let i_temp = col("temp");
+            let i_rhum = col("rhum");
+            let i_prcp = col("prcp");
+            let i_wdir = col("wdir");
+            let i_wspd = col("wspd");
+            let i_wpgt = col("wpgt");
+            let i_pres = col("pres");
+            let i_cldc = col("cldc");
+            let station_col = batch.column(i_station);
+            let time_col = batch.column(i_time);
+            for row in 0..batch.num_rows() {
+                let Some(station) = column_string(station_col, row) else {
+                    continue;
+                };
+                let Some(time_ms) = column_time_ms(time_col, row) else {
+                    continue;
+                };
+                let obs = MetaObs {
+                    time_ms,
+                    temp_c: i_temp.and_then(|i| column_f64(batch.column(i), row)),
+                    rhum_pct: i_rhum.and_then(|i| column_f64(batch.column(i), row)),
+                    prcp_mm: i_prcp.and_then(|i| column_f64(batch.column(i), row)),
+                    wdir_deg: i_wdir.and_then(|i| column_f64(batch.column(i), row)),
+                    wspd_kmh: i_wspd.and_then(|i| column_f64(batch.column(i), row)),
+                    wpgt_kmh: i_wpgt.and_then(|i| column_f64(batch.column(i), row)),
+                    pres_hpa: i_pres.and_then(|i| column_f64(batch.column(i), row)),
+                    cldc_pct: i_cldc.and_then(|i| column_f64(batch.column(i), row)),
+                };
+                let replace = match best.get(&station) {
+                    None => true,
+                    Some(old) => time_ms > old.time_ms,
+                };
+                if replace {
+                    best.insert(station, obs);
+                }
+            }
+        }
+        best
+    })
+}
+
+fn fetch_meteostat(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
+    let max_dist = radius_km.min(150.0);
+    let obs_map = meteostat_observations();
+    let mut near: Vec<(f64, &MetaStation)> = meteostat_catalog()
+        .iter()
+        .filter_map(|st| {
+            let dist = distance_km(lat, lon, st.lat, st.lon)?;
+            (dist <= max_dist).then_some((dist, st))
+        })
+        .collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    near.truncate(5);
+    let mut out = Vec::new();
+    for (dist, st) in near {
+        let Some(obs) = obs_map.get(&st.id) else {
+            continue;
+        };
+        let Some(observed_at) = iso_from_unix(obs.time_ms / 1000) else {
+            continue;
+        };
+        if !fresh_iso(&observed_at, 6) {
+            continue;
+        }
+        let mut values = BTreeMap::new();
+        put_num(&mut values, "air_temperature", obs.temp_c, "°C");
+        put_num(&mut values, "relative_humidity", obs.rhum_pct, "%");
+        put_num(&mut values, "precipitation", obs.prcp_mm, "mm");
+        put_num(&mut values, "wind_direction", obs.wdir_deg, "°");
+        put_num(&mut values, "wind_speed", obs.wspd_kmh, "km/h");
+        put_num(&mut values, "wind_gust", obs.wpgt_kmh, "km/h");
+        put_num(&mut values, "pressure", obs.pres_hpa, "hPa");
+        put_num(&mut values, "cloud_cover", obs.cldc_pct, "%");
+        if values.is_empty() {
+            continue;
+        }
+        out.push(StationRead {
+            id: format!("meteostat:{}", st.id),
+            name: st.name.clone(),
+            lat: st.lat,
+            lon: st.lon,
+            distance_km: dist,
+            source_id: "meteostat",
+            source_label: "Meteostat",
+            attribution: "Meteostat (NOAA/DWD/Environment Canada)".to_string(),
+            observed_at,
+            values,
+        });
+    }
+    out
+}
+
 fn parse_metar_json(
     bytes: &[u8],
     block: &RegisterBlock,
@@ -2261,6 +2795,8 @@ fn collect_stations(
             scope.spawn(|| fetch_opensensemap(query_lat, query_lon, radius_km)),
             scope.spawn(|| fetch_sensor_community(query_lat, query_lon, radius_km)),
             scope.spawn(|| fetch_synop(query_lat, query_lon, radius_km)),
+            scope.spawn(|| fetch_marine_osmc(query_lat, query_lon, radius_km)),
+            scope.spawn(|| fetch_meteostat(query_lat, query_lon, radius_km)),
         ];
         for handle in handles {
             if let Ok(mut part) = handle.join() {
