@@ -26,15 +26,23 @@ uranus	587.4	-	-	-	-
 neptune	628.089	-	-	-	-
 # Pluto: thin N2 atmosphere (~13 microbar, 24-38 K), no direct sound-speed sample; kept absent.
 pluto	-	-	-	-	-
+# Io: no primary rock/regolith velocity found; all absent.
 io	-	-	-	-	-
-europa	-	-	-	-	-
-ganymede	-	-	-	-	-
-callisto	-	-	-	-	-
-titan	-	-	-	-	-
-triton	-	-	-	-	-
-enceladus	-	-	-	-	-
-rhea	-	-	-	-	-
-dione	-	-	-	-	-
-tethys	-	-	-	-	-
+# Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
+# ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s).
+europa	1500	3900	1950	-	-
+# Ganymede/Callisto/Rhea/Dione/Tethys: assumed water ice Ih shell, derived reference 3900/1950 m/s (Lee 2003 App. A).
+ganymede	-	3900	1950	-	-
+callisto	-	3900	1950	-	-
+# Titan: surface atmosphere 194.0 m/s at ~94 K (Rosenberg 2008, doi:10.21954/ou.ro.0000fd4e; Hagermann 2007);
+# ice Ih shell 46 km model layer p 3900, s 2000 m/s (Staehler 2018 Table 5, doi:10.1002/2017JE005338).
+titan	194.0	3900	2000	-	-
+# Triton: surface N2 atmosphere 125.7 m/s, T=38 K, ideal gas gamma=1.4 (Tyler 1989; Broadfoot 1989); ice shell absent.
+triton	125.7	-	-	-	-
+# Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
+enceladus	1500	3890	1975	-	-
+rhea	-	3900	1950	-	-
+dione	-	3900	1950	-	-
+tethys	-	3900	1950	-	-
 phobos	-	-	-	-	-
 deimos	-	-	-	-	-
