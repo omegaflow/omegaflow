@@ -311,9 +311,10 @@ fn main() {
             std::process::exit(1);
         };
         let start_mjd = last_c04 + 1.0;
+        let actual_end_mjd = extended[extended.len() - 1].mjd;
         let last_final_mjd = bulletin_rows
             .iter()
-            .filter(|r| r.is_final && r.mjd <= end_mjd)
+            .filter(|r| r.is_final && r.mjd <= actual_end_mjd)
             .map(|r| r.mjd)
             .max_by(|a, b| a.total_cmp(b));
         rows = extended;
@@ -321,7 +322,7 @@ fn main() {
             bulletin_source,
             bulletin_sha256,
             start_mjd,
-            end_mjd,
+            actual_end_mjd,
             last_final_mjd,
         ));
     }

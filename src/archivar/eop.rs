@@ -152,7 +152,8 @@ mod tests {
         assert!(s.at(58000.0).is_some(), "2017");
         assert!(s.at(61000.0).is_some(), "2025");
         assert!(s.at(61397.0).is_some(), "2026-12-23");
-        assert_eq!(s.rows(), 23746);
+        assert!(s.at(61468.0).is_some(), "2027-03-04");
+        assert_eq!(s.rows(), 23804);
     }
 
     #[test]
