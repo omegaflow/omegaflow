@@ -111,6 +111,8 @@ rhea	solid	ice	-	3900	1950	7.244e-6	-
 dione	solid	ice	-	3900	1950	7.244e-6	-
 tethys	solid	ice	-	3900	1950	7.244e-6	-
 # Phobos regolith thermal: DERIVED at 200 K from Viking Gamma 37.66-66.94 SI, rho=1600 kg/m3, cp=651.64 J/kgK (UTPS-TB simulant) -> 1.3e-9..4.1e-9, active midpoint;
-# Lunine 1982, Miyamoto 2021, Biele 2022; p/s absent. Deimos: Gamma measured but density/cp absent -> thermal absent.
+# Lunine 1982, Miyamoto 2021, Biele 2022; p/s absent. Deimos thermal: Gamma measured but density/cp absent -> thermal absent.
+# Deimos P/S: PROXY from Mars InSight regolith (Brinkman et al. 2022, doi:10.1029/2022JE007229): Vp 119 +45/-21, Vs 63 +11/-7 m/s;
+# upper tens of cm, not Deimos measurement, microgravity not scaled.
 phobos	solid	regolith	-	-	-	2.7e-9	-
-deimos	solid	surface	-	-	-	-	-
+deimos	solid	regolith	-	119	63	-	-

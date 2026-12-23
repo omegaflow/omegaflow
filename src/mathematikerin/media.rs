@@ -198,7 +198,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(active, 79, "active medium value count changed unexpectedly");
+        assert_eq!(active, 81, "active medium value count changed unexpectedly");
         assert!(
             provenance.is_empty(),
             "provenance rows without active value: {:?}",
