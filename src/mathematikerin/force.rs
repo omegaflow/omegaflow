@@ -310,8 +310,14 @@ mod tests {
             }
             let p: Vec<&str> = t.split('\t').collect();
             assert_eq!(p.len(), 3, "field_model row has 3 columns: {line}");
-            assert!(kernel_ok(p[1]), "field_model carries undeclared kernel: {line}");
-            assert!(kind_ok(p[2]), "field_model carries undeclared force/kind: {line}");
+            assert!(
+                kernel_ok(p[1]),
+                "field_model carries undeclared kernel: {line}"
+            );
+            assert!(
+                kind_ok(p[2]),
+                "field_model carries undeclared force/kind: {line}"
+            );
         }
         for line in include_str!("../../phi/field_model_definition.tsv").lines() {
             let t = line.trim();
@@ -319,9 +325,18 @@ mod tests {
                 continue;
             }
             let p: Vec<&str> = t.split('\t').collect();
-            assert!(p.len() >= 4, "field_model_definition row has four+ columns: {line}");
-            assert!(kernel_ok(p[2]), "field_model_definition carries undeclared kernel: {line}");
-            assert!(kind_ok(p[3]), "field_model_definition carries undeclared force/kind: {line}");
+            assert!(
+                p.len() >= 4,
+                "field_model_definition row has four+ columns: {line}"
+            );
+            assert!(
+                kernel_ok(p[2]),
+                "field_model_definition carries undeclared kernel: {line}"
+            );
+            assert!(
+                kind_ok(p[3]),
+                "field_model_definition carries undeclared force/kind: {line}"
+            );
         }
         for line in include_str!("../../phi/field_model_fold.tsv").lines() {
             let t = line.trim();
@@ -330,7 +345,10 @@ mod tests {
             }
             let p: Vec<&str> = t.split('\t').collect();
             assert_eq!(p.len(), 8, "field_model_fold row has 8 columns: {line}");
-            assert!(kernel_ok(p[4]), "field_model_fold carries undeclared kernel: {line}");
+            assert!(
+                kernel_ok(p[4]),
+                "field_model_fold carries undeclared kernel: {line}"
+            );
             assert!(
                 force_id_of(p[5]).is_some(),
                 "field_model_fold carries undeclared force: {line}"

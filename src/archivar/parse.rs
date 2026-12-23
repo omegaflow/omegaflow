@@ -797,7 +797,10 @@ fn field_model_folds() -> &'static std::collections::HashMap<&'static str, Vec<M
             }
             let p: Vec<&str> = line.split('\t').collect();
             if p.len() != 8 {
-                eprintln!("field model fold refused: {} columns, needs 8: {line}", p.len());
+                eprintln!(
+                    "field model fold refused: {} columns, needs 8: {line}",
+                    p.len()
+                );
                 continue;
             }
             let op = match p[1] {

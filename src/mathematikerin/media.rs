@@ -91,10 +91,17 @@ mod tests {
     #[test]
     fn test_wire_is_present_only_when_all_five_are_measured() {
         let earth = super::medium_params_of("earth").expect("earth row");
-        assert_eq!(earth.wire(), Some([340.2, 5950.0, 3630.0, 2.18e-5, 2.00e-5]));
+        assert_eq!(
+            earth.wire(),
+            Some([340.2, 5950.0, 3630.0, 2.18e-5, 2.00e-5])
+        );
         let sun = super::medium_params_of("sun").expect("sun row");
         assert_eq!(sun.wire(), None);
-        assert_eq!(super::parse_slot("0"), None, "zero is not a measured medium placeholder");
+        assert_eq!(
+            super::parse_slot("0"),
+            None,
+            "zero is not a measured medium placeholder"
+        );
         assert_eq!(super::parse_slot("-"), None);
     }
 }
