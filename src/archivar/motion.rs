@@ -628,7 +628,6 @@ pub fn parse_ephemeris_binary(data: &[u8]) -> Option<BodyEphemeris> {
     let mut rotation_matrices = Vec::new();
     let mut props = None;
     let mut medium = None;
-    let mut has_stype2 = false;
     for _ in 0..section_count {
         if pos + 24 > data.len() {
             return None;
@@ -728,18 +727,18 @@ pub fn parse_ephemeris_binary(data: &[u8]) -> Option<BodyEphemeris> {
             if pos + 40 > data.len() {
                 return None;
             }
-            has_stype2 = true;
             let f = |i: usize| -> f64 {
                 let mut buf = [0u8; 8];
                 buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
                 f64::from_le_bytes(buf)
             };
+            let slot = |v: f64| (v.is_finite() && v > 0.0).then_some(v);
             medium = Some(crate::media::MediumParams {
-                sound_speed_m_s: f(0),
-                p_wave_m_s: f(1),
-                s_wave_m_s: f(2),
-                thermal_diffusivity_m2_s: f(3),
-                molecular_diffusivity_m2_s: f(4),
+                sound_speed_m_s: slot(f(0)),
+                p_wave_m_s: slot(f(1)),
+                s_wave_m_s: slot(f(2)),
+                thermal_diffusivity_m2_s: slot(f(3)),
+                molecular_diffusivity_m2_s: slot(f(4)),
             });
             pos += 5 * 8;
             continue;
@@ -834,9 +833,6 @@ pub fn parse_ephemeris_binary(data: &[u8]) -> Option<BodyEphemeris> {
             });
             pos += gs * 8;
         }
-    }
-    if props.is_some() && !has_stype2 {
-        return None;
     }
     if granules.is_empty() {
         None

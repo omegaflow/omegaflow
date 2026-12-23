@@ -1,25 +1,33 @@
 #[derive(Clone)]
 pub struct MediumParams {
-    pub sound_speed_m_s: f64,
-    pub p_wave_m_s: f64,
-    pub s_wave_m_s: f64,
-    pub thermal_diffusivity_m2_s: f64,
-    pub molecular_diffusivity_m2_s: f64,
+    pub sound_speed_m_s: Option<f64>,
+    pub p_wave_m_s: Option<f64>,
+    pub s_wave_m_s: Option<f64>,
+    pub thermal_diffusivity_m2_s: Option<f64>,
+    pub molecular_diffusivity_m2_s: Option<f64>,
 }
 
 impl MediumParams {
-    pub fn wire(&self) -> [f64; 5] {
-        [
-            self.sound_speed_m_s,
-            self.p_wave_m_s,
-            self.s_wave_m_s,
-            self.thermal_diffusivity_m2_s,
-            self.molecular_diffusivity_m2_s,
-        ]
+    pub fn wire(&self) -> Option<[f64; 5]> {
+        Some([
+            self.sound_speed_m_s?,
+            self.p_wave_m_s?,
+            self.s_wave_m_s?,
+            self.thermal_diffusivity_m2_s?,
+            self.molecular_diffusivity_m2_s?,
+        ])
     }
 }
 
 static MEDIA_PARAMS: &str = include_str!("media_params.tsv");
+
+fn parse_slot(token: &str) -> Option<f64> {
+    if token == "-" || token.eq_ignore_ascii_case("absent") {
+        return None;
+    }
+    let v = token.parse::<f64>().ok()?;
+    (v.is_finite() && v > 0.0).then_some(v)
+}
 
 pub fn medium_params_of(body_name: &str) -> Option<MediumParams> {
     for line in MEDIA_PARAMS.lines() {
@@ -33,7 +41,7 @@ pub fn medium_params_of(body_name: &str) -> Option<MediumParams> {
         if name != body_name {
             continue;
         }
-        let vals: Vec<f64> = it.filter_map(|s| s.parse::<f64>().ok()).collect();
+        let vals: Vec<Option<f64>> = it.map(parse_slot).collect();
         if vals.len() != 5 {
             return None;
         }
@@ -59,11 +67,18 @@ mod tests {
             }
             let mut it = line.split_whitespace();
             let name = it.next().expect("a body name");
-            let expected: Vec<f64> = it
-                .map(|s| s.parse::<f64>().expect("numeric media column"))
-                .collect();
+            let expected: Vec<Option<f64>> = it.map(super::parse_slot).collect();
             let params = super::medium_params_of(name).expect("row present");
-            assert_eq!(&params.wire()[..], expected.as_slice());
+            assert_eq!(
+                vec![
+                    params.sound_speed_m_s,
+                    params.p_wave_m_s,
+                    params.s_wave_m_s,
+                    params.thermal_diffusivity_m2_s,
+                    params.molecular_diffusivity_m2_s,
+                ],
+                expected
+            );
         }
     }
 
@@ -74,22 +89,12 @@ mod tests {
     }
 
     #[test]
-    fn test_first_row_wire_order() {
-        let line = super::MEDIA_PARAMS
-            .lines()
-            .find(|l| !l.starts_with('#') && !l.trim().is_empty())
-            .expect("a first row");
-        let name = line.split_whitespace().next().expect("a body name");
-        let m = super::medium_params_of(name).expect("row present");
-        assert_eq!(
-            m.wire(),
-            [
-                m.sound_speed_m_s,
-                m.p_wave_m_s,
-                m.s_wave_m_s,
-                m.thermal_diffusivity_m2_s,
-                m.molecular_diffusivity_m2_s,
-            ]
-        );
+    fn test_wire_is_present_only_when_all_five_are_measured() {
+        let earth = super::medium_params_of("earth").expect("earth row");
+        assert_eq!(earth.wire(), Some([340.2, 5950.0, 3630.0, 2.18e-5, 2.00e-5]));
+        let sun = super::medium_params_of("sun").expect("sun row");
+        assert_eq!(sun.wire(), None);
+        assert_eq!(super::parse_slot("0"), None, "zero is not a measured medium placeholder");
+        assert_eq!(super::parse_slot("-"), None);
     }
 }

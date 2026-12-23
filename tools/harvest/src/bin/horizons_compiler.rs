@@ -100,7 +100,11 @@ fn write_binary(
     gm_m3_s2: Option<f64>,
 ) {
     let has_props = gm_m3_s2.is_some();
-    let mut n_sections: u32 = 2;
+    let medium_wire = omegaflow::media::medium_params_of(body_name).and_then(|m| m.wire());
+    let mut n_sections: u32 = 1;
+    if medium_wire.is_some() {
+        n_sections += 1;
+    }
     if has_props {
         n_sections += 1;
     }
@@ -149,14 +153,12 @@ fn write_binary(
         buf.extend_from_slice(&mask.to_le_bytes());
         buf.extend_from_slice(&[0u8; 6]);
     }
-    {
+    if let Some(kernel_params) = medium_wire {
         let section_stype: u32 = 2;
         buf.extend_from_slice(&section_stype.to_le_bytes());
         buf.extend_from_slice(&0u32.to_le_bytes());
         buf.extend_from_slice(&17u32.to_le_bytes());
         buf.extend_from_slice(&0u32.to_le_bytes());
-        let kernel_params =
-            omegaflow::media::medium_params_of(body_name).map_or([0.0; 5], |m| m.wire());
         for &p in &kernel_params {
             buf.extend_from_slice(&p.to_le_bytes());
         }

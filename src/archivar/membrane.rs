@@ -329,21 +329,21 @@ pub fn medium_reach(
         TransportOp::Wave => match desc.medium {
             Medium::ElasticSolid => {
                 let speed = if desc.boundary == Boundary::FreeSurface {
-                    medium?.s_wave_m_s
+                    medium?.s_wave_m_s?
                 } else {
-                    medium?.p_wave_m_s
+                    medium?.p_wave_m_s?
                 };
                 Some(speed * age)
             }
-            Medium::Fluid => Some(medium?.sound_speed_m_s * age),
+            Medium::Fluid => Some(medium?.sound_speed_m_s? * age),
             Medium::Vacuum => None,
             Medium::Plasma => None,
         },
         TransportOp::Flux(FluxKind::Fourier) => {
-            Some((2.0 * medium?.thermal_diffusivity_m2_s * age).sqrt())
+            Some((2.0 * medium?.thermal_diffusivity_m2_s? * age).sqrt())
         }
         TransportOp::Flux(FluxKind::Fick) => {
-            Some((2.0 * medium?.molecular_diffusivity_m2_s * age).sqrt())
+            Some((2.0 * medium?.molecular_diffusivity_m2_s? * age).sqrt())
         }
         TransportOp::Flux(_) => None,
         TransportOp::Advective => slot_measured(advection).then_some(advection * age),

@@ -1404,11 +1404,7 @@ pub fn characteristic_speed(medium: Medium, params: Option<&MediumParams>) -> Op
         Medium::Vacuum => Some(VACUUM_SPEED_M_S),
         Medium::Fluid => {
             let p = params?;
-            if p.sound_speed_m_s.is_finite() && p.sound_speed_m_s > 0.0 {
-                Some(p.sound_speed_m_s)
-            } else {
-                None
-            }
+            p.sound_speed_m_s.filter(|v| v.is_finite() && *v > 0.0)
         }
         Medium::ElasticSolid => None,
         Medium::Plasma => None,
@@ -1416,8 +1412,8 @@ pub fn characteristic_speed(medium: Medium, params: Option<&MediumParams>) -> Op
 }
 
 pub fn elastic_speeds(params: &MediumParams) -> Option<(f64, f64)> {
-    let cp = params.p_wave_m_s;
-    let cs = params.s_wave_m_s;
+    let cp = params.p_wave_m_s?;
+    let cs = params.s_wave_m_s?;
     let finite_positive = |v: f64| v.is_finite() && v > 0.0;
     if finite_positive(cp) && finite_positive(cs) && cp >= cs {
         Some((cp, cs))
@@ -3302,11 +3298,11 @@ mod tests {
     #[test]
     fn a_medium_constitutes_its_characteristic_speed() {
         let fluid = MediumParams {
-            sound_speed_m_s: 343.0,
-            p_wave_m_s: 0.0,
-            s_wave_m_s: 0.0,
-            thermal_diffusivity_m2_s: 0.0,
-            molecular_diffusivity_m2_s: 0.0,
+            sound_speed_m_s: Some(343.0),
+            p_wave_m_s: None,
+            s_wave_m_s: None,
+            thermal_diffusivity_m2_s: None,
+            molecular_diffusivity_m2_s: None,
         };
         assert_eq!(
             characteristic_speed(Medium::Vacuum, None),
@@ -3381,16 +3377,16 @@ mod tests {
     #[test]
     fn an_elastic_solid_constitutes_two_speeds() {
         let solid = MediumParams {
-            sound_speed_m_s: 0.0,
-            p_wave_m_s: 5950.0,
-            s_wave_m_s: 3630.0,
-            thermal_diffusivity_m2_s: 0.0,
-            molecular_diffusivity_m2_s: 0.0,
+            sound_speed_m_s: None,
+            p_wave_m_s: Some(5950.0),
+            s_wave_m_s: Some(3630.0),
+            thermal_diffusivity_m2_s: None,
+            molecular_diffusivity_m2_s: None,
         };
         assert_eq!(elastic_speeds(&solid), Some((5950.0, 3630.0)));
         let inverted = MediumParams {
-            p_wave_m_s: 3630.0,
-            s_wave_m_s: 5950.0,
+            p_wave_m_s: Some(3630.0),
+            s_wave_m_s: Some(5950.0),
             ..solid.clone()
         };
         assert_eq!(elastic_speeds(&inverted), None);

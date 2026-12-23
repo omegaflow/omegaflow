@@ -455,7 +455,8 @@ pub fn write_binary(
     wgccre: &PckBody,
     omega_g: Option<(f64, f64)>,
 ) -> bool {
-    let mut n_sections: u32 = 3;
+    let medium_wire = crate::media::medium_params_of(body_name).and_then(|m| m.wire());
+    let mut n_sections: u32 = if medium_wire.is_some() { 3 } else { 2 };
     if !rotations.is_empty() {
         n_sections += 1;
     }
@@ -518,14 +519,12 @@ pub fn write_binary(
         buf.extend_from_slice(&mask.to_le_bytes());
         buf.extend_from_slice(&[0u8; 6]);
     }
-    {
+    if let Some(kernel_params) = medium_wire {
         let section_stype: u32 = 2;
         buf.extend_from_slice(&section_stype.to_le_bytes());
         buf.extend_from_slice(&0u32.to_le_bytes());
         buf.extend_from_slice(&17u32.to_le_bytes());
         buf.extend_from_slice(&0u32.to_le_bytes());
-        let kernel_params =
-            crate::media::medium_params_of(body_name).map_or([0.0; 5], |m| m.wire());
         for &p in &kernel_params {
             buf.extend_from_slice(&p.to_le_bytes());
         }

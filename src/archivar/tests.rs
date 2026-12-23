@@ -7025,19 +7025,20 @@ fn test_parse_ephemeris_binary_stype2_medium_constants() {
     buf.extend_from_slice(&0u32.to_le_bytes());
     buf.extend_from_slice(&17u32.to_le_bytes());
     buf.extend_from_slice(&0u32.to_le_bytes());
-    for &p in &crate::media::medium_params_of("earth")
+    for p in crate::media::medium_params_of("earth")
         .expect("earth row")
         .wire()
+        .expect("earth carries all five medium values")
     {
         buf.extend_from_slice(&p.to_le_bytes());
     }
     let eph = super::parse_ephemeris_binary(&buf).unwrap();
     let m = eph.medium.expect("stype2 medium section");
-    assert_eq!(m.sound_speed_m_s, 340.2);
-    assert_eq!(m.p_wave_m_s, 5950.0);
-    assert_eq!(m.s_wave_m_s, 3630.0);
-    assert_eq!(m.thermal_diffusivity_m2_s, 2.18e-5);
-    assert_eq!(m.molecular_diffusivity_m2_s, 2.00e-5);
+    assert_eq!(m.sound_speed_m_s, Some(340.2));
+    assert_eq!(m.p_wave_m_s, Some(5950.0));
+    assert_eq!(m.s_wave_m_s, Some(3630.0));
+    assert_eq!(m.thermal_diffusivity_m2_s, Some(2.18e-5));
+    assert_eq!(m.molecular_diffusivity_m2_s, Some(2.00e-5));
 }
 
 #[test]
@@ -8406,11 +8407,11 @@ fn test_query_admits_surface_sample_within_window() {
         rotation_matrices: Vec::new(),
         props: Some(props),
         medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: 340.2,
-            p_wave_m_s: 5950.0,
-            s_wave_m_s: 3630.0,
-            thermal_diffusivity_m2_s: 2.18e-5,
-            molecular_diffusivity_m2_s: 2.00e-5,
+            sound_speed_m_s: Some(340.2),
+            p_wave_m_s: Some(5950.0),
+            s_wave_m_s: Some(3630.0),
+            thermal_diffusivity_m2_s: Some(2.18e-5),
+            molecular_diffusivity_m2_s: Some(2.00e-5),
         }),
         orbit: None,
         granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
@@ -11126,11 +11127,11 @@ fn gbco_station_thread_projects_to_icrs_through_motion_surface() {
         rotation_matrices: Vec::new(),
         props: Some(props),
         medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: 340.2,
-            p_wave_m_s: 5950.0,
-            s_wave_m_s: 3630.0,
-            thermal_diffusivity_m2_s: 2.18e-5,
-            molecular_diffusivity_m2_s: 2.00e-5,
+            sound_speed_m_s: Some(340.2),
+            p_wave_m_s: Some(5950.0),
+            s_wave_m_s: Some(3630.0),
+            thermal_diffusivity_m2_s: Some(2.18e-5),
+            molecular_diffusivity_m2_s: Some(2.00e-5),
         }),
         orbit: None,
         granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
@@ -11201,11 +11202,11 @@ fn gestalt_surface_threads_roundtrip_projects_to_icrs_finite() {
         rotation_matrices: Vec::new(),
         props: Some(props),
         medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: 340.2,
-            p_wave_m_s: 5950.0,
-            s_wave_m_s: 3630.0,
-            thermal_diffusivity_m2_s: 2.18e-5,
-            molecular_diffusivity_m2_s: 2.00e-5,
+            sound_speed_m_s: Some(340.2),
+            p_wave_m_s: Some(5950.0),
+            s_wave_m_s: Some(3630.0),
+            thermal_diffusivity_m2_s: Some(2.18e-5),
+            molecular_diffusivity_m2_s: Some(2.00e-5),
         }),
         orbit: None,
         granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
@@ -11324,11 +11325,11 @@ fn gbco_asset_load_holds_gestalt_surface_threads_that_project() {
         rotation_matrices: Vec::new(),
         props: Some(props),
         medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: 340.2,
-            p_wave_m_s: 5950.0,
-            s_wave_m_s: 3630.0,
-            thermal_diffusivity_m2_s: 2.18e-5,
-            molecular_diffusivity_m2_s: 2.00e-5,
+            sound_speed_m_s: Some(340.2),
+            p_wave_m_s: Some(5950.0),
+            s_wave_m_s: Some(3630.0),
+            thermal_diffusivity_m2_s: Some(2.18e-5),
+            molecular_diffusivity_m2_s: Some(2.00e-5),
         }),
         orbit: None,
         granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
