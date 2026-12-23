@@ -60,28 +60,40 @@ pluto	fluid	atmosphere	124	-	-	-	-
 # Pluto thermal: DERIVED N2 ice at 37 K, Morison et al. 2021 (doi:10.1038/s41586-021-04095-w): k=0.26, rho=990, cp => 1.44e-7 m2/s;
 # alternative Jackson & Desch 2021 (arXiv:2103.08788) gives ~2.4e-7 m2/s at ~30 K (different T/parameters, not averaged).
 pluto	solid	n2_ice	-	-	-	1.44e-7	-
-# Io: no primary rock/regolith velocity found; all absent.
-io	solid	surface	-	-	-	-	-
+# Io: no primary rock/regolith velocity found; rock thermal is a basalt vacuum proxy 100-500 K (3e-7 m2/s),
+# Robertson 1988 USGS OFR 88-441 (Horai & Winkler 1976); lava/regolith and p/s remain absent.
+io	solid	rock	-	-	-	3.0e-7	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
-# ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s).
-europa	fluid	ocean	1500	-	-	-	-
-europa	solid	ice	-	3900	1950	-	-
-# Ganymede/Callisto/Rhea/Dione/Tethys: assumed water ice Ih shell, derived reference 3900/1950 m/s (Lee 2003 App. A).
-ganymede	solid	ice	-	3900	1950	-	-
-callisto	solid	ice	-	3900	1950	-	-
+# ocean thermal: DERIVED pure-water reference range 1.20e-7..1.45e-7 at 260-298 K, 0.1 MPa (IAPWS SR6-08 Tab. 8), active value is midpoint;
+# ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s);
+# ice thermal: DERIVED generic ice Ih reference at 273.15 K, 101325 Pa: k=612/T (Wolfenbarger 2021) + IAPWS density/cp -> 1.166e-6 m2/s.
+europa	fluid	ocean	1500	-	-	1.325e-7	-
+europa	solid	ice	-	3900	1950	1.166e-6	-
+# Ganymede/Callisto/Rhea/Dione/Tethys: assumed water ice Ih shell, derived reference 3900/1950 m/s (Lee 2003 App. A);
+# thermal uses the same generic ice Ih 273.15 K / 101325 Pa reference (Wolfenbarger 2021 + IAPWS), not a surface-temperature value.
+ganymede	solid	ice	-	3900	1950	1.166e-6	-
+callisto	solid	ice	-	3900	1950	1.166e-6	-
 # Titan: surface atmosphere 194.0 m/s at ~94 K (Rosenberg 2008, doi:10.21954/ou.ro.0000fd4e; Hagermann 2007);
-# ice Ih shell 46 km model layer p 3900, s 2000 m/s (Staehler 2018 Table 5, doi:10.1002/2017JE005338).
-titan	fluid	atmosphere	194.0	-	-	-	-
-titan	solid	ice	-	3900	2000	-	-
+# atmosphere thermal: DERIVED Hathi 2008 Tab. I lambda 0.0105-0.0113 W/mK at 92.96 K/145.9 kPa -> range 1.90e-6..2.04e-6, active midpoint 1.97e-6;
+# atmosphere molecular: DERIVED CH4-N2 binary from NIST TN 2317 at 92.96 K/145.9 kPa -> 1.65e-6 m2/s;
+# ice Ih shell 46 km model layer p 3900, s 2000 m/s (Staehler 2018 Table 5, doi:10.1002/2017JE005338);
+# ice molecular: CH4 in polycrystalline ice Ih at 257 K, (5.2 +/- 1.4)e-11 m2/s (Noguchi 2019), general reference not Titan shell at 94 K.
+titan	fluid	atmosphere	194.0	-	-	1.97e-6	1.65e-6
+titan	solid	ice	-	3900	2000	1.166e-6	5.2e-11
 # Triton: surface N2 atmosphere 125.7 m/s, T=38 K, ideal gas gamma=1.4 (Tyler 1989; Broadfoot 1989); Wang et al. 2026 profile 0-1000 km gives 130-200 m/s (not surface).
 # Triton thermal: DERIVED atmosphere near surface (not ice shell) from Wang et al. 2026 (A&A 708, A331, doi:10.1051/0004-6361/202558830):
 # nu_m=2.51e-8 km2/s = 2.51e-2 m2/s, Pr=0.69 -> kappa=nu/Pr=3.64e-2 m2/s; model profile, not measurement.
 triton	fluid	atmosphere	125.7	-	-	3.64e-2	-
+# Triton N2 ice thermal: PROXY solid N2 at 36 K (Pluto Sputnik Planum), McKinnon et al. 2016 (doi:10.1038/nature18289) -> 1.33e-7 m2/s.
+triton	solid	n2_ice	-	-	-	1.33e-7	-
 # Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
-enceladus	fluid	ocean	1500	-	-	-	-
-enceladus	solid	ice	-	3890	1975	-	-
-rhea	solid	ice	-	3900	1950	-	-
-dione	solid	ice	-	3900	1950	-	-
-tethys	solid	ice	-	3900	1950	-	-
-phobos	solid	surface	-	-	-	-	-
+# ocean thermal: midpoint of pure-water reference range 1.20e-7..1.45e-7 (IAPWS); ice thermal generic 1.166e-6 at 273.15 K (Wolfenbarger 2021 + IAPWS).
+enceladus	fluid	ocean	1500	-	-	1.325e-7	-
+enceladus	solid	ice	-	3890	1975	1.166e-6	-
+rhea	solid	ice	-	3900	1950	1.166e-6	-
+dione	solid	ice	-	3900	1950	1.166e-6	-
+tethys	solid	ice	-	3900	1950	1.166e-6	-
+# Phobos regolith thermal: DERIVED at 200 K from Viking Gamma 37.66-66.94 SI, rho=1600 kg/m3, cp=651.64 J/kgK (UTPS-TB simulant) -> 1.3e-9..4.1e-9, active midpoint;
+# Lunine 1982, Miyamoto 2021, Biele 2022; p/s absent. Deimos: Gamma measured but density/cp absent -> thermal absent.
+phobos	solid	regolith	-	-	-	2.7e-9	-
 deimos	solid	surface	-	-	-	-	-
