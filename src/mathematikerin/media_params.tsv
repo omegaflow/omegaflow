@@ -7,8 +7,14 @@
 sun	plasma	photosphere	7892.55	-	-	-	-
 # Merkur: Exosphäre, Oberflächendruck <5e-15 bar (NASA NSSDC Mercury Fact Sheet).
 mercury	fluid	exosphere	-	-	-	-	-
+# Merkur thermal: DERIVED model parameter, mantle density 3500 kg/m3, Michel et al. 2013 (doi:10.1002/jgre.20049); not regolith.
+mercury	solid	mantle	-	-	-	7e-7	-
 # Venus: Oberfläche, 735.3 K, 9.209 MPa, 96.5% CO2; Venus-GRAM User Guide NASA/TM-20210022168, Sample Record #1.
-venus	fluid	atmosphere	419.043	-	-	-	-
+# Venus molecular: DERIVED MD model CO2-N2 at 92.1 bar, 735.5 K, Gao et al. 2023 (doi:10.3847/1538-4357/ace622);
+# Cordier et al. 2019 gives ~1e-7 m2/s (700 K/100 bar, Wilke-Chang), contradiction factor ~10 documented.
+venus	fluid	atmosphere	419.043	-	-	-	1.0425e-6
+# Venus thermal: DERIVED model parameter mantle/lithosphere 1e-6 m2/s, Garcia et al. 2026 (doi:10.3847/PSJ/ae5248); atmosphere absent.
+venus	solid	lithosphere	-	-	-	1e-6	-
 # Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
 # https://www.engineeringtoolbox.com/air-speed-sound-d_603.html
 # https://www.engineeringtoolbox.com/air-thermal-diffusivity-d_2011.html
@@ -34,18 +40,26 @@ mars	solid	crust	-	5422	3262	-	-
 # Mars thermal: regolith upper ~10 cm, diurnal, 217.5 K, (3.93 +/- 0.39)e-8 m2/s (Spohn et al. 2024, doi:10.1029/2024GL108600).
 mars	solid	regolith	-	-	-	3.93e-8	-
 # Jupiter: 1 bar, 166.1 K, 22°N; Jupiter-GRAM User Guide NASA/TM-20210022058, Sample Record #1.
-jupiter	fluid	atmosphere	900.217	-	-	-	-
+# Jupiter thermal: DERIVED from Hansen 1979 (NTRS 19790013791 Tab. 3) + ideal gas (89% H2/11% He, cp=12614 J/kgK) -> 5.31e-5 m2/s.
+# Jupiter molecular: DERIVED H2-H2 self-diffusion proxy from NIST TN 2279 at 166.1 K -> 4.78e-5 m2/s.
+jupiter	fluid	atmosphere	900.217	-	-	5.31e-5	4.78e-5
 # Saturn: 1 bar, 134 K, H2/He/CH4; derived ideal-gas value c=sqrt(gamma*R*T/M) with gamma=1.41 (NASA NSSDC Saturn Fact Sheet).
-saturn	fluid	atmosphere	856.0	-	-	-	-
+# Saturn thermal: DERIVED Hansen 1979 H2-only + ideal gas (cp=14435 J/kgK) -> 3.42e-5 m2/s; molecular: NIST H2-H2 proxy at 134 K -> 3.29e-5.
+saturn	fluid	atmosphere	856.0	-	-	3.42e-5	3.29e-5
 # Uranus: 1 bar, 76 K; derived ideal-gas value with gamma=1.442 (NASA NSSDC Uranus Fact Sheet).
 # Direct Uranus-GRAM sample at -200 km, 238.9 K, 3.959 MPa: 1064.646 m/s (NASA/TM-20240011228), different condition.
-uranus	fluid	atmosphere	587.4	-	-	-	-
+# Uranus thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.11e-5 m2/s (uncertain); molecular H2-H2 outside 115-295 K -> absent.
+uranus	fluid	atmosphere	587.4	-	-	1.11e-5	-
 # Neptune: 1 bar, 73.2 K, 22°N; Neptune-GRAM 2026 User Guide NASA/TM-20260008847, Sample Record #1.
-neptune	fluid	atmosphere	628.089	-	-	-	-
+# Neptune thermal: DERIVED linear H2 extrapolation below Hansen 100-1000 K range -> 1.03e-5 m2/s (uncertain); molecular H2-H2 outside 115-295 K -> absent.
+neptune	fluid	atmosphere	628.089	-	-	1.03e-5	-
 # Pluto sound: DERIVED N2 ideal gas (gamma=1.4, M=0.0280134 kg/mol) at T=37 K surface value
 # (Gladstone et al. 2016, doi:10.1126/science.aad8866; REX exit extrapolation 45+/-3 K gives ~137 m/s,
 # surface model set to 37 K); c = sqrt(gamma*R*T/M) = 124 m/s. No direct sound-speed measurement.
 pluto	fluid	atmosphere	124	-	-	-	-
+# Pluto thermal: DERIVED N2 ice at 37 K, Morison et al. 2021 (doi:10.1038/s41586-021-04095-w): k=0.26, rho=990, cp => 1.44e-7 m2/s;
+# alternative Jackson & Desch 2021 (arXiv:2103.08788) gives ~2.4e-7 m2/s at ~30 K (different T/parameters, not averaged).
+pluto	solid	n2_ice	-	-	-	1.44e-7	-
 # Io: no primary rock/regolith velocity found; all absent.
 io	solid	surface	-	-	-	-	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
