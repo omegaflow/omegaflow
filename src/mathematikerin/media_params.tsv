@@ -10,11 +10,15 @@ venus	419.043	-	-	-	-
 # Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
 # https://www.engineeringtoolbox.com/air-speed-sound-d_603.html
 # https://www.engineeringtoolbox.com/air-thermal-diffusivity-d_2011.html
-earth	340.4	-	-	2.10e-5	-
-moon	-	-	-	-	-
+# Earth solid: upper crust 3-15 km, PREM reference period 1 s, Vp 5800/Vs 3200 m/s
+# (Dziewonski & Anderson 1981, doi:10.1016/0031-9201(81)90046-7, Table I; lower crust 6800/3900).
+earth	340.4	5800	3200	2.10e-5	-
+# Moon: upper-mantle range 7600-7800 / 4350-4450 m/s (range midpoints), Gagnepain-Beyneix et al. 2006, doi:10.1016/j.pepi.2006.05.009.
+moon	-	7700	4400	-	-
 # Mars sound: CO2, 230 K, gamma=9/7 gives 238 m/s; Perseverance reports two speeds ~240 m/s near surface (Nature 2022, doi:10.1038/s41586-022-04679-0).
-# Mars s_wave: Kim et al. 2022, Science, doi:10.1126/science.abq7157 (crust north of the dichotomy, ~3.2 km/s, 5-30 km depth).
-mars	238	-	3200	-	-
+# Mars solid: crust 8.024-43.197 km, blue model Vp 5422, Vs 3262 m/s (Khan et al. 2021, doi:10.1126/science.abf2966, supplement blue_model.nd; Kim 2022 ~3200).
+# Mars thermal: regolith upper ~10 cm, diurnal, 217.5 K, (3.93 +/- 0.39)e-8 m2/s (Spohn et al. 2024, doi:10.1029/2024GL108600).
+mars	238	5422	3262	3.93e-8	-
 # Jupiter: 1 bar, 166.1 K, 22°N; Jupiter-GRAM User Guide NASA/TM-20210022058, Sample Record #1.
 jupiter	900.217	-	-	-	-
 # Saturn: 1 bar, 134 K, H2/He/CH4; derived ideal-gas value c=sqrt(gamma*R*T/M) with gamma=1.41 (NASA NSSDC Saturn Fact Sheet).

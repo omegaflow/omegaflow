@@ -3410,7 +3410,7 @@ mod tests {
     }
 
     #[test]
-    fn the_earth_seismic_channel_stays_silent_while_medium_is_pending() {
+    fn the_earth_seismic_channel_rings_through_its_body() {
         let d = ChannelDescriptor::new(
             Quantity {
                 conserved: Conserved::Energy,
@@ -3425,11 +3425,10 @@ mod tests {
         )
         .with_extent(Some(6_371_000.0))
         .with_body(Some("earth".to_string()));
-        assert_eq!(
-            d.fundamental_hz(),
-            None,
-            "earth p/s wave values are pending; the channel stays silent"
-        );
+        let f = d
+            .fundamental_hz()
+            .expect("the earth seismic channel carries a fundamental tone");
+        assert!(f.is_finite() && f > 0.0, "fundamental {f}");
     }
 
     #[test]
