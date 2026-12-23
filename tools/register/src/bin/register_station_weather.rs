@@ -12,7 +12,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 const SCHEMA: &str = "nebra.register.measurement.v1";
 const DEFAULT_RADIUS_KM: f64 = 250.0;
@@ -350,7 +352,7 @@ fn http_get_bytes_timeout(url: &str, seconds: u64) -> Option<Vec<u8>> {
 }
 
 fn http_get_bytes(url: &str) -> Option<Vec<u8>> {
-    http_get_bytes_timeout(url, 15)
+    http_get_bytes_timeout(url, 3)
 }
 
 fn fresh_iso(raw: &str, max_hours: i64) -> bool {
@@ -2149,11 +2151,11 @@ fn fetch_marine_osmc(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
     let bases = [
         (
             "https://erddap.aoml.noaa.gov/gdp/erddap/tabledap/OSMC_RealTime.csv",
-            10,
+            2,
         ),
         (
             "https://ingestion-erddap.emodnet-physics.eu/erddap/tabledap/OSMC_REALTIME.csv",
-            2,
+            1,
         ),
     ];
     let mut text = None;
@@ -2806,6 +2808,9 @@ fn build_payload(
     })
 }
 
+const STATION_COLLECT_DEADLINE_MS: u64 = 1800;
+const STATION_WEATHER_CACHE_TTL_S: u64 = 60;
+
 fn collect_stations(
     _blocks: &[RegisterBlock],
     _coords: &HashMap<String, StationCoord>,
@@ -2813,28 +2818,60 @@ fn collect_stations(
     query_lon: f64,
     radius_km: f64,
 ) -> Vec<StationRead> {
+    type Fetcher = fn(f64, f64, f64) -> Vec<StationRead>;
+    let fetchers: [Fetcher; 11] = [
+        fetch_brightsky,
+        fetch_dwd_cdc,
+        fetch_meteoswiss,
+        fetch_metar_bbox,
+        fetch_ndbc_active,
+        fetch_coops,
+        fetch_opensensemap,
+        fetch_sensor_community,
+        fetch_synop,
+        fetch_marine_osmc,
+        fetch_meteostat,
+    ];
+    let (tx, rx) = mpsc::channel::<Vec<StationRead>>();
+    for fetcher in fetchers {
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(fetcher(query_lat, query_lon, radius_km));
+        });
+    }
+    drop(tx);
+    let deadline = Instant::now() + Duration::from_millis(STATION_COLLECT_DEADLINE_MS);
     let mut stations = Vec::new();
-    std::thread::scope(|scope| {
-        let handles = [
-            scope.spawn(|| fetch_brightsky(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_dwd_cdc(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_meteoswiss(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_metar_bbox(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_ndbc_active(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_coops(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_opensensemap(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_sensor_community(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_synop(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_marine_osmc(query_lat, query_lon, radius_km)),
-            scope.spawn(|| fetch_meteostat(query_lat, query_lon, radius_km)),
-        ];
-        for handle in handles {
-            if let Ok(mut part) = handle.join() {
-                stations.append(&mut part);
-            }
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
         }
-    });
+        match rx.recv_timeout(remaining) {
+            Ok(mut part) => stations.append(&mut part),
+            Err(_) => break,
+        }
+    }
     stations
+}
+
+static STATION_WEATHER_CACHE: OnceLock<Mutex<HashMap<String, (Instant, Value)>>> = OnceLock::new();
+
+fn station_weather_cache_get(key: &str) -> Option<Value> {
+    let cache = STATION_WEATHER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let guard = cache.lock().ok()?;
+    let (at, value) = guard.get(key)?;
+    (at.elapsed() <= Duration::from_secs(STATION_WEATHER_CACHE_TTL_S)).then(|| value.clone())
+}
+
+fn station_weather_cache_put(key: String, value: &Value) {
+    let cache = STATION_WEATHER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(mut guard) = cache.lock() {
+        if guard.len() > 128 {
+            guard.retain(|_, (at, _)| at.elapsed() <= Duration::from_secs(STATION_WEATHER_CACHE_TTL_S));
+        }
+        guard.insert(key, (Instant::now(), value.clone()));
+    }
 }
 
 fn percent_decode(value: &str) -> String {
@@ -2961,6 +2998,18 @@ fn serve_connection(
         },
         None => default_radius_km,
     };
+    let cache_key = format!("{lat:.3},{lon:.3},{radius_km:.1}");
+    if let Some(payload) = station_weather_cache_get(&cache_key) {
+        if let Ok(body) = serde_json::to_string(&payload) {
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                if method == "HEAD" { "" } else { body.as_str() }
+            );
+            return;
+        }
+    }
     let generated_at = match iso_now() {
         Some(value) => value,
         None => {
@@ -2976,6 +3025,7 @@ fn serve_connection(
     };
     let stations = collect_stations(&blocks, &coords, lat, lon, radius_km);
     let payload = build_payload(lat, lon, radius_km, stations, &generated_at);
+    station_weather_cache_put(cache_key, &payload);
     let Ok(body) = serde_json::to_string(&payload) else {
         let body = "{\"error\":\"payload serialization returned void\"}";
         let _ = write!(
