@@ -134,8 +134,9 @@ mod tests {
             "thermal_diffusivity_m2_s",
             "molecular_diffusivity_m2_s",
         ];
-        let mut provenance: HashMap<(String, String, String, String), (String, String, String)> =
-            HashMap::new();
+        type ProvenanceKey = (String, String, String, String);
+        type ProvenanceRow = (String, String, String);
+        let mut provenance: HashMap<ProvenanceKey, ProvenanceRow> = HashMap::new();
         for line in MEDIA_PROVENANCE.lines() {
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
