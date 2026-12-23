@@ -4916,8 +4916,13 @@ fn test_load_gate_clips_records_outside_enclosure() {
         "a record beyond the jump snap stays raw"
     );
     let thermal = FieldConfig { ..fc.clone() };
-    let earth_medium =
-        crate::media::medium_params_of("earth").expect("the measured earth medium exists");
+    let earth_medium = crate::media::MediumParams {
+        sound_speed_m_s: Some(340.2),
+        p_wave_m_s: Some(5950.0),
+        s_wave_m_s: Some(3630.0),
+        thermal_diffusivity_m2_s: Some(2.18e-5),
+        molecular_diffusivity_m2_s: Some(2.00e-5),
+    };
     assert!(
         !super::record_in_enclosure(
             &near,
@@ -7025,11 +7030,7 @@ fn test_parse_ephemeris_binary_stype2_medium_constants() {
     buf.extend_from_slice(&0u32.to_le_bytes());
     buf.extend_from_slice(&17u32.to_le_bytes());
     buf.extend_from_slice(&0u32.to_le_bytes());
-    for p in crate::media::medium_params_of("earth")
-        .expect("earth row")
-        .wire()
-        .expect("earth carries all five medium values")
-    {
+    for p in [340.2_f64, 5950.0, 3630.0, 2.18e-5, 2.00e-5] {
         buf.extend_from_slice(&p.to_le_bytes());
     }
     let eph = super::parse_ephemeris_binary(&buf).unwrap();
@@ -9640,8 +9641,8 @@ fn test_parse_vel_unit_and_tau_key_directives() {
 }
 
 #[test]
-fn test_fold_directive_parse_and_extract() {
-    let block = "url https://example.org/f\nttl 3600\nformat json\non earth 0 0 0\nmap data\nlat lat\nlon lon\nfold mean nh sh diffusion ppm 100\nfold diff nh sh diffusion ppm 100\n";
+fn test_legacy_fold_and_force_directives_refused_and_model_fold_extracts() {
+    let block = "url https://example.org/f\nttl 3600\nformat json\non earth 0 0 0\nmap data\nlat lat\nlon lon\nfold mean nh sh diffusion ppm 100\nfold diff nh sh diffusion ppm 100\nforce em\n";
     let srcs = super::parse_sources(block);
     assert_eq!(srcs.len(), 1);
     let fields = match &srcs[0].extracts[0] {
@@ -9651,12 +9652,10 @@ fn test_fold_directive_parse_and_extract() {
             panic!("expected Map extract")
         }
     };
-    assert_eq!(fields.len(), 2);
-    assert_eq!(fields[0].name, "fold_mean_nh_sh");
-    assert!(matches!(&fields[0].fold, Some((1, b)) if b == "sh"));
-    assert!(matches!(&fields[1].fold, Some((2, b)) if b == "sh"));
-    assert!((fields[0].tau - 100.0).abs() < 1e-12);
-    assert_eq!(fields[0].unit, "ppm");
+    assert!(
+        fields.is_empty(),
+        "legacy fold/force directives do not add model fields to the measurement row"
+    );
     let refused =
         "url https://example.org/f\nttl 3600\nformat json\nat sun\nfold mean a b em mag 100\n";
     let rsrcs = super::parse_sources(refused);

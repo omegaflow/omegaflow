@@ -2380,68 +2380,14 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                     *mt = parts[1].to_string();
                 }
             }
-            "fold" if parts.len() == 8 || parts.len() == 7 => {
-                let op = match parts[1] {
-                    "mean" => 1u8,
-                    "diff" => 2,
-                    "sum" => 3,
-                    "sin_deg" => 4,
-                    "cos_deg" => 5,
-                    other => {
-                        eprintln!(
-                            "fold refused: op \"{}\" unknown (mean|diff|sum|sin_deg|cos_deg)",
-                            other
-                        );
-                        continue;
-                    }
-                };
-                let (tau, unit) = if parts.len() == 8 {
-                    if kernel_id_of(parts[4]).is_none() || force_id_of(parts[5]).is_none() {
-                        continue;
-                    }
-                    let tau: f64 = match parts[7].parse() {
-                        Ok(v) if v > 0.0 => v,
-                        _ => continue,
-                    };
-                    (tau, parts[6].to_string())
-                } else {
-                    if force_id_of(parts[4]).is_none() {
-                        continue;
-                    }
-                    let tau: f64 = match parts[6].parse() {
-                        Ok(v) if v > 0.0 => v,
-                        _ => continue,
-                    };
-                    (tau, parts[5].to_string())
-                };
-                let fc = FieldConfig {
-                    key: parts[2].to_string(),
-                    name: format!("fold_{}_{}_{}", parts[1], parts[2], parts[3]),
-                    band_id: None,
-                    tau,
-                    tau_src: TauSource::Pending,
-                    unit,
-                    freq: crate::spectral::SPECTRAL_NO_BAND,
-                    bin_width: crate::spectral::SPECTRAL_NO_BAND,
-                    fold: Some((op, parts[3].to_string())),
-                    aperture: Aperture::None,
-                };
-                let holder = match cur_extracts.last_mut() {
-                    Some(Extract::Map { fields, .. })
-                    | Some(Extract::CelestialMap { fields, .. })
-                    | Some(Extract::Flatten { fields, .. })
-                    | Some(Extract::Rows { fields, .. }) => Some(fields),
-                    _ => None,
-                };
-                match holder {
-                    Some(flds) => flds.push(fc),
-                    None => {
-                        eprintln!(
-                            "fold refused: no map/cmap/flatten/rows holder at {} {}",
-                            parts[2], parts[3]
-                        );
-                    }
-                }
+            "fold" => {
+                report_anomaly(
+                    "Invalid Syntax",
+                    &cur_url,
+                    &format!(
+                        "fold directive refused: folds belong to field_model_fold.tsv, not the measurement row: {line}"
+                    ),
+                );
             }
             "trk" if parts.len() >= 2 => {
                 if let Some(Extract::Map { trk_key, .. }) = cur_extracts.last_mut() {
@@ -2574,13 +2520,14 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
             "body" if parts.len() >= 2 => {
                 cur_body = Some(parts[1].to_string());
             }
-            "force" if parts.len() >= 2 => {
-                if cur_witness.is_none() {
-                    eprintln!(
-                        "force directive refused at {}: force is a field token, not a standalone directive",
-                        parts[1]
-                    );
-                }
+            "force" => {
+                report_anomaly(
+                    "Invalid Syntax",
+                    &cur_url,
+                    &format!(
+                        "force directive refused: force belongs to the model tables, not the measurement row: {line}"
+                    ),
+                );
             }
             "header" if parts.len() >= 3 => {
                 cur_headers.push((parts[1].to_string(), parts[2..].join(" ")));

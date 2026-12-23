@@ -74,6 +74,7 @@ mod rows_series_tests {
 url https://www.ndbc.noaa.gov/data/realtime2/41001.txt
 ttl 86400
 on earth 34.7 -72.4 0
+format fixed_19_met
 rows
 epoch YY MM DD hh mm
 bin 21600
@@ -84,7 +85,6 @@ gate WVHT 0 99
 field WSPD wspd_m_s inverse-square advective m/s 21600 0.0 0.0
 field WTMP wtmp_c inverse-square thermal C 21600 0.0 0.0
 field WVHT wvht_m inverse-square acoustic m 21600 0.0 0.0
-fold sin_deg WDIR WDIR inverse-square advective 1 21600
 ";
 
     const NDBC_BODY: &str = "#YY  MM DD hh mm WDIR WSPD GST  WVHT  DPD APD MWD PRES ATMP WTMP DEWP VIS PTDY TIDE\n#yr  mo dy hr mn degT m/s  m/s    m   sec sec degT hPa degC degC degC nmi hPa   ft\n2026 08 21 18 50 100  3.0  4.0  1.5   8.0 6.2 100 1013.2 26.1 26.7 23.1 10.0 -0.7  0.5\n2026 08 21 15 00 100   MM  4.0   99    MM  MM  MM 1013.3 26.0 26.7 22.9  MM -0.7   MM\n2026 08 21 12 10 100  5.0  6.0   99    MM  MM 999 1013.0 26.2 26.5 22.8  MM -0.8   MM\n";

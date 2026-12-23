@@ -90,13 +90,21 @@ mod tests {
 
     #[test]
     fn test_wire_is_present_only_when_all_five_are_measured() {
-        let earth = super::medium_params_of("earth").expect("earth row");
+        let mars = super::medium_params_of("mars").expect("mars row");
+        assert_eq!(mars.s_wave_m_s, Some(3200.0));
         assert_eq!(
-            earth.wire(),
-            Some([340.2, 5950.0, 3630.0, 2.18e-5, 2.00e-5])
+            mars.wire(),
+            None,
+            "one measured field does not make a five-field wire"
         );
-        let sun = super::medium_params_of("sun").expect("sun row");
-        assert_eq!(sun.wire(), None);
+        let full = super::MediumParams {
+            sound_speed_m_s: Some(340.2),
+            p_wave_m_s: Some(5950.0),
+            s_wave_m_s: Some(3630.0),
+            thermal_diffusivity_m2_s: Some(2.18e-5),
+            molecular_diffusivity_m2_s: Some(2.00e-5),
+        };
+        assert_eq!(full.wire(), Some([340.2, 5950.0, 3630.0, 2.18e-5, 2.00e-5]));
         assert_eq!(
             super::parse_slot("0"),
             None,

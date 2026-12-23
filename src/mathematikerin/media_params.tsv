@@ -1,25 +1,28 @@
 # body	sound_m_s	p_wave_m_s	s_wave_m_s	thermal_diffusivity_m2_s	molecular_diffusivity_m2_s
-# '-' = absent/unmeasured; 0 is never a placeholder.
-sun	11557.5	-	-	-	-
-mercury	515.4	5200	3000	-	-
-venus	433.1	6200	3600	7.92e-7	7.27e-7
-earth	340.2	5950	3630	2.18e-5	2.00e-5
-moon	355.3	5000	2900	-	-
-mars	231.5	5400	3200	1.74e-3	1.60e-3
-jupiter	933.5	-	-	3.42e-5	3.13e-5
-saturn	871.2	-	-	2.59e-5	2.37e-5
-uranus	580.9	-	-	9.79e-6	8.98e-6
-neptune	568.7	-	-	9.08e-6	8.33e-6
-pluto	125.7	-	-	8.18e-2	7.50e-2
-io	137.8	5800	3400	-	-
-europa	208.3	3800	1900	-	-
-ganymede	218.5	3800	1900	-	-
-callisto	228.2	3800	1900	-	-
-titan	197.7	3800	1900	2.85e-6	2.62e-6
-triton	125.7	2800	1400	7.59e-2	6.96e-2
-enceladus	-	3800	1900	-	-
-rhea	-	3800	1900	-	-
-dione	-	3800	1900	-	-
-tethys	-	3800	1900	-	-
-phobos	-	3200	1800	-	-
-deimos	-	3200	1800	-	-
+# '-' = absent/pending. A numeric value needs a registered source; see
+# research/models/notes/2026-12-23-medium-quelleninventar.md.
+sun	-	-	-	-	-
+mercury	-	-	-	-	-
+venus	-	-	-	-	-
+earth	-	-	-	-	-
+moon	-	-	-	-	-
+# Mars s_wave: Kim et al. 2022, Science, doi:10.1126/science.abq7157
+# (crust north of the dichotomy, ~3.2 km/s shear velocity, 5-30 km depth).
+mars	-	-	3200	-	-
+jupiter	-	-	-	-	-
+saturn	-	-	-	-	-
+uranus	-	-	-	-	-
+neptune	-	-	-	-	-
+pluto	-	-	-	-	-
+io	-	-	-	-	-
+europa	-	-	-	-	-
+ganymede	-	-	-	-	-
+callisto	-	-	-	-	-
+titan	-	-	-	-	-
+triton	-	-	-	-	-
+enceladus	-	-	-	-	-
+rhea	-	-	-	-	-
+dione	-	-	-	-	-
+tethys	-	-	-	-	-
+phobos	-	-	-	-	-
+deimos	-	-	-	-	-
