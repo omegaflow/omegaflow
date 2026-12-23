@@ -1,0 +1,140 @@
+{
+  "id": "fixture:icrs-query:predicted",
+  "title": "Omegaflow ICRS/TDB query fixture — predicted",
+  "version": "1",
+  "citation": "Omegaflow ICRS/TDB query contract fixture",
+  "featureOfInterest": {
+    "type": "station_network",
+    "name": "station_weather"
+  },
+  "frame": "ICRS",
+  "center": "earth",
+  "timeScale": "TDB",
+  "resultTime": "2026-12-23",
+  "series": [
+    {
+      "observedProperty": {
+        "key": "air_temperature",
+        "name": "air_temperature"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0 (fixture)",
+      "unit": "°C",
+      "phenomenonTime": {
+        "start": "820454400.000",
+        "end": "820454400.000"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "820454400.000",
+          "value": 12.8,
+          "raw": "12.8",
+          "quality": "ok"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "evaluated",
+      "transforms": [],
+      "station": {
+        "id": "fixture:001",
+        "name": "Fixture station",
+        "lat_deg": 52.52,
+        "lon_deg": 13.405,
+        "distance_km": 0
+      },
+      "source": {
+        "id": "open-meteo",
+        "label": "Fixture source",
+        "attribution": "Fixture data, CC-BY-4.0",
+        "license": {
+          "id": "CC-BY-4.0",
+          "url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "accessURL": "https://omegaflow.space/register/query/fixtures/predicted.json",
+    "checksum": "sha256:c576a7b9ab6700810d5dc59811c89706afc11611d8942884260569fe428df0f0",
+    "publisher": "Omegaflow fixture",
+    "mediaType": "application/json",
+    "retrievedAt": "2026-12-23",
+    "wasGeneratedBy": "omegaflow-register-icrs-query 1.0 (fixture)"
+  },
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "schema": "omegaflow.icrs_query/v1",
+  "query": {
+    "frame": "ICRS",
+    "timeScale": "TDB",
+    "t": 820454400,
+    "mode": "time_slice",
+    "worldline": {
+      "kind": "point",
+      "frame": "ICRS",
+      "body": "earth",
+      "center": "earth",
+      "position_m": [
+        3800000,
+        1200000,
+        5100000
+      ],
+      "velocity_m_s": [
+        0,
+        0,
+        0
+      ]
+    },
+    "delta_t": {
+      "latency_s": 0,
+      "uncertainty_s": 1
+    },
+    "aperture": null,
+    "select": [
+      "station_weather"
+    ],
+    "limit": {
+      "max_series": null,
+      "max_cells": null,
+      "cursor": null
+    }
+  },
+  "queryHash": "sha256:2731a5ce546ec1089ffd3460b4e670b5557d872c575b12bdc48f9a031ac9a22f",
+  "resultStatus": "predicted",
+  "rows": [
+    {
+      "seriesIndex": 0,
+      "observedProperty": "air_temperature",
+      "stationId": "fixture:001",
+      "resultStatus": "predicted"
+    }
+  ],
+  "counts": {
+    "measured": 0,
+    "pending": 1,
+    "total": 1
+  },
+  "answerMeta": {
+    "enclosure_version": "1",
+    "model_version": "channel-descriptor-v1",
+    "catalog_version": "phi/sources.tsv",
+    "ephemeris_version": "earth-iau2006-2000a",
+    "eop_version": "src/archivar/kernels/eop.tsv",
+    "lsk_version": "src/archivar/kernels/naif0012.tls",
+    "rho_m": 299792458,
+    "front_m": 299792458,
+    "pad_terms": [
+      {
+        "name": "delta_t_uncertainty_s",
+        "value": 1
+      },
+      {
+        "name": "delta_t_latency_s",
+        "value": 0
+      }
+    ],
+    "truncated_reason": null
+  }
+}
