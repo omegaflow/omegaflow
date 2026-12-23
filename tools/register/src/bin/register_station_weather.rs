@@ -1104,90 +1104,120 @@ fn fetch_dwd_cdc(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
             }
         }
     }
-    let mut out = Vec::new();
-    for (dist, st) in selected {
-        let mut values = BTreeMap::new();
-        let mut latest_ts = String::new();
-        let base = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes";
+    let base =
+        "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes";
+    let mut jobs: Vec<(usize, &'static str, String)> = Vec::new();
+    for (idx, (_, st)) in selected.iter().enumerate() {
         if st.has_temp {
-            let url = format!(
-                "{base}/air_temperature/now/10minutenwerte_TU_{}_now.zip",
-                st.id
-            );
-            if let Some(bytes) = http_get_bytes(&url)
-                && let Some(text) = zip_text_matching(&bytes, |n| n.contains("produkt"))
-                && let Some((ts, vals)) = parse_dwd_now_row(&text)
-            {
-                if ts > latest_ts {
-                    latest_ts = ts.clone();
-                }
-                put_token(
-                    &mut values,
-                    "air_temperature",
-                    vals.get("TT_10").map(String::as_str),
-                    "°C",
-                );
-                put_token(
-                    &mut values,
-                    "pressure",
-                    vals.get("PP_10").map(String::as_str),
-                    "hPa",
-                );
-                put_token(
-                    &mut values,
-                    "relative_humidity",
-                    vals.get("RF_10").map(String::as_str),
-                    "%",
-                );
-                put_token(
-                    &mut values,
-                    "dew_point",
-                    vals.get("TD_10").map(String::as_str),
-                    "°C",
-                );
-            }
+            jobs.push((
+                idx,
+                "temp",
+                format!(
+                    "{base}/air_temperature/now/10minutenwerte_TU_{}_now.zip",
+                    st.id
+                ),
+            ));
         }
         if st.has_precip {
-            let url = format!(
-                "{base}/precipitation/now/10minutenwerte_nieder_{}_now.zip",
-                st.id
-            );
-            if let Some(bytes) = http_get_bytes(&url)
-                && let Some(text) = zip_text_matching(&bytes, |n| n.contains("produkt"))
-                && let Some((ts, vals)) = parse_dwd_now_row(&text)
-            {
-                if ts > latest_ts {
-                    latest_ts = ts.clone();
-                }
-                put_token(
-                    &mut values,
-                    "precipitation",
-                    vals.get("RWS_10").map(String::as_str),
-                    "mm",
-                );
-            }
+            jobs.push((
+                idx,
+                "precip",
+                format!(
+                    "{base}/precipitation/now/10minutenwerte_nieder_{}_now.zip",
+                    st.id
+                ),
+            ));
         }
         if st.has_wind {
-            let url = format!("{base}/wind/now/10minutenwerte_wind_{}_now.zip", st.id);
-            if let Some(bytes) = http_get_bytes(&url)
-                && let Some(text) = zip_text_matching(&bytes, |n| n.contains("produkt"))
-                && let Some((ts, vals)) = parse_dwd_now_row(&text)
-            {
-                if ts > latest_ts {
-                    latest_ts = ts.clone();
+            jobs.push((
+                idx,
+                "wind",
+                format!("{base}/wind/now/10minutenwerte_wind_{}_now.zip", st.id),
+            ));
+        }
+    }
+    let results: Vec<(
+        usize,
+        &'static str,
+        Option<(String, HashMap<String, String>)>,
+    )> = std::thread::scope(|scope| {
+        let handles: Vec<_> = jobs
+            .into_iter()
+            .map(|(idx, kind, url)| {
+                scope.spawn(move || {
+                    let fetched = http_get_bytes_timeout(&url, 5)
+                        .and_then(|bytes| zip_text_matching(&bytes, |n| n.contains("produkt")))
+                        .and_then(|text| parse_dwd_now_row(&text));
+                    (idx, kind, fetched)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .filter_map(|handle| handle.join().ok())
+            .collect()
+    });
+    let mut out = Vec::new();
+    for (idx, (dist, st)) in selected.iter().enumerate() {
+        let mut values = BTreeMap::new();
+        let mut latest_ts = String::new();
+        for (_, kind, fetched) in results.iter().filter(|(job_idx, _, _)| *job_idx == idx) {
+            let Some((ts, vals)) = fetched else {
+                continue;
+            };
+            if *ts > latest_ts {
+                latest_ts = ts.clone();
+            }
+            match *kind {
+                "temp" => {
+                    put_token(
+                        &mut values,
+                        "air_temperature",
+                        vals.get("TT_10").map(String::as_str),
+                        "°C",
+                    );
+                    put_token(
+                        &mut values,
+                        "pressure",
+                        vals.get("PP_10").map(String::as_str),
+                        "hPa",
+                    );
+                    put_token(
+                        &mut values,
+                        "relative_humidity",
+                        vals.get("RF_10").map(String::as_str),
+                        "%",
+                    );
+                    put_token(
+                        &mut values,
+                        "dew_point",
+                        vals.get("TD_10").map(String::as_str),
+                        "°C",
+                    );
                 }
-                put_token(
-                    &mut values,
-                    "wind_speed",
-                    vals.get("FF_10").map(String::as_str),
-                    "m/s",
-                );
-                put_token(
-                    &mut values,
-                    "wind_direction",
-                    vals.get("DD_10").map(String::as_str),
-                    "°",
-                );
+                "precip" => {
+                    put_token(
+                        &mut values,
+                        "precipitation",
+                        vals.get("RWS_10").map(String::as_str),
+                        "mm",
+                    );
+                }
+                "wind" => {
+                    put_token(
+                        &mut values,
+                        "wind_speed",
+                        vals.get("FF_10").map(String::as_str),
+                        "m/s",
+                    );
+                    put_token(
+                        &mut values,
+                        "wind_direction",
+                        vals.get("DD_10").map(String::as_str),
+                        "°",
+                    );
+                }
+                _ => {}
             }
         }
         let Some(observed_at) = dwd_ts_iso(&latest_ts) else {
@@ -1201,7 +1231,7 @@ fn fetch_dwd_cdc(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
             name: st.name.clone(),
             lat: st.lat,
             lon: st.lon,
-            distance_km: dist,
+            distance_km: *dist,
             source_id: "dwd_cdc",
             source_label: "DWD CDC 10 min",
             attribution: "Deutscher Wetterdienst (DWD CDC) · CC-BY-4.0".to_string(),
@@ -2123,7 +2153,7 @@ fn fetch_marine_osmc(lat: f64, lon: f64, radius_km: f64) -> Vec<StationRead> {
         ),
         (
             "https://ingestion-erddap.emodnet-physics.eu/erddap/tabledap/OSMC_REALTIME.csv",
-            8,
+            2,
         ),
     ];
     let mut text = None;
@@ -2970,6 +3000,15 @@ fn serve(
     coords: Arc<HashMap<String, StationCoord>>,
     default_radius_km: f64,
 ) -> Result<(), String> {
+    std::thread::spawn(|| {
+        let _ = dwd10_catalog();
+        let _ = swiss_catalog();
+        let _ = ndbc_active_catalog();
+        let _ = coops_catalog();
+        let _ = synop_catalog();
+        let _ = meteostat_catalog();
+        let _ = meteostat_observations();
+    });
     let listener =
         TcpListener::bind(listen_addr).map_err(|e| format!("bind {listen_addr}: {e}"))?;
     eprintln!("register_station_weather: listening on {listen_addr}");
