@@ -73,9 +73,11 @@ pluto	fluid	atmosphere	124	-	-	0.0280	0.0269
 # Pluto thermal: DERIVED N2 ice at 37 K, Morison et al. 2021 (doi:10.1038/s41586-021-04095-w): k=0.26, rho=990, cp => 1.44e-7 m2/s;
 # alternative Jackson & Desch 2021 (arXiv:2103.08788) gives ~2.4e-7 m2/s at ~30 K (different T/parameters, not averaged).
 pluto	solid	n2_ice	-	-	-	1.44e-7	-
-# Io: no primary rock/regolith velocity found; rock thermal is a basalt vacuum proxy 100-500 K (3e-7 m2/s),
-# Robertson 1988 USGS OFR 88-441 (Horai & Winkler 1976); lava/regolith and p/s remain absent.
-io	solid	rock	-	-	-	3.0e-7	-
+# Io crust/mantle: MODEL background structure (Bierson & Nimmo 2016, doi:10.1002/2016JE005005):
+# crust rho=3000, mantle rho=3300 kg/m3, mu=60 GPa; Vs=sqrt(mu/rho), Vp with Poisson-solid K=(5/3)mu assumption;
+# partial melt lowers Vs; no seismology. Thermal is basalt vacuum proxy 100-500 K (3e-7 m2/s, Robertson 1988).
+io	solid	crust	-	7746	4472	3.0e-7	-
+io	solid	mantle	-	7385	4264	-	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
 # ocean thermal: DERIVED pure-water reference range 1.20e-7..1.45e-7 at 260-298 K, 0.1 MPa (IAPWS SR6-08 Tab. 8), active value is midpoint;
 # ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s);

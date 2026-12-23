@@ -41,7 +41,11 @@ pluto	fluid	atmosphere	sound_m_s	abgeleitet	Gladstone et al. 2016, doi:10.1126/s
 pluto	fluid	atmosphere	thermal_diffusivity_m2_s	abgeleitet	Neufeld et al. 1972, doi:10.1063/1.1678363; Chapman-Enskog/Eucken kinetics	Recomputed at 37 K, 1.3 Pa, N2 (sigma=3.667 A, eps/k=99.8 K, T*=0.37074, Omega22=2.6158): alpha=0.028012 m2/s; no direct measurement
 pluto	fluid	atmosphere	molecular_diffusivity_m2_s	abgeleitet	Neufeld et al. 1972, doi:10.1063/1.1678363; Chapman-Enskog self-diffusion	Recomputed at 37 K, 1.3 Pa, N2 (sigma=3.667 A, eps/k=99.8 K, T*=0.37074, Omega11=2.4038): D=0.026954 m2/s; no direct measurement
 pluto	solid	n2_ice	thermal_diffusivity_m2_s	abgeleitet	Morison et al. 2021, doi:10.1038/s41586-021-04095-w	N2 ice at 37 K, k=0.26 W/mK, rho=990 kg/m3 -> 1.44e-7; Jackson 2021 ~2.4e-7 at ~30 K alternative
-io	solid	rock	thermal_diffusivity_m2_s	proxy	Robertson 1988, USGS OFR 88-441 (Horai & Winkler 1976), doi:10.3133/ofr88441	Basalt vacuum proxy 100-500 K, ~1e-4 Pa; not Io material
+io	solid	crust	p_wave_m_s	modell	Bierson & Nimmo 2016, doi:10.1002/2016JE005005	Model background crust rho=3000 kg/m3, mu=60 GPa, Poisson-solid K=(5/3)mu assumption -> Vp=7746 m/s; partial melt lowers velocities
+io	solid	crust	s_wave_m_s	modell	Bierson & Nimmo 2016, doi:10.1002/2016JE005005	Model background crust rho=3000 kg/m3, mu=60 GPa -> Vs=4472 m/s; partial melt lowers Vs
+io	solid	crust	thermal_diffusivity_m2_s	proxy	Robertson 1988, USGS OFR 88-441 (Horai & Winkler 1976), doi:10.3133/ofr88441	Basalt vacuum proxy 100-500 K, ~1e-4 Pa; not Io material
+io	solid	mantle	p_wave_m_s	modell	Bierson & Nimmo 2016, doi:10.1002/2016JE005005	Model background mantle rho=3300 kg/m3, mu=60 GPa, Poisson-solid K=(5/3)mu assumption -> Vp=7385 m/s; partial melt lowers velocities
+io	solid	mantle	s_wave_m_s	modell	Bierson & Nimmo 2016, doi:10.1002/2016JE005005	Model background mantle rho=3300 kg/m3, mu=60 GPa -> Vs=4264 m/s; partial melt lowers Vs
 europa	fluid	ocean	sound_m_s	modell	Lee et al. 2003, doi:10.1016/S0019-1035(03)00150-7	Subsurface ocean model ~1500 m/s
 europa	fluid	ocean	thermal_diffusivity_m2_s	abgeleitet	IAPWS SR6-08 Tab. 8, https://iapws.org/technical-guidance/release/LiquidWater	Pure water 260-298.15 K, 0.1 MPa range 1.20e-7..1.45e-7; active midpoint; no salinity/pressure ocean value
 europa	solid	ice	p_wave_m_s	modell	Lee et al. 2003, doi:10.1016/S0019-1035(03)00150-7; Vance et al. 2018 Fig. 6	Ice Ih shell p 3900 m/s (range 3700-4100); generic model/reference
