@@ -121,6 +121,90 @@ pub fn medium_wire_of(body_name: &str) -> Option<[f64; 5]> {
 
 #[cfg(test)]
 mod tests {
+    static MEDIA_PROVENANCE: &str = include_str!("media_params_provenance.tsv");
+
+    #[test]
+    fn every_active_medium_value_has_provenance() {
+        use std::collections::HashMap;
+
+        let fields = [
+            "sound_m_s",
+            "p_wave_m_s",
+            "s_wave_m_s",
+            "thermal_diffusivity_m2_s",
+            "molecular_diffusivity_m2_s",
+        ];
+        let mut provenance: HashMap<(String, String, String, String), (String, String, String)> =
+            HashMap::new();
+        for line in MEDIA_PROVENANCE.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            assert_eq!(cols.len(), 7, "provenance row has 7 columns: {line}");
+            let status = cols[4];
+            assert!(
+                matches!(status, "belegt" | "abgeleitet" | "proxy" | "modell"),
+                "unknown status {status} in {line}"
+            );
+            assert!(!cols[5].trim().is_empty(), "missing source in {line}");
+            assert!(!cols[6].trim().is_empty(), "missing condition in {line}");
+            let key = (
+                cols[0].to_string(),
+                cols[1].to_string(),
+                cols[2].to_string(),
+                cols[3].to_string(),
+            );
+            assert!(
+                provenance
+                    .insert(
+                        key,
+                        (status.to_string(), cols[5].to_string(), cols[6].to_string())
+                    )
+                    .is_none(),
+                "duplicate provenance row: {line}"
+            );
+        }
+
+        let mut active = 0usize;
+        for row in super::medium_layers() {
+            let phase = match row.phase {
+                super::MediumPhase::Fluid => "fluid",
+                super::MediumPhase::Solid => "solid",
+                super::MediumPhase::Plasma => "plasma",
+            };
+            let values = [
+                row.params.sound_speed_m_s,
+                row.params.p_wave_m_s,
+                row.params.s_wave_m_s,
+                row.params.thermal_diffusivity_m2_s,
+                row.params.molecular_diffusivity_m2_s,
+            ];
+            for (field, value) in fields.iter().zip(values) {
+                if value.is_some() {
+                    active += 1;
+                    let key = (
+                        row.body.clone(),
+                        phase.to_string(),
+                        row.layer.clone(),
+                        (*field).to_string(),
+                    );
+                    assert!(
+                        provenance.remove(&key).is_some(),
+                        "active value without provenance: {key:?}"
+                    );
+                }
+            }
+        }
+        assert_eq!(active, 75, "active medium value count changed unexpectedly");
+        assert!(
+            provenance.is_empty(),
+            "provenance rows without active value: {:?}",
+            provenance.keys().collect::<Vec<_>>()
+        );
+    }
+
     #[test]
     fn test_every_data_row_parses() {
         for line in super::MEDIA_PARAMS.lines() {
