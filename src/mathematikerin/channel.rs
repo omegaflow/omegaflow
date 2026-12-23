@@ -3334,10 +3334,11 @@ mod tests {
             "Pa",
         )
         .with_extent(Some(2.0));
-        assert!(
-            fluid.mode_frequencies_hz_for_body("earth", 2).is_none(),
-            "earth medium values are pending; no sound speed is fabricated"
-        );
+        let f = fluid
+            .mode_frequencies_hz_for_body("earth", 2)
+            .expect("earth carries the sourced dry-air sound speed");
+        assert_eq!(f.len(), 2);
+        assert!(f[0] > 0.0);
 
         let solid = ChannelDescriptor::new(
             Quantity {
@@ -3487,7 +3488,7 @@ mod tests {
     }
 
     #[test]
-    fn the_propagating_phase_velocity_stays_absent_while_medium_is_pending() {
+    fn the_propagating_phase_velocity_equals_the_medium_speed() {
         let d = ChannelDescriptor::new(
             Quantity {
                 conserved: Conserved::Energy,
@@ -3502,12 +3503,16 @@ mod tests {
         )
         .with_extent(Some(2.0))
         .with_body(Some("earth".to_string()));
-        assert!(d.carrier_wavenumber().is_some());
-        assert_eq!(
-            d.phase_velocity_m_s(),
-            None,
-            "earth sound speed is pending; no phase velocity is synthesized"
-        );
+        let k = d
+            .carrier_wavenumber()
+            .expect("geometry carries a wavenumber");
+        let v_p = d
+            .phase_velocity_m_s()
+            .expect("scalar branch carries a velocity");
+        let params = crate::media::medium_params_of("earth");
+        let c = characteristic_speed(Medium::Fluid, params.as_ref()).expect("earth sound speed");
+        assert!(k > 0.0);
+        assert!((v_p - c).abs() < 1e-9, "v_p {v_p} vs c {c}");
     }
 
     #[test]

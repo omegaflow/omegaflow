@@ -4,11 +4,14 @@
 sun	-	-	-	-	-
 mercury	-	-	-	-	-
 venus	-	-	-	-	-
-earth	-	-	-	-	-
+# Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
+# https://www.engineeringtoolbox.com/air-speed-sound-d_603.html
+# https://www.engineeringtoolbox.com/air-thermal-diffusivity-d_2011.html
+earth	340.4	-	-	2.10e-5	-
 moon	-	-	-	-	-
-# Mars s_wave: Kim et al. 2022, Science, doi:10.1126/science.abq7157
-# (crust north of the dichotomy, ~3.2 km/s shear velocity, 5-30 km depth).
-mars	-	-	3200	-	-
+# Mars sound: CO2, 230 K, gamma=9/7 gives 238 m/s; Perseverance reports two speeds ~240 m/s near surface (Nature 2022, doi:10.1038/s41586-022-04679-0).
+# Mars s_wave: Kim et al. 2022, Science, doi:10.1126/science.abq7157 (crust north of the dichotomy, ~3.2 km/s, 5-30 km depth).
+mars	238	-	3200	-	-
 jupiter	-	-	-	-	-
 saturn	-	-	-	-	-
 uranus	-	-	-	-	-
