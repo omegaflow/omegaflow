@@ -2731,7 +2731,7 @@ pub fn main_flow() {
                     | "galileo_odr"
                     | "flac"
                     | "bidsleep"
-                    | "bison_velocity"
+                    | "fits_velocity"
                     | "cassini_tnf"
                     | "cassini_rsr"
                     | "maven_tnf"

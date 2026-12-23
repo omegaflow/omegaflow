@@ -125,8 +125,14 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "cassini_rsr" => cassini_rsr::parse_series(bytes),
         "flac" => flac::parse_series(bytes),
         "bidsleep" => bidsleep::parse_bin(bytes),
-        "bison_velocity" => crate::bison_velocity::parse_bin(bytes)
-            .map(|rs| rs.into_iter().map(|(t, v)| (t, v, 0)).collect()),
+        "fits_velocity" => {
+            let raw = if bytes.starts_with(&[0x1f, 0x8b]) {
+                crate::archivar::inflate::gunzip(bytes)?
+            } else {
+                bytes.to_vec()
+            };
+            crate::fits_velocity::parse_series(&raw)
+        }
         "las" => crate::las::las_series::parse_series(bytes),
         "hamqsl_solar" => hamqsl::parse_bin(bytes),
         "usgs_comcat_m45" => usgs_comcat::parse_bin(bytes),
@@ -1030,7 +1036,7 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
             bidsleep::COMP_MZ => Some("bidsleep_mz_ms2"),
             _ => None,
         },
-        "bison_velocity" => match comp {
+        "fits_velocity" => match comp {
             0 => Some("bison_pmode_velocity_m_s"),
             _ => None,
         },

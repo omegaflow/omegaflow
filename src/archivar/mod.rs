@@ -34,7 +34,6 @@ pub mod bepicolombo;
 pub mod bidsleep;
 pub mod bison_basu;
 pub mod bison_shift;
-pub mod bison_velocity;
 pub mod bl_narrowband;
 #[cfg(unix)]
 pub mod ble;
@@ -102,6 +101,7 @@ pub mod fink_cutout;
 pub mod fit;
 pub mod fits;
 pub mod fits_range;
+pub mod fits_velocity;
 pub mod fixed_19_hist;
 pub mod fixed_19_met;
 pub mod fk;
