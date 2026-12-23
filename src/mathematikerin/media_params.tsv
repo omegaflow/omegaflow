@@ -1,9 +1,12 @@
 # body	sound_m_s	p_wave_m_s	s_wave_m_s	thermal_diffusivity_m2_s	molecular_diffusivity_m2_s
 # '-' = absent/pending. A numeric value needs a registered source; see
 # research/models/notes/2026-12-23-medium-quelleninventar.md.
-sun	-	-	-	-	-
+# Sonne: Photosphäre r/R=1.0, T=5777.5 K; Model S (Christensen-Dalsgaard et al. 1996, doi:10.1126/science.272.5266.1286).
+sun	7892.55	-	-	-	-
+# Merkur: Exosphäre, Oberflächendruck <5e-15 bar (NASA NSSDC Mercury Fact Sheet).
 mercury	-	-	-	-	-
-venus	-	-	-	-	-
+# Venus: Oberfläche, 735.3 K, 9.209 MPa, 96.5% CO2; Venus-GRAM User Guide NASA/TM-20210022168, Sample Record #1.
+venus	419.043	-	-	-	-
 # Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
 # https://www.engineeringtoolbox.com/air-speed-sound-d_603.html
 # https://www.engineeringtoolbox.com/air-thermal-diffusivity-d_2011.html
@@ -12,10 +15,16 @@ moon	-	-	-	-	-
 # Mars sound: CO2, 230 K, gamma=9/7 gives 238 m/s; Perseverance reports two speeds ~240 m/s near surface (Nature 2022, doi:10.1038/s41586-022-04679-0).
 # Mars s_wave: Kim et al. 2022, Science, doi:10.1126/science.abq7157 (crust north of the dichotomy, ~3.2 km/s, 5-30 km depth).
 mars	238	-	3200	-	-
-jupiter	-	-	-	-	-
-saturn	-	-	-	-	-
-uranus	-	-	-	-	-
-neptune	-	-	-	-	-
+# Jupiter: 1 bar, 166.1 K, 22°N; Jupiter-GRAM User Guide NASA/TM-20210022058, Sample Record #1.
+jupiter	900.217	-	-	-	-
+# Saturn: 1 bar, 134 K, H2/He/CH4; derived ideal-gas value c=sqrt(gamma*R*T/M) with gamma=1.41 (NASA NSSDC Saturn Fact Sheet).
+saturn	856.0	-	-	-	-
+# Uranus: 1 bar, 76 K; derived ideal-gas value with gamma=1.442 (NASA NSSDC Uranus Fact Sheet).
+# Direct Uranus-GRAM sample at -200 km, 238.9 K, 3.959 MPa: 1064.646 m/s (NASA/TM-20240011228), different condition.
+uranus	587.4	-	-	-	-
+# Neptune: 1 bar, 73.2 K, 22°N; Neptune-GRAM 2026 User Guide NASA/TM-20260008847, Sample Record #1.
+neptune	628.089	-	-	-	-
+# Pluto: thin N2 atmosphere (~13 microbar, 24-38 K), no direct sound-speed sample; kept absent.
 pluto	-	-	-	-	-
 io	-	-	-	-	-
 europa	-	-	-	-	-
