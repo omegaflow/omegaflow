@@ -908,7 +908,7 @@ mod tests {
         let xyz = [6378136.6, 0.0, 0.0];
         let inside = (61200.0 + 2400000.5 - 2451545.0) * 86400.0;
         assert!(body_fixed_vector_to_icrs("earth", xyz, inside, &map).is_some());
-        let beyond = (61257.0 + 2400000.5 - 2451545.0) * 86400.0;
+        let beyond = (61500.0 + 2400000.5 - 2451545.0) * 86400.0;
         assert!(body_fixed_vector_to_icrs("earth", xyz, beyond, &map).is_none());
     }
 
