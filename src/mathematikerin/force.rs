@@ -300,6 +300,32 @@ mod tests {
     }
 
     #[test]
+    fn field_model_tables_carry_only_declared_tokens() {
+        let kernel_ok = |k: &str| crate::archivar::extract::kernel_id_of(k).is_some();
+        let kind_ok = |f: &str| force_id_of(f).is_some() || quantity_kind_of(f).is_some();
+        for line in include_str!("../../phi/field_model.tsv").lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            let p: Vec<&str> = t.split('\t').collect();
+            assert_eq!(p.len(), 3, "field_model row has 3 columns: {line}");
+            assert!(kernel_ok(p[1]), "field_model carries undeclared kernel: {line}");
+            assert!(kind_ok(p[2]), "field_model carries undeclared force/kind: {line}");
+        }
+        for line in include_str!("../../phi/field_model_definition.tsv").lines() {
+            let t = line.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            let p: Vec<&str> = t.split('\t').collect();
+            assert!(p.len() >= 4, "field_model_definition row has four+ columns: {line}");
+            assert!(kernel_ok(p[2]), "field_model_definition carries undeclared kernel: {line}");
+            assert!(kind_ok(p[3]), "field_model_definition carries undeclared force/kind: {line}");
+        }
+    }
+
+    #[test]
     fn kernel_riss_thermal_diffusion_advective() {
         let register = include_str!("../../phi/field_model_definition.tsv");
         let live_kernels = |force: &str| -> Vec<&str> {

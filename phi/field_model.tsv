@@ -35,7 +35,6 @@ A321	exponential-decay	thermal
 abk_dbdt_pt1h	inverse-square	em
 abk_dbdt_pt1m	inverse-square	em
 absolute_vertical_tec	inverse-square	em
-ACCELERATION	primary	mass
 ad1	inverse-square	em
 ad2	inverse-square	em
 ad3	inverse-square	em
@@ -155,18 +154,13 @@ bp_rp	inverse-square	source-parameter
 bright_ti4	gaussian-inverse-square	thermal
 br	inverse-square	em
 bt	inverse-square	em
-"BT	pds3_mischa_bt_pso	inverse-square
-"BU	pds3_mischa_bu_pso	inverse-square
 "BUXPSSO"	inverse-square	em
 bx	inverse-square	em
 bx_nT	inverse-square	em
-"BX	pds3_mischa_bx_pso	inverse-square
 by	inverse-square	em
 by_nT	inverse-square	em
-"BY	pds3_mischa_by_pso	inverse-square
 bz	inverse-square	em
 bz_nT	inverse-square	em
-"BZ	pds3_mischa_bz_pso	inverse-square
 c1	inverse-square	em
 c2	inverse-square	em
 c5	inverse-square	em
@@ -204,8 +198,6 @@ cloud_cover_high	gaussian-inverse-square	diffusion
 cloud_cover_low	gaussian-inverse-square	diffusion
 cloud_cover_mid	gaussian-inverse-square	diffusion
 cmeAnalyses.0.speed	inverse-square	advective
-cmonoc_campaign_velocity	primary	momentum
-cmonoc_continuous_velocity	primary	momentum
 air_dewpoint	exponential-decay	thermal
 air_pressure_at_sea_level	gaussian-inverse-square	acoustic
 dew_point_depression	exponential-decay	thermal
@@ -225,7 +217,6 @@ cosz_hi	inverse-square	geometry
 cosz_lo	inverse-square	geometry
 count	inverse-square	em
 counts	inverse-square	em
-"CROSS	INTENSITY	(IMAGINARY)"
 cryosat_magnetic_field_intensity_nt	inverse-square	em
 cs	inverse-square	em
 cz	gaussian-inverse-square	advective
@@ -741,7 +732,6 @@ f107_penticton	inverse-square	em
 "F14PSSO"	inverse-square	em
 "F15PSSO"	inverse-square	em
 bdf	inverse-square	acoustic
-bhz	primary	energy
 FG2_X	inverse-square	em
 FG2_Y	inverse-square	em
 FG2_Z	inverse-square	em
@@ -806,15 +796,10 @@ gosat_tanso3_radiance_wide_band3_w_m2_sr_um	inverse-square	em
 gracefo_kbr_absolute_electron_density_m3	inverse-square	em
 gracefo_kbr_inter_satellite_distance_m	inverse-square	geometry
 grace_thermosphere_density_kgm3	gaussian-inverse-square	diffusion
-gravity	primary	mass
 grid_outage_duration_h	inverse-square	source-parameter
 grid_outage_max_customers	inverse-square	relative
 gsras_teleseismic_catalog_magnitude	erfc	source-parameter
 GST	gaussian-inverse-square	advective
-gw250207_115645	primary	mass
-gx	primary	mass
-gy	primary	mass
-gz	primary	mass
 H2_T21	inverse-square	em
 sst	exponential-decay	thermal
 hapi_csv_magnitude	inverse-square	em
@@ -829,7 +814,6 @@ He	inverse-square	em
 hess_dl3	inverse-square	em
 H	gaussian-inverse-square	source-parameter
 highest_energy	inverse-square	em
-"H	INTENSITY"	minirf_h_intensity
 Hmag	gaussian-inverse-square	source-parameter
 hmag	inverse-square	source-parameter
 m_720s_blos	inverse-square	em
@@ -1361,12 +1345,6 @@ variability_index	inverse-square	em
 vco_rs_differential_doppler	inverse-square	em
 vco_rs_earth_atmosphere_correction	inverse-square	em
 vco_rs_impact_parameter	inverse-square	geometry
-vco_rs_observed_xband_frequency	X-BAND	ANTENNA
-vco_rs_predicted_xband_frequency	X-BAND	ANTENNA
-vco_rs_residual_calibrated_xband_shift	CALIBRATED	X-BAND
-vco_rs_sigma_observed_xband_frequency	OBSERVED	X-BAND
-vco_rs_sigma_signal_level_xband	SIGNAL	LEVEL
-vco_rs_signal_level_xband	LEVEL	X-BAND"
 velDisp	inverse-square	advective
 vel_h	patch-levy	advective
 vel_v	patch-levy	advective
@@ -1375,7 +1353,6 @@ radar_ocp	inverse-square	em
 radar_scp	inverse-square	em
 viking_lander_range_km	inverse-square	geometry
 lander_range_rate	inverse-square	advective
-"V	INTENSITY"	minirf_v_intensity
 VIS	inverse-square	em
 awesome_narrowband_amp	inverse-square	em
 vlg	inverse-square	advective

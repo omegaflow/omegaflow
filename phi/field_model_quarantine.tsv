@@ -1,0 +1,25 @@
+# Quarantine from phi/field_model.tsv — undeclared model tokens; restore only by explicit decision.
+# reason	key	kernel	force
+kernel=primary	ACCELERATION	primary	mass
+kernel=pds3_mischa_bt_pso;force=inverse-square	"BT	pds3_mischa_bt_pso	inverse-square
+kernel=pds3_mischa_bu_pso;force=inverse-square	"BU	pds3_mischa_bu_pso	inverse-square
+kernel=pds3_mischa_bx_pso;force=inverse-square	"BX	pds3_mischa_bx_pso	inverse-square
+kernel=pds3_mischa_by_pso;force=inverse-square	"BY	pds3_mischa_by_pso	inverse-square
+kernel=pds3_mischa_bz_pso;force=inverse-square	"BZ	pds3_mischa_bz_pso	inverse-square
+kernel=primary	cmonoc_campaign_velocity	primary	momentum
+kernel=primary	cmonoc_continuous_velocity	primary	momentum
+kernel=INTENSITY;force=(IMAGINARY)"	"CROSS	INTENSITY	(IMAGINARY)"
+kernel=primary	bhz	primary	energy
+kernel=primary	gravity	primary	mass
+kernel=primary	gw250207_115645	primary	mass
+kernel=primary	gx	primary	mass
+kernel=primary	gy	primary	mass
+kernel=primary	gz	primary	mass
+kernel=INTENSITY";force=minirf_h_intensity	"H	INTENSITY"	minirf_h_intensity
+kernel=X-BAND;force=ANTENNA	vco_rs_observed_xband_frequency	X-BAND	ANTENNA
+kernel=X-BAND;force=ANTENNA	vco_rs_predicted_xband_frequency	X-BAND	ANTENNA
+kernel=CALIBRATED;force=X-BAND	vco_rs_residual_calibrated_xband_shift	CALIBRATED	X-BAND
+kernel=OBSERVED;force=X-BAND	vco_rs_sigma_observed_xband_frequency	OBSERVED	X-BAND
+kernel=SIGNAL;force=LEVEL	vco_rs_sigma_signal_level_xband	SIGNAL	LEVEL
+kernel=LEVEL;force=X-BAND"	vco_rs_signal_level_xband	LEVEL	X-BAND"
+kernel=INTENSITY";force=minirf_v_intensity	"V	INTENSITY"	minirf_v_intensity

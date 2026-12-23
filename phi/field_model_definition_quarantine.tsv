@@ -1,0 +1,46 @@
+# Quarantine from phi/field_model_definition.tsv — undeclared model tokens or quantity-kind in kernel column; migrate, do not silently restore.
+# reason	definition_id	key	kernel	force	aperture	freq	tau
+quantity-kind-in-kernel; force empty	03f1458a400d7223	cosmic_ro_refractivity_n_units	scale				
+quantity-kind-in-kernel; force empty	22cd4c043a99ad00	cosmic_ro_refractivity_n_units	scale				
+quantity-kind-in-kernel; force empty	2904dbb3bdd96131	las_x_icrs_m	geometry				
+quantity-kind-in-kernel; force empty	2904dbb3bdd96131	las_y_icrs_m	geometry				
+quantity-kind-in-kernel; force empty	2904dbb3bdd96131	las_z_icrs_m	geometry				
+quantity-kind-in-kernel; force empty	32874fc08eb8a6ce	nexrad_level2_ref	scale				
+kernel=primary	3b230ff4f6ae8917	gravity	primary	mass			
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zxx_im	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zxx_re	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zxy_im	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zxy_re	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zyx_im	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zyx_re	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zyy_im	impedance				
+quantity-kind-in-kernel; force empty	3e3c651bbcd4a4cc	emtf_zyy_re	impedance				
+quantity-kind-in-kernel; force empty	4490a8c44377f187	eaglei_customers_out	relative				
+kernel=em;force=	44b8dccd1be8aa88	rad	em				
+quantity-kind-in-kernel; force empty	4918f945098f6caa	usgs_comcat_m45	relative				
+quantity-kind-in-kernel; force empty	5f3d423d57f1a76b	las_x_icrs_m	geometry				
+quantity-kind-in-kernel; force empty	5f3d423d57f1a76b	las_y_icrs_m	geometry				
+quantity-kind-in-kernel; force empty	5f3d423d57f1a76b	las_z_icrs_m	geometry				
+kernel=primary	7f343945cb01e3e3	fdsn_waveform_bhz_ms	primary	energy			
+quantity-kind-in-kernel; force empty	888e7fcd85f93742	cosmic_ro_refractivity_n_units	scale				
+quantity-kind-in-kernel; force empty	8df08a27e1c3d1e8	ghsl_built_surface_m2	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_baffin_bay_gulf_of_st__lawrence	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_baltic_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_barents_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_beaufort_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_bering_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_canadian_archipelago	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_central_arctic	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_chukchi_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_cook_inlet	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_east_siberian_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_greenland_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_hudson_bay	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_kara_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_laptev_sea	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_northern_hemisphere	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_sea_of_okhotsk	area				
+quantity-kind-in-kernel; force empty	8e6de2150fc02da9	masie_ice_extent_yellow_sea	area				
+quantity-kind-in-kernel; force empty	9040ada36f32f989	cdaweb_roti_tecu_min	scale				
+quantity-kind-in-kernel; force empty	9490819b089952b0	impc_roti_tecu_min	scale				
+quantity-kind-in-kernel; force empty	dad971431b813ed6	losc_strain	relative				
