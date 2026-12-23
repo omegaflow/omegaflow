@@ -88,23 +88,30 @@ pluto	solid	n2_ice	-	1561	839	1.44e-7	1.30e-19
 io	solid	crust	-	7746	4472	3.0e-7	-
 io	solid	mantle	-	7385	4264	-	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
-# ocean thermal: DERIVED pure-water reference range 1.20e-7..1.45e-7 at 260-298 K, 0.1 MPa (IAPWS SR6-08 Tab. 8), active value is midpoint;
+# ocean thermal: DERIVED high-pressure pure water at 273.16 K/50 MPa (NIST WebBook: rho=1023.82, cp=4025.40, k=0.589631 -> 1.430e-7 m2/s);
+# salty high-pressure estimate 270 K/100 MPa range 1.35e-7..1.55e-7, not measured; active pure-water high-pressure value.
 # ice Ih shell p 3900 m/s (range 3700-4100), s 1950 m/s (xi=2) (Lee 2003; Vance 2018 Fig. 6 1970-1990 m/s);
 # ice thermal: DERIVED cold ice Ih reference at 100 K: k=567/T (Klinger 1980; Hobbs 1974) with rho~934 kg/m3, cp~838 J/kgK -> 7.244e-6 m2/s;
 # warm reference at 273.15 K/101325 Pa is 1.166e-6 m2/s (Wolfenbarger 2021 k=612/T + IAPWS), not used as shell value.
-europa	fluid	ocean	1500	-	-	1.325e-7	-
-europa	solid	ice	-	3900	1950	7.244e-6	-
+# ice molecular: MODEL N2 in ice Ih (Ikeda-Fukazawa et al. 2004: D(248 K)=1.7e-11 m2/s, E_D=5.1 kJ/mol) extrapolated to 100 K -> 4.37e-13;
+# generic, not a Europa shell measurement.
+europa	fluid	ocean	1500	-	-	1.43e-7	-
+europa	solid	ice	-	3900	1950	7.244e-6	4.37e-13
 # Ganymede/Callisto/Rhea/Dione/Tethys: assumed water ice Ih shell, derived reference 3900/1950 m/s (Lee 2003 App. A);
 # thermal uses the cold ice Ih 100 K reference (Klinger 1980 k=567/T, rho~934, cp~838), not a body-specific shell temperature.
-ganymede	solid	ice	-	3900	1950	7.244e-6	-
-callisto	solid	ice	-	3900	1950	7.244e-6	-
+# ice molecular uses the same generic N2-in-ice model at 100 K (Ikeda-Fukazawa et al. 2004) -> 4.37e-13 m2/s.
+ganymede	solid	ice	-	3900	1950	7.244e-6	4.37e-13
+callisto	solid	ice	-	3900	1950	7.244e-6	4.37e-13
 # Titan: surface atmosphere 194.0 m/s at ~94 K (Rosenberg 2008, doi:10.21954/ou.ro.0000fd4e; Hagermann 2007);
 # atmosphere thermal: DERIVED Hathi 2008 Tab. I lambda 0.0105-0.0113 W/mK at 92.96 K/145.9 kPa -> range 1.90e-6..2.04e-6, active midpoint 1.97e-6;
 # atmosphere molecular: DERIVED CH4-N2 binary from NIST TN 2317 at 92.96 K/145.9 kPa -> 1.65e-6 m2/s;
 # ice Ih shell 46 km model layer p 3900, s 2000 m/s (Staehler 2018 Table 5, doi:10.1002/2017JE005338);
-# ice molecular: CH4 in polycrystalline ice Ih at 257 K, (5.2 +/- 1.4)e-11 m2/s (Noguchi 2019), general reference not Titan shell at 94 K.
+# ice molecular: MODEL N2 in ice Ih (Ikeda-Fukazawa et al. 2004) extrapolated to 94 K -> 2.96e-13 m2/s (generic, not Titan measurement);
+# CH4 in ice Ih at 257 K was (5.2 +/- 1.4)e-11 m2/s (Noguchi 2019), kept as documented high-T reference.
+# clathrate molecular: PROXY N2/O2 in sII air clathrate hydrate at 263 K range 2e-15..1.3e-14, active midpoint 7.5e-15 (Salamatin 1998).
 titan	fluid	atmosphere	194.0	-	-	1.97e-6	1.65e-6
-titan	solid	ice	-	3900	2000	7.244e-6	5.2e-11
+titan	solid	ice	-	3900	2000	7.244e-6	2.96e-13
+titan	solid	clathrate	-	-	-	-	7.5e-15
 # Triton: surface N2 atmosphere 125.7 m/s, T=38 K, ideal gas gamma=1.4 (Tyler 1989; Broadfoot 1989); Wang et al. 2026 profile 0-1000 km gives 130-200 m/s (not surface).
 # Triton thermal: DERIVED atmosphere near surface (not ice shell) from Wang et al. 2026 (A&A 708, A331, doi:10.1051/0004-6361/202558830):
 # nu_m=2.51e-8 km2/s = 2.51e-2 m2/s, Pr=0.69 -> kappa=nu/Pr=3.64e-2 m2/s; model profile, not measurement.
@@ -115,13 +122,14 @@ triton	fluid	atmosphere	125.7	-	-	3.64e-2	-
 # Triton N2 ice molecular: same Estève & Sullivan 1981 Arrhenius at 38 K -> 2.71e-19 m2/s; lab proxy, not Triton measurement.
 triton	solid	n2_ice	-	1557	838	1.33e-7	2.71e-19
 # Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
-# ocean thermal: midpoint of pure-water reference range 1.20e-7..1.45e-7 (IAPWS; salty/high-pressure ~1.35e-7..1.5e-7, Sharqawy 2010/TEOS-10);
-# ice thermal cold ice Ih 100 K reference 7.244e-6 (Klinger 1980 k=567/T, rho~934, cp~838).
-enceladus	fluid	ocean	1500	-	-	1.325e-7	-
-enceladus	solid	ice	-	3890	1975	7.244e-6	-
-rhea	solid	ice	-	3900	1950	7.244e-6	-
-dione	solid	ice	-	3900	1950	7.244e-6	-
-tethys	solid	ice	-	3900	1950	7.244e-6	-
+# ocean thermal: high-pressure pure water at 273.16 K/50 MPa 1.430e-7 (NIST WebBook; rho=1023.82, cp=4025.40, k=0.589631);
+# salty high-pressure estimate 1.35e-7..1.55e-7 at 270 K/100 MPa, not measured.
+# ice thermal cold ice Ih 100 K reference 7.244e-6 (Klinger 1980 k=567/T, rho~934, cp~838); ice molecular 4.37e-13 generic N2-in-ice model at 100 K.
+enceladus	fluid	ocean	1500	-	-	1.43e-7	-
+enceladus	solid	ice	-	3890	1975	7.244e-6	4.37e-13
+rhea	solid	ice	-	3900	1950	7.244e-6	4.37e-13
+dione	solid	ice	-	3900	1950	7.244e-6	4.37e-13
+tethys	solid	ice	-	3900	1950	7.244e-6	4.37e-13
 # Phobos/Deimos P/S: PROXY from Mars InSight regolith (Brinkman et al. 2022, doi:10.1029/2022JE007229):
 # Vp 119 +45/-21, Vs 63 +11/-7 m/s; upper tens of cm, not body measurements, microgravity not scaled.
 # Phobos regolith thermal: DERIVED at 200 K from Viking Gamma 37.66-66.94 SI, rho=1600 kg/m3, cp=651.64 J/kgK (UTPS-TB simulant) -> 1.3e-9..4.1e-9, active midpoint;
