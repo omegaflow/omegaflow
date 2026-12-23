@@ -1,0 +1,566 @@
+{
+  "schema": "nebra.register.measurement.v1",
+  "field": "station_weather",
+  "generated_at": "2026-12-23T02:56:46Z",
+  "query": {
+    "lat": 51.2993,
+    "lon": 11.8538,
+    "radius_km": 500.0
+  },
+  "stations": [
+    {
+      "id": "metar:EDDF",
+      "name": "Frankfurt/Main Arpt, HE, DE",
+      "lat": 50.045,
+      "lon": 8.598,
+      "distance_km": 269.111,
+      "source": {
+        "id": "aviationweather_metar",
+        "label": "Aviation Weather Center METAR",
+        "attribution": "NOAA Aviation Weather Center · LicenseRef-PD-USGov"
+      },
+      "observed_at": "2026-12-23T02:50:00Z",
+      "values": [
+        {
+          "key": "air_temperature",
+          "label": "Air temperature",
+          "value": 3.0,
+          "raw": "3",
+          "unit": "°C",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "dew_point",
+          "label": "Dew point",
+          "value": 3.0,
+          "raw": "3",
+          "unit": "°C",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "relative_humidity",
+          "label": "Relative humidity",
+          "value": null,
+          "raw": null,
+          "unit": "%",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wind_speed",
+          "label": "Wind",
+          "value": 2.0,
+          "raw": "2",
+          "unit": "kt",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "wind_gust",
+          "label": "Wind gust",
+          "value": null,
+          "raw": null,
+          "unit": "km/h",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wind_direction",
+          "label": "Wind direction",
+          "value": null,
+          "raw": null,
+          "unit": "°",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "pressure",
+          "label": "Pressure",
+          "value": 1019.0,
+          "raw": "1019",
+          "unit": "hPa",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "precipitation",
+          "label": "Precipitation",
+          "value": null,
+          "raw": null,
+          "unit": "mm/h",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "cloud_cover",
+          "label": "Cloud cover",
+          "value": null,
+          "raw": null,
+          "unit": "%",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "visibility",
+          "label": "Visibility",
+          "value": 4.35,
+          "raw": "4.35",
+          "unit": "mi",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "wave_height",
+          "label": "Wave height",
+          "value": null,
+          "raw": null,
+          "unit": "m",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wave_period",
+          "label": "Wave period",
+          "value": null,
+          "raw": null,
+          "unit": "s",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "water_temperature",
+          "label": "Water temperature",
+          "value": null,
+          "raw": null,
+          "unit": "°C",
+          "quality": "missing",
+          "gap": true
+        }
+      ],
+      "gaps": [
+        "relative_humidity",
+        "wind_gust",
+        "wind_direction",
+        "precipitation",
+        "cloud_cover",
+        "wave_height",
+        "wave_period",
+        "water_temperature"
+      ]
+    },
+    {
+      "id": "dwd:00044",
+      "name": "Großenkneten",
+      "lat": 52.9336,
+      "lon": 8.237,
+      "distance_km": 307.264,
+      "source": {
+        "id": "dwd_cdc",
+        "label": "DWD CDC",
+        "attribution": "Deutscher Wetterdienst (DWD CDC) · CC-BY-4.0"
+      },
+      "observed_at": "2026-12-21T00:00:00Z",
+      "values": [
+        {
+          "key": "air_temperature",
+          "label": "Air temperature",
+          "value": 5.1,
+          "raw": "5.1",
+          "unit": "°C",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "dew_point",
+          "label": "Dew point",
+          "value": null,
+          "raw": null,
+          "unit": "°C",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "relative_humidity",
+          "label": "Relative humidity",
+          "value": 98.13,
+          "raw": "98.13",
+          "unit": "%",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "wind_speed",
+          "label": "Wind",
+          "value": null,
+          "raw": null,
+          "unit": "km/h",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wind_gust",
+          "label": "Wind gust",
+          "value": null,
+          "raw": null,
+          "unit": "km/h",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wind_direction",
+          "label": "Wind direction",
+          "value": null,
+          "raw": null,
+          "unit": "°",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "pressure",
+          "label": "Pressure",
+          "value": null,
+          "raw": null,
+          "unit": "hPa",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "precipitation",
+          "label": "Precipitation",
+          "value": 0.0,
+          "raw": "0.0",
+          "unit": "mm",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "cloud_cover",
+          "label": "Cloud cover",
+          "value": null,
+          "raw": null,
+          "unit": "%",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "visibility",
+          "label": "Visibility",
+          "value": null,
+          "raw": null,
+          "unit": "m",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wave_height",
+          "label": "Wave height",
+          "value": null,
+          "raw": null,
+          "unit": "m",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wave_period",
+          "label": "Wave period",
+          "value": null,
+          "raw": null,
+          "unit": "s",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "water_temperature",
+          "label": "Water temperature",
+          "value": null,
+          "raw": null,
+          "unit": "°C",
+          "quality": "missing",
+          "gap": true
+        }
+      ],
+      "gaps": [
+        "dew_point",
+        "wind_speed",
+        "wind_gust",
+        "wind_direction",
+        "pressure",
+        "cloud_cover",
+        "visibility",
+        "wave_height",
+        "wave_period",
+        "water_temperature"
+      ]
+    },
+    {
+      "id": "metar:EDDM",
+      "name": "Munich Intl, BY, DE",
+      "lat": 48.348,
+      "lon": 11.813,
+      "distance_km": 328.273,
+      "source": {
+        "id": "aviationweather_metar",
+        "label": "Aviation Weather Center METAR",
+        "attribution": "NOAA Aviation Weather Center · LicenseRef-PD-USGov"
+      },
+      "observed_at": "2026-12-23T02:50:00Z",
+      "values": [
+        {
+          "key": "air_temperature",
+          "label": "Air temperature",
+          "value": 0.0,
+          "raw": "0",
+          "unit": "°C",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "dew_point",
+          "label": "Dew point",
+          "value": -1.0,
+          "raw": "-1",
+          "unit": "°C",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "relative_humidity",
+          "label": "Relative humidity",
+          "value": null,
+          "raw": null,
+          "unit": "%",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wind_speed",
+          "label": "Wind",
+          "value": 8.0,
+          "raw": "8",
+          "unit": "kt",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "wind_gust",
+          "label": "Wind gust",
+          "value": null,
+          "raw": null,
+          "unit": "km/h",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wind_direction",
+          "label": "Wind direction",
+          "value": 220.0,
+          "raw": "220",
+          "unit": "°",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "pressure",
+          "label": "Pressure",
+          "value": 1019.0,
+          "raw": "1019",
+          "unit": "hPa",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "precipitation",
+          "label": "Precipitation",
+          "value": null,
+          "raw": null,
+          "unit": "mm/h",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "cloud_cover",
+          "label": "Cloud cover",
+          "value": null,
+          "raw": null,
+          "unit": "%",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "visibility",
+          "label": "Visibility",
+          "value": 2.86,
+          "raw": "2.86",
+          "unit": "mi",
+          "quality": "ok",
+          "gap": false
+        },
+        {
+          "key": "wave_height",
+          "label": "Wave height",
+          "value": null,
+          "raw": null,
+          "unit": "m",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "wave_period",
+          "label": "Wave period",
+          "value": null,
+          "raw": null,
+          "unit": "s",
+          "quality": "missing",
+          "gap": true
+        },
+        {
+          "key": "water_temperature",
+          "label": "Water temperature",
+          "value": null,
+          "raw": null,
+          "unit": "°C",
+          "quality": "missing",
+          "gap": true
+        }
+      ],
+      "gaps": [
+        "relative_humidity",
+        "wind_gust",
+        "precipitation",
+        "cloud_cover",
+        "wave_height",
+        "wave_period",
+        "water_temperature"
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "station_id": "metar:EDDF",
+      "key": "relative_humidity",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "wind_gust",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "wind_direction",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "precipitation",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "cloud_cover",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "wave_height",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "wave_period",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDF",
+      "key": "water_temperature",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "dew_point",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "wind_speed",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "wind_gust",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "wind_direction",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "pressure",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "cloud_cover",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "visibility",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "wave_height",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "wave_period",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "dwd:00044",
+      "key": "water_temperature",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "relative_humidity",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "wind_gust",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "precipitation",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "cloud_cover",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "wave_height",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "wave_period",
+      "reason": "not reported"
+    },
+    {
+      "station_id": "metar:EDDM",
+      "key": "water_temperature",
+      "reason": "not reported"
+    }
+  ]
+}
