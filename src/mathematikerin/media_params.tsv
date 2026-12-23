@@ -10,16 +10,22 @@ venus	419.043	-	-	-	-
 # Earth fluid: dry air at 15 °C, 1 atm (sound) and 15.6 °C, 1 bara (thermal);
 # https://www.engineeringtoolbox.com/air-speed-sound-d_603.html
 # https://www.engineeringtoolbox.com/air-thermal-diffusivity-d_2011.html
+# Earth molecular: PROXY binary N2-O2 diffusion at X=0.5, 288.15 K, 101325 Pa,
+# derived from Marrero & Mason 1972 (doi:10.1063/1.3253094): pD = 1.13e-5*T^1.724 atm*cm2/s -> 1.97e-5 m2/s.
+# No Air-Air self-diffusion measured; NIST N2/O2 self at 288.15 K gives 1.97/2.02e-5 (consistent).
 # Earth solid: upper crust 3-15 km, PREM reference period 1 s, Vp 5800/Vs 3200 m/s
 # (Dziewonski & Anderson 1981, doi:10.1016/0031-9201(81)90046-7, Table I; lower crust 6800/3900).
-earth	340.4	5800	3200	2.10e-5	-
+earth	340.4	5800	3200	2.10e-5	1.97e-5
 # Moon: upper-mantle range 7600-7800 / 4350-4450 m/s (range midpoints), Gagnepain-Beyneix et al. 2006, doi:10.1016/j.pepi.2006.05.009.
-# Moon thermal: regolith annual-wave range 0.73-1.0e-4 cm2/s (~7.3e-9..1.0e-8 m2/s), depths >1.3 m, Langseth et al. 1976 (LPI PDF); Tanimoto 2008 cites ~1e-8 m2/s (near-surface preferred 1-4e-7).
-moon	-	7700	4400	1.0e-8	-
+# Moon thermal: regolith annual-wave range 0.73-1.0e-4 cm2/s (7.3e-9..1.0e-8 m2/s), Langseth et al. 1976 (LPI PDF);
+# active value is range midpoint (derived). Tanimoto 2008 assigns Langseth value to depths >1.3 m, near-surface preferred 1-4e-7.
+moon	-	7700	4400	8.65e-9	-
 # Mars sound: CO2, 230 K, gamma=9/7 gives 238 m/s; Perseverance reports two speeds ~240 m/s near surface (Nature 2022, doi:10.1038/s41586-022-04679-0).
 # Mars solid: crust 8.024-43.197 km, blue model Vp 5422, Vs 3262 m/s (Khan et al. 2021, doi:10.1126/science.abf2966, supplement blue_model.nd; Kim 2022 ~3200).
 # Mars thermal: regolith upper ~10 cm, diurnal, 217.5 K, (3.93 +/- 0.39)e-8 m2/s (Spohn et al. 2024, doi:10.1029/2024GL108600).
-# Mars molecular: derived CO2-CO2 self-diffusion at 233 K, 600 Pa: 6.59e-6 m2/s at 1 atm (NIST TN 2279) scaled by p^-1; ~1.11e-3 m2/s (not directly measured at Mars pressure).
+# Mars molecular: DERIVED CO2-CO2 self-diffusion at 233 K, 600 Pa from NIST TN 2279 (T range 233-363 K,
+# A=0.015, B=-637.089): D(233 K)=6.592e-6 m2/s at 1 atm, scaled by 101325/600 -> 1.113e-3 m2/s.
+# Not measured at Mars pressure; CO2-N2 binary proxy would be different pair (not used).
 mars	238	5422	3262	3.93e-8	1.11e-3
 # Jupiter: 1 bar, 166.1 K, 22°N; Jupiter-GRAM User Guide NASA/TM-20210022058, Sample Record #1.
 jupiter	900.217	-	-	-	-
@@ -30,8 +36,10 @@ saturn	856.0	-	-	-	-
 uranus	587.4	-	-	-	-
 # Neptune: 1 bar, 73.2 K, 22°N; Neptune-GRAM 2026 User Guide NASA/TM-20260008847, Sample Record #1.
 neptune	628.089	-	-	-	-
-# Pluto: thin N2 atmosphere (~13 microbar, 24-38 K), no direct sound-speed sample; kept absent.
-pluto	-	-	-	-	-
+# Pluto sound: DERIVED N2 ideal gas (gamma=1.4, M=0.0280134 kg/mol) at T=37 K surface value
+# (Gladstone et al. 2016, doi:10.1126/science.aad8866; REX exit extrapolation 45+/-3 K gives ~137 m/s,
+# surface model set to 37 K); c = sqrt(gamma*R*T/M) = 124 m/s. No direct sound-speed measurement.
+pluto	124	-	-	-	-
 # Io: no primary rock/regolith velocity found; all absent.
 io	-	-	-	-	-
 # Europa: subsurface ocean model ~1500 m/s (Lee 2003, doi:10.1016/S0019-1035(03)00150-7);
@@ -43,8 +51,10 @@ callisto	-	3900	1950	-	-
 # Titan: surface atmosphere 194.0 m/s at ~94 K (Rosenberg 2008, doi:10.21954/ou.ro.0000fd4e; Hagermann 2007);
 # ice Ih shell 46 km model layer p 3900, s 2000 m/s (Staehler 2018 Table 5, doi:10.1002/2017JE005338).
 titan	194.0	3900	2000	-	-
-# Triton: surface N2 atmosphere 125.7 m/s, T=38 K, ideal gas gamma=1.4 (Tyler 1989; Broadfoot 1989); ice shell absent.
-triton	125.7	-	-	-	-
+# Triton: surface N2 atmosphere 125.7 m/s, T=38 K, ideal gas gamma=1.4 (Tyler 1989; Broadfoot 1989); Wang et al. 2026 profile 0-1000 km gives 130-200 m/s (not surface).
+# Triton thermal: DERIVED atmosphere near surface (not ice shell) from Wang et al. 2026 (A&A 708, A331, doi:10.1051/0004-6361/202558830):
+# nu_m=2.51e-8 km2/s = 2.51e-2 m2/s, Pr=0.69 -> kappa=nu/Pr=3.64e-2 m2/s; model profile, not measurement.
+triton	125.7	-	-	3.64e-2	-
 # Enceladus: ocean fluid model 1450-1550 m/s; ice Ih shell p 3880-3900, s 1970-1980 m/s (Vance 2018 Fig. 8, doi:10.1002/2017JE005341); values are range midpoints.
 enceladus	1500	3890	1975	-	-
 rhea	-	3900	1950	-	-
