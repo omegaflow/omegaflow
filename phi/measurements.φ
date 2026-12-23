@@ -10340,7 +10340,7 @@ format copernicus_cdm_obs
 wasQuotedFrom format copernicus_cdm_obs - -
 wasGeneratedBy tools/harvest/src/bin/copernicus_cuon_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/copernicus_cuon_compiler.rs - -
-harvest tools/harvest/src/bin/copernicus_cuon_compiler.rs --source https://webdata.wolke.img.univie.ac.at/haimberger/CUON_1.2.1.1/pressure/cuon_grid_plev_adjusted_2020-01.nc --area 50,0,40,10 --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/cds.climate.copernicus.eu/copernicus_cuon_2020-01-01.bin
+harvest tools/harvest/src/bin/copernicus_cuon_compiler.rs --year 2020 --month 01 --day 01 --area 50,0,40,10 --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/cds.climate.copernicus.eu/copernicus_cuon_2020-01-01.bin
 Dataset sha256:c2fd4fcdee48472fea2d063e9ad6935d39c114abddabe8ca90877651c3e71c75
 title cds.climate.copernicus.eu/copernicus_cuon_2020-01-01.bin
 accessURL https://webdata.wolke.img.univie.ac.at/haimberger/CUON_1.2.1.1/pressure/cuon_grid_plev_adjusted_2020-01.nc
@@ -10350,7 +10350,7 @@ publisher https://cds.climate.copernicus.eu/
 wasQuotedFrom publisher https://cds.climate.copernicus.eu/api - -
 license CC-BY-4.0 https://cds.climate.copernicus.eu/
 mediaType application/octet-stream
-checksum d20e2d06a2c19ac54b6f3ada9497d81c59cd6bce5d24791a97557bd5c423d699
+checksum c3a1ab7ea29568b4df47691e8538a0cdc10062b8684729213f95c3b1f4dec5dd
 
 observedProperty cf:air_pressure_at_mean_sea_level copernicus_air_pressure_at_sea_level Pa
 wasQuotedFrom observedProperty cf:air_pressure_at_mean_sea_level copernicus_air_pressure_at_sea_level Pa 2026-12-06 "https://osdata.gdex.ucar.edu/web/datasets/d548000/docs/R3.0.2-imma1.pdf — SLP sea level pressure 870.0 1074.6 0.1 hPa (∆ PPPP)"
@@ -10374,13 +10374,14 @@ featureOfInterest at earth
 wasQuotedFrom at earth - -
 format copernicus_cdm_obs
 wasQuotedFrom format copernicus_cdm_obs - -
-wasGeneratedBy tools/harvest/src/bin/copernicus_cuon_compiler.rs
-wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/copernicus_cuon_compiler.rs - -
-harvest tools/harvest/src/bin/copernicus_cuon_compiler.rs --source https://www.ncei.noaa.gov/data/international-comprehensive-ocean-atmosphere/v3/archive/nrt/daily/2020/01/icoads3.0.2_daily_total_updated_d20200101_c20231012.dat.gz --area 50,0,40,10 --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/cds.climate.copernicus.eu/copernicus_icoads_2020-01-01.bin
+wasGeneratedBy tools/harvest/src/bin/copernicus_icoads_compiler.rs
+wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/copernicus_icoads_compiler.rs - -
+harvest tools/harvest/src/bin/copernicus_icoads_compiler.rs --year 2020 --month 01 --day 01 --area 50,0,40,10 --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/cds.climate.copernicus.eu/copernicus_icoads_2020-01-01.bin
 Dataset sha256:e066386472f112cf4e2e425953fddae237018dde8e295034e70d72edb6bc0393
 title cds.climate.copernicus.eu/copernicus_icoads_2020-01-01.bin
 accessURL https://www.ncei.noaa.gov/data/international-comprehensive-ocean-atmosphere/v3/archive/nrt/daily/2020/01/icoads3.0.2_daily_total_updated_d20200101_c20231012.dat.gz
-checksum d20e2d06a2c19ac54b6f3ada9497d81c59cd6bce5d24791a97557bd5c423d699
+accessURL https://cds.climate.copernicus.eu/api/retrieve/v1/processes/insitu-observations-surface-marine
+checksum 7c7355109eabb8d2137514bde02c8fc4541036a78bf56842b674eb6c6f87ca09
 publisher https://cds.climate.copernicus.eu/
 license CC-BY-4.0 https://cds.climate.copernicus.eu/
 mediaType application/octet-stream
