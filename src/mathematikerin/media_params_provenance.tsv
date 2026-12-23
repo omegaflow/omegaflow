@@ -81,6 +81,8 @@ dione	solid	ice	thermal_diffusivity_m2_s	abgeleitet	Klinger 1980; Hobbs 1974 (k=
 tethys	solid	ice	p_wave_m_s	modell	Lee et al. 2003 App. A	Generic assumed ice Ih reference; not body-specific measurement
 tethys	solid	ice	s_wave_m_s	modell	Lee et al. 2003 App. A	Generic assumed ice Ih reference; not body-specific measurement
 tethys	solid	ice	thermal_diffusivity_m2_s	abgeleitet	Klinger 1980; Hobbs 1974 (k=567/T)	Cold ice Ih reference 100 K generic -> 7.244e-6 m2/s
+phobos	solid	regolith	p_wave_m_s	proxy	Brinkman et al. 2022, doi:10.1029/2022JE007229	Mars InSight regolith analog: Vp=119 +45/-21 m/s in upper tens of cm; not Phobos measurement, microgravity not scaled
+phobos	solid	regolith	s_wave_m_s	proxy	Brinkman et al. 2022, doi:10.1029/2022JE007229	Mars InSight regolith analog: Vs=63 +11/-7 m/s in upper tens of cm; not Phobos measurement, microgravity not scaled
 phobos	solid	regolith	thermal_diffusivity_m2_s	abgeleitet	Lunine et al. 1982, doi:10.1029/JB087iB12p10297; Miyamoto et al. 2021, doi:10.1186/s40623-021-01406-3; Biele et al. 2022, doi:10.1007/s10765-022-03046-5	Regolith at 200 K: Gamma 37.66-66.94 SI, rho=1600 kg/m3, cp=651.64 J/kgK (UTPS-TB simulant) -> 1.3e-9..4.1e-9; active midpoint 2.7e-9
 deimos	solid	regolith	p_wave_m_s	proxy	Brinkman et al. 2022, doi:10.1029/2022JE007229	Mars InSight regolith analog: Vp=119 +45/-21 m/s in upper tens of cm; not Deimos measurement, microgravity not scaled
 deimos	solid	regolith	s_wave_m_s	proxy	Brinkman et al. 2022, doi:10.1029/2022JE007229	Mars InSight regolith analog: Vs=63 +11/-7 m/s in upper tens of cm; not Deimos measurement, microgravity not scaled
