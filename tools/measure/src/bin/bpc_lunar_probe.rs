@@ -204,7 +204,7 @@ fn main() {
                 None => (f64::NAN, f64::NAN),
             };
             println!(
-                "  {source:10} ra {ra:9.4} dec {dec:8.4} w {w:10.4}  dlon {dlon:8.4} dlat {dlat:8.4}"
+                "  {source:10} ra {ra:14.9} dec {dec:13.9} w {w:15.9}  dlon {dlon:17.12} dlat {dlat:17.12}"
             );
         }
         for (source, angles) in [("bpc-lt", bpc_path_angles), ("iau-tpc-lt", iau)] {
@@ -221,7 +221,7 @@ fn main() {
             let (lo, la) = body_fixed_lonlat(rotation_matrix_from_angles(ra, dec, w), d);
             let (dlon, dlat) = (ang(lo - h_lon), la - h_lat);
             println!(
-                "  {source:10} ra {ra:9.4} dec {dec:8.4} w {w:10.4}  dlon {dlon:8.4} dlat {dlat:8.4}"
+                "  {source:10} ra {ra:14.9} dec {dec:13.9} w {w:15.9}  dlon {dlon:17.12} dlat {dlat:17.12}"
             );
         }
         if let (Some((br, bd, bw)), Some((er, ed, ew))) = (bpc_path_angles, iau) {

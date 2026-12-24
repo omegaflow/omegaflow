@@ -103,7 +103,7 @@ jobs:
                 if (dlon < 0) adlon = -dlon; else adlon = dlon;
                 if (dlat < 0) adlat = -dlat; else adlat = dlat;
                 v = (adlon > adlat ? adlon : adlat);
-                printf "  %s geometric dlon %.4f dlat %.4f max_abs %.4f\n", epoch, dlon, dlat, v;
+                printf "  %s geometric dlon %.12f dlat %.12f max_abs %.12f\n", epoch, dlon, dlat, v;
               }
               $1 == "bpc-lt" && $2 == "ra" {
                 dlon = $9; dlat = $11;
@@ -112,11 +112,11 @@ jobs:
                 v = (adlon > adlat ? adlon : adlat);
                 if (!found || v > max) max = v;
                 found = 1;
-                printf "  %s light_time dlon %.4f dlat %.4f max_abs %.4f\n", epoch, dlon, dlat, v;
+                printf "  %s light_time dlon %.12f dlat %.12f max_abs %.12f\n", epoch, dlon, dlat, v;
               }
               END {
                 if (!found) { print "  NO_BPC_LIGHT_TIME_MEASUREMENT"; exit 2 }
-                printf "a3_max_abs_deg %.4f\n", max;
+                printf "a3_max_abs_deg %.12f\n", max;
               }
             ' build/moon-de440-a3/bpc_lunar_probe.txt
             echo "probe_output:"
@@ -137,7 +137,7 @@ jobs:
             }
             END {
               if (!found) exit 2;
-              printf "%.4f", max;
+              printf "%.12f", max;
             }
           ' build/moon-de440-a3/bpc_lunar_probe.txt)
           echo "a3_max_abs_deg ${max}"
