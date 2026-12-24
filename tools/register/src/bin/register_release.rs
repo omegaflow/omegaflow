@@ -173,7 +173,7 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
             if current.is_empty() {
                 return;
             }
-            let is_copy = current.iter().any(|l| l == "format ephemeris_eph2");
+            let is_copy = current.iter().any(|l| l == "format ephemeris_slice");
             if is_copy {
                 out.push_str(&current.join("\n"));
                 out.push_str("\n\n");

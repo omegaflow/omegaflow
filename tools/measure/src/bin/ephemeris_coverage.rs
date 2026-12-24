@@ -241,7 +241,7 @@ fn main() {
         }
         let copies = members
             .iter()
-            .filter(|b| b.get("format") == Some("ephemeris_eph2"))
+            .filter(|b| b.get("format") == Some("ephemeris_slice"))
             .count();
         let refits = members.len() - copies;
         let mut bodies: Vec<String> = members
@@ -293,7 +293,7 @@ fn main() {
             .iter()
             .filter(|b| {
                 b.get("generation") == Some(generation.as_str())
-                    && b.get("format") == Some("ephemeris_eph2")
+                    && b.get("format") == Some("ephemeris_slice")
             })
             .count();
         if copies > 0 {
@@ -311,7 +311,7 @@ fn main() {
             covered.len(),
             blocks
                 .iter()
-                .filter(|b| b.get("format") == Some("ephemeris_eph2"))
+                .filter(|b| b.get("format") == Some("ephemeris_slice"))
                 .count()
         );
         return;
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn blocks_split_on_blank_lines() {
-        let text = "body sun 10\nformat ephemeris_eph2\n\nbody moon 301\nformat ephemeris_eph2\n";
+        let text = "body sun 10\nformat ephemeris_slice\n\nbody moon 301\nformat ephemeris_slice\n";
         let blocks = parse_blocks(text);
         assert_eq!(blocks.len(), 2);
         assert_eq!(blocks[0].get("body"), Some("sun 10"));

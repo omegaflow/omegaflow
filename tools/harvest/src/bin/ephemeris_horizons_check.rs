@@ -139,7 +139,7 @@ fn check(name: &str, command: &str, args: &[String]) {
         None => None,
     };
     let target: Option<i32> = command.parse().ok();
-    let container = match arg_value(args, "--eph2") {
+    let container = match arg_value(args, "--slice") {
         Some(path) => match read_container(&path) {
             Ok(slices) => Some(slices),
             Err(e) => {
@@ -160,7 +160,7 @@ fn check(name: &str, command: &str, args: &[String]) {
     let source = if kernel.is_some() {
         "kernel"
     } else if container.is_some() {
-        "EPH2"
+        "EPHS"
     } else {
         "Chebyshev"
     };

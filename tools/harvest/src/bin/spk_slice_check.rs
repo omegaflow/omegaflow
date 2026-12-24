@@ -40,7 +40,7 @@ fn main() {
         println!(
             "usage: spk_slice_check --kernel <file.bsp> --target <id>\n\
              \x20 --window-start <jd> --window-years <n> --step-days <n>\n\
-             \x20 [--out <file.eph2>] [--read <file.eph2>] [--chain-only] [--segments] [--list]\n\
+             \x20 [--out <file.slice>] [--read <file.slice>] [--chain-only] [--segments] [--list]\n\
              \n\
              Copies the type 2/3 Chebyshev records out of the kernel verbatim and\n\
              evaluates the chain from the copied words. The kernel reader is the\n\

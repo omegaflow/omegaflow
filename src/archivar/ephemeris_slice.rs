@@ -4,8 +4,8 @@ use std::io::{Read, Write};
 use crate::archivar::bsp_reader::daf::DafFile;
 use crate::archivar::motion::chebyshev_eval_slice;
 
-pub const MAGIC: &[u8; 4] = b"EPH2";
-pub const VERSION: u32 = 2;
+pub const MAGIC: &[u8; 4] = b"EPHS";
+pub const VERSION: u32 = 1;
 
 #[derive(Clone)]
 pub struct Slice {
@@ -373,7 +373,7 @@ pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
     let mut data = Vec::new();
     file.read_to_end(&mut data)?;
     if data.len() < 12 || &data[0..4] != MAGIC {
-        return Err(std::io::Error::other("not an EPH2 container"));
+        return Err(std::io::Error::other("not an EPHS container"));
     }
     let version = u32::from_le_bytes(
         data[4..8]
@@ -381,7 +381,7 @@ pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
             .map_err(|_| std::io::Error::other("version"))?,
     );
     if version != VERSION {
-        return Err(std::io::Error::other("unknown EPH2 version"));
+        return Err(std::io::Error::other("unknown EPHS version"));
     }
     let count = u32::from_le_bytes(
         data[8..12]
@@ -524,7 +524,7 @@ mod tests {
     fn container_round_trips_words() {
         let slices = [constant_slice(399, 3, 2.0), constant_slice(3, 0, 1.0)];
         let path = std::env::temp_dir().join(format!(
-            "omegaflow-eph2-{}-{}.bin",
+            "omegaflow-ephs-{}-{}.bin",
             std::process::id(),
             "test"
         ));

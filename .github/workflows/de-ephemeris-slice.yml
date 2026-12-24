@@ -1,4 +1,5 @@
-name: de-eph2
+name: de-ephemeris-slice
+# auto-dispatch: manual
 
 concurrency:
   group: ${{ github.workflow }}
@@ -54,6 +55,6 @@ jobs:
             target="${pair##*:}"
             cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
               --kernel "$KERNEL" --target "$target" \
-              --out "${{ inputs.prefix }}_${name}.eph2" \
+              --out "${{ inputs.prefix }}_${name}.slice" \
               --window-start 2451545.0 --window-years 30
           done

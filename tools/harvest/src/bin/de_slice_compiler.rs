@@ -34,10 +34,10 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") || args.is_empty() {
         println!(
-            "usage: de_slice_compiler --kernel <file.bsp> --target <id> --out <file.eph2>\n\
+            "usage: de_slice_compiler --kernel <file.bsp> --target <id> --out <file.slice>\n\
              \x20 --window-start <jd> --window-years <n> [--all-segments]\n\
              \n\
-             Copies the type 2/3 records of the target's chain into an EPH2 container.\n\
+             Copies the type 2/3 records of the target's chain into an EPHS container.\n\
              Without --all-segments only the segments the chain needs are kept."
         );
         return;

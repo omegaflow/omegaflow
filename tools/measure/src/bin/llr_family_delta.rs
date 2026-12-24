@@ -57,7 +57,7 @@ fn main() {
     if args.iter().any(|a| a == "-h" || a == "--help") || args.is_empty() {
         println!(
             "usage: llr_family_delta --np <file.np2> --lsk <naif.tls>\n\
-             \x20 --family <name>=<file.eph2>[,<file.eph2>] [--family …] --reference <name>\n\
+             \x20 --family <name>=<file.slice>[,<file.slice>] [--family …] --reference <name>\n\
              \n\
              For every normal point it evaluates the geocentric Moon in each family and\n\
              prints the family difference against the reference in picoseconds and\n\
