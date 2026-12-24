@@ -30,18 +30,26 @@ jobs:
       - name: Download the MOD021KM granule and its MOD03 geolocation (EDL bearer)
         run: |
           mkdir -p build
+          granule_url='${{ inputs.granule }}'
+          mod03_url='${{ inputs.mod03 }}'
+          granule_name="${granule_url##*/}"
+          mod03_name="${mod03_url##*/}"
           curl -sSfL --retry 3 --max-time 900 \
             -H "Authorization: Bearer $EARTHDATA_EDL_TOKEN" \
-            -o build/MOD021KM.hdf "${{ inputs.granule }}"
+            -o "build/$granule_name" "$granule_url"
           curl -sSfL --retry 3 --max-time 900 \
             -H "Authorization: Bearer $EARTHDATA_EDL_TOKEN" \
-            -o build/MOD03.hdf "${{ inputs.mod03 }}"
-          sha256sum build/MOD021KM.hdf build/MOD03.hdf
+            -o "build/$mod03_name" "$mod03_url"
+          printf '%s\n' "$granule_name" > build/granule_name
+          printf '%s\n' "$mod03_name" > build/mod03_name
+          sha256sum "build/$granule_name" "build/$mod03_name"
       - name: Compile the MOD021KM 25-column MODVOLC table
         run: |
+          granule_name=$(cat build/granule_name)
+          mod03_name=$(cat build/mod03_name)
           cargo run --release -p omegaflow-harvest --bin modvolc_compiler -- \
-            --granule build/MOD021KM.hdf \
-            --mod03 build/MOD03.hdf \
+            --granule "build/$granule_name" \
+            --mod03 "build/$mod03_name" \
             --out build/modvolc.dat
           test -s build/modvolc.dat
           sha256sum build/modvolc.dat
