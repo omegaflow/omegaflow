@@ -817,7 +817,7 @@ mod tests {
                 cols[0], cols[1], cols[2], cols[3], cols[4], cols[5], cols[6], cols[7],
             );
             assert!(
-                matches!(model, "iau-tpc" | "de440-pa" | "iers-c04"),
+                matches!(model, "iau-tpc" | "de440-pa" | "de421-pa" | "iers-c04"),
                 "{body} names an unknown orientation model: {model}"
             );
             let naif: i32 = naif.parse().unwrap_or_else(|_| panic!("{body}: naif id"));
@@ -833,7 +833,7 @@ mod tests {
                 .unwrap_or_default();
             assert_eq!(listed, body, "{body}: the naif id names a different body");
             match model {
-                "de440-pa" => {
+                "de440-pa" | "de421-pa" => {
                     assert!(kernel.ends_with(".bpc"), "{body}: a binary pck is required");
                     assert!(
                         frame_kernel.ends_with(".tf"),
@@ -851,11 +851,15 @@ mod tests {
                     "{body}: the eop kernel is the table"
                 ),
             }
+            let model_key = format!("{body}:{model}:{kernel}");
             assert!(
-                !seen.contains(&body.to_string()),
-                "{body} is declared twice"
+                !seen.contains(&model_key),
+                "{body} {model} is declared twice"
             );
-            seen.push(body.to_string());
+            seen.push(model_key);
+            if !seen.contains(&body.to_string()) {
+                seen.push(body.to_string());
+            }
         }
         for body in &woven {
             assert!(

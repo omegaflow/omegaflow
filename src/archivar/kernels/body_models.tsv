@@ -9,4 +9,5 @@ neptune	8	899	iau-tpc	pck00011.tpc	-	-	absent
 pluto	9	999	iau-tpc	pck00011.tpc	-	-	absent
 sun	10	10	iau-tpc	pck00011.tpc	-	-	absent
 moon	301	301	de440-pa	moon_pa_de440_200625.bpc	moon_de440_250416.tf	1549-12-31..2650-01-25	iau-tpc outside the bpc interval
+moon	301	301	de421-pa	moon_pa_de421_1900-2050.bpc	moon_080317.tf	1900-01-01..2051-01-01	de440-pa outside the de421 bpc interval
 earth	399	399	iers-c04	kernels/eop.tsv	-	1962..today	absent, never a zero row

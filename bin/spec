@@ -13,14 +13,17 @@ usage() {
 spec: usage: bin/spec --quantity "<messgroesse>" [--band "<band>"] [--unit "<einheit>"]
            [--cadence "<kadenz>"] [--instrument "<instrumentenklasse>"]
            [--arms youmcp,datacite,zenodo] [--without "A B"] [--extra "<freie Variante>"] [--top N]
+       bin/spec --list-open [--pending <state/pending.φ>]
   Sucht die Messung, nicht den Markennamen. --without schliesst bekannte Marken
   aus. --extra gibt EINE freie Variante dazu (Sprache, Format, Community) — keine
-  festen Muster. Ein Arm je Aufruf.
+  festen Muster. Ein Arm je Aufruf. --list-open nennt die offenen Warte-Keys
+  (state pending) aus dem Wartend-Register; eine Zeile je Key.
 EOF
     exit 2
 }
 
 quantity=""; band=""; unit=""; cadence=""; instrument=""; arms="youmcp"; without=""; extra=""; top=8
+list_open=0; pending_path=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --quantity) [ $# -ge 2 ] || usage; quantity="$2"; shift 2 ;;
@@ -32,9 +35,36 @@ while [ $# -gt 0 ]; do
         --without) [ $# -ge 2 ] || usage; without="$2"; shift 2 ;;
         --extra) [ $# -ge 2 ] || usage; extra="$2"; shift 2 ;;
         --top) [ $# -ge 2 ] || usage; top="$2"; shift 2 ;;
+        --list-open) list_open=1; shift ;;
+        --pending) [ $# -ge 2 ] || usage; pending_path="$2"; shift 2 ;;
         *) usage ;;
     esac
 done
+if [ "$list_open" -eq 1 ]; then
+    [ -n "$pending_path" ] || pending_path="${OMEGAFLOW_WORK:-$root/../omegaflow-work}/state/pending.φ"
+    [ -r "$pending_path" ] || { echo "spec: $pending_path fehlt oder ist unlesbar" >&2; exit 2; }
+    awk '
+        BEGIN { RS = ""; FS = "\n" }
+        {
+            key = state = lifecycle = access = trigger = spec = ""
+            for (i = 1; i <= NF; i++) {
+                line = $i
+                split(line, kv, " ")
+                k = kv[1]
+                v = substr(line, length(k) + 2)
+                if (k == "key") key = v
+                else if (k == "state") state = v
+                else if (k == "lifecycle") lifecycle = v
+                else if (k == "access") access = v
+                else if (k == "trigger") trigger = v
+                else if (k == "spec") spec = v
+            }
+            if (key != "" && state == "pending")
+                printf "%s\t%s\t%s\t%s\t%s\t%s\n", key, state, lifecycle, access, trigger, (spec == "" ? "absent" : spec)
+        }
+    ' "$pending_path"
+    exit 0
+fi
 [ -n "$quantity" ] || usage
 neg=""
 for b in $without; do neg="$neg -$b"; done

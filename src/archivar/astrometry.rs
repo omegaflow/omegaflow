@@ -426,6 +426,37 @@ mod tests {
     }
 
     #[test]
+    fn mean_obliquity_iau80_reproduces_the_erfa_obl80_vector() {
+        let eps0 = mean_obliquity_iau80(2400000.5 + 54388.0);
+        assert!(
+            near(eps0, 0.409_075_134_764_381_62, 1e-14),
+            "eraObl80 vector: got {eps0:.18e}"
+        );
+    }
+
+    #[test]
+    fn precession_iau76_reproduces_the_erfa_pmat76_matrix() {
+        let m = precession_iau76(JD_J2000, 2400000.5 + 50123.9999);
+        let want = [
+            0.999_999_550_432_835_1,
+            0.869_663_220_948_096_1e-3,
+            0.377_915_347_495_988_8e-3,
+            -0.869_663_220_948_511_2e-3,
+            0.999_999_621_842_856,
+            -0.164_328_477_611_188_65e-6,
+            -0.377_915_347_495_033_5e-3,
+            -0.164_330_674_614_736_7e-6,
+            0.999_999_928_589_979,
+        ];
+        for (k, (got, expected)) in m.iter().zip(want.iter()).enumerate() {
+            assert!(
+                near(*got, *expected, 1e-12),
+                "eraPmat76 entry {k}: got {got:.18e}, want {expected:.18e}"
+            );
+        }
+    }
+
+    #[test]
     fn nutation_iau80_reproduces_the_sofa_2006_vector() {
         let (dpsi, deps) = nutation_iau80(2453736.5);
         assert!(near(dpsi, -9.643_658_353_226_563e-6, 1e-15));

@@ -58,6 +58,8 @@ fn main() {
     println!("url local/{netloc}/{asset}");
     println!("format pds4_acs_nir");
     println!("ttl 604800");
+    println!("sha256 {sha}");
+    println!("origin-sha256 {sha}");
     if ci_mode && !keep_local(&netloc, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         std::process::exit(1);

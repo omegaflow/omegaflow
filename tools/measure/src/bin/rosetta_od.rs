@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use omegaflow::archivar::ephemeris::body_of_ephemeris_asset;
 use omegaflow::archivar::{
-    BodyEphemeris, aux, body_barycenter_position, body_barycenter_velocity,
+    BodyEphemeris, aem, aux, body_barycenter_position, body_barycenter_velocity,
     body_fixed_vector_to_icrs, csp, embedded_lsk, gfc, icrs_to_body_fixed, oem,
     parse_ephemeris_binary, parse_iso_tdb, tdm,
 };
@@ -377,6 +377,115 @@ fn check_range(
     Some(())
 }
 
+fn parse_vec3(text: &str) -> Option<[f64; 3]> {
+    let values: Vec<f64> = text
+        .split(',')
+        .map(|part| part.trim().parse::<f64>().ok())
+        .collect::<Option<Vec<f64>>>()?;
+    if values.len() != 3 || values.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some([values[0], values[1], values[2]])
+}
+
+fn check_antenna(
+    package: &Path,
+    lga_f: Option<[f64; 3]>,
+    lga_r: Option<[f64; 3]>,
+    hga_phase: Option<[f64; 3]>,
+) -> Option<()> {
+    let text = std::fs::read_to_string(package.join("ros.oem")).ok()?;
+    let segments = oem::parse_oem(&text)?;
+    let points = oem::positions_in_center(&segments, "EARTH");
+    let (perigee_index, _) = points.iter().enumerate().min_by(|a, b| {
+        let ra = norm3(a.1.position_km);
+        let rb = norm3(b.1.position_km);
+        ra.total_cmp(&rb)
+    })?;
+    let perigee = &points[perigee_index];
+    let seconds = perigee.seconds;
+    let mjd2000 = seconds / 86_400.0 + 0.5;
+    let radius_km = norm3(perigee.position_km);
+    let los_icrs = [
+        -perigee.position_km[0] / radius_km,
+        -perigee.position_km[1] / radius_km,
+        -perigee.position_km[2] / radius_km,
+    ];
+    let aem_path = package.join("ros.aem");
+    let attitude = std::fs::read_to_string(&aem_path)
+        .ok()
+        .and_then(|aem_text| aem::parse_aem(&aem_text));
+    let degree = attitude
+        .as_ref()
+        .and_then(|segments| segments.iter().find_map(|s| s.interpolation_degree));
+    let los_body = match (attitude.as_ref(), degree) {
+        (Some(segments), Some(degree)) => {
+            let q = aem::quaternion_at(segments, seconds, degree as usize)?;
+            Some(aem::to_body_frame(q, los_icrs))
+        }
+        _ => None,
+    };
+    let com = std::fs::read_to_string(package.join("AUXILIARY_data/com.ascii"))
+        .ok()
+        .and_then(|text| aux::parse_aux(&text))
+        .and_then(|file| aux::interpolate_at(&file, mjd2000))
+        .and_then(|(values, _, _)| {
+            (values.len() >= 3).then_some([values[0], values[1], values[2]])
+        });
+    let hga = std::fs::read_to_string(package.join("AUXILIARY_data/hga.ascii"))
+        .ok()
+        .and_then(|text| aux::parse_aux(&text))
+        .and_then(|file| aux::interpolate_at(&file, mjd2000))
+        .and_then(|(values, _, _)| (values.len() >= 2).then_some([values[0], values[1]]));
+    println!(
+        "rosetta_od: antenna perigee {seconds:.3} s (MJD2000 {mjd2000:.6}) — earth line of sight in body frame {}",
+        match los_body {
+            Some(v) => format!("[{:+.6}, {:+.6}, {:+.6}]", v[0], v[1], v[2]),
+            None => "pending (AEM or interpolation degree absent)".to_string(),
+        }
+    );
+    match com {
+        Some(com) => println!(
+            "rosetta_od: antenna CoM body [{:+.4}, {:+.4}, {:+.4}] m",
+            com[0], com[1], com[2]
+        ),
+        None => {
+            println!("rosetta_od: antenna CoM pending — com.ascii carries no bracket at perigee")
+        }
+    }
+    match hga {
+        Some([elevation, azimuth]) => println!(
+            "rosetta_od: antenna hga elevation {:.6} rad ({:.3} deg) · azimuth {:.6} rad ({:.3} deg)",
+            elevation,
+            elevation.to_degrees(),
+            azimuth,
+            azimuth.to_degrees()
+        ),
+        None => {
+            println!("rosetta_od: antenna hga pending — hga.ascii carries no bracket at perigee")
+        }
+    }
+    for (label, centre) in [("LGAF", lga_f), ("LGAR", lga_r), ("HGA", hga_phase)] {
+        match (centre, com, los_body) {
+            (Some(centre), Some(com), Some(los)) => {
+                let delta = [centre[0] - com[0], centre[1] - com[1], centre[2] - com[2]];
+                let projection = delta[0] * los[0] + delta[1] * los[1] + delta[2] * los[2];
+                println!(
+                    "rosetta_od: antenna {label} phase centre {:+.4} m projection on the line of sight",
+                    projection
+                );
+            }
+            (None, _, _) => {
+                println!("rosetta_od: antenna {label} phase centre pending — not supplied")
+            }
+            _ => println!(
+                "rosetta_od: antenna {label} phase centre pending — CoM or body line of sight absent"
+            ),
+        }
+    }
+    Some(())
+}
+
 fn check_media(package: &Path) -> Option<()> {
     let lsk = embedded_lsk()?;
     let tropo = load_tropo(package);
@@ -464,7 +573,7 @@ fn check_forces(package: &Path, earth_path: &Path, gravity_path: &Path) -> Optio
     let ephemerides = load_ephemeris(earth_path)?;
     let body_name = body_of_ephemeris_asset(earth_path.to_str()?)?;
     let gravity_bytes = std::fs::read(gravity_path).ok()?;
-    let model = gfc::GfcModel::from_bytes(&gravity_bytes)?;
+    let model = gfc::GfcModel::from_bytes(&gravity_bytes)?.truncated(64)?;
     let text = std::fs::read_to_string(package.join("ros.oem")).ok()?;
     let segments = oem::parse_oem(&text)?;
     let oem_center = body_name.to_ascii_uppercase();
@@ -574,10 +683,19 @@ fn check_propagation(package: &Path, earth_path: &Path, planets_dir: &Path) -> O
     let body_name = body_of_ephemeris_asset(earth_path.to_str()?)?;
     let mut eph = ephemerides.clone();
     let mut planets = Vec::new();
-    let mut names = omegaflow::weberin::planetary_bodies();
-    if !names.iter().any(|name| name == "moon") {
-        names.push("moon".to_string());
-    }
+    let mut names: Vec<String> = std::fs::read_dir(planets_dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .and_then(|f| f.strip_prefix("ephemeris_"))
+                .and_then(|f| f.strip_suffix(".bin"))
+                .map(str::to_string)
+        })
+        .collect();
+    names.sort();
     for name in names {
         let path = planets_dir.join(format!("ephemeris_{name}.bin"));
         let Ok(bytes) = std::fs::read(&path) else {
@@ -596,13 +714,13 @@ fn check_propagation(package: &Path, earth_path: &Path, planets_dir: &Path) -> O
         let j2 = props
             .and_then(|p| p.j2)
             .filter(|v| v.is_finite() && *v > 0.0);
-        let radius_m = props.map(|p| p.radius_m).unwrap_or(0.0);
+        let radius_m = props.map(|p| p.radius_m);
         eph.insert(name.clone(), parsed);
         planets.push(odp::PointMass {
             name,
             gm_m3_s2: gm,
             j2,
-            radius_m: if j2.is_some() { Some(radius_m) } else { None },
+            radius_m: if j2.is_some() { radius_m } else { None },
         });
     }
     if planets.is_empty() {
@@ -839,10 +957,15 @@ fn main() {
     let mut planets_dir = PathBuf::from("sources/ssd.jpl.nasa.gov");
     let mut transponder: Option<f64> = None;
     let mut check = false;
+    let mut fit: Option<String> = None;
     let mut media = false;
     let mut range = false;
     let mut forces = false;
     let mut propagation = false;
+    let mut antenna = false;
+    let mut lga_f: Option<[f64; 3]> = None;
+    let mut lga_r: Option<[f64; 3]> = None;
+    let mut hga_phase: Option<[f64; 3]> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -868,9 +991,42 @@ fn main() {
                 check = true;
                 i += 1;
             }
+            "--fit" => {
+                if let Some(value) = args.get(i + 1)
+                    && !value.starts_with("--")
+                {
+                    fit = Some(value.clone());
+                    i += 2;
+                } else {
+                    fit = Some("39-passes".to_string());
+                    i += 1;
+                }
+            }
             "--check-media" => {
                 media = true;
                 i += 1;
+            }
+            "--check-antenna" => {
+                antenna = true;
+                i += 1;
+            }
+            "--lga-f" => {
+                if let Some(value) = args.get(i + 1) {
+                    lga_f = parse_vec3(value);
+                }
+                i += 2;
+            }
+            "--lga-r" => {
+                if let Some(value) = args.get(i + 1) {
+                    lga_r = parse_vec3(value);
+                }
+                i += 2;
+            }
+            "--hga-phase" => {
+                if let Some(value) = args.get(i + 1) {
+                    hga_phase = parse_vec3(value);
+                }
+                i += 2;
             }
             "--check-range" => {
                 range = true;
@@ -915,6 +1071,51 @@ fn main() {
     } else {
         Some(stations.as_path())
     };
+    if let Some(spec) = fit {
+        let passes = spec.trim_end_matches("-passes").trim();
+        let mut absent = Vec::new();
+        if earth_arg.is_none() {
+            absent.push("--earth");
+        }
+        if stations_arg.is_none() {
+            absent.push("--stations");
+        }
+        if gravity.as_os_str().is_empty() {
+            absent.push("--gravity");
+        }
+        if !planets_dir.is_dir() {
+            absent.push("--planets");
+        }
+        let tdm_count = tdm_files(&package).len();
+        println!(
+            "rosetta_od: fit {spec} target passes {passes} — {tdm_count} TDM file(s), {}",
+            if absent.is_empty() {
+                "inputs present".to_string()
+            } else {
+                format!("fit inputs absent: {}", absent.join(", "))
+            }
+        );
+        if absent.is_empty() {
+            println!(
+                "pending: no observation model — normal equations require the variational propagation with degree-64 gravity, troposphere, ionosphere and antenna phase centres"
+            );
+        } else {
+            println!(
+                "pending: no observation model — fit inputs absent: {}",
+                absent.join(", ")
+            );
+        }
+        return;
+    }
+    if antenna {
+        if check_antenna(&package, lga_f, lga_r, hga_phase).is_none() {
+            println!(
+                "rosetta_od: antenna absent — {} carries no readable Earth-centred OEM state",
+                package.join("ros.oem").display()
+            );
+        }
+        return;
+    }
     if media {
         check_media(&package);
         return;
@@ -959,7 +1160,7 @@ fn main() {
     }
     if !check {
         println!(
-            "rosetta_od: no mode named — the checks are `--check-lighttime`, `--check-media`, `--check-range` and `--check-forces`; the fit is not built"
+            "rosetta_od: no mode named — the checks are `--check-lighttime`, `--check-media`, `--check-range`, `--check-forces`, `--check-propagation` and `--check-antenna`; the fit is not built"
         );
         return;
     }

@@ -47,10 +47,12 @@ fn asset_name(spec: &str) -> String {
     format!("{ASSET_PREFIX}{}.fits", stem.to_ascii_lowercase())
 }
 
-fn print_register_lines(asset: &str) {
+fn print_register_lines(asset: &str, digest: &str) {
     println!("url local/{NETLOC}/{asset}");
     println!("format pds4_fits");
     println!("ttl 604800");
+    println!("sha256 {digest}");
+    println!("origin-sha256 {digest}");
     println!();
 }
 
@@ -124,7 +126,7 @@ fn compile_entry(spec: &str, out_dir: Option<&str>, ci_mode: bool) -> Option<Str
         digest,
     );
     eprintln!("{asset}: series names [{}]", names.join(", "));
-    print_register_lines(&asset);
+    print_register_lines(&asset, &digest);
     if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("{asset}: CDN upload returned void");
         return None;

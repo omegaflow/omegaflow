@@ -149,6 +149,9 @@ fn main() {
     let mut flux_w_m2: Option<f64> = None;
     let mut gravity_second: Option<PathBuf> = None;
     let mut perigee_body: Option<(f64, f64, f64)> = None;
+    let mut fit_request: Option<String> = None;
+    let mut stations_path = PathBuf::new();
+    let mut planets_dir = PathBuf::from("sources/ssd.jpl.nasa.gov");
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--package"
@@ -186,6 +189,21 @@ fn main() {
             && let Some(p) = args.get(i + 1)
         {
             earth_bin = PathBuf::from(p);
+            i += 2;
+        } else if args[i] == "--stations"
+            && let Some(p) = args.get(i + 1)
+        {
+            stations_path = PathBuf::from(p);
+            i += 2;
+        } else if args[i] == "--planets"
+            && let Some(p) = args.get(i + 1)
+        {
+            planets_dir = PathBuf::from(p);
+            i += 2;
+        } else if args[i] == "--fit"
+            && let Some(spec) = args.get(i + 1)
+        {
+            fit_request = Some(spec.clone());
             i += 2;
         } else {
             i += 1;
@@ -1131,4 +1149,40 @@ fn main() {
         }
     }
     println!("rosetta-check: TDM {messages} message(s), {observations} observation(s)");
+
+    if let Some(spec) = fit_request {
+        let passes = spec.trim_end_matches("-passes").trim();
+        let required = [
+            ("--earth", !earth_bin.as_os_str().is_empty()),
+            ("--body", !body.is_empty()),
+            ("--gravity", !gravity_path.as_os_str().is_empty()),
+            ("--stations", !stations_path.as_os_str().is_empty()),
+        ];
+        let absent: Vec<&str> = required
+            .iter()
+            .filter_map(|(name, present)| (!*present).then_some(*name))
+            .collect();
+        let planets_present = planets_dir.join("ephemeris_earth.bin").exists()
+            || std::fs::read_dir(&planets_dir)
+                .ok()
+                .is_some_and(|mut entries| entries.next().is_some());
+        println!(
+            "rosetta-check: fit {spec} target passes {passes} — {messages} TDM message(s), {observations} observation(s), planet directory {}",
+            if planets_present { "present" } else { "absent" }
+        );
+        if !absent.is_empty() || !planets_present {
+            let mut names = absent;
+            if !planets_present {
+                names.push("--planets");
+            }
+            println!(
+                "pending: no observation model — fit inputs absent: {}",
+                names.join(", ")
+            );
+        } else {
+            println!(
+                "pending: no observation model — the variational observation model with HGA/LGA phase centres, troposphere, ionosphere and degree-64 gravity is not closed"
+            );
+        }
+    }
 }

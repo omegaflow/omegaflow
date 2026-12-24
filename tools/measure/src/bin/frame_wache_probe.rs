@@ -36,6 +36,38 @@ struct Source {
     e_ra_s: f64,
     e_dec_arcsec: f64,
     corr: f64,
+    mean_mjd: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct GaiaPm {
+    pm_ra_mas_yr: f64,
+    pm_dec_mas_yr: f64,
+    ref_epoch_year: f64,
+}
+
+fn radio_year_from_mjd(mjd: f64) -> f64 {
+    2000.0 + (mjd - 51_544.5) / 365.25
+}
+
+fn shifted_position(src: &Source, pm: &GaiaPm, target_mjd: f64) -> Option<Source> {
+    let target_year = radio_year_from_mjd(target_mjd);
+    let dt = target_year - pm.ref_epoch_year;
+    let dec = src.dec_deg.to_radians();
+    let cos_dec = dec.cos();
+    if !(dt.is_finite() && cos_dec.abs() > 1e-6) {
+        return None;
+    }
+    let ra_deg = src.ra_deg + pm.pm_ra_mas_yr * dt / 3.6e6 / cos_dec;
+    let dec_deg = src.dec_deg + pm.pm_dec_mas_yr * dt / 3.6e6;
+    if !(ra_deg.is_finite() && dec_deg.is_finite()) {
+        return None;
+    }
+    Some(Source {
+        ra_deg,
+        dec_deg,
+        ..src.clone()
+    })
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -137,6 +169,7 @@ fn parse_icrf(text: &str) -> Vec<Source> {
         let Some(corr) = t.get(i + 2).and_then(|v| v.parse::<f64>().ok()) else {
             continue;
         };
+        let mean_mjd = t.get(i + 3).and_then(|v| v.parse::<f64>().ok());
         if !(h.is_finite()
             && m.is_finite()
             && s.is_finite()
@@ -155,6 +188,7 @@ fn parse_icrf(text: &str) -> Vec<Source> {
             e_ra_s,
             e_dec_arcsec,
             corr,
+            mean_mjd,
         });
     }
     out
@@ -383,6 +417,7 @@ struct Gaia {
     rows: usize,
     all_three_flags: usize,
     positions: BTreeMap<String, Source>,
+    motions: BTreeMap<String, GaiaPm>,
     ids: BTreeMap<String, String>,
 }
 
@@ -391,6 +426,7 @@ fn read_gaia_gz(bytes: &[u8]) -> Option<Gaia> {
         rows: 0,
         all_three_flags: 0,
         positions: BTreeMap::new(),
+        motions: BTreeMap::new(),
         ids: BTreeMap::new(),
     };
     let mut pending: Vec<u8> = Vec::new();
@@ -440,40 +476,83 @@ fn read_gaia_gz(bytes: &[u8]) -> Option<Gaia> {
 }
 
 fn read_gaia_positions(text: &str, gaia: &mut Gaia) {
-    for line in text.lines().skip(1) {
+    let mut lines = text.lines();
+    let Some(header_line) = lines.next() else {
+        return;
+    };
+    let header: Vec<String> = header_line
+        .split(',')
+        .map(|h| h.trim().trim_matches('"').to_ascii_lowercase())
+        .collect();
+    let col = |name: &str| header.iter().position(|h| h == name);
+    let (Some(id_col), Some(ra_col), Some(dec_col)) = (col("source_id"), col("ra"), col("dec"))
+    else {
+        return;
+    };
+    let e_ra_col = col("ra_error");
+    let e_dec_col = col("dec_error");
+    let pm_ra_col = col("pmra");
+    let pm_dec_col = col("pmdec");
+    let ref_epoch_col = col("ref_epoch");
+    for line in lines {
         let f: Vec<&str> = line.split(',').collect();
-        if f.len() < 5 {
+        if f.len() <= id_col.max(ra_col).max(dec_col) {
             continue;
         }
-        let (Ok(ra), Ok(dec), Ok(e_ra_mas), Ok(e_dec_mas)) = (
-            f[1].parse::<f64>(),
-            f[2].parse::<f64>(),
-            f[3].parse::<f64>(),
-            f[4].parse::<f64>(),
-        ) else {
+        let (Ok(ra), Ok(dec)) = (f[ra_col].parse::<f64>(), f[dec_col].parse::<f64>()) else {
             continue;
         };
-        let Some(name) = gaia
+        let e_ra_mas = e_ra_col
+            .and_then(|i| f.get(i))
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite());
+        let e_dec_mas = e_dec_col
+            .and_then(|i| f.get(i))
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite());
+        let (Some(e_ra_mas), Some(e_dec_mas)) = (e_ra_mas, e_dec_mas) else {
+            continue;
+        };
+        let pm = pm_ra_col
+            .zip(pm_dec_col)
+            .zip(ref_epoch_col)
+            .and_then(|((ra_i, dec_i), ep_i)| {
+                let pm_ra_mas_yr = f.get(ra_i)?.parse::<f64>().ok()?;
+                let pm_dec_mas_yr = f.get(dec_i)?.parse::<f64>().ok()?;
+                let ref_epoch_year = f.get(ep_i)?.parse::<f64>().ok()?;
+                (pm_ra_mas_yr.is_finite()
+                    && pm_dec_mas_yr.is_finite()
+                    && ref_epoch_year.is_finite())
+                .then_some(GaiaPm {
+                    pm_ra_mas_yr,
+                    pm_dec_mas_yr,
+                    ref_epoch_year,
+                })
+            });
+        let names: Vec<String> = gaia
             .ids
             .iter()
-            .find_map(|(name, id)| (id == f[0]).then_some(name.clone()))
-        else {
-            continue;
-        };
-        let defining = false;
-        gaia.positions.insert(
-            name,
-            Source {
-                name: String::new(),
-                iers: String::new(),
-                defining,
-                ra_deg: ra,
-                dec_deg: dec,
-                e_ra_s: e_ra_mas / 1000.0 / 15.0,
-                e_dec_arcsec: e_dec_mas / 1000.0,
-                corr: 0.0,
-            },
-        );
+            .filter_map(|(name, id)| (id == f[id_col]).then_some(name.clone()))
+            .collect();
+        for name in names {
+            gaia.positions.insert(
+                name.clone(),
+                Source {
+                    name: String::new(),
+                    iers: String::new(),
+                    defining: false,
+                    ra_deg: ra,
+                    dec_deg: dec,
+                    e_ra_s: e_ra_mas / 1000.0 / 15.0,
+                    e_dec_arcsec: e_dec_mas / 1000.0,
+                    corr: 0.0,
+                    mean_mjd: None,
+                },
+            );
+            if let Some(pm) = pm {
+                gaia.motions.insert(name, pm);
+            }
+        }
     }
 }
 
@@ -592,7 +671,7 @@ fn main() {
                         .into_iter()
                         .collect();
                     let sql = format!(
-                        "SELECT source_id, ra, dec, ra_error, dec_error FROM gaiadr3.gaia_source WHERE source_id IN ({})",
+                        "SELECT source_id, ra, dec, ra_error, dec_error, pmra, pmdec, ref_epoch FROM gaiadr3.gaia_source WHERE source_id IN ({})",
                         ids.join(", ")
                     );
                     let tap_url = format!(
@@ -654,6 +733,68 @@ fn main() {
                             r.chi2_dof,
                             verdikt(&r)
                         );
+                        let mut shifted: BTreeMap<String, Source> = BTreeMap::new();
+                        let mut pm_absent = 0usize;
+                        let mut epoch_absent = 0usize;
+                        for (name, src) in &gaia.positions {
+                            let Some(pm) = gaia.motions.get(name) else {
+                                pm_absent += 1;
+                                continue;
+                            };
+                            let Some(mean_mjd) = sx.get(name).and_then(|radio| radio.mean_mjd)
+                            else {
+                                epoch_absent += 1;
+                                continue;
+                            };
+                            if let Some(adjusted) = shifted_position(src, pm, mean_mjd) {
+                                shifted.insert(name.clone(), adjusted);
+                            }
+                        }
+                        let shifted_d3: Vec<String> = gd3
+                            .iter()
+                            .filter(|name| shifted.contains_key(*name))
+                            .cloned()
+                            .collect();
+                        let corr = fit_rotation(&shifted_d3, &shifted, &sx);
+                        println!(
+                            "Gaia-S/X proper-motion correction (pm absent {}, radio epoch absent {}): shifted {} of {}, D3 n {}",
+                            pm_absent,
+                            epoch_absent,
+                            shifted.len(),
+                            gaia.positions.len(),
+                            shifted_d3.len()
+                        );
+                        if corr.n > 0 {
+                            println!(
+                                "Gaia-S/X Rotation after proper motion (D3 n {}): omega [{:+.3} {:+.3} {:+.3}] mas, sigma [{:.3} {:.3} {:.3}], chi2/dof {:.1} -> {}",
+                                corr.n,
+                                corr.omega_mas[0],
+                                corr.omega_mas[1],
+                                corr.omega_mas[2],
+                                corr.sigma_mas[0],
+                                corr.sigma_mas[1],
+                                corr.sigma_mas[2],
+                                corr.chi2_dof,
+                                verdikt(&corr)
+                            );
+                            let before = pair_stats(&gaia_names, &gaia.positions, &sx);
+                            let after = pair_stats(&gaia_names, &shifted, &sx);
+                            println!(
+                                "Gaia-S/X separation before/after proper motion: n {} / {} | median {:.3} / {:.3} | >5 {} / {} | max {:.2} / {:.2}",
+                                before.n,
+                                after.n,
+                                before.median,
+                                after.median,
+                                before.above5,
+                                after.above5,
+                                before.max,
+                                after.max
+                            );
+                        } else {
+                            println!(
+                                "Gaia-S/X proper-motion rotation pending — no shifted defining anchor carries pm and radio epoch"
+                            );
+                        }
                     }
                     if let Some(path) = arg_value(&args, "--missing-out") {
                         let missing: Vec<&String> = triple

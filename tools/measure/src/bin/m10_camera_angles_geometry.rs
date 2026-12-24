@@ -8,6 +8,97 @@ use omegaflow::archivar::camera_angles::{CameraAngleFrame, parse_camera_angles};
 const DEFAULT_IN: &str = "sources/ser.im-ldi.com/mariner_m10_camera_angles.txt";
 const UNVERIFIED_RATIO: f64 = 2.0;
 
+#[derive(Clone, Debug)]
+struct Pose {
+    frame_id: String,
+    source: String,
+    c1: f64,
+    c2: f64,
+    c3: f64,
+    residual_px: f64,
+}
+
+fn parse_poses(text: &str) -> Option<Vec<Pose>> {
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let header: Vec<String> = lines
+        .next()?
+        .split(',')
+        .map(|h| h.trim().trim_matches('"').to_ascii_lowercase())
+        .collect();
+    let col = |name: &str| header.iter().position(|h| h == name);
+    let (Some(id_col), Some(source_col), Some(c1_col), Some(c2_col), Some(c3_col), Some(res_col)) = (
+        col("frame_id"),
+        col("source"),
+        col("c1"),
+        col("c2"),
+        col("c3"),
+        col("residual_px"),
+    ) else {
+        return None;
+    };
+    let mut out = Vec::new();
+    for line in lines {
+        let fields: Vec<&str> = line
+            .split(',')
+            .map(|f| f.trim().trim_matches('"'))
+            .collect();
+        let Some(at) = fields.len().checked_sub(1) else {
+            continue;
+        };
+        if [id_col, source_col, c1_col, c2_col, c3_col, res_col]
+            .iter()
+            .any(|c| *c > at)
+        {
+            continue;
+        }
+        let source = fields[source_col];
+        if source != "G1" && source != "G2" {
+            continue;
+        }
+        let numbers: Option<Vec<f64>> = [c1_col, c2_col, c3_col, res_col]
+            .iter()
+            .map(|c| fields[*c].parse::<f64>().ok())
+            .collect();
+        let Some(numbers) = numbers else {
+            continue;
+        };
+        if numbers.iter().any(|v| !v.is_finite()) {
+            continue;
+        }
+        out.push(Pose {
+            frame_id: fields[id_col].to_string(),
+            source: source.to_string(),
+            c1: numbers[0],
+            c2: numbers[1],
+            c3: numbers[2],
+            residual_px: numbers[3],
+        });
+    }
+    Some(out)
+}
+
+fn wrap_deg(delta: f64) -> f64 {
+    let wrapped = (delta + 180.0).rem_euclid(360.0) - 180.0;
+    wrapped
+}
+
+fn json_string(value: &str) -> String {
+    let mut out = String::from("\"");
+    for c in value.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other if (other as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", other as u32)),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
+}
+
 struct Span {
     min: f64,
     max: f64,
@@ -52,6 +143,11 @@ fn magnitude(f: &CameraAngleFrame) -> f64 {
 fn main() {
     let mut in_path = DEFAULT_IN.to_string();
     let mut out_path: Option<String> = None;
+    let mut poses_path: Option<String> = None;
+    let mut json_out: Option<String> = None;
+    let mut manifest_out: Option<String> = None;
+    let mut oc_out: Option<String> = None;
+    let mut holdout_every: Option<usize> = None;
 
     let args: Vec<String> = env::args().collect();
     let mut i = 1;
@@ -73,6 +169,56 @@ fn main() {
                     Some(v) => out_path = Some(v.clone()),
                     None => {
                         eprintln!("--out requires a name");
+                        exit(2);
+                    }
+                }
+            }
+            "--poses" => {
+                i += 1;
+                match args.get(i) {
+                    Some(v) => poses_path = Some(v.clone()),
+                    None => {
+                        eprintln!("--poses requires a path");
+                        exit(2);
+                    }
+                }
+            }
+            "--json-out" => {
+                i += 1;
+                match args.get(i) {
+                    Some(v) => json_out = Some(v.clone()),
+                    None => {
+                        eprintln!("--json-out requires a path");
+                        exit(2);
+                    }
+                }
+            }
+            "--manifest-out" => {
+                i += 1;
+                match args.get(i) {
+                    Some(v) => manifest_out = Some(v.clone()),
+                    None => {
+                        eprintln!("--manifest-out requires a path");
+                        exit(2);
+                    }
+                }
+            }
+            "--oc-out" => {
+                i += 1;
+                match args.get(i) {
+                    Some(v) => oc_out = Some(v.clone()),
+                    None => {
+                        eprintln!("--oc-out requires a path");
+                        exit(2);
+                    }
+                }
+            }
+            "--holdout-every" => {
+                i += 1;
+                match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
+                    Some(v) if v >= 2 => holdout_every = Some(v),
+                    _ => {
+                        eprintln!("--holdout-every requires an integer >= 2");
                         exit(2);
                     }
                 }
@@ -281,12 +427,159 @@ fn main() {
         let _ = writeln!(out, "  c3: {:.6} .. {:.6}", c3.min, c3.max);
     }
 
+    let poses = match &poses_path {
+        Some(path) => match fs::read_to_string(path) {
+            Ok(text) => match parse_poses(&text) {
+                Some(rows) => rows,
+                None => {
+                    eprintln!("poses not readable as frame_id,source,c1,c2,c3,residual_px: {path}");
+                    exit(2);
+                }
+            },
+            Err(e) => {
+                eprintln!("poses not readable: {path}: {e}");
+                exit(2);
+            }
+        },
+        None => Vec::new(),
+    };
+    let mut pose_by_frame: std::collections::BTreeMap<String, Pose> =
+        std::collections::BTreeMap::new();
+    for pose in &poses {
+        pose_by_frame.insert(pose.frame_id.clone(), pose.clone());
+    }
+
+    let mut json = String::new();
+    let mut oc = String::new();
+    let _ = writeln!(
+        oc,
+        "m10 O-C table — observed minus camera_angles reference (degrees; c3 roll)"
+    );
+    let holdout_rule = match holdout_every {
+        Some(n) => format!("every {n}th frame per encounter (1-based position, sorted by jd)"),
+        None => "none declared".to_string(),
+    };
+    let _ = writeln!(
+        oc,
+        "reference: {in_path}; poses: {}; holdout rule: {holdout_rule}",
+        poses_path.as_deref().unwrap_or("absent"),
+    );
+    let _ = writeln!(
+        oc,
+        "{:<8} {:<4} {:<8} {:<5} {:>10} {:>10} {:>10} {:>12}",
+        "enc", "fds", "source", "split", "oc_c1_deg", "oc_c2_deg", "oc_c3_deg", "resid_px"
+    );
+
+    for (idx, cluster) in clusters.iter().enumerate() {
+        for (pos, f) in cluster.iter().enumerate() {
+            let encounter = format!("M{}", idx + 1);
+            let holdout = holdout_every.is_some_and(|n| (pos + 1) % n == 0);
+            let split = if holdout { "holdout" } else { "fit" };
+            let pose = pose_by_frame.get(&f.fds);
+            let source_json = match pose {
+                Some(pose) => json_string(&pose.source),
+                None => "null".to_string(),
+            };
+            let residual_json = match pose {
+                Some(pose) => format!("{:.6}", pose.residual_px),
+                None => "null".to_string(),
+            };
+            let c1 = pose.map(|p| p.c1).unwrap_or(f.c1);
+            let c2 = pose.map(|p| p.c2).unwrap_or(f.c2);
+            let c3 = pose.map(|p| p.c3).unwrap_or(f.c3);
+            let _ = writeln!(
+                json,
+                "{{\"frame_id\":{},\"jd\":{:.9},\"c1\":{:.9},\"c2\":{:.9},\"c3\":{:.9},\"residual_px\":{},\"source\":{},\"encounter\":{},\"split\":{}}}",
+                json_string(&f.fds),
+                f.jd,
+                c1,
+                c2,
+                c3,
+                residual_json,
+                source_json,
+                json_string(&encounter),
+                json_string(split)
+            );
+            if let Some(pose) = pose {
+                let oc1 = wrap_deg(pose.c1 - f.c1);
+                let oc2 = wrap_deg(pose.c2 - f.c2);
+                let oc3 = wrap_deg(pose.c3 - f.c3);
+                let _ = writeln!(
+                    oc,
+                    "{:<8} {:<4} {:<8} {:<5} {:>10.6} {:>10.6} {:>10.6} {:>12.6}",
+                    encounter, f.fds, pose.source, split, oc1, oc2, oc3, pose.residual_px
+                );
+            }
+        }
+    }
+
+    let mut manifest = String::new();
+    let _ = writeln!(manifest, "m10-attitude-manifest v1");
+    let _ = writeln!(manifest, "reference_angles={in_path}");
+    let _ = writeln!(
+        manifest,
+        "poses={}",
+        poses_path.as_deref().unwrap_or("absent")
+    );
+    let _ = writeln!(
+        manifest,
+        "pose_rows={} (G1 {}, G2 {})",
+        poses.len(),
+        poses.iter().filter(|p| p.source == "G1").count(),
+        poses.iter().filter(|p| p.source == "G2").count()
+    );
+    let holdout_manifest = match holdout_every {
+        Some(n) => format!("every_{n}th_frame_per_encounter"),
+        None => "none".to_string(),
+    };
+    let _ = writeln!(manifest, "holdout={holdout_manifest}");
+    let _ = writeln!(
+        manifest,
+        "independence=G1 refined against Robinson/ASU is not independent; G2 limb is absolute in 2 DOF with roll weak"
+    );
+    let _ = writeln!(
+        manifest,
+        "position=borrowed DE/SPICE; M10 radio tracking = 0"
+    );
+    let _ = writeln!(manifest, "shape_model=MESSENGER Global DEM v2");
+    let _ = writeln!(manifest, "camera_model=ISIS 10.0.0 Mariner 10");
+    if poses_path.is_none() {
+        let _ = writeln!(
+            manifest,
+            "pending=no G1/G2 pose table supplied; residual_px and source stay null in the JSON"
+        );
+    }
+    if holdout_every.is_none() {
+        let _ = writeln!(
+            manifest,
+            "holdout_note=no hold-out declared; split is fit for every frame"
+        );
+    }
+
     print!("{out}");
 
     if let Some(path) = out_path
         && let Err(e) = fs::write(&path, &out)
     {
         eprintln!("output not writable: {path}: {e}");
+        exit(2);
+    }
+    if let Some(path) = json_out
+        && let Err(e) = fs::write(&path, &json)
+    {
+        eprintln!("json output not writable: {path}: {e}");
+        exit(2);
+    }
+    if let Some(path) = oc_out
+        && let Err(e) = fs::write(&path, &oc)
+    {
+        eprintln!("O-C output not writable: {path}: {e}");
+        exit(2);
+    }
+    if let Some(path) = manifest_out
+        && let Err(e) = fs::write(&path, &manifest)
+    {
+        eprintln!("manifest not writable: {path}: {e}");
         exit(2);
     }
 }
