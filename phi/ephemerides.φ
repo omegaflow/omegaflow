@@ -1109,550 +1109,550 @@ terms PD-USGov https://ssd.jpl.nasa.gov/
 body sun 10
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 a8b54524bd7fb69e178362b498c31f4bc18a17c3e83ad44be1ebdcbb55e03d8c
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 0733df51887b470d99a99142a498e9c918bb39da35d83cf06c015da40cae88b3
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body moon 301
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 d208202e858c7e5fb56825591b7896b876d54e4e6f9f673ba0982bd7860b5bda
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 3c01834c12c130b0097fd3ae75752ce1e7bf5ba2da5e5bc430b893abfdc00d05
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body mercury 199
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 df4e9c7782a27a101799d00b39130330f8d1359da82a126e2e41cf171295bf93
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 99ad70527cd927ca01ad87e82f151a0d66575571260c201762586ff90021b191
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body venus 299
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 b0a9dbfceb87d150974a2ce1ac2b8f764c962a520e3dd6707b67fef2ecd931df
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 0af4ec9ef5ea2e2120d865dd15014ced62d728223419c6f45fb781c2e6bc3228
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body earth 399
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 0a05dc9740d34b564bc1d19c077e81593b400a30cedb9b5d94ba5b9b7dceca2c
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 306c092d565a0b51c1bdc30ae1972908c157b736abf3ada286ee9dcbff1d385b
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body mars_bary 4
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 8d6412b29aa65d568c18e9a9c382bd6c10a553b5396d93cb38474aac2cb91ef5
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 735a5848d50096fb0e884fe2e3c2a7f19f8024ba016861182a287bbe65532cd6
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body jupiter_bary 5
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 b3cdd96954619876a9e4f128868f528b4b28c54fe5958b6a03513f320ea46227
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 c1647396b87625d6d1ee21514f4d3b72f502963d4479d7bdff8f4d3b92f6df15
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body saturn_bary 6
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 6d16ad3a7320a0f3eedc7bd13760bca0d4436756a8ab479540263307099ef1aa
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 8651becbdc874efbd161ddbb4b8a9a5a8ce85b178d1a1fa7bcdb1041edbae249
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body uranus_bary 7
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 1335d004820b96a027031d84fba787cdb80aa0326c3295db69aea55ccce417cf
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 1dd46c24631d9de87c09eac989448d737f6a51e51831007cf3cbc386ef3ff2f8
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body neptune_bary 8
 generation de440s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 628e5874791352f131bc5f588bf9dc09b91631df0af474ba5736118567e16c38
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 80735b5aa40e3df01a0d44eea3ec808965d434e994db70c36e28218fc1b05c9d
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body sun 10
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 185c111f33ae9b54a9aba809a63628ac88c49f88075c04a5cabcdaa75fd651f3
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 0aaabadd3c6109cf15c3fa296ada199f27efc24c1d23782e9cd2a8cbf5c4ed89
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body moon 301
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 5d1d9550d17016e0bbf9cea8f84b441a8cd0bab64bf7ca658538843c12a9b0f4
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 2a80200f0a5003a05e0cf5d34501cb355a55548771ac6b78b1e5b5223d622e81
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body mercury 199
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 2086064ad2f3ac961ca3d445839a9aa285502c182df2cf537dfb5bb748796e6d
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 7e2b7cfc4437205adfe1f73326b1a7ff2b3cbc6d1e32f9bf3021ed9ff7af7157
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body venus 299
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 7be5db0f5f1a53e5c9bdf80cc4012c1449206e16d1900de61e200bf54aeaedf6
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 572674a00e2acb6e589f673b5ec8588d2024a293235551d3de3643b4d7f2482a
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body earth 399
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 9d344496adc380ff25adca0d63bb3fadd87c7a3d364233006d803b195ab3c041
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 1046e39ca768c4d876b632309e90a07388b7f7cd62734f0623af1d71447fee95
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body mars_bary 4
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 23f52e717974864ad4ce7f2eb91dac32ca8411af352be7d237bc435cdaebaaf0
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 f1619f5ff6a47c7388e8f256831998f34e3b09edaf669e91712cad107cc1e675
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body jupiter_bary 5
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 9411bae8cc8fcd661540037a6255008727000f12304d5f71dd5d15d1efcc7f08
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 9a81a9573e4a2f34b88216a8e087032a768f05e648a5c20d924e08b441b6a316
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body saturn_bary 6
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 37b9aa083e543bbd4ce202a0e9e9f4bf0ff538f38223a4cc3d0ce2adfb380974
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 82e8ce3b0bc272ac5651576ca035a954ea13e32ad93f06ea2027c081c10e418e
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body uranus_bary 7
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 c0f6f9644a8e045f56fecb891913994ff7d162f6c4d515a8349d6646ddf69a90
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 5d405c7704eb4c4ecf56a1f4eba7f2828025dc0c8e1e96ff4326914a5b540ade
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body neptune_bary 8
 generation de442s
 coverage 2396752.5..2506352.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 f8aee0e053d966ba78e973d81f9b0d8cc5c2bfd4c8595dbcc79c3d1db46441c2
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 0ed74666f7f9bd3310aa970040b36239abbaaa188446525e63df3197ca68a57a
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
 body sun 10
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 2d80499fbe3d5cd3b162a392213f36fc574dbb727d8e8c5d714e2ba131c961dc
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 5b3731513a35c95b36c9d8284ee4a4c4e343495b8b7c622f2afd67da9a993d4f
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body moon 301
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 8bc485fd6b0ba9622983c3acc00cdd851a0ec351196c76da056999b6027f31b7
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 0186240016c53d8c8736f1674f852c23055f7e08305d5d601d3622be7364eeb6
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body mercury_bary 1
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 0bbc39599112ee7bd0c6cba0ac7f882c7343c1f01a1812c815374961bdb47f40
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 f3999b5a0b4d716d35812d1e48e9157e4dcc06d952226a27e6dcf7d6cff4c937
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body venus_bary 2
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 d92832c0627d1fa46b1d5a022c96de066a9559f8ee82a09f78859b614ee55c94
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 c6c37110a32dea0f5ee40608464c593d9780c99cac87a5b6a57484109c0cf7aa
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body earth 399
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 6f534641fb998b0f09091b36418e56b595c02b5643e36b091910ee0010801e10
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 e3ceefbdb1e6ce1e8b975541847e8c63110260eab770bef8816b5c22641698e8
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body mars_bary 4
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 ec8a84006d81eca47a59f5e10a98b30a8c8c4157c0cd02149d06c77ddfc11f01
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 6b4efa72ac0332a0bcac85479e98f1864e69e1319f98f380e6fe31d034638b42
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body jupiter_bary 5
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 714f4e76f000c1b26222ebc42b81e6962a6df8c6c63050a2ab9e0e1cf2c00dab
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 1ceff005e301138eb0b6122fa002f3e18c7968803582cc64dff0df9edd9763a3
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body saturn_bary 6
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 03f13f354b94f97e0aef0efffdf4ffea7bb894e679bbb1239568be5d8878a307
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 7ff4755a1653be811ad3c2ed44c809b302740ad28af34045cceca17f38398b16
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body uranus_bary 7
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 8dbf65abac8d27314ee507c3cd06ca2160544ef95ee22647abd0139446c93a02
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 f80e73af09b1f9215d1f5d7f9b0853f22b2a17ce54d4e8c9ee57d5833e364838
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body neptune_bary 8
 generation inpop19a
 coverage 2414105.0..2488985.0
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 23649fb0dc01253c09d8e4472738352effbb7f05d9cbaf78ba126ea7bbef3737
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 1338840dd1af884b47854f1a392a789282c8050539235d5f1513a8dc7325d278
 ttl 86400
 terms etalab-2.0 https://seop.obspm.fr/en/terms/
 
 body sun 10
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 e49c953e170cf4267df6f858c32521a70963250526e4e6cb46c69a2b2529a936
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 b15aec82db160f0e2c06fa776a8a2543aca338dd3039ffc44a4a351f08aa1fb2
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body moon 301
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 5e9ff51cd879676ff5723ecc27f5543efd558a2b98678df46c33a83023a71ced
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 6fab54810d1ce842a4458ac06b33770eeb88e3506cd15bde030c2fb1ce3bb59d
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body mercury_bary 1
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 42293e21008e3a92dbd50fa5e9a540ae75dab44944239552d7129f38a6122764
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 ebe123ca9023dfe0acea3634d5897d93996b15567217f291039e8bbfde177c66
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body venus_bary 2
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 1605efc37e2568c162f9c1c2aebacf28454b3484092c796dc396af211685d312
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 3afd53417e19187171b2eabc4142f5cc938f651eced96e69634dc5b06f6f1a90
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body earth 399
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 f69e98852af3bce34a7297ed5e5fd5b4d093d8049e6d9deabf96a6de75f90b4d
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 33ad216a64d558cc582ed49a5a8bb100ec8b7b5c9cee839b8f0710ac91e87534
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body mars_bary 4
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 1fc7660fc9f657bb5336e87c3b85c2df39d8d9a54ff88916cfa1a63e9ac26540
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 ffa8e914ac955b9d09573a23a6a1e59b081e763e5261d4b0c90d22f671a4ec97
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body jupiter_bary 5
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 53fb67a5b6925e1f828a9dfdbe018a24774ff88968872c42a67ee154382d6156
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 815d24a7aad59f389f559b0e68bab35949c8ce2b83291af6b793c6ab6f36f669
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body saturn_bary 6
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 37270f376a6b5a2177de1a28c5167f5d752f1b02e3a03c0234049856d69979a9
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 78bd1b0152828dbb1d53595ffe1f1df33d48f8e026ba8c76104151a72947bf7b
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body uranus_bary 7
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 8ade49a4f1ba2dab08456ef41b861f47e6f8e87bcfea46fd257b5fdd38b6303c
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 1133c6f5829c0243fa3d0ec7cbac36a718357d504be9bbb4948cddf2df1b24a4
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body neptune_bary 8
 generation epm2021
 coverage 2374000.5..2530000.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 55aa49d883187fb9b184fa6e0b976e6020ac3096680001e4cd7292459fa45982
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 d1000535ffb4e60c41597a963e60a6abf0e4623c2c94f7dd5c4761fea6b10f2b
 ttl 86400
 terms free-open https://iaaras.ru/en/usage/
 
 body sun 10
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 e09b2c56b0d7c30d8c781747da16533837d43e6b9a419fda4d6c6dd231f3e9f4
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 7903c9cb078ab2a6c1bdc9597b55d0e4d229b23adf4a467099d5699551094061
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body moon 301
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 208bb21ab8c1f4784e2366ded9074f48482753db5f5f2e867f942e54a31f9f9f
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 54f034d8930ce24f491f9365f89b14592f487c90440a06b54cd37507e22c8e8d
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body mercury 199
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 849f21935cd687a00aee194b0883864bd2d95beb848fe560927a07b8fcaa31e0
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 9d20d4e9b8c03546933e7ed903ea8178f33207cfaf212a9ca3c542baefb4aca4
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body venus 299
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 35f8999ad081bda0bb4c054e17498fccd6b3112336cfa2e3db615602f546781f
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 7ff736bdc5d17a33bd1e69e2e2ee43c468b5dedbfc3ef61029d992871e7f3b8e
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body earth 399
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 7afcc337feabbb7f6c1c2240b880842edee340c2e3e112f80b2ceab083dfc167
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 d14c4be456b5c820f823b2bc88ecfe6a702dc2aed44edb5a03f2cad04c71d5fd
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body mars_bary 4
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 5621afb378dfd51de1c936e61e62fae54a31bfdffb18cb32e9195fac986e2087
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 216f0467578f9677fe3cb58e8ac0e8afe840e33adf93ccc317e6318d7846d78c
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body jupiter_bary 5
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 14c485e32102a0fefc810ece63d50278ebb95479c258f892ffdd87dedbf7c2ff
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 753e9d3d1bc79c5c7134c5b86b1fcb5f0dea17bdf36051955abedaffb626bc73
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body saturn_bary 6
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 fe3c1ef2b32f0686ef20a9309ed4063522b317892bca37eff0f90bf4472968a7
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 d42b5efba38271ccce6bdaf1ce1aa9c01abe434d29c33953f44ddca654c71d10
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body uranus_bary 7
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 a72fb5274bf6a51a8832e9b6dadf882eb53f7873a31c1ff19cf3c88d429cbfb1
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 75961a3549a3efc93d0481952a9e1f25c6ce7832d135f1477d00a8b7feca8717
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
 body neptune_bary 8
 generation petrel19
 coverage 2378416.5..2490384.5
-format ephemeris_eph2
+format ephemeris_slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
-harvest .github/workflows/de-eph2.yml
-sha256 b70d32c76e8c5368756f15f9eb237399b8a80124be33ad1084c0fa5b63c5cfc2
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 5652b3d7859147c9342343b41e297d75630f02dbc4f3c1780a0363737e4c4d00
 ttl 86400
 terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
 
