@@ -23,8 +23,8 @@ impl EarthModel {
     fn raw(self) -> &'static str {
         match self {
             EarthModel::Ak135 => include_str!("kernels/ak135.dat"),
-            EarthModel::Iasp91 => include_str!("kernels/iasp91.dat"),
-            EarthModel::Prem => include_str!("kernels/prem.dat"),
+            EarthModel::Iasp91 => include_str!("kernels/iasp91.tsv"),
+            EarthModel::Prem => include_str!("kernels/prem.tsv"),
         }
     }
 }
