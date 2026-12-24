@@ -5,7 +5,8 @@ use omegaflow::archivar::ephemeris::{full_orientation, rotation_matrix_from_angl
 use omegaflow::archivar::fk::FkFile;
 use omegaflow::archivar::pck;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, light_time_worldline,
+    parse_ephemeris_binary,
 };
 
 const HORIZONS: [(f64, &str, f64, f64, bool); 4] = [
@@ -169,6 +170,14 @@ fn main() {
             (Some(m), Some(e)) => Some([e[0] - m[0], e[1] - m[1], e[2] - m[2]]),
             _ => None,
         };
+        let direction_lt = match body_barycenter_position(&origin, tdb, &bins) {
+            Some(e) => {
+                let worldline = |t: f64| body_barycenter_position(&body, t, &bins);
+                light_time_worldline(e, tdb, &worldline)
+                    .map(|(m, _)| [e[0] - m[0], e[1] - m[1], e[2] - m[2]])
+            }
+            None => None,
+        };
         let bpc_path_angles = full_orientation(iau_body, &bpc_files, &fk, body_pck_id, jd);
         let iau = match (
             iau_body.pole_ra_at((jd - 2451545.0) / 36525.0),
@@ -194,6 +203,23 @@ fn main() {
                 }
                 None => (f64::NAN, f64::NAN),
             };
+            println!(
+                "  {source:10} ra {ra:9.4} dec {dec:8.4} w {w:10.4}  dlon {dlon:8.4} dlat {dlat:8.4}"
+            );
+        }
+        for (source, angles) in [("bpc-lt", bpc_path_angles), ("iau-tpc-lt", iau)] {
+            let Some((ra, dec, w)) = angles else {
+                println!("  {source:10} absent — not zero");
+                continue;
+            };
+            let Some(d) = direction_lt else {
+                println!(
+                    "  {source:10} absent — the down-leg light-time direction is not measured"
+                );
+                continue;
+            };
+            let (lo, la) = body_fixed_lonlat(rotation_matrix_from_angles(ra, dec, w), d);
+            let (dlon, dlat) = (ang(lo - h_lon), la - h_lat);
             println!(
                 "  {source:10} ra {ra:9.4} dec {dec:8.4} w {w:10.4}  dlon {dlon:8.4} dlat {dlat:8.4}"
             );

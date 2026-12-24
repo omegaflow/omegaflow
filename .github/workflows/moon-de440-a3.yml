@@ -1,7 +1,9 @@
 # A3 measurement in the DE440 principal-axes lunar frame: fetch the public
 # NAIF kernels, compile the Moon and Earth house ephemeris lines with the
 # DE440 PA binary PCK and frame kernel, then run bpc_lunar_probe against the
-# Horizons sub-Earth reference at 2000-01-01T12:00Z and the other three epochs.
+# Horizons sub-Earth reference (ObsSub-LON/LAT, DE441, MOON_ME, down-leg
+# light-time) at 2000-01-01T12:00Z and the other three epochs. The A3 gate uses
+# the light-time-matched bpc-lt line; the geometric bpc line stays in the log.
 name: moon-de440-a3
 
 concurrency:
@@ -101,12 +103,19 @@ jobs:
                 if (dlon < 0) adlon = -dlon; else adlon = dlon;
                 if (dlat < 0) adlat = -dlat; else adlat = dlat;
                 v = (adlon > adlat ? adlon : adlat);
+                printf "  %s geometric dlon %.4f dlat %.4f max_abs %.4f\n", epoch, dlon, dlat, v;
+              }
+              $1 == "bpc-lt" && $2 == "ra" {
+                dlon = $9; dlat = $11;
+                if (dlon < 0) adlon = -dlon; else adlon = dlon;
+                if (dlat < 0) adlat = -dlat; else adlat = dlat;
+                v = (adlon > adlat ? adlon : adlat);
                 if (!found || v > max) max = v;
                 found = 1;
-                printf "  %s dlon %.4f dlat %.4f max_abs %.4f\n", epoch, dlon, dlat, v;
+                printf "  %s light_time dlon %.4f dlat %.4f max_abs %.4f\n", epoch, dlon, dlat, v;
               }
               END {
-                if (!found) { print "  NO_BPC_MEASUREMENT"; exit 2 }
+                if (!found) { print "  NO_BPC_LIGHT_TIME_MEASUREMENT"; exit 2 }
                 printf "a3_max_abs_deg %.4f\n", max;
               }
             ' build/moon-de440-a3/bpc_lunar_probe.txt
@@ -118,7 +127,7 @@ jobs:
         run: |
           max=$(awk '
             /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { epoch = $1 }
-            $1 == "bpc" && $2 == "ra" {
+            $1 == "bpc-lt" && $2 == "ra" {
               dlon = $9; dlat = $11;
               if (dlon < 0) adlon = -dlon; else adlon = dlon;
               if (dlat < 0) adlat = -dlat; else adlat = dlat;
