@@ -1432,6 +1432,7 @@ enum FitKind {
 
 struct FitObs {
     time_tdb: f64,
+    time_unix: f64,
     station: Arc<str>,
     kind: FitKind,
     phase_offset_icrs_km: [f64; 3],
@@ -1537,6 +1538,10 @@ fn build_fit_observations(
                     tally.absent_station += 1;
                     continue;
                 }
+                let Some(time_unix) = omegaflow::archivar::parse_iso_unix(&observation.time) else {
+                    tally.absent_time += 1;
+                    continue;
+                };
                 let Some(time_tdb) = parse_iso_tdb(&observation.time, lsk) else {
                     tally.absent_time += 1;
                     continue;
@@ -1606,6 +1611,7 @@ fn build_fit_observations(
                     };
                     out.push(FitObs {
                         time_tdb,
+                        time_unix,
                         station: Arc::clone(&station_arc),
                         kind: FitKind::Range {
                             raw: observation.value,
@@ -1667,6 +1673,7 @@ fn build_fit_observations(
                     let down_hz = up_hz * ratio;
                     out.push(FitObs {
                         time_tdb,
+                        time_unix,
                         station: Arc::clone(&station_arc),
                         kind: FitKind::Doppler {
                             measured_hz: observation.value,
@@ -1687,11 +1694,52 @@ fn build_fit_observations(
     (out, tx_series, tally)
 }
 
-fn csp_lookup(adjustments: &[csp::CspAdjust], part: &str, complex: &str, unix: f64) -> Option<f64> {
-    adjustments
-        .iter()
-        .filter(|adjustment| adjustment.part == part && adjustment.complex.trim() == complex)
-        .find_map(|adjustment| adjustment.at(unix))
+struct MediaCsp {
+    atc: HashMap<String, HashMap<String, Vec<csp::CspAdjust>>>,
+    iono: HashMap<String, HashMap<String, Vec<csp::CspAdjust>>>,
+}
+
+impl MediaCsp {
+    fn from_rows(atc: Vec<csp::CspAdjust>, iono: Vec<csp::CspAdjust>) -> Self {
+        Self {
+            atc: group_csp(atc),
+            iono: group_csp(iono),
+        }
+    }
+
+    fn lookup(
+        map: &HashMap<String, HashMap<String, Vec<csp::CspAdjust>>>,
+        complex: &str,
+        part: &str,
+        unix: f64,
+    ) -> Option<f64> {
+        map.get(complex)?
+            .get(part)?
+            .iter()
+            .find_map(|adjustment| adjustment.at(unix))
+    }
+
+    fn atc_value(&self, complex: &str, part: &str, unix: f64) -> Option<f64> {
+        Self::lookup(&self.atc, complex, part, unix)
+    }
+
+    fn iono_value(&self, complex: &str, part: &str, unix: f64) -> Option<f64> {
+        Self::lookup(&self.iono, complex, part, unix)
+    }
+}
+
+fn group_csp(rows: Vec<csp::CspAdjust>) -> HashMap<String, HashMap<String, Vec<csp::CspAdjust>>> {
+    let mut out: HashMap<String, HashMap<String, Vec<csp::CspAdjust>>> = HashMap::new();
+    for row in rows {
+        let complex = row.complex.trim().to_string();
+        let part = row.part.clone();
+        out.entry(complex)
+            .or_default()
+            .entry(part)
+            .or_default()
+            .push(row);
+    }
+    out
 }
 
 fn load_fit_media(
@@ -1729,12 +1777,10 @@ fn load_fit_media(
 }
 
 struct FitContext<'a> {
-    lsk: &'a LeapSeconds,
     stations: &'a HashMap<String, Station>,
-    ephemerides: &'a HashMap<String, BodyEphemeris>,
     tropo: &'a Option<tdm::TropoSeries>,
-    atc: &'a [csp::CspAdjust],
-    iono: &'a [csp::CspAdjust],
+    media: &'a MediaCsp,
+    tracks: &'a HashMap<String, StationTrack>,
     tx: &'a [TxSeries],
 }
 
@@ -1770,6 +1816,111 @@ fn station_zenith_icrs(
     Some([rotated[0] / norm, rotated[1] / norm, rotated[2] / norm])
 }
 
+struct StationTrack {
+    start: f64,
+    step: f64,
+    positions_km: Vec<[f64; 3]>,
+    zenith: Vec<[f64; 3]>,
+}
+
+impl StationTrack {
+    fn sample(values: &[[f64; 3]], start: f64, step: f64, t: f64) -> Option<[f64; 3]> {
+        if values.is_empty() || !t.is_finite() || !step.is_finite() || step <= 0.0 {
+            return None;
+        }
+        let x = (t - start) / step;
+        if x < 0.0 || x > (values.len() - 1) as f64 + 1.0e-9 {
+            return None;
+        }
+        let idx = (x.floor() as usize).min(values.len() - 1);
+        if idx + 1 >= values.len() {
+            return Some(values[idx]);
+        }
+        let s = x - idx as f64;
+        if idx == 0 || idx + 2 >= values.len() {
+            let a = values[idx];
+            let b = values[idx + 1];
+            return Some([
+                a[0] + (b[0] - a[0]) * s,
+                a[1] + (b[1] - a[1]) * s,
+                a[2] + (b[2] - a[2]) * s,
+            ]);
+        }
+        let p0 = values[idx - 1];
+        let p1 = values[idx];
+        let p2 = values[idx + 1];
+        let p3 = values[idx + 2];
+        let s2 = s * s;
+        let s3 = s2 * s;
+        let mut out = [0.0f64; 3];
+        for axis in 0..3 {
+            out[axis] = 0.5
+                * (2.0 * p1[axis]
+                    + (-p0[axis] + p2[axis]) * s
+                    + (2.0 * p0[axis] - 5.0 * p1[axis] + 4.0 * p2[axis] - p3[axis]) * s2
+                    + (-p0[axis] + 3.0 * p1[axis] - 3.0 * p2[axis] + p3[axis]) * s3);
+        }
+        Some(out)
+    }
+
+    fn position_at(&self, t: f64) -> Option<[f64; 3]> {
+        Self::sample(&self.positions_km, self.start, self.step, t)
+    }
+
+    fn zenith_at(&self, t: f64) -> Option<[f64; 3]> {
+        Self::sample(&self.zenith, self.start, self.step, t)
+    }
+}
+
+fn build_station_tracks(
+    stations: &HashMap<String, Station>,
+    ephemerides: &HashMap<String, BodyEphemeris>,
+    t_start: f64,
+    t_end: f64,
+    step: f64,
+) -> HashMap<String, StationTrack> {
+    let count = (((t_end - t_start) / step).ceil() as usize) + 1;
+    let names: Vec<&String> = stations.keys().collect();
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = names
+            .into_iter()
+            .map(|name| {
+                let station = &stations[name.as_str()];
+                scope.spawn(move || -> Option<(String, StationTrack)> {
+                    let mut positions_km = Vec::with_capacity(count);
+                    let mut zenith = Vec::with_capacity(count);
+                    for index in 0..count {
+                        let t = t_start + index as f64 * step;
+                        let position = station_position(station, t, ephemerides)?;
+                        positions_km.push([
+                            position[0] / 1000.0,
+                            position[1] / 1000.0,
+                            position[2] / 1000.0,
+                        ]);
+                        zenith.push(station_zenith_icrs(station, t, ephemerides)?);
+                    }
+                    Some((
+                        name.to_string(),
+                        StationTrack {
+                            start: t_start,
+                            step,
+                            positions_km,
+                            zenith,
+                        },
+                    ))
+                })
+            })
+            .collect();
+        let mut out = HashMap::new();
+        for handle in handles {
+            if let Ok(Some((name, track))) = handle.join() {
+                out.insert(name, track);
+            }
+        }
+        out
+    })
+}
+
 fn media_delays_for_observation(
     ctx: &FitContext<'_>,
     obs: &FitObs,
@@ -1778,10 +1929,10 @@ fn media_delays_for_observation(
     target_pos_km: [f64; 3],
 ) -> Option<(f64, f64)> {
     let station = ctx.stations.get(obs.station.as_ref())?;
-    let unix = ctx.lsk.tdb_to_unix(tdb)?;
+    let unix = obs.time_unix + (tdb - obs.time_tdb);
     let complex = station_complex(obs.station.as_ref())?;
-    let atc_dry = csp_lookup(ctx.atc, "DRY", complex, unix);
-    let atc_wet = csp_lookup(ctx.atc, "WET", complex, unix);
+    let atc_dry = ctx.media.atc_value(complex, "DRY", unix);
+    let atc_wet = ctx.media.atc_value(complex, "WET", unix);
     let (dry, wet) = match (atc_dry, atc_wet) {
         (Some(dry), Some(wet)) => (dry, wet),
         _ => {
@@ -1794,7 +1945,7 @@ fn media_delays_for_observation(
     if !dry.is_finite() || !wet.is_finite() {
         return None;
     }
-    let zenith = station_zenith_icrs(station, tdb, ctx.ephemerides)?;
+    let zenith = ctx.tracks.get(obs.station.as_ref())?.zenith_at(tdb)?;
     let dir = [
         target_pos_km[0] - station_pos_km[0],
         target_pos_km[1] - station_pos_km[1],
@@ -1809,7 +1960,7 @@ fn media_delays_for_observation(
         return None;
     }
     let tropo_one_way_m = (dry + wet) / sin_el;
-    let iono_cal = csp_lookup(ctx.iono, "CHPART", complex, unix)?;
+    let iono_cal = ctx.media.iono_value(complex, "CHPART", unix)?;
     let (up_hz, down_hz) = obs.carrier_hz?;
     if !up_hz.is_finite() || up_hz <= 0.0 || !down_hz.is_finite() || down_hz <= 0.0 {
         return None;
@@ -2123,15 +2274,6 @@ fn target_position_km(grid: &TrajGrid, tdb: f64, phase_offset_km: [f64; 3]) -> O
     ])
 }
 
-fn station_position_km(
-    station: &Station,
-    tdb: f64,
-    ephemerides: &HashMap<String, BodyEphemeris>,
-) -> Option<[f64; 3]> {
-    let pos = station_position(station, tdb, ephemerides)?;
-    Some([pos[0] / 1000.0, pos[1] / 1000.0, pos[2] / 1000.0])
-}
-
 fn target_state_km(
     grid: &TrajGrid,
     tdb: f64,
@@ -2160,10 +2302,9 @@ fn solve_doppler_endpoint(
     t_rx: f64,
     ctx: &FitContext<'_>,
 ) -> Option<EndpointSolution> {
-    let station = ctx.stations.get(obs.station.as_ref())?;
-    let ephemerides = ctx.ephemerides;
+    let track = ctx.tracks.get(obs.station.as_ref())?;
     let offset = obs.phase_offset_icrs_km;
-    let station_at = |t: f64| station_position_km(station, t, ephemerides);
+    let station_at = |t: f64| track.position_at(t);
     let target_state = |t: f64| target_state_km(grid, t, offset);
     let light = tdm::observation_light_time_station(
         t_rx,
@@ -2173,8 +2314,8 @@ fn solve_doppler_endpoint(
     )?;
     let geom_two_way = light.receive_tdb - light.transmit_tdb;
     let target_pos = target_position_km(grid, light.bounce_tdb, offset)?;
-    let station_rx = station_position_km(station, light.receive_tdb, ephemerides)?;
-    let station_tx = station_position_km(station, light.transmit_tdb, ephemerides)?;
+    let station_rx = track.position_at(light.receive_tdb)?;
+    let station_tx = track.position_at(light.transmit_tdb)?;
     let (tropo_one_way_m, iono_two_way_m) =
         media_delays_for_observation(ctx, obs, light.receive_tdb, station_rx, target_pos)?;
     let media_two_way_s = (2.0 * tropo_one_way_m + iono_two_way_m) / omegaflow::archivar::C_LIGHT;
@@ -2225,8 +2366,7 @@ enum FitEval {
 }
 
 fn evaluate_fit_obs(grid: &TrajGrid, obs: &FitObs, ctx: &FitContext<'_>) -> Option<FitEval> {
-    let station = ctx.stations.get(obs.station.as_ref())?;
-    let ephemerides = ctx.ephemerides;
+    let track = ctx.tracks.get(obs.station.as_ref())?;
     let offset = obs.phase_offset_icrs_km;
     match obs.kind {
         FitKind::Range {
@@ -2238,7 +2378,7 @@ fn evaluate_fit_obs(grid: &TrajGrid, obs: &FitObs, ctx: &FitContext<'_>) -> Opti
             station_delay_s,
             reference,
         } => {
-            let station_at = |t: f64| station_position_km(station, t, ephemerides);
+            let station_at = |t: f64| track.position_at(t);
             let target_state = |t: f64| target_state_km(grid, t, offset);
             let light = tdm::observation_light_time_station(
                 obs.time_tdb,
@@ -2248,8 +2388,8 @@ fn evaluate_fit_obs(grid: &TrajGrid, obs: &FitObs, ctx: &FitContext<'_>) -> Opti
             )?;
             let geom_two_way_s = light.receive_tdb - light.transmit_tdb;
             let target_pos = target_position_km(grid, light.bounce_tdb, offset)?;
-            let station_rx = station_position_km(station, light.receive_tdb, ephemerides)?;
-            let station_tx = station_position_km(station, light.transmit_tdb, ephemerides)?;
+            let station_rx = track.position_at(light.receive_tdb)?;
+            let station_tx = track.position_at(light.transmit_tdb)?;
             let (tropo_one_way_m, iono_two_way_m) =
                 media_delays_for_observation(ctx, obs, light.receive_tdb, station_rx, target_pos)?;
             let media_two_way_s =
@@ -2794,6 +2934,7 @@ fn fit_rosetta(
         }
     };
     let (tropo, atc, iono) = load_fit_media(package);
+    let media = MediaCsp::from_rows(atc, iono);
     let (observations, tx_series, tally) = build_fit_observations(
         package,
         &lsk,
@@ -2916,13 +3057,20 @@ fn fit_rosetta(
         perigee_point.velocity_km_s[1] / v_norm,
         perigee_point.velocity_km_s[2] / v_norm,
     ];
+    let tracks = build_station_tracks(&stations, &ephemerides, t0 - 3600.0, t_end + 3600.0, 60.0);
+    if tracks.len() != stations.len() {
+        println!(
+            "rosetta_od: fit pending — station tracks cover {} of {} stations",
+            tracks.len(),
+            stations.len()
+        );
+        return None;
+    }
     let ctx = FitContext {
-        lsk: &lsk,
         stations: &stations,
-        ephemerides: &ephemerides,
         tropo: &tropo,
-        atc: &atc,
-        iono: &iono,
+        media: &media,
+        tracks: &tracks,
         tx: &tx_series,
     };
     println!(
@@ -2954,13 +3102,23 @@ fn fit_rosetta(
         initial_grid.times.len(),
         (t_end - t0) / 3600.0
     );
+    flush_output();
     let mut range_residuals: Vec<f64> = Vec::with_capacity(observations.len() / 2);
     let mut doppler_residuals: Vec<f64> = Vec::with_capacity(observations.len() / 2);
     let mut initial_absent = 0usize;
     let mut initial_range_absent = 0usize;
     let mut initial_doppler_absent = 0usize;
     let mut used_range_stations: HashSet<String> = HashSet::new();
+    let mut initial_processed = 0usize;
     for obs in &observations {
+        initial_processed += 1;
+        if initial_processed % 100_000 == 0 {
+            println!(
+                "rosetta_od: fit initial residuals processed {initial_processed}/{}",
+                observations.len()
+            );
+            flush_output();
+        }
         if obs.time_tdb < t0 {
             continue;
         }
@@ -3135,7 +3293,16 @@ fn fit_rosetta(
         let mut sum_doppler_sq = 0.0f64;
         let mut count_doppler = 0usize;
         let mut absent_eval = 0usize;
+        let mut iteration_processed = 0usize;
         for obs in &observations {
+            iteration_processed += 1;
+            if iteration_processed % 100_000 == 0 {
+                println!(
+                    "rosetta_od: fit iteration {iterations} processed {iteration_processed}/{}",
+                    observations.len()
+                );
+                flush_output();
+            }
             if obs.time_tdb < t0 || obs.time_tdb > t_end {
                 continue;
             }

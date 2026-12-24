@@ -196,6 +196,28 @@ impl LeapSeconds {
     }
 
     pub fn tdb_to_unix(&self, tdb: f64) -> Option<f64> {
+        if !tdb.is_finite() {
+            return None;
+        }
+        let probe = tdb + J2000_UNIX_OFFSET - self.delta_t_a;
+        let tt_probe = tdb_minus_tt_seconds(probe)?;
+        let mut chosen = None;
+        for &(offset, _) in self.deltas.iter().rev() {
+            let unix_guess = tdb - self.delta_t_a - offset - tt_probe + J2000_UNIX_OFFSET;
+            if self.leap_at(unix_guess) == Some(offset) {
+                chosen = Some((offset, unix_guess));
+                break;
+            }
+        }
+        if let Some((offset, mut unix)) = chosen {
+            for _ in 0..2 {
+                unix =
+                    tdb - self.delta_t_a - offset - tdb_minus_tt_seconds(unix)? + J2000_UNIX_OFFSET;
+            }
+            if self.leap_at(unix) == Some(offset) {
+                return Some(unix);
+            }
+        }
         for &(offset, _) in self.deltas.iter().rev() {
             let mut unix = tdb - self.delta_t_a - offset + J2000_UNIX_OFFSET;
             for _ in 0..2 {
