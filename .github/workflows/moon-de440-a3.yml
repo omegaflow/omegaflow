@@ -44,7 +44,7 @@ jobs:
             -o build/moon-de440-a3/gm_de440.tpc \
             "$base/pck/gm_de440.tpc"
           cat > build/moon-de440-a3/kernel_hashes.sha256 <<'EOF'
-          f65177037c8869cfbdac65fed03092310d9a78c06750e3ccb48499b81342c6e5  build/moon-de440-a3/de440.bsp
+          a4ce9bf9b3282becc9f4b2ac3cebe03a2ae7599981aabd7265fd8482fff7c4b5  build/moon-de440-a3/de440.bsp
           60cd55aa401ea2ea97360636f567554bfe4e37bb829f901b4460a455dfaf783f  build/moon-de440-a3/moon_pa_de440_200625.bpc
           a47c71e9c9f33796bdafb2c9d69a7ee447b6016ecad80f71cd6f3e479f9cf768  build/moon-de440-a3/moon_de440_250416.tf
           3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1  build/moon-de440-a3/pck00011.tpc
