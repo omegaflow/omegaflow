@@ -1,6 +1,7 @@
 use std::env;
 
 use omegaflow::archivar::ephemeris_slice::{chain_pairs, slice_kernel, write_container};
+use omegaflow::archivar::sha256::sha256_hex;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -36,9 +37,11 @@ fn main() {
         println!(
             "usage: de_slice_compiler --kernel <file.bsp> --target <id> --out <file.slice>\n\
              \x20 --window-start <jd> --window-years <n> [--all-segments]\n\
+             \x20 [--kernel-sha256 <hex>] [--expect-sha256 <hex>]\n\
              \n\
              Copies the type 2/3 records of the target's chain into an EPHS container.\n\
-             Without --all-segments only the segments the chain needs are kept."
+             Without --all-segments only the segments the chain needs are kept.\n\
+             --kernel-sha256 checks the input kernel; --expect-sha256 checks the written container."
         );
         return;
     }
@@ -49,6 +52,21 @@ fn main() {
     let start_jd: f64 = number(&args, "--window-start");
     let years: f64 = number(&args, "--window-years");
     let all = args.iter().any(|a| a == "--all-segments");
+
+    if let Some(expected) = arg(&args, "--kernel-sha256") {
+        let bytes = match std::fs::read(&kernel) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("de_slice: {kernel} liest nicht: {e}");
+                std::process::exit(2);
+            }
+        };
+        let actual = sha256_hex(&bytes);
+        if actual != expected {
+            eprintln!("de_slice: {kernel} sha256 {actual} weicht ab von {expected}");
+            std::process::exit(2);
+        }
+    }
 
     let (mut slices, unsupported) = match slice_kernel(&kernel) {
         Ok(v) => v,
@@ -87,8 +105,22 @@ fn main() {
         std::process::exit(2);
     }
     let words: usize = slices.iter().map(|s| s.words.len()).sum();
+    let written = match std::fs::read(&out) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("de_slice: {out} liest nicht: {e}");
+            std::process::exit(2);
+        }
+    };
+    let digest = sha256_hex(&written);
     println!(
-        "de_slice: {out} — {} segments, {words} words, {unsupported} types not copied",
+        "de_slice: {out} — {} segments, {words} words, {unsupported} types not copied, sha256 {digest}",
         slices.len()
     );
+    if let Some(expected) = arg(&args, "--expect-sha256")
+        && digest != expected
+    {
+        eprintln!("de_slice: {out} sha256 {digest} weicht ab von {expected}");
+        std::process::exit(2);
+    }
 }

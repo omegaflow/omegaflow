@@ -1,0 +1,84 @@
+name: swpc-radio-harvest
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'NCEI radio product (srs, apl, culgoora)'
+        type: choice
+        options:
+          - srs
+          - apl
+          - culgoora
+        default: srs
+      site:
+        description: 'RSTN site (san-vito or learmonth; culgoora takes none)'
+        type: string
+        default: 'san-vito'
+      year:
+        description: 'UTC/local file year (2013-2015 window; one day or one month per run)'
+        type: string
+        default: '2013'
+      month:
+        description: 'month (01-12)'
+        type: string
+        default: '01'
+      day:
+        description: 'day (01-31; ignored by culgoora monthly reports)'
+        type: string
+        default: '01'
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  swpc-radio-harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch and compile one bounded NCEI radio input
+        run: |
+          mkdir -p build
+          product='${{ inputs.product }}'
+          year='${{ inputs.year }}'
+          month='${{ inputs.month }}'
+          day='${{ inputs.day }}'
+          site='${{ inputs.site }}'
+          case "$product" in
+            srs|apl)
+              cargo run --release -p omegaflow-harvest --bin swpc_radio_compiler -- \
+                --product "$product" \
+                --site "$site" \
+                --year "$year" \
+                --month "$month" \
+                --day "$day" \
+                --out "build/${product}.bin"
+              ;;
+            culgoora)
+              cargo run --release -p omegaflow-harvest --bin swpc_radio_compiler -- \
+                --product culgoora \
+                --year "$year" \
+                --month "$month" \
+                --out "build/${product}.bin"
+              ;;
+            *)
+              echo "unknown product: $product" >&2
+              exit 1
+              ;;
+          esac
+          test -s "build/${product}.bin"
+          sha256sum "build/${product}.bin"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swpc-radio-harvest
+          path: |
+            build/srs.bin
+            build/apl.bin
+            build/culgoora.bin

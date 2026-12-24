@@ -1,0 +1,147 @@
+# A3 measurement in the DE440 principal-axes lunar frame: fetch the public
+# NAIF kernels, compile the Moon and Earth house ephemeris lines with the
+# DE440 PA binary PCK and frame kernel, then run bpc_lunar_probe against the
+# Horizons sub-Earth reference at 2000-01-01T12:00Z and the other three epochs.
+name: moon-de440-a3
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  a3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch the NAIF DE440 kernels and check their hashes
+        run: |
+          mkdir -p build/moon-de440-a3
+          base=https://naif.jpl.nasa.gov/pub/naif/generic_kernels
+          curl -sSfL --retry 5 --retry-all-errors -m 300 \
+            -o build/moon-de440-a3/de440.bsp \
+            "$base/spk/planets/de440.bsp"
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/moon-de440-a3/moon_pa_de440_200625.bpc \
+            "$base/pck/moon_pa_de440_200625.bpc"
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/moon-de440-a3/moon_de440_250416.tf \
+            "$base/fk/satellites/moon_de440_250416.tf"
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/moon-de440-a3/pck00011.tpc \
+            "$base/pck/pck00011.tpc"
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/moon-de440-a3/gm_de440.tpc \
+            "$base/pck/gm_de440.tpc"
+          cat > build/moon-de440-a3/kernel_hashes.sha256 <<'EOF'
+          f65177037c8869cfbdac65fed03092310d9a78c06750e3ccb48499b81342c6e5  build/moon-de440-a3/de440.bsp
+          60cd55aa401ea2ea97360636f567554bfe4e37bb829f901b4460a455dfaf783f  build/moon-de440-a3/moon_pa_de440_200625.bpc
+          a47c71e9c9f33796bdafb2c9d69a7ee447b6016ecad80f71cd6f3e479f9cf768  build/moon-de440-a3/moon_de440_250416.tf
+          3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1  build/moon-de440-a3/pck00011.tpc
+          924ddf4fb9ead9fe8a1aa55780bcabde40b09d00065d58226e24b68d8092f140  build/moon-de440-a3/gm_de440.tpc
+          EOF
+          sha256sum -c build/moon-de440-a3/kernel_hashes.sha256
+      - name: Compile the Moon and Earth ephemeris bins with the DE440 PA kernel
+        run: |
+          cargo run --release -p omegaflow-harvest --bin de_compiler -- \
+            build/moon-de440-a3/de440.bsp \
+            --label de440 \
+            --netloc naif-de440-a3 \
+            --pck build/moon-de440-a3/pck00011.tpc \
+            --gm build/moon-de440-a3/gm_de440.tpc \
+            --bpc build/moon-de440-a3/moon_pa_de440_200625.bpc \
+            --fk build/moon-de440-a3/moon_de440_250416.tf \
+            --bodies moon,earth
+          sha256sum \
+            data/naif-de440-a3/ephemeris_de440_moon.bin \
+            data/naif-de440-a3/ephemeris_de440_earth.bin \
+            | tee build/moon-de440-a3/bin_hashes.sha256
+      - name: Run bpc_lunar_probe against the declared Horizons epochs
+        run: |
+          {
+            echo "SHA $(git rev-parse HEAD)"
+            echo "kernel_urls:"
+            echo "  https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440.bsp"
+            echo "  https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/moon_pa_de440_200625.bpc"
+            echo "  https://naif.jpl.nasa.gov/pub/naif/generic_kernels/fk/satellites/moon_de440_250416.tf"
+            echo "  https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc"
+            echo "  https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc"
+            cargo run --release -p omegaflow-measure --bin bpc_lunar_probe -- \
+              --bpc build/moon-de440-a3/moon_pa_de440_200625.bpc \
+              --fk build/moon-de440-a3/moon_de440_250416.tf \
+              --pck build/moon-de440-a3/pck00011.tpc \
+              --body moon --origin earth \
+              --body-bin data/naif-de440-a3/ephemeris_de440_moon.bin \
+              --origin-bin data/naif-de440-a3/ephemeris_de440_earth.bin
+          } > build/moon-de440-a3/bpc_lunar_probe.txt 2>&1
+          cat build/moon-de440-a3/bpc_lunar_probe.txt
+      - name: Summarize the A3 residual and hashes
+        run: |
+          {
+            echo "SHA $(git rev-parse HEAD)"
+            echo "kernel_hashes:"
+            cat build/moon-de440-a3/kernel_hashes.sha256
+            echo "bin_hashes:"
+            cat build/moon-de440-a3/bin_hashes.sha256
+            echo "a3_residuals_deg:"
+            awk '
+              /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { epoch = $1 }
+              $1 == "bpc" && $2 == "ra" {
+                dlon = $9; dlat = $11;
+                if (dlon < 0) adlon = -dlon; else adlon = dlon;
+                if (dlat < 0) adlat = -dlat; else adlat = dlat;
+                v = (adlon > adlat ? adlon : adlat);
+                if (!found || v > max) max = v;
+                found = 1;
+                printf "  %s dlon %.4f dlat %.4f max_abs %.4f\n", epoch, dlon, dlat, v;
+              }
+              END {
+                if (!found) { print "  NO_BPC_MEASUREMENT"; exit 2 }
+                printf "a3_max_abs_deg %.4f\n", max;
+              }
+            ' build/moon-de440-a3/bpc_lunar_probe.txt
+            echo "probe_output:"
+            cat build/moon-de440-a3/bpc_lunar_probe.txt
+          } > build/moon-de440-a3/a3_summary.txt
+          cat build/moon-de440-a3/a3_summary.txt
+      - name: Enforce the A3 target (< 0.001 deg)
+        run: |
+          max=$(awk '
+            /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { epoch = $1 }
+            $1 == "bpc" && $2 == "ra" {
+              dlon = $9; dlat = $11;
+              if (dlon < 0) adlon = -dlon; else adlon = dlon;
+              if (dlat < 0) adlat = -dlat; else adlat = dlat;
+              v = (adlon > adlat ? adlon : adlat);
+              if (!found || v > max) max = v;
+              found = 1;
+            }
+            END {
+              if (!found) exit 2;
+              printf "%.4f", max;
+            }
+          ' build/moon-de440-a3/bpc_lunar_probe.txt)
+          echo "a3_max_abs_deg ${max}"
+          if awk -v m="$max" 'BEGIN { exit !(m < 0.001) }'; then
+            echo "a3_target_below_0.001_deg: met"
+          else
+            echo "a3_target_below_0.001_deg: not met — measured ${max} deg; see artifact"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moon-de440-a3
+          path: |
+            build/moon-de440-a3/
+            data/naif-de440-a3/

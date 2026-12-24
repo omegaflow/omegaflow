@@ -8,53 +8,175 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
-      kernel:
-        description: SPK kernel URL (a .bsp or a .tar.gz that carries one)
+      tag:
+        description: GitHub release tag for the EPHS containers
         required: true
         type: string
-        default: 'https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp'
-      prefix:
-        description: asset prefix, e.g. ephemeris_de440
+        default: 'ssd.jpl.nasa.gov-de'
+      window_start:
+        description: chain selection start in JD
         required: true
         type: string
-        default: 'ephemeris_de440'
-      bodies:
-        description: space-separated name:target pairs
+        default: '2451545.0'
+      window_years:
+        description: chain selection span in years
         required: true
         type: string
-        default: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars:4 jupiter:5 saturn:6 uranus:7 neptune:8'
+        default: '30'
+      publish:
+        description: upload the 50 containers to the GitHub release
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
 
 env:
   RUSTFLAGS: -D warnings
 
 jobs:
   slice:
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - family: de440s
+            kernel_url: https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
+            download_file: de440s.bsp
+            archive: '0'
+            kernel_file: de440s.bsp
+            download_sha256: c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2
+            kernel_sha256: c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2
+            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+          - family: de442s
+            kernel_url: https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+            download_file: de442s.bsp
+            archive: '0'
+            kernel_file: de442s.bsp
+            download_sha256: 54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c
+            kernel_sha256: 54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c
+            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+          - family: inpop19a
+            kernel_url: https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
+            download_file: inpop19a_TDB_m100_p100_spice.tar.gz
+            archive: '1'
+            kernel_file: inpop19a_TDB_m100_p100_spice.bsp
+            download_sha256: f0eb14d46edbddd96fdb7647f9e54fd058b2abaafbb2e6284afa49e418f98b40
+            kernel_sha256: 01f095b148ef1e5aad6f95213c188ca5b0d8a58901d19a95b0c11082b1d3a0c6
+            bodies: 'sun:10 moon:301 mercury_bary:1 venus_bary:2 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+          - family: epm2021
+            kernel_url: https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
+            download_file: epm2021.bsp
+            archive: '0'
+            kernel_file: epm2021.bsp
+            download_sha256: aa8489089577c301e7f46859f12e909b80f2ad2f5e1dbb55289fe4680bfd656b
+            kernel_sha256: aa8489089577c301e7f46859f12e909b80f2ad2f5e1dbb55289fe4680bfd656b
+            bodies: 'sun:10 moon:301 mercury_bary:1 venus_bary:2 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+          - family: petrel19
+            kernel_url: https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+            download_file: PETREL19_translation.bsp
+            archive: '0'
+            kernel_file: PETREL19_translation.bsp
+            download_sha256: 0fb34ddda8712342f2ea9d19d906b86d381c7f8173437725801d17861937724e
+            kernel_sha256: 0fb34ddda8712342f2ea9d19d906b86d381c7f8173437725801d17861937724e
+            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+    env:
+      FAMILY: ${{ matrix.family }}
+      KERNEL_URL: ${{ matrix.kernel_url }}
+      DOWNLOAD_FILE: ${{ matrix.download_file }}
+      ARCHIVE: ${{ matrix.archive }}
+      KERNEL_FILE: ${{ matrix.kernel_file }}
+      DOWNLOAD_SHA256: ${{ matrix.download_sha256 }}
+      KERNEL_SHA256: ${{ matrix.kernel_sha256 }}
+      BODIES: ${{ matrix.bodies }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Fetch the kernel
+      - name: Fetch and verify the public kernel
         run: |
-          case "${{ inputs.kernel }}" in
-            *.tar.gz|*.tgz)
-              curl -sSfL --retry 3 -o kernel.tar.gz "${{ inputs.kernel }}"
-              tar xzf kernel.tar.gz
-              KERNEL=$(tar tzf kernel.tar.gz | grep '\.bsp$' | head -1)
-              ;;
-            *)
-              curl -sSfL --retry 3 -o kernel.bsp "${{ inputs.kernel }}"
-              KERNEL=kernel.bsp
-              ;;
-          esac
-          echo "KERNEL=$KERNEL" >> "$GITHUB_ENV"
-      - name: Build the chains
+          set -euo pipefail
+          mkdir -p build/kernels "build/${FAMILY}"
+          curl -sSfL --retry 5 --retry-all-errors --max-time 900 \
+            -o "build/kernels/${DOWNLOAD_FILE}" "$KERNEL_URL"
+          printf '%s  %s\n' "$DOWNLOAD_SHA256" "build/kernels/${DOWNLOAD_FILE}" | sha256sum -c -
+          if [ "$ARCHIVE" = "1" ]; then
+            tar xzf "build/kernels/${DOWNLOAD_FILE}" -C build/kernels "$KERNEL_FILE"
+          fi
+          printf '%s  %s\n' "$KERNEL_SHA256" "build/kernels/${KERNEL_FILE}" | sha256sum -c -
+          printf 'build/kernels/%s\n' "$KERNEL_FILE" > build/kernel_path
+      - name: Build the ten EPHS containers against the register
         run: |
-          for pair in ${{ inputs.bodies }}; do
-            name="${pair%%:*}"
+          set -euo pipefail
+          KERNEL=$(cat build/kernel_path)
+          for pair in $BODIES; do
+            body="${pair%%:*}"
             target="${pair##*:}"
+            expected=$(awk -v gen="$FAMILY" -v body="$body" '
+              BEGIN { RS = ""; FS = "\n" }
+              {
+                g = ""; b = ""; h = "";
+                for (i = 1; i <= NF; i++) {
+                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                  if ($i ~ /^body /) {
+                    b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1]
+                  }
+                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                }
+                if (g == gen && b == body) print h
+              }
+            ' phi/ephemerides.φ)
+            if [ -z "$expected" ]; then
+              echo "de_slice: no register block for ${FAMILY} ${body}" >&2
+              exit 1
+            fi
             cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
               --kernel "$KERNEL" --target "$target" \
-              --out "${{ inputs.prefix }}_${name}.slice" \
-              --window-start 2451545.0 --window-years 30
+              --out "build/${FAMILY}/ephemeris_${FAMILY}_${body}.slice" \
+              --window-start "${{ inputs.window_start }}" \
+              --window-years "${{ inputs.window_years }}" \
+              --kernel-sha256 "$KERNEL_SHA256" \
+              --expect-sha256 "$expected"
           done
+          sha256sum "build/${FAMILY}"/*.slice > "build/${FAMILY}.sha256"
+          cat "build/${FAMILY}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ephemeris-slices-${{ matrix.family }}
+          path: |
+            build/${{ matrix.family }}/*.slice
+            build/${{ matrix.family }}.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: slice
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ephemeris-slices-*
+          path: build/slices
+          merge-multiple: true
+      - name: Check the complete set
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find build/slices -type f -name '*.slice' | sort)
+          if [ "${#files[@]}" -ne 50 ]; then
+            echo "de_slice: found ${#files[@]} containers, expected 50" >&2
+            exit 1
+          fi
+          printf '%s\n' "${files[@]##*/}"
+      - name: Publish to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find build/slices -type f -name '*.slice' | sort)
+          tag='${{ inputs.tag }}'
+          gh release view "$tag" --repo omegaflow/omegaflow >/dev/null 2>&1 || \
+            gh release create "$tag" --title "$tag" --generate-notes --repo omegaflow/omegaflow
+          gh release upload "$tag" "${files[@]}" --clobber --repo omegaflow/omegaflow
