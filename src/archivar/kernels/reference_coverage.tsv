@@ -8,6 +8,7 @@
 # The guard test reads this file and fails when a `pub fn` with a model-claiming
 # token is missing here. Adding a claim means adding a line — no silent precision.
 
+body_fixed_direction_to_icrs	reference	same IAU/ERFA rotation chain as body_fixed_to_icrs (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
 body_fixed_to_icrs	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
 body_fixed_to_icrs_smooth	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
 body_fixed_vector_to_icrs	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)

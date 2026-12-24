@@ -1316,10 +1316,10 @@ fn sky_tick_folds_bodies_by_name_and_stations_last() {
         }
     };
     let earth_props = BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 90.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 90.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 0.0,
         dw_dt_deg_per_day: 360.0,
         radius_m: 6371000.0,
@@ -1564,10 +1564,10 @@ fn volume_probe_parity_masked_corner_and_plain() {
         }
     };
     let earth_props = BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 90.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 90.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 0.0,
         dw_dt_deg_per_day: 360.0,
         radius_m: 6371000.0,

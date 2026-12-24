@@ -1,0 +1,60 @@
+name: eve-l2-10s
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: 'EVE Level 2 year'
+        type: string
+        default: '2014'
+      doy:
+        description: 'EVE Level 2 day of year'
+        type: string
+        default: '001'
+      hour:
+        description: 'EVE Level 2 UTC hour (00-23)'
+        type: string
+        default: '0'
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  eve-l2-10s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Download one EVE Level 2 hourly gzip
+        run: |
+          mkdir -p build
+          year='${{ inputs.year }}'
+          doy='${{ inputs.doy }}'
+          hour='${{ inputs.hour }}'
+          doy3=$(printf '%03d' "$((10#$doy))")
+          hour2=$(printf '%02d' "$((10#$hour))")
+          name="EVL_L2_${year}${doy3}_${hour2}_008_01.fit.gz"
+          url="https://lasp.colorado.edu/eve/data_access/evewebdata/products/level2/${year}/${doy3}/${name}"
+          curl -sSfL --retry 3 --max-time 120 -o "build/${name}" "$url"
+          sha256sum "build/${name}"
+          printf '%s\n' "build/${name}" > build/eve_input_path
+      - name: Compile the EVE 10 s Level 2 lines
+        run: |
+          name=$(basename "$(cat build/eve_input_path)")
+          cargo run --release -p omegaflow-harvest --bin eve_l2_10s_compiler -- \
+            --file "build/${name}" \
+            --out build/eve_l2_10s.bin
+          test -s build/eve_l2_10s.bin
+          sha256sum build/eve_l2_10s.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eve-l2-10s
+          path: |
+            build/EVL_L2_*.fit.gz
+            build/eve_l2_10s.bin

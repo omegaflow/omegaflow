@@ -3706,10 +3706,10 @@ fn test_raw_presence_gate_admits_within_reach_and_refuses_fieldless_source() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 0.0;
     let sun_props = super::BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 0.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 0.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 0.0,
         dw_dt_deg_per_day: 0.0,
         radius_m: 6.957e8,
@@ -4640,10 +4640,10 @@ fn test_build_netcdf_channels() {
     let mut earth_cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     earth_cx[0] = 1.5e9;
     let earth_props = super::BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 90.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 90.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -5017,10 +5017,10 @@ fn test_wind_waves_loader_respects_load_gate() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 90.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 90.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -5709,10 +5709,10 @@ fn test_wgccre_roundtrip() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 317.68143,
-        dα0_dt_deg_per_century: -0.1061,
-        δ0_deg: 52.88650,
-        dδ0_dt_deg_per_century: -0.0609,
+        alpha0_deg: 317.68143,
+        dalpha0_dt_deg_per_century: -0.1061,
+        delta0_deg: 52.88650,
+        ddelta0_dt_deg_per_century: -0.0609,
         w0_deg: 176.630,
         dw_dt_deg_per_day: 350.89198226,
         radius_m: 3389500.0,
@@ -5775,10 +5775,10 @@ fn test_earth_zenith_geometry() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 90.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 90.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -5843,10 +5843,10 @@ fn test_rotation_matrix_roundtrip() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 317.68143,
-        dα0_dt_deg_per_century: -0.1061,
-        δ0_deg: 52.88650,
-        dδ0_dt_deg_per_century: -0.0609,
+        alpha0_deg: 317.68143,
+        dalpha0_dt_deg_per_century: -0.1061,
+        delta0_deg: 52.88650,
+        ddelta0_dt_deg_per_century: -0.0609,
         w0_deg: 176.630,
         dw_dt_deg_per_day: 350.89198226,
         radius_m: 3389500.0,
@@ -5905,10 +5905,10 @@ fn test_matrix_vs_wgccre_agreement() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 317.68143,
-        dα0_dt_deg_per_century: -0.1061,
-        δ0_deg: 52.88650,
-        dδ0_dt_deg_per_century: -0.0609,
+        alpha0_deg: 317.68143,
+        dalpha0_dt_deg_per_century: -0.1061,
+        delta0_deg: 52.88650,
+        ddelta0_dt_deg_per_century: -0.0609,
         w0_deg: 176.630,
         dw_dt_deg_per_day: 350.89198226,
         radius_m: 3389500.0,
@@ -5976,10 +5976,10 @@ fn test_matrix_path_matches_analytic_across_bodies_and_epochs() {
     let lat_lon = [(35.0, -15.0, 0.0), (0.0, 90.0, 0.0), (-60.0, 170.0, 5000.0)];
     for (a0, d0, w0, rate) in bodies {
         let props = super::BodyProperties {
-            α0_deg: a0,
-            dα0_dt_deg_per_century: 0.0,
-            δ0_deg: d0,
-            dδ0_dt_deg_per_century: 0.0,
+            alpha0_deg: a0,
+            dalpha0_dt_deg_per_century: 0.0,
+            delta0_deg: d0,
+            ddelta0_dt_deg_per_century: 0.0,
             w0_deg: w0,
             dw_dt_deg_per_day: rate,
             radius_m: 3.0e6,
@@ -6050,10 +6050,10 @@ fn test_rotation_matrix_empty_props() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 317.68143,
-        dα0_dt_deg_per_century: -0.1061,
-        δ0_deg: 52.88650,
-        dδ0_dt_deg_per_century: -0.0609,
+        alpha0_deg: 317.68143,
+        dalpha0_dt_deg_per_century: -0.1061,
+        delta0_deg: 52.88650,
+        ddelta0_dt_deg_per_century: -0.0609,
         w0_deg: 176.630,
         dw_dt_deg_per_day: 350.89198226,
         radius_m: 3389500.0,
@@ -6324,10 +6324,10 @@ fn test_anchor_body_agnostic() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 317.68143,
-        dα0_dt_deg_per_century: -0.1061,
-        δ0_deg: 52.88650,
-        dδ0_dt_deg_per_century: -0.0609,
+        alpha0_deg: 317.68143,
+        dalpha0_dt_deg_per_century: -0.1061,
+        delta0_deg: 52.88650,
+        ddelta0_dt_deg_per_century: -0.0609,
         w0_deg: 176.630,
         dw_dt_deg_per_day: 350.89198226,
         radius_m: 3389500.0,
@@ -6485,10 +6485,10 @@ fn test_anchor_applies_declared_unit() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.5e9;
     let props = super::BodyProperties {
-        α0_deg: 317.68143,
-        dα0_dt_deg_per_century: -0.1061,
-        δ0_deg: 52.88650,
-        dδ0_dt_deg_per_century: -0.0609,
+        alpha0_deg: 317.68143,
+        dalpha0_dt_deg_per_century: -0.1061,
+        delta0_deg: 52.88650,
+        ddelta0_dt_deg_per_century: -0.0609,
         w0_deg: 176.630,
         dw_dt_deg_per_day: 350.89198226,
         radius_m: 3389500.0,
@@ -8406,10 +8406,10 @@ fn test_query_admits_surface_sample_within_window() {
     let now = 834235200.0;
     let jd_now = super::J2000_EPOCH + now / 86400.0;
     let props = super::BodyProperties {
-        α0_deg: 270.0,
-        dα0_dt_deg_per_century: 0.003,
-        δ0_deg: 66.54,
-        dδ0_dt_deg_per_century: 0.013,
+        alpha0_deg: 270.0,
+        dalpha0_dt_deg_per_century: 0.003,
+        delta0_deg: 66.54,
+        ddelta0_dt_deg_per_century: 0.013,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -11133,10 +11133,10 @@ fn gbco_station_thread_projects_to_icrs_through_motion_surface() {
     let parsed = crate::geo::parse_gbco(&crate::geo::write_gbco(&recs)).unwrap();
     let threads = gbco_threads("earth", &parsed);
     let props = super::BodyProperties {
-        α0_deg: 270.0,
-        dα0_dt_deg_per_century: 0.003,
-        δ0_deg: 66.54,
-        dδ0_dt_deg_per_century: 0.013,
+        alpha0_deg: 270.0,
+        dalpha0_dt_deg_per_century: 0.003,
+        delta0_deg: 66.54,
+        ddelta0_dt_deg_per_century: 0.013,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -11208,10 +11208,10 @@ fn gestalt_surface_threads_roundtrip_projects_to_icrs_finite() {
         crate::geo::parse_gbco(&crate::geo::write_gbco(&recs)).expect("the GBCO roundtrip parses");
     assert_eq!(parsed.len(), 3);
     let props = super::BodyProperties {
-        α0_deg: 270.0,
-        dα0_dt_deg_per_century: 0.003,
-        δ0_deg: 66.54,
-        dδ0_dt_deg_per_century: 0.013,
+        alpha0_deg: 270.0,
+        dalpha0_dt_deg_per_century: 0.003,
+        delta0_deg: 66.54,
+        ddelta0_dt_deg_per_century: 0.013,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -11331,10 +11331,10 @@ fn gbco_asset_load_holds_gestalt_surface_threads_that_project() {
         .expect("the .gbco asset load holds the gestalt surface threads");
     assert_eq!(held.len(), 3);
     let props = super::BodyProperties {
-        α0_deg: 270.0,
-        dα0_dt_deg_per_century: 0.003,
-        δ0_deg: 66.54,
-        dδ0_dt_deg_per_century: 0.013,
+        alpha0_deg: 270.0,
+        dalpha0_dt_deg_per_century: 0.003,
+        delta0_deg: 66.54,
+        ddelta0_dt_deg_per_century: 0.013,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,
@@ -14214,10 +14214,10 @@ fn body_anchor_carries_measured_props_and_own_granule_span() {
     let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
     cx[0] = 1.0;
     let props = super::BodyProperties {
-        α0_deg: 0.0,
-        dα0_dt_deg_per_century: 0.0,
-        δ0_deg: 90.0,
-        dδ0_dt_deg_per_century: 0.0,
+        alpha0_deg: 0.0,
+        dalpha0_dt_deg_per_century: 0.0,
+        delta0_deg: 90.0,
+        ddelta0_dt_deg_per_century: 0.0,
         w0_deg: 190.147,
         dw_dt_deg_per_day: 360.9856235,
         radius_m: 6378136.6,

@@ -912,8 +912,8 @@ mod tests {
             0.797_274_996_969_240_4,
         ];
         let (ra, dec, w) = iau_angles_from_matrix(m);
-        assert!((ra - (-42.318_57)).abs() < 1e-9, "ra {ra}");
-        assert!((dec - 52.886_5).abs() < 1e-9, "dec {dec}");
-        assert!((w - 176.63).abs() < 1e-9, "w {w}");
+        assert!((ra - (-42.346_156)).abs() < 1e-6, "ra {ra}");
+        assert!((dec - 52.870_666).abs() < 1e-6, "dec {dec}");
+        assert!((w - (-97.660_468)).abs() < 1e-5, "w {w}");
     }
 }

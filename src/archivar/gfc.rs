@@ -396,12 +396,7 @@ impl GfcModel {
         if !seen {
             return None;
         }
-        Some(GfcModel {
-            head,
-            nmax,
-            c,
-            s,
-        })
+        Some(GfcModel { head, nmax, c, s })
     }
 
     pub fn truncated(&self, degree: u32) -> Option<GfcModel> {
@@ -519,9 +514,8 @@ impl GfcModel {
                     }
                     Norm::Unnormalized => 1.0,
                 };
-                let value = (nf * cos_theta * p[n][m]
-                    - (nf + mf) * ratio * p[n - 1][m])
-                    / sin_theta;
+                let value =
+                    (nf * cos_theta * p[n][m] - (nf + mf) * ratio * p[n - 1][m]) / sin_theta;
                 if !value.is_finite() {
                     return None;
                 }

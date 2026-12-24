@@ -429,7 +429,7 @@ mod tests {
     fn mean_obliquity_iau80_reproduces_the_erfa_obl80_vector() {
         let eps0 = mean_obliquity_iau80(2400000.5 + 54388.0);
         assert!(
-            near(eps0, 0.409_075_134_764_381_62, 1e-14),
+            near(eps0, 0.409_075_134_764_381_6, 1e-14),
             "eraObl80 vector: got {eps0:.18e}"
         );
     }

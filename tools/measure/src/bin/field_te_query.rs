@@ -17,7 +17,7 @@ use omegaflow::mathematikerin::ozzy::{
     network_null_required_surrogates,
 };
 use omegaflow::mathematikerin::wy_max_t::{
-    Member, ResampleMode, ResampleScheme, null_matrix, null_matrix_scheme,
+    Member, NullMatrixConfig, ResampleMode, ResampleScheme, null_matrix, null_matrix_scheme,
     null_means_per_statistic, observed_family, phase_data, quantile, sigma_per_statistic,
     studentized_maxima,
 };
@@ -5224,12 +5224,14 @@ fn compute_stage2_max_t(
     let nulls = null_matrix_scheme(
         members,
         0..surrogates,
-        block,
-        scheme,
-        SURROGATE_SEED,
-        threads,
-        &phase,
-        iaaft_iterations,
+        NullMatrixConfig {
+            mean_block: block,
+            scheme,
+            seed: SURROGATE_SEED,
+            threads,
+            phase: &phase,
+            iaaft_iterations,
+        },
     );
     let sigma = sigma_per_statistic(&nulls);
     let means = null_means_per_statistic(&nulls);
@@ -5255,8 +5257,7 @@ fn compute_stage2_max_t(
         .fold(f64::NEG_INFINITY, f64::max);
     let observed_max = raw_max.is_finite().then_some(raw_max);
     let clears = observed_max.is_some_and(|v| v > quantile_v);
-    let outer_clears =
-        observed_max.map(|v| outer_quantile.is_some_and(|q| v > q));
+    let outer_clears = observed_max.map(|v| outer_quantile.is_some_and(|q| v > q));
     let p_adj: Vec<Option<f64>> = obs_stud
         .iter()
         .map(|s| {
@@ -5318,10 +5319,7 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
         if !cgm.is_finite() {
             continue;
         }
-        if !stations
-            .iter()
-            .any(|(c, _)| c.eq_ignore_ascii_case(code))
-        {
+        if !stations.iter().any(|(c, _)| c.eq_ignore_ascii_case(code)) {
             stations.push((code.to_owned(), cgm));
         }
     }
@@ -5596,9 +5594,7 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
         .map(|r| r.family)
         .collect();
     let outer_word = if missing.is_empty() {
-        let clears = family_results
-            .iter()
-            .any(|r| r.outer_clears == Some(true));
+        let clears = family_results.iter().any(|r| r.outer_clears == Some(true));
         if clears { "clears" } else { "silent" }
     } else {
         "pending"
@@ -6969,11 +6965,7 @@ fn main() {
     if desc.matrix.is_some() {
         let matrix_out = arg_after(&args, "--matrix-out");
         exit(run_pair_matrix(
-            &desc,
-            &sources,
-            &witnesses,
-            &anchor,
-            matrix_out,
+            &desc, &sources, &witnesses, &anchor, matrix_out,
         ));
     }
 
@@ -7454,7 +7446,9 @@ mod tests {
     #[test]
     fn stationary_resample_keeps_length_and_seed() {
         let n = 48usize;
-        let times: Vec<f64> = (0..n).map(|i| 1_000_000_000.0 + i as f64 * 3_600.0).collect();
+        let times: Vec<f64> = (0..n)
+            .map(|i| 1_000_000_000.0 + i as f64 * 3_600.0)
+            .collect();
         let phase = phase_data(&times);
         let mut a = SURROGATE_SEED;
         let mut b = SURROGATE_SEED;
@@ -7472,7 +7466,11 @@ mod tests {
             &phase.buckets,
             &phase.pos_bucket,
         );
-        assert_eq!(first.len(), n, "the stationary draw returns one index per row");
+        assert_eq!(
+            first.len(),
+            n,
+            "the stationary draw returns one index per row"
+        );
         assert_eq!(first, second, "the seed fixes the shared stationary draw");
         assert!(
             first.iter().all(|&i| i < n),

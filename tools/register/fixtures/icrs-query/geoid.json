@@ -1,0 +1,217 @@
+{
+  "id": "icrs-query:geoid:1d07363cc1a0f887",
+  "title": "ICRS/TDB query geoid fixture",
+  "version": "1",
+  "citation": "Omegaflow register ICRS/TDB query; see provenance and license",
+  "featureOfInterest": {
+    "type": "station_network",
+    "name": "geoid",
+    "receiver": {
+      "body": "earth",
+      "center": "earth",
+      "position_icrs_m": [
+        3783245.055,
+        901645,
+        5038219.1
+      ],
+      "velocity_icrs_m_s": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "frame": "ICRS",
+  "center": "earth",
+  "timeScale": "TDB",
+  "resultTime": "2026-12-24T17:30:00Z",
+  "series": [
+    {
+      "observedProperty": {
+        "key": "geoid",
+        "name": "Geoid height (EGM96)"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "m",
+      "phenomenonTime": {
+        "start": "851405289.183722",
+        "end": "851405289.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851405289.183722",
+          "value": 39.561,
+          "raw": "39.561",
+          "quality": "model_evaluated",
+          "t_utc": "2026-12-24T17:30:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "evaluated",
+      "transforms": [],
+      "station": {
+        "id": "icgem:EGM96:52.52000:13.40500",
+        "name": "EGM96 geoid height at Berlin fixture point",
+        "lat_deg": 52.52,
+        "lon_deg": 13.405,
+        "distance_km": 0,
+        "source": {
+          "id": "gfz_icgem",
+          "label": "GFZ ICGEM EGM96",
+          "attribution": "GFZ ICGEM EGM96 · CC-BY-4.0",
+          "license": {
+            "id": "CC-BY-4.0",
+            "url": "https://doi.org/10.5880/ICGEM.2019.007"
+          }
+        },
+        "license": {
+          "id": "CC-BY-4.0",
+          "url": "https://doi.org/10.5880/ICGEM.2019.007"
+        },
+        "observed_at_utc": "2026-12-24T17:30:00Z",
+        "referenceModel": "EGM96",
+        "model": {
+          "name": "EGM96",
+          "degree": 360,
+          "url": "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc",
+          "license": {
+            "id": "CC-BY-4.0",
+            "url": "https://doi.org/10.5880/ICGEM.2019.007"
+          },
+          "syntax": "ICGEM gfc"
+        }
+      },
+      "source": {
+        "id": "gfz_icgem",
+        "label": "GFZ ICGEM EGM96",
+        "attribution": "GFZ ICGEM EGM96 · CC-BY-4.0",
+        "license": {
+          "id": "CC-BY-4.0",
+          "url": "https://doi.org/10.5880/ICGEM.2019.007"
+        }
+      },
+      "referenceModel": "EGM96",
+      "model": {
+        "name": "EGM96",
+        "degree": 360,
+        "url": "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc",
+        "license": {
+          "id": "CC-BY-4.0",
+          "url": "https://doi.org/10.5880/ICGEM.2019.007"
+        },
+        "syntax": "ICGEM gfc"
+      }
+    }
+  ],
+  "provenance": {
+    "accessURL": "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc",
+    "checksum": "sha256:6f941076e3cebc3cdab61f051eb06b89c6e75f9dd4be2a3db47c378c85683372",
+    "publisher": "Omegaflow Register",
+    "mediaType": "application/json",
+    "retrievedAt": "2026-12-24T17:30:00Z",
+    "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+    "wasDerivedFrom": "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc",
+    "sources": [
+      {
+        "id": "gfz_icgem",
+        "label": "GFZ ICGEM EGM96",
+        "attribution": "GFZ ICGEM EGM96 · CC-BY-4.0",
+        "license": {
+          "id": "CC-BY-4.0",
+          "url": "https://doi.org/10.5880/ICGEM.2019.007"
+        }
+      }
+    ],
+    "model": {
+      "name": "EGM96",
+      "degree": 360,
+      "url": "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc",
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://doi.org/10.5880/ICGEM.2019.007"
+      },
+      "syntax": "ICGEM gfc"
+    }
+  },
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://doi.org/10.5880/ICGEM.2019.007"
+  },
+  "schema": "omegaflow.icrs_query/v1",
+  "query": {
+    "frame": "ICRS",
+    "timeScale": "TDB",
+    "t": 851405289.183722,
+    "mode": "time_slice",
+    "worldline": {
+      "kind": "point",
+      "frame": "ICRS",
+      "body": "earth",
+      "center": "earth",
+      "position_m": [
+        3783245.055,
+        901645,
+        5038219.1
+      ],
+      "velocity_m_s": [
+        0,
+        0,
+        0
+      ]
+    },
+    "delta_t": {
+      "latency_s": 0,
+      "uncertainty_s": 1
+    },
+    "aperture": {
+      "extent_m": 1000
+    },
+    "select": [
+      "geoid"
+    ],
+    "limit": {
+      "max_series": 500,
+      "max_cells": null,
+      "cursor": null
+    }
+  },
+  "queryHash": "sha256:1d07363cc1a0f8876020bedb5d94243009c0548a99cb91fb63d2f29529790aca",
+  "resultStatus": "measured",
+  "rows": [
+    {
+      "seriesIndex": 0,
+      "observedProperty": "geoid",
+      "stationId": "icgem:EGM96:52.52000:13.40500",
+      "resultStatus": "measured",
+      "reason": null
+    }
+  ],
+  "counts": {
+    "measured": 1,
+    "pending": 0,
+    "total": 1,
+    "sources": 1
+  },
+  "answerMeta": {
+    "enclosure_version": "1",
+    "model_version": "channel-descriptor-v1",
+    "catalog_version": "phi/sources.tsv",
+    "ephemeris_version": "receiver-iau2006-2000a",
+    "eop_version": "src/archivar/kernels/eop.tsv",
+    "lsk_version": "src/archivar/kernels/naif0012.tls",
+    "rho_m": 299792458,
+    "front_m": 299792458,
+    "pad_terms": [
+      {
+        "name": "delta_t_uncertainty_s",
+        "value": 1
+      },
+      {
+        "name": "delta_t_latency_s",
+        "value": 0
+      }
+    ],
+    "truncated_reason": null
+  }
+}

@@ -6,6 +6,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use omegaflow::archivar::eop;
+use omegaflow::archivar::geoid::{GeoidModel, WGS84_OMEGA, exact_radius};
+use omegaflow::archivar::gfc::GfcModel;
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{
@@ -72,6 +74,19 @@ struct QueryError {
     message: String,
 }
 
+trait QueryTimeFallback {
+    fn as_tdb_string(self, q: &Query) -> String;
+}
+
+impl QueryTimeFallback for Option<f64> {
+    fn as_tdb_string(self, q: &Query) -> String {
+        match self {
+            Some(v) => format!("{v:.6}"),
+            None => q.t_string(),
+        }
+    }
+}
+
 fn bad(code: &'static str, message: impl Into<String>) -> QueryError {
     QueryError {
         status: 400,
@@ -113,8 +128,37 @@ fn arr3(value: Option<&Value>, key: &str) -> Option<[f64; 3]> {
     Some(out)
 }
 
+const SUPPORTED_SELECTS: [&str; 8] = [
+    "station_weather",
+    "ground_magnetic_field",
+    "water_level",
+    "solar_wind",
+    "kp_index",
+    "planetary_surface",
+    "gravity_field",
+    "geoid",
+];
+const FIELD_FIXTURES: [&str; 7] = [
+    "ground_magnetic_field",
+    "water_level",
+    "solar_wind",
+    "kp_index",
+    "planetary_surface",
+    "gravity_field",
+    "geoid",
+];
+const INTERMAGNET_HAPI_BASE: &str =
+    "https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=sod/best-avail/PT1M/xyzf";
+const PEGELONLINE_BASE: &str = "https://pegelonline.wsv.de/webservices/rest-api/v2";
+const SWPC_WIND_URL: &str = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json";
+const SWPC_MAG_URL: &str = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json";
+const SWPC_KP_URL: &str = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
+const MOLA_MEGDR_URL: &str = "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img";
+const EGM96_URL: &str = "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc";
+
 fn parse_worldline(
     root: &Map<String, Value>,
+    allow_planetary: bool,
 ) -> Result<
     (
         String,
@@ -169,10 +213,13 @@ fn parse_worldline(
             )
         })?
         .to_ascii_lowercase();
-    if center != body || receiver_model(&body).is_none() {
+    let planetary_target = allow_planetary
+        && planetary_surface_body().as_deref() == Some(body.as_str())
+        && center == body;
+    if center != body || (receiver_model(&body).is_none() && !planetary_target) {
         return Err(unprocessable(
             "unsupported_receiver_body",
-            "station_weather requires a declared receiver body with an IAU receiver model and center equal to that body",
+            "query requires a declared receiver body with an IAU receiver model and center equal to that body (or the declared planetary_surface body)",
         ));
     }
 
@@ -280,7 +327,37 @@ fn parse_query_text(text: &str) -> Result<Query, QueryError> {
         ));
     }
 
-    let (worldline_kind, body, center, mut pos, mut vel, points, _) = parse_worldline(obj)?;
+    let select = match obj.get("select") {
+        None | Some(Value::Null) => vec!["station_weather".to_string()],
+        Some(Value::Array(items)) if !items.is_empty() => {
+            let mut out = Vec::new();
+            for item in items {
+                let s = item
+                    .as_str()
+                    .ok_or_else(|| bad("invalid_select", "select items must be strings"))?;
+                if !SUPPORTED_SELECTS.contains(&s) {
+                    return Err(bad(
+                        "invalid_select",
+                        "select supports station_weather, ground_magnetic_field, water_level, solar_wind, kp_index, planetary_surface, gravity_field, geoid",
+                    ));
+                }
+                if out.iter().any(|x| x == s) {
+                    return Err(bad("invalid_select", "select fields must be unique"));
+                }
+                out.push(s.to_string());
+            }
+            out
+        }
+        _ => {
+            return Err(bad(
+                "invalid_select",
+                "select must be a non-empty string array",
+            ));
+        }
+    };
+    let allow_planetary = select.iter().any(|s| s == "planetary_surface");
+    let (worldline_kind, body, center, mut pos, mut vel, points, _) =
+        parse_worldline(obj, allow_planetary)?;
     if worldline_kind == "worldline" {
         let first = points
             .first()
@@ -358,32 +435,6 @@ fn parse_query_text(text: &str) -> Result<Query, QueryError> {
             "aperture must be positive finite extent_m",
         ));
     }
-
-    let select = match obj.get("select") {
-        None | Some(Value::Null) => vec!["station_weather".to_string()],
-        Some(Value::Array(items)) if !items.is_empty() => {
-            let mut out = Vec::new();
-            for item in items {
-                let s = item
-                    .as_str()
-                    .ok_or_else(|| bad("invalid_select", "select items must be strings"))?;
-                if s != "station_weather" {
-                    return Err(bad(
-                        "invalid_select",
-                        "select currently supports only station_weather",
-                    ));
-                }
-                out.push(s.to_string());
-            }
-            out
-        }
-        _ => {
-            return Err(bad(
-                "invalid_select",
-                "select must be a non-empty string array",
-            ));
-        }
-    };
 
     let mut max_series = None;
     let mut max_cells = None;
@@ -621,7 +672,11 @@ fn query_hash(q: &Query) -> String {
 
 fn source_license(source_id: &str, attribution: &str) -> Value {
     let lower = attribution.to_ascii_lowercase();
-    let id = if lower.contains("cc-by-4.0") {
+    let id = if lower.contains("cc-by-nc-4.0") {
+        "CC-BY-NC-4.0"
+    } else if lower.contains("dl-de-zero-2.0") || lower.contains("dl-de->zero-2.0") {
+        "DL-DE-ZERO-2.0"
+    } else if lower.contains("cc-by-4.0") {
         "CC-BY-4.0"
     } else if lower.contains("pddl-1.0") {
         "PDDL-1.0"
@@ -634,7 +689,11 @@ fn source_license(source_id: &str, attribution: &str) -> Value {
         "dwd_cdc" | "brightsky_dwd" => {
             "https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf"
         }
-        "noaa_coops" | "ndbc" => "https://gml.noaa.gov/about/disclaimer.html",
+        "noaa_coops" | "ndbc" | "noaa_swpc" => "https://gml.noaa.gov/about/disclaimer.html",
+        "intermagnet" => "https://intermagnet.org/data_conditions.html",
+        "pegelonline" => "https://www.govdata.de/dl-de/zero-2-0",
+        "nasa_pds" => "https://sti.nasa.gov/disclaimers/",
+        "gfz_icgem" => "https://doi.org/10.5880/ICGEM.2019.007",
         "aviationweather_metar" => "https://www.weather.gov/disclaimer",
         "opensensemap" => "https://sensebox.de/de/opensensemap.html",
         "emodnet_osmc" => "https://erddap.emodnet-physics.eu/erddap/legal.html",
@@ -645,6 +704,10 @@ fn source_license(source_id: &str, attribution: &str) -> Value {
         "sensor_community" => "https://sensor.community/en/",
         "ogimet_synop" => "https://www.ogimet.com/",
         _ if id == "CC-BY-4.0" => "https://creativecommons.org/licenses/by/4.0/",
+        _ if id == "CC-BY-NC-4.0" => "https://creativecommons.org/licenses/by-nc/4.0/",
+        _ if id == "LicenseRef-PD-USGov" => {
+            "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
+        }
         _ => "https://omegaflow.space/",
     };
     json!({"id": id, "url": url})
@@ -1003,7 +1066,7 @@ fn build_live_satz(
             .and_then(|s| s.get("license"))
             .cloned()
         {
-            Some(license) => license,
+            Some(value) => value,
             None => json!({"id": "see-series-attribution", "url": "https://omegaflow.space/"}),
         }
     } else {
@@ -1038,6 +1101,1681 @@ fn build_live_satz(
         counts,
         truncated_reason,
     )
+}
+
+fn fetch_json_url(url: &str, timeout_s: u64) -> Result<(Value, Vec<u8>), QueryError> {
+    let headers = [(
+        "User-Agent".to_string(),
+        "omegaflow-register-icrs-query/1.0".to_string(),
+    )];
+    let bytes = fetch_raw_bytes_headers_with(url, &headers, RetryPolicy::Transient, timeout_s)
+        .ok_or_else(|| service("upstream_unavailable", "upstream returned no bytes"))?;
+    let payload: Value = serde_json::from_slice(&bytes).map_err(|e| {
+        service(
+            "upstream_invalid",
+            format!("upstream payload is not JSON: {e}"),
+        )
+    })?;
+    Ok((payload, bytes))
+}
+
+fn fetch_bytes_url(url: &str, timeout_s: u64) -> Result<Vec<u8>, QueryError> {
+    let headers = [(
+        "User-Agent".to_string(),
+        "omegaflow-register-icrs-query/1.0".to_string(),
+    )];
+    fetch_raw_bytes_headers_with(url, &headers, RetryPolicy::Transient, timeout_s)
+        .ok_or_else(|| service("upstream_unavailable", "upstream returned no bytes"))
+}
+
+fn parse_iso_offset_unix(s: &str) -> Option<i64> {
+    let t = s.trim();
+    let (main, off_secs) = if let Some(rest) = t.strip_suffix('Z').or_else(|| t.strip_suffix('z')) {
+        (rest, 0i64)
+    } else if let Some(pos) = t.rfind(|c| c == '+' || c == '-') {
+        if pos < 10 {
+            return None;
+        }
+        let off = &t[pos + 1..];
+        let (oh, om) = off.split_once(':')?;
+        let oh: i64 = oh.parse().ok()?;
+        let om: i64 = om.parse().ok()?;
+        let sign = if t.as_bytes().get(pos) == Some(&b'+') {
+            1
+        } else {
+            -1
+        };
+        (&t[..pos], sign * (oh * 3600 + om * 60))
+    } else {
+        (t, 0i64)
+    };
+    let (date, time) = main.split_once('T').or_else(|| main.split_once(' '))?;
+    let mut dp = date.split('-');
+    let y: i64 = dp.next()?.parse().ok()?;
+    let mo: i64 = dp.next()?.parse().ok()?;
+    let d: i64 = dp.next()?.parse().ok()?;
+    let mut tp = time.split(':');
+    let hh: i64 = tp.next()?.parse().ok()?;
+    let mi: i64 = tp.next().unwrap_or("0").parse().ok()?;
+    let ss_part = tp.next().unwrap_or("0");
+    let ss: i64 = ss_part.split('.').next()?.parse().ok()?;
+    let days = omegaflow::archivar::lsk::days_from_civil(y, mo, d)?;
+    Some(days * 86400 + hh * 3600 + mi * 60 + ss - off_secs)
+}
+
+fn utc_iso_for_unix(unix: i64) -> String {
+    match iso_from_unix(unix) {
+        Some(value) => value,
+        None => "absent".to_string(),
+    }
+}
+
+fn field_source(id: &str, label: &str, attribution: &str) -> Value {
+    let license = source_license(id, attribution);
+    json!({"id": id, "label": label, "attribution": attribution, "license": license})
+}
+
+#[allow(clippy::too_many_arguments)]
+fn live_series(
+    key: &str,
+    label: &str,
+    unit: &str,
+    t_tdb: &str,
+    t_utc: &str,
+    value: Option<f64>,
+    raw: Option<String>,
+    quality: &str,
+    method: &str,
+    transforms: Vec<Value>,
+    station: &Value,
+    source: &Value,
+    extra: Option<Value>,
+) -> Value {
+    let measured = value.is_some_and(|v| v.is_finite());
+    let sample_value = if let Some(v) = value
+        && v.is_finite()
+    {
+        Value::from(v)
+    } else {
+        Value::Null
+    };
+    let raw_value = if measured {
+        raw.map(Value::String).unwrap_or(Value::Null)
+    } else {
+        Value::Null
+    };
+    let series_quality = if measured { quality } else { "missing" };
+    let mut obj = json!({
+        "observedProperty": {"key": key, "name": label},
+        "procedure": "omegaflow-register-icrs-query 1.0",
+        "unit": unit,
+        "phenomenonTime": {"start": t_tdb, "end": t_tdb},
+        "temporalResolution": null,
+        "samples": [{"t": t_tdb, "value": sample_value, "raw": raw_value, "quality": series_quality, "t_utc": t_utc}],
+        "resultStatus": if measured { "measured" } else { "pending" },
+        "method": method,
+        "transforms": transforms,
+        "station": station,
+        "source": source,
+    });
+    if let Some(Value::Object(map)) = extra {
+        if let Some(target) = obj.as_object_mut() {
+            for (k, v) in map {
+                target.insert(k, v);
+            }
+        }
+    }
+    obj
+}
+
+fn field_row(
+    series_index: usize,
+    key: &str,
+    station_id: &str,
+    measured: bool,
+    reason: Option<&str>,
+) -> Value {
+    json!({
+        "seriesIndex": series_index,
+        "observedProperty": key,
+        "stationId": station_id,
+        "resultStatus": if measured { "measured" } else { "pending" },
+        "reason": reason,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn assemble_field_satz(
+    q: &Query,
+    id_suffix: &str,
+    title: &str,
+    now: &str,
+    mut series: Vec<Value>,
+    mut rows: Vec<Value>,
+    sources: &BTreeMap<String, Value>,
+    raw: &[u8],
+    access_url: &str,
+    extra_provenance: Value,
+) -> Value {
+    let mut truncated_reason = None;
+    if let Some(max) = q.max_series {
+        if series.len() > max {
+            series.truncate(max);
+            rows.truncate(max);
+            truncated_reason = Some("max_series");
+        }
+    }
+    let measured = rows
+        .iter()
+        .filter(|r| r.get("resultStatus").and_then(Value::as_str) == Some("measured"))
+        .count();
+    let pending = rows.len().saturating_sub(measured);
+    let result_status = if truncated_reason.is_some() {
+        "truncated"
+    } else if measured > 0 {
+        "measured"
+    } else {
+        "pending"
+    };
+    let checksum = format!("sha256:{}", sha256_hex(raw));
+    let license = if sources.len() == 1 {
+        match sources
+            .values()
+            .next()
+            .and_then(|s| s.get("license"))
+            .cloned()
+        {
+            Some(value) => value,
+            None => json!({"id": "see-series-attribution", "url": "https://omegaflow.space/"}),
+        }
+    } else {
+        json!({"id": "see-series-source-attribution", "url": "https://omegaflow.space/"})
+    };
+    let counts = json!({
+        "measured": measured,
+        "pending": pending,
+        "total": rows.len(),
+        "sources": sources.len(),
+    });
+    let mut provenance = json!({
+        "accessURL": access_url,
+        "checksum": checksum,
+        "publisher": "Omegaflow Register",
+        "mediaType": "application/json",
+        "retrievedAt": now,
+        "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+        "wasDerivedFrom": access_url,
+        "sources": sources.values().cloned().collect::<Vec<_>>(),
+    });
+    if let (Some(p), Some(extra)) = (provenance.as_object_mut(), extra_provenance.as_object()) {
+        for (k, v) in extra {
+            p.insert(k.clone(), v.clone());
+        }
+    }
+    base_satz(
+        q,
+        &format!("icrs-query:{id_suffix}:{}", &query_hash(q)[7..23]),
+        title,
+        now,
+        series,
+        provenance,
+        license,
+        result_status,
+        rows,
+        counts,
+        truncated_reason,
+    )
+}
+
+fn hapi_fill(v: Option<f64>) -> Option<f64> {
+    v.filter(|n| n.is_finite() && (*n - 99999.0).abs() > 1e-6)
+}
+
+fn magnetic_satz_from_hapi(
+    q: &Query,
+    payload: &Value,
+    raw: &[u8],
+    now: &str,
+    access_url: &str,
+) -> Value {
+    let Some(lsk) = embedded_lsk() else {
+        return status_satz(
+            q,
+            "pending",
+            "embedded leap-second table unreadable",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let Some(target) = lsk.tdb_to_unix(q.t) else {
+        return status_satz(
+            q,
+            "pending",
+            "query time lies outside the leap-second table",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let Some(rows_in) = payload.get("data").and_then(Value::as_array) else {
+        return status_satz(
+            q,
+            "no_coverage",
+            "INTERMAGNET HAPI response carries no data[]",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let mut best: Option<(f64, &Value)> = None;
+    for row in rows_in {
+        let Some(arr) = row.as_array() else { continue };
+        let Some(t_utc) = arr.first().and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(unix) = parse_iso_offset_unix(t_utc) else {
+            continue;
+        };
+        let diff = (target - unix as f64).abs();
+        if best.as_ref().is_none_or(|(d, _)| diff < *d) {
+            best = Some((diff, row));
+        }
+    }
+    let Some((_, row)) = best else {
+        return status_satz(
+            q,
+            "no_coverage",
+            "no INTERMAGNET sample in query window",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let Some(arr) = row.as_array().cloned() else {
+        return status_satz(
+            q,
+            "no_coverage",
+            "INTERMAGNET sample is not an array",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let t_raw = arr.first().and_then(Value::as_str).unwrap_or("");
+    let t_unix = parse_iso_offset_unix(t_raw);
+    let t_utc = match t_unix {
+        Some(value) => utc_iso_for_unix(value),
+        None => format!("{}Z", t_raw.trim_end_matches('Z')),
+    };
+    let t_tdb = parse_iso_tdb(&t_utc, &lsk).as_tdb_string(q);
+    let source = field_source(
+        "intermagnet",
+        "INTERMAGNET / BGS GIN",
+        "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+    );
+    let station = json!({
+        "id": "iaga:sod",
+        "name": "SOD (Sodankyl\u{e4}, INTERMAGNET)",
+        "lat_deg": 67.37,
+        "lon_deg": 26.63,
+        "distance_km": null,
+        "source": source,
+        "license": source["license"],
+        "observed_at_utc": t_utc,
+        "observatory": "sod",
+        "dataset": "sod/best-avail/PT1M/xyzf",
+    });
+    let vector = arr.get(1).and_then(Value::as_array);
+    let x = hapi_fill(vector.and_then(|v| v.first()).and_then(Value::as_f64));
+    let y = hapi_fill(vector.and_then(|v| v.get(1)).and_then(Value::as_f64));
+    let z = hapi_fill(vector.and_then(|v| v.get(2)).and_then(Value::as_f64));
+    let f = hapi_fill(arr.get(2).and_then(Value::as_f64));
+    let entries = [
+        ("x", "Magnetic field X", "nT", x),
+        ("y", "Magnetic field Y", "nT", y),
+        ("z", "Magnetic field Z", "nT", z),
+        ("f", "Magnetic field magnitude F", "nT", f),
+    ];
+    let mut series = Vec::new();
+    let mut rows = Vec::new();
+    let mut sources = BTreeMap::new();
+    sources.insert("intermagnet".to_string(), source.clone());
+    for (key, label, unit, value) in entries {
+        let raw_value = value.map(|v| format!("{v}")).or_else(|| {
+            if key == "f" {
+                arr.get(2).and_then(Value::as_f64).map(|v| format!("{v}"))
+            } else {
+                None
+            }
+        });
+        let measured = value.is_some();
+        let idx = series.len();
+        series.push(live_series(
+            key,
+            label,
+            unit,
+            &t_tdb,
+            &t_utc,
+            value,
+            raw_value,
+            "ok",
+            "copied",
+            Vec::new(),
+            &station,
+            &source,
+            None,
+        ));
+        rows.push(field_row(
+            idx,
+            key,
+            "iaga:sod",
+            measured,
+            if measured {
+                None
+            } else if key == "f" {
+                Some("fill value")
+            } else {
+                Some("not reported")
+            },
+        ));
+    }
+    let _ = t_unix;
+    assemble_field_satz(
+        q,
+        "ground_magnetic_field",
+        &format!("ICRS/TDB query ground_magnetic_field at {now}"),
+        now,
+        series,
+        rows,
+        &sources,
+        raw,
+        access_url,
+        json!({}),
+    )
+}
+
+fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
+    let dlat = (lat2 - lat1).to_radians();
+    let dlon = (lon2 - lon1).to_radians();
+    let a = (dlat / 2.0).sin().powi(2)
+        + lat1.to_radians().cos() * lat2.to_radians().cos() * (dlon / 2.0).sin().powi(2);
+    6371.0088 * 2.0 * a.sqrt().atan2((1.0 - a).sqrt())
+}
+
+fn pegel_satz_from_readings(
+    q: &Query,
+    lat: f64,
+    lon: f64,
+    radius_km: f64,
+    readings: &[(Value, Option<Value>, Option<Value>)],
+    raw: &[u8],
+    now: &str,
+    access_url: &str,
+) -> Value {
+    if readings.is_empty() {
+        return status_satz(
+            q,
+            "no_coverage",
+            "no PEGELONLINE station coverage for query hull",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    }
+    let source = field_source(
+        "pegelonline",
+        "PEGELONLINE / WSV",
+        "PEGELONLINE / WSV · DL-DE-ZERO-2.0",
+    );
+    let lsk = embedded_lsk();
+    let mut series = Vec::new();
+    let mut rows = Vec::new();
+    let mut sources = BTreeMap::new();
+    sources.insert("pegelonline".to_string(), source.clone());
+    for (station_doc, unit_doc, current) in readings {
+        let uuid = station_doc
+            .get("uuid")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        let name = station_doc
+            .get("longname")
+            .or_else(|| station_doc.get("shortname"))
+            .and_then(Value::as_str)
+            .unwrap_or(uuid);
+        let st_lat = station_doc
+            .get("latitude")
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite());
+        let st_lon = station_doc
+            .get("longitude")
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite());
+        let distance = match (st_lat, st_lon) {
+            (Some(lat_s), Some(lon_s)) => Some(haversine_km(lat, lon, lat_s, lon_s)),
+            _ => None,
+        };
+        let unit = unit_doc
+            .as_ref()
+            .and_then(|u| u.get("unit"))
+            .and_then(Value::as_str);
+        let mut value_out = None;
+        let mut raw_out = None;
+        let mut method = "copied";
+        let mut transforms = Vec::new();
+        let mut t_utc = now.to_string();
+        let mut reason = "not reported";
+        if let Some(cur) = current {
+            let ts = cur.get("timestamp").and_then(Value::as_str).unwrap_or("");
+            if let Some(unix) = parse_iso_offset_unix(ts) {
+                t_utc = utc_iso_for_unix(unix);
+            }
+            let raw_value = cur
+                .get("value")
+                .and_then(Value::as_f64)
+                .filter(|v| v.is_finite());
+            let raw_token = cur.get("value").map(|v| match v {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            });
+            match (unit, raw_value) {
+                (Some("cm"), Some(v)) => {
+                    value_out = Some(v / 100.0);
+                    raw_out = raw_token;
+                    method = "converted";
+                    transforms.push(
+                        json!({"op": "unit_conversion", "from": "cm", "to": "m", "factor": 0.01}),
+                    );
+                }
+                (Some("m"), Some(v)) => {
+                    value_out = Some(v);
+                    raw_out = raw_token;
+                }
+                (Some(_), None) => {
+                    reason = "not reported";
+                }
+                (None, _) => {
+                    reason = "unit descriptor absent";
+                }
+                (Some(_), Some(_)) => {
+                    reason = "unit not convertible to m";
+                }
+            }
+        } else {
+            reason = "timeseries does not exist";
+        }
+        let t_tdb = lsk
+            .as_ref()
+            .and_then(|l| parse_iso_tdb(&t_utc, l))
+            .as_tdb_string(q);
+        let measured = value_out.is_some();
+        let idx = series.len();
+        let station = json!({
+            "id": format!("pegelonline:{uuid}"),
+            "name": name,
+            "lat_deg": st_lat,
+            "lon_deg": st_lon,
+            "distance_km": distance,
+            "source": source,
+            "license": source["license"],
+            "observed_at_utc": t_utc,
+            "station_uuid": uuid,
+            "query_lat_deg": lat,
+            "query_lon_deg": lon,
+            "radius_km": radius_km,
+            "unit_source": unit,
+        });
+        series.push(live_series(
+            "water_level",
+            "Water level",
+            "m",
+            &t_tdb,
+            &t_utc,
+            value_out,
+            raw_out,
+            "ok",
+            method,
+            transforms,
+            &station,
+            &source,
+            None,
+        ));
+        rows.push(field_row(
+            idx,
+            "water_level",
+            &format!("pegelonline:{uuid}"),
+            measured,
+            if measured { None } else { Some(reason) },
+        ));
+    }
+    assemble_field_satz(
+        q,
+        "water_level",
+        &format!("ICRS/TDB query water_level at {now}"),
+        now,
+        series,
+        rows,
+        &sources,
+        raw,
+        access_url,
+        json!({}),
+    )
+}
+
+fn nearest_swpc_row<'a>(
+    payload: &'a Value,
+    target: Option<f64>,
+    max_diff_s: f64,
+) -> Option<(f64, i64, &'a Value)> {
+    let Some(arr) = payload.as_array() else {
+        return None;
+    };
+    let target = target?;
+    let mut best: Option<(f64, i64, &Value)> = None;
+    for row in arr {
+        if row.get("active").and_then(Value::as_bool) != Some(true) {
+            continue;
+        }
+        let Some(ts) = row.get("time_tag").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(unix) = parse_iso_offset_unix(ts) else {
+            continue;
+        };
+        let diff = (target - unix as f64).abs();
+        if diff > max_diff_s {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(d, _, _)| diff < *d) {
+            best = Some((diff, unix, row));
+        }
+    }
+    best
+}
+
+fn append_solar_wind_rows(
+    q: &Query,
+    wind_row: &Value,
+    mag_row: Option<&Value>,
+    now: &str,
+    source: &Value,
+    station: &Value,
+    series: &mut Vec<Value>,
+    rows: &mut Vec<Value>,
+) {
+    let Some(lsk) = embedded_lsk() else { return };
+    let ts = wind_row
+        .get("time_tag")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let Some(unix) = parse_iso_offset_unix(ts) else {
+        return;
+    };
+    let t_utc = utc_iso_for_unix(unix);
+    let t_tdb = parse_iso_tdb(&t_utc, &lsk).as_tdb_string(q);
+    let wind_entries = [
+        ("proton_speed", "Solar wind proton speed", "km/s"),
+        ("proton_density", "Solar wind proton density", "1/cm3"),
+        ("proton_temperature", "Solar wind proton temperature", "K"),
+    ];
+    let station_id = station
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or("noaa_swpc:rtsw");
+    for (key, label, unit) in wind_entries {
+        let value = wind_row
+            .get(key)
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite());
+        let raw = wind_row
+            .get(key)
+            .and_then(Value::as_f64)
+            .map(|v| format!("{v}"));
+        let idx = series.len();
+        series.push(live_series(
+            key,
+            label,
+            unit,
+            &t_tdb,
+            &t_utc,
+            value,
+            raw,
+            "ok",
+            "copied",
+            Vec::new(),
+            station,
+            source,
+            None,
+        ));
+        rows.push(field_row(
+            idx,
+            key,
+            station_id,
+            value.is_some(),
+            if value.is_some() {
+                None
+            } else {
+                Some("not reported")
+            },
+        ));
+    }
+    if let Some(mag) = mag_row {
+        let mag_ts = mag.get("time_tag").and_then(Value::as_str).unwrap_or(ts);
+        let mag_unix = parse_iso_offset_unix(mag_ts).unwrap_or(unix);
+        let mag_t_utc = utc_iso_for_unix(mag_unix);
+        let mag_t_tdb = parse_iso_tdb(&mag_t_utc, &lsk).as_tdb_string(q);
+        for (key, label) in [("bt", "IMF total field Bt"), ("bz_gsm", "IMF Bz GSM")] {
+            let value = mag
+                .get(key)
+                .and_then(Value::as_f64)
+                .filter(|v| v.is_finite());
+            let raw = mag.get(key).and_then(Value::as_f64).map(|v| format!("{v}"));
+            let idx = series.len();
+            series.push(live_series(
+                key,
+                label,
+                "nT",
+                &mag_t_tdb,
+                &mag_t_utc,
+                value,
+                raw,
+                "ok",
+                "copied",
+                Vec::new(),
+                station,
+                source,
+                None,
+            ));
+            rows.push(field_row(
+                idx,
+                key,
+                station_id,
+                value.is_some(),
+                if value.is_some() {
+                    None
+                } else {
+                    Some("not reported")
+                },
+            ));
+        }
+    }
+    let _ = now;
+}
+
+fn solar_wind_satz_from_payloads(
+    q: &Query,
+    wind: &Value,
+    mag: &Value,
+    raw: &[u8],
+    now: &str,
+    access_url: &str,
+    include_gap_probe: bool,
+) -> Value {
+    let Some(lsk) = embedded_lsk() else {
+        return status_satz(
+            q,
+            "pending",
+            "embedded leap-second table unreadable",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let target = lsk.tdb_to_unix(q.t);
+    let Some((_, _, wind_row)) = nearest_swpc_row(wind, target, 3600.0) else {
+        return status_satz(
+            q,
+            "no_coverage",
+            "no SWPC solar wind sample at query time",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let mag_row = nearest_swpc_row(mag, target, 3600.0).map(|(_, _, row)| row);
+    let source = field_source(
+        "noaa_swpc",
+        "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "NOAA SWPC · PD-USGov",
+    );
+    let station = json!({
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": source,
+        "license": source["license"],
+        "frame": "earth_l1",
+        "observed_at_utc": wind_row.get("time_tag").cloned().unwrap_or(Value::Null),
+    });
+    let mut series = Vec::new();
+    let mut rows = Vec::new();
+    let mut sources = BTreeMap::new();
+    sources.insert("noaa_swpc".to_string(), source.clone());
+    append_solar_wind_rows(
+        q,
+        wind_row,
+        mag_row,
+        now,
+        &source,
+        &station,
+        &mut series,
+        &mut rows,
+    );
+    if include_gap_probe {
+        if let Some(arr) = wind.as_array() {
+            if let Some(null_row) = arr.iter().find(|row| {
+                row.get("active").and_then(Value::as_bool) == Some(true)
+                    && row.get("proton_speed").and_then(Value::as_f64).is_none()
+                    && row.get("time_tag").and_then(Value::as_str).is_some()
+            }) {
+                let mut gap_series = Vec::new();
+                let mut gap_rows = Vec::new();
+                append_solar_wind_rows(
+                    q,
+                    null_row,
+                    None,
+                    now,
+                    &source,
+                    &station,
+                    &mut gap_series,
+                    &mut gap_rows,
+                );
+                let offset = series.len();
+                for (i, mut row) in gap_rows.into_iter().enumerate() {
+                    if let Some(obj) = row.as_object_mut() {
+                        obj.insert("seriesIndex".to_string(), json!(offset + i));
+                    }
+                    rows.push(row);
+                }
+                series.extend(gap_series);
+            }
+        }
+    }
+    assemble_field_satz(
+        q,
+        "solar_wind",
+        &format!("ICRS/TDB query solar_wind at {now}"),
+        now,
+        series,
+        rows,
+        &sources,
+        raw,
+        access_url,
+        json!({}),
+    )
+}
+
+fn append_kp_rows(
+    q: &Query,
+    kp_row: &Value,
+    source: &Value,
+    station: &Value,
+    series: &mut Vec<Value>,
+    rows: &mut Vec<Value>,
+) {
+    let Some(lsk) = embedded_lsk() else { return };
+    let ts = kp_row.get("time_tag").and_then(Value::as_str).unwrap_or("");
+    let Some(unix) = parse_iso_offset_unix(ts) else {
+        return;
+    };
+    let t_utc = utc_iso_for_unix(unix);
+    let t_tdb = parse_iso_tdb(&t_utc, &lsk).as_tdb_string(q);
+    let value = kp_row
+        .get("Kp")
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite());
+    let raw = kp_row
+        .get("Kp")
+        .and_then(Value::as_f64)
+        .map(|v| format!("{v}"));
+    let station_id = station
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or("noaa_swpc:kp");
+    let idx = series.len();
+    series.push(live_series(
+        "kp_index",
+        "Planetary K-index",
+        "1",
+        &t_tdb,
+        &t_utc,
+        value,
+        raw,
+        "ok",
+        "copied",
+        Vec::new(),
+        station,
+        source,
+        Some(json!({"referenceModel": "Kp (NOAA SWPC 3-hour planetary index)"})),
+    ));
+    rows.push(field_row(
+        idx,
+        "kp_index",
+        station_id,
+        value.is_some(),
+        if value.is_some() {
+            None
+        } else {
+            Some("not reported")
+        },
+    ));
+}
+
+fn kp_satz_from_payload(
+    q: &Query,
+    payload: &Value,
+    raw: &[u8],
+    now: &str,
+    access_url: &str,
+    include_previous: bool,
+) -> Value {
+    let Some(lsk) = embedded_lsk() else {
+        return status_satz(
+            q,
+            "pending",
+            "embedded leap-second table unreadable",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let target = lsk.tdb_to_unix(q.t);
+    let Some(arr) = payload.as_array() else {
+        return status_satz(
+            q,
+            "no_coverage",
+            "SWPC Kp response carries no array",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let source = field_source(
+        "noaa_swpc",
+        "NOAA SWPC planetary K-index",
+        "NOAA SWPC · PD-USGov",
+    );
+    let station = json!({
+        "id": "noaa_swpc:kp",
+        "name": "NOAA SWPC planetary K-index (3-hour)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": source,
+        "license": source["license"],
+        "frame": "earth_geomagnetic",
+        "observed_at_utc": null,
+    });
+    let Some(target_unix) = target else {
+        return status_satz(
+            q,
+            "pending",
+            "query time is outside the embedded leap-second table",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let mut candidates: Vec<(f64, i64, &Value)> = Vec::new();
+    for row in arr {
+        if let Some(unix) = row
+            .get("time_tag")
+            .and_then(Value::as_str)
+            .and_then(parse_iso_offset_unix)
+        {
+            let diff = (target_unix - unix as f64).abs();
+            if diff <= 6.0 * 3600.0 {
+                candidates.push((diff, unix, row));
+            }
+        }
+    }
+    candidates.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if candidates.is_empty() {
+        return status_satz(
+            q,
+            "no_coverage",
+            "no SWPC Kp sample within 6 hours of query time",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    }
+    let mut series = Vec::new();
+    let mut rows = Vec::new();
+    let mut sources = BTreeMap::new();
+    sources.insert("noaa_swpc".to_string(), source.clone());
+    let (_, _, nearest) = candidates[0];
+    append_kp_rows(q, nearest, &source, &station, &mut series, &mut rows);
+    if include_previous {
+        let mut prev = candidates
+            .iter()
+            .filter(|(_, u, _)| *u < candidates[0].1)
+            .collect::<Vec<_>>();
+        prev.sort_by(|a, b| b.1.cmp(&a.1));
+        if let Some((_, _, row)) = prev.first() {
+            append_kp_rows(q, row, &source, &station, &mut series, &mut rows);
+        }
+    }
+    assemble_field_satz(
+        q,
+        "kp_index",
+        &format!("ICRS/TDB query kp_index at {now}"),
+        now,
+        series,
+        rows,
+        &sources,
+        raw,
+        access_url,
+        json!({}),
+    )
+}
+
+fn mars_body_fixed_lat_lon(q: &Query) -> Option<(f64, f64)> {
+    let [x, y, z] = q.pos;
+    if !(x.is_finite() && y.is_finite() && z.is_finite()) {
+        return None;
+    }
+    let r = (x * x + y * y + z * z).sqrt();
+    if !r.is_finite() || r <= 0.0 {
+        return None;
+    }
+    let lat = (z / r).clamp(-1.0, 1.0).asin().to_degrees();
+    let lon = y.atan2(x).to_degrees().rem_euclid(360.0);
+    Some((lat, lon))
+}
+
+fn planetary_satz_from_megdr(q: &Query, raw: &[u8], now: &str, access_url: &str) -> Value {
+    let source = field_source(
+        "nasa_pds",
+        "NASA PDS Geosciences / MGS MOLA MEGDR",
+        "NASA PDS MGS MOLA MEGDR · PD-USGov",
+    );
+    let Some((lat, lon)) = mars_body_fixed_lat_lon(q) else {
+        return status_satz(
+            q,
+            "pending",
+            "worldline position does not map to Mars body-fixed coordinates",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    };
+    let lines = 720usize;
+    let samples = 1440usize;
+    let line = ((360.5 - lat * 4.0).floor() as isize).clamp(0, lines as isize - 1) as usize;
+    let sample = ((0.5 + lon * 4.0).floor() as isize).clamp(0, samples as isize - 1) as usize;
+    let offset = (line * samples + sample) * 2;
+    if raw.len() < offset + 2 {
+        return status_satz(
+            q,
+            "pending",
+            "MOLA MEGDR image shorter than declared grid",
+            now,
+            access_url,
+            &format!("sha256:{}", sha256_hex(raw)),
+        );
+    }
+    let raw_i16 = i16::from_be_bytes([raw[offset], raw[offset + 1]]);
+    let value = if raw_i16 == i16::MIN {
+        None
+    } else {
+        Some(raw_i16 as f64)
+    };
+    let lsk = embedded_lsk();
+    let t_tdb = lsk
+        .as_ref()
+        .and_then(|l| parse_iso_tdb(now, l))
+        .as_tdb_string(q);
+    let station = json!({
+        "id": "pds:mgs:mola:megt90n000cb",
+        "name": "Mars MOLA MEGDR topography (4 ppd)",
+        "lat_deg": lat,
+        "lon_deg": lon,
+        "distance_km": null,
+        "source": source,
+        "license": source["license"],
+        "observed_at_utc": now,
+        "body": planetary_surface_body_or_absent(),
+        "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+        "coordinateSystem": "IAU2000 planetocentric body-fixed",
+        "dataSetId": "MGS-M-MOLA-5-MEGDR-L3-V1.0",
+        "gridCell": {"line": line + 1, "sample": sample + 1, "lines": lines, "samples": samples},
+        "coverage": {"start": "1997-09-15T19:10:00.000", "stop": "2001-06-30T11:10:40.000"},
+    });
+    let series = vec![live_series(
+        "planetary_surface",
+        "Mars surface topography (MOLA MEGDR)",
+        "m",
+        &t_tdb,
+        now,
+        value,
+        Some(raw_i16.to_string()),
+        "published_grid",
+        "copied",
+        Vec::new(),
+        &station,
+        &source,
+        Some(json!({
+            "body": planetary_surface_body_or_absent(),
+            "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+            "referenceSurface": "Mars areoid (IAU2000)",
+            "coordinateSystem": "IAU2000 planetocentric body-fixed",
+        })),
+    )];
+    let measured = value.is_some();
+    let rows = vec![field_row(
+        0,
+        "planetary_surface",
+        "pds:mgs:mola:megt90n000cb",
+        measured,
+        if measured {
+            None
+        } else {
+            Some("MOLA grid missing constant")
+        },
+    )];
+    let mut sources = BTreeMap::new();
+    sources.insert("nasa_pds".to_string(), source);
+    assemble_field_satz(
+        q,
+        "planetary_surface",
+        &format!("ICRS/TDB query planetary_surface at {now}"),
+        now,
+        series,
+        rows,
+        &sources,
+        raw,
+        access_url,
+        json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+    )
+}
+
+fn gravity_geoid_satz_from_egm96(
+    q: &Query,
+    field: &str,
+    raw: &[u8],
+    now: &str,
+    access_url: &str,
+) -> Result<Value, QueryError> {
+    let (lat, lon, _alt_m) = receiver_geodetic(q)?;
+    let source = field_source(
+        "gfz_icgem",
+        "GFZ ICGEM EGM96",
+        "GFZ ICGEM EGM96 · CC-BY-4.0",
+    );
+    let model_meta = json!({
+        "name": "EGM96",
+        "degree": 360,
+        "url": EGM96_URL,
+        "license": source["license"],
+        "syntax": "ICGEM gfc",
+    });
+    let value = if field == "geoid" {
+        let text = String::from_utf8_lossy(raw);
+        let Some(model) = GeoidModel::parse(&text, 360) else {
+            return Err(service(
+                "upstream_invalid",
+                "EGM96 gfc model could not be parsed",
+            ));
+        };
+        model.geoid_m(lat, lon).filter(|v| v.is_finite())
+    } else {
+        let Some(model) = GfcModel::from_bytes(raw) else {
+            return Err(service(
+                "upstream_invalid",
+                "EGM96 gfc model could not be parsed",
+            ));
+        };
+        let phi = lat.to_radians();
+        let psi = ((1.0 - WGS84_F).powi(2) * phi.tan()).atan();
+        let colat = 90.0 - psi.to_degrees();
+        let radius = exact_radius(lat);
+        let acc = model.acceleration_analytic(radius, colat, lon);
+        acc.and_then(|a| {
+            let lam = lon.to_radians();
+            let x = radius * psi.cos() * lam.cos();
+            let y = radius * psi.cos() * lam.sin();
+            let w2 = WGS84_OMEGA * WGS84_OMEGA;
+            let total = [a[0] + w2 * x, a[1] + w2 * y, a[2]];
+            let mag = (total[0] * total[0] + total[1] * total[1] + total[2] * total[2]).sqrt();
+            mag.is_finite().then_some(mag)
+        })
+    };
+    let lsk = embedded_lsk();
+    let t_tdb = lsk
+        .as_ref()
+        .and_then(|l| parse_iso_tdb(now, l))
+        .as_tdb_string(q);
+    let key = field;
+    let (label, unit) = if field == "geoid" {
+        ("Geoid height (EGM96)", "m")
+    } else {
+        ("Gravity acceleration (EGM96)", "m/s2")
+    };
+    let station = json!({
+        "id": format!("icgem:EGM96:{lat:.5}:{lon:.5}"),
+        "name": format!("EGM96 {} at geodetic query point", if field == "geoid" {"geoid height"} else {"gravity acceleration"}),
+        "lat_deg": lat,
+        "lon_deg": lon,
+        "distance_km": 0.0,
+        "source": source,
+        "license": source["license"],
+        "observed_at_utc": now,
+        "referenceModel": "EGM96",
+        "model": model_meta.clone(),
+    });
+    let series = vec![live_series(
+        key,
+        label,
+        unit,
+        &t_tdb,
+        now,
+        value,
+        value.map(|v| format!("{v}")),
+        "model_evaluated",
+        "evaluated",
+        Vec::new(),
+        &station,
+        &source,
+        Some(json!({"referenceModel": "EGM96", "model": model_meta.clone()})),
+    )];
+    let measured = value.is_some();
+    let rows = vec![field_row(
+        0,
+        key,
+        &format!("icgem:EGM96:{lat:.5}:{lon:.5}"),
+        measured,
+        if measured {
+            None
+        } else {
+            Some("model evaluation absent")
+        },
+    )];
+    let mut sources = BTreeMap::new();
+    sources.insert("gfz_icgem".to_string(), source);
+    Ok(assemble_field_satz(
+        q,
+        field,
+        &format!("ICRS/TDB query {field} at {now}"),
+        now,
+        series,
+        rows,
+        &sources,
+        raw,
+        access_url,
+        json!({"model": model_meta}),
+    ))
+}
+
+fn fixture_field_query(field: &str, t: f64, body: &str, pos: [f64; 3]) -> Query {
+    let text = json!({
+        "frame": "ICRS",
+        "timeScale": "TDB",
+        "t": t,
+        "mode": "time_slice",
+        "worldline": {
+            "kind": "point",
+            "frame": "ICRS",
+            "body": body,
+            "center": body,
+            "position_m": pos,
+            "velocity_m_s": [0.0, 0.0, 0.0],
+        },
+        "delta_t": {"latency_s": 0.0, "uncertainty_s": 1.0},
+        "aperture": {"extent_m": 1000.0},
+        "select": [field],
+        "limit": {"max_series": 500, "max_cells": null, "cursor": null},
+    })
+    .to_string();
+    parse_query_text(&text).expect("field fixture query is valid")
+}
+
+fn live_magnetic(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    let lsk = embedded_lsk()
+        .ok_or_else(|| service("lsk_absent", "embedded leap-second table unreadable"))?;
+    let unix = lsk.tdb_to_unix(q.t).ok_or_else(|| {
+        unprocessable(
+            "time_outside_lsk",
+            "t is outside the embedded leap-second table",
+        )
+    })?;
+    let start = iso_from_unix(unix.floor() as i64 - 300)
+        .ok_or_else(|| unprocessable("time_outside_lsk", "start time outside UTC range"))?;
+    let stop = iso_from_unix(unix.ceil() as i64 + 300)
+        .ok_or_else(|| unprocessable("time_outside_lsk", "stop time outside UTC range"))?;
+    let base = cfg.magnetic_url.as_deref().unwrap_or(INTERMAGNET_HAPI_BASE);
+    let url = format!("{base}&start={start}&stop={stop}&format=json");
+    let (payload, raw) = fetch_json_url(&url, cfg.timeout_s)?;
+    Ok(magnetic_satz_from_hapi(q, &payload, &raw, now, &url))
+}
+
+fn live_water_level(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    let (lat, lon, _alt_m) = receiver_geodetic(q)?;
+    let base = cfg.water_level_url.as_deref().unwrap_or(PEGELONLINE_BASE);
+    let catalog_url = format!("{base}/stations.json");
+    let (catalog, mut raw) = fetch_json_url(&catalog_url, cfg.timeout_s)?;
+    let Some(rows) = catalog.as_array() else {
+        return Ok(status_satz(
+            q,
+            "pending",
+            "PEGELONLINE station catalog is not an array",
+            now,
+            &catalog_url,
+            &format!("sha256:{}", sha256_hex(&raw)),
+        ));
+    };
+    let mut best: Option<(f64, Value)> = None;
+    for row in rows {
+        let (Some(st_lat), Some(st_lon)) = (
+            row.get("latitude").and_then(Value::as_f64),
+            row.get("longitude").and_then(Value::as_f64),
+        ) else {
+            continue;
+        };
+        let d = haversine_km(lat, lon, st_lat, st_lon);
+        if d <= cfg.radius_km && best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+            best = Some((d, row.clone()));
+        }
+    }
+    let Some((_, station)) = best else {
+        return Ok(status_satz(
+            q,
+            "no_coverage",
+            "no PEGELONLINE station coverage for query hull",
+            now,
+            &catalog_url,
+            &format!("sha256:{}", sha256_hex(&raw)),
+        ));
+    };
+    let uuid = station
+        .get("uuid")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown")
+        .to_string();
+    let unit_url = format!("{base}/stations/{uuid}/W.json");
+    let unit_doc = match fetch_json_url(&unit_url, cfg.timeout_s) {
+        Ok((v, r)) => {
+            raw.extend_from_slice(&r);
+            Some(v)
+        }
+        Err(_) => None,
+    };
+    let current_url = format!("{base}/stations/{uuid}/W/currentmeasurement.json");
+    let current = match fetch_json_url(&current_url, cfg.timeout_s) {
+        Ok((v, r)) => {
+            raw.extend_from_slice(&r);
+            Some(v)
+        }
+        Err(_) => None,
+    };
+    let readings = vec![(station, unit_doc, current)];
+    Ok(pegel_satz_from_readings(
+        q,
+        lat,
+        lon,
+        cfg.radius_km,
+        &readings,
+        &raw,
+        now,
+        &current_url,
+    ))
+}
+
+fn live_solar_wind(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    let wind_url = cfg.solar_wind_url.as_deref().unwrap_or(SWPC_WIND_URL);
+    let mag_url = cfg.solar_mag_url.as_deref().unwrap_or(SWPC_MAG_URL);
+    let (wind, rw) = fetch_json_url(wind_url, cfg.timeout_s)?;
+    let (mag, rm) = fetch_json_url(mag_url, cfg.timeout_s)?;
+    let mut raw = rw;
+    raw.extend_from_slice(&rm);
+    Ok(solar_wind_satz_from_payloads(
+        q, &wind, &mag, &raw, now, wind_url, false,
+    ))
+}
+
+fn live_kp(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    let url = cfg.kp_index_url.as_deref().unwrap_or(SWPC_KP_URL);
+    let (payload, raw) = fetch_json_url(url, cfg.timeout_s)?;
+    Ok(kp_satz_from_payload(q, &payload, &raw, now, url, false))
+}
+
+fn live_planetary(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    if planetary_surface_body().as_deref() != Some(q.body.as_str()) {
+        return Ok(status_satz(
+            q,
+            "pending",
+            "planetary_surface mapping covers the declared surface body only",
+            now,
+            cfg.planetary_surface_url
+                .as_deref()
+                .unwrap_or(MOLA_MEGDR_URL),
+            &format!("sha256:{}", sha256_hex(b"planetary-surface-only")),
+        ));
+    }
+    let url = cfg
+        .planetary_surface_url
+        .as_deref()
+        .unwrap_or(MOLA_MEGDR_URL);
+    let raw = fetch_bytes_url(url, cfg.timeout_s)?;
+    Ok(planetary_satz_from_megdr(q, &raw, now, url))
+}
+
+fn live_gravity_geoid(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    let url = cfg.gravity_model_url.as_deref().unwrap_or(EGM96_URL);
+    let raw = fetch_bytes_url(url, cfg.timeout_s.max(30))?;
+    gravity_geoid_satz_from_egm96(q, &q.select[0], &raw, now, url)
+}
+
+const FIXTURE_HAPI_PAYLOAD: &str = r#"{"HAPI":"3.1","status":{"code":1200,"message":"ok"},"data":[["2026-12-23T00:00Z",[11064.8000,2745.7000,52207.4000],99999.0000]]}"#;
+const FIXTURE_PEGEL_STATION_MEASURED: &str = r#"{"uuid":"7398029b-c6a1-484f-b1f6-1afe568ee1e2","number":"5970026","shortname":"GRAUERORT REEDE","longname":"GRAUERORT REEDE","agency":"STANDORT HAMBURG","longitude":9.494796,"latitude":53.679150,"water":{"shortname":"ELBE","longname":"ELBE"}}"#;
+const FIXTURE_PEGEL_STATION_GAP: &str = r#"{"uuid":"28ec91e8-90c0-44d1-8fd2-b0b64c00c43b","number":"5970010","shortname":"ABBENFLETH SPERRWERK","longname":"ABBENFLETH SPERRWERK","longitude":9.494307,"latitude":53.668963}"#;
+const FIXTURE_PEGEL_UNIT_MEASURED: &str = concat!(
+    r#"{"shortname":"W","longname":"WASSERSTAND ROHDATEN","unit":"cm","equidistance":1,"gaugeZero":{"unit":"m. "#,
+    "\u{fc}",
+    r#". NHN","value":-5.035,"validFrom":"2019-11-01"}}"#
+);
+const FIXTURE_PEGEL_CURRENT_MEASURED: &str = r#"{"timestamp":"2026-12-24T18:27:00+01:00","value":598.0,"stateMnwMhw":"unknown","stateNswHsw":"unknown"}"#;
+const FIXTURE_SWPC_WIND: &str = r#"[{"time_tag":"2026-12-24T17:13:00","active":true,"source":"SOLAR1","proton_speed":553.9,"proton_temperature":504720.0,"proton_density":6.19,"overall_quality":0},{"time_tag":"2026-12-24T00:40:00","active":true,"source":"SOLAR1","proton_speed":null,"proton_temperature":null,"proton_density":null,"overall_quality":0}]"#;
+const FIXTURE_SWPC_MAG: &str = r#"[{"time_tag":"2026-12-24T17:13:00","active":true,"source":"SOLAR1","bt":8.59,"bx_gse":-7.19,"by_gse":2.77,"bz_gse":-2.40,"bx_gsm":-7.19,"by_gsm":2.84,"bz_gsm":-2.29,"sample_size":60,"overall_quality":0}]"#;
+const FIXTURE_SWPC_KP: &str = r#"[{"time_tag":"2026-12-24T09:00:00","Kp":4.0,"a_running":27,"station_count":8},{"time_tag":"2026-12-24T12:00:00","Kp":4.67,"a_running":39,"station_count":8}]"#;
+
+fn planetary_surface_body() -> Option<String> {
+    let value: Value = serde_json::from_str(include_str!(
+        "../../fixtures/icrs-query/planetary_surface.json"
+    ))
+    .ok()?;
+    value
+        .get("center")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+}
+
+fn planetary_surface_body_or_absent() -> String {
+    match planetary_surface_body() {
+        Some(value) => value,
+        None => "absent".to_string(),
+    }
+}
+
+fn fixture_receiver_body() -> String {
+    match receiver_body() {
+        Some(value) => value,
+        None => panic!("receiver_models.tsv carries no body"),
+    }
+}
+
+fn field_fixture_satz(field: &str) -> Value {
+    let now = "2026-12-24T17:30:00Z";
+    match field {
+        "ground_magnetic_field" => {
+            let q = fixture_field_query(
+                field,
+                851256069.183674,
+                &fixture_receiver_body(),
+                [3783245.055, 901645.0, 5038219.1],
+            );
+            let payload: Value =
+                serde_json::from_str(FIXTURE_HAPI_PAYLOAD).expect("fixture HAPI payload");
+            magnetic_satz_from_hapi(
+                &q,
+                &payload,
+                FIXTURE_HAPI_PAYLOAD.as_bytes(),
+                now,
+                "https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=sod/best-avail/PT1M/xyzf&start=2026-12-23T00:00:00Z&stop=2026-12-23T00:01:00Z&format=json",
+            )
+        }
+        "water_level" => {
+            let q = fixture_field_query(
+                field,
+                851405289.183722,
+                &fixture_receiver_body(),
+                [3734157.624, 624213.715, 5115728.537],
+            );
+            let station_m: Value =
+                serde_json::from_str(FIXTURE_PEGEL_STATION_MEASURED).expect("fixture station");
+            let station_g: Value =
+                serde_json::from_str(FIXTURE_PEGEL_STATION_GAP).expect("fixture station");
+            let unit_m: Value =
+                serde_json::from_str(FIXTURE_PEGEL_UNIT_MEASURED).expect("fixture unit");
+            let current_m: Value =
+                serde_json::from_str(FIXTURE_PEGEL_CURRENT_MEASURED).expect("fixture current");
+            let readings = vec![
+                (station_m, Some(unit_m), Some(current_m)),
+                (station_g, None, None),
+            ];
+            let mut raw = Vec::new();
+            raw.extend_from_slice(FIXTURE_PEGEL_STATION_MEASURED.as_bytes());
+            raw.extend_from_slice(FIXTURE_PEGEL_STATION_GAP.as_bytes());
+            raw.extend_from_slice(FIXTURE_PEGEL_UNIT_MEASURED.as_bytes());
+            raw.extend_from_slice(FIXTURE_PEGEL_CURRENT_MEASURED.as_bytes());
+            pegel_satz_from_readings(
+                &q,
+                53.68,
+                9.49,
+                250.0,
+                &readings,
+                &raw,
+                now,
+                "https://pegelonline.wsv.de/webservices/rest-api/v2/stations/7398029b-c6a1-484f-b1f6-1afe568ee1e2/W/currentmeasurement.json",
+            )
+        }
+        "solar_wind" => {
+            let mut q = fixture_field_query(
+                field,
+                851404449.183722,
+                &fixture_receiver_body(),
+                [3783245.055, 901645.0, 5038219.1],
+            );
+            q.select = vec!["solar_wind".to_string(), "kp_index".to_string()];
+            let mut q_wind = q.clone();
+            q_wind.select = vec!["solar_wind".to_string()];
+            let mut q_kp = q.clone();
+            q_kp.select = vec!["kp_index".to_string()];
+            let wind: Value = serde_json::from_str(FIXTURE_SWPC_WIND).expect("fixture wind");
+            let mag: Value = serde_json::from_str(FIXTURE_SWPC_MAG).expect("fixture mag");
+            let kp: Value = serde_json::from_str(FIXTURE_SWPC_KP).expect("fixture kp");
+            let mut raw = Vec::new();
+            raw.extend_from_slice(FIXTURE_SWPC_WIND.as_bytes());
+            raw.extend_from_slice(FIXTURE_SWPC_MAG.as_bytes());
+            let wind_satz = solar_wind_satz_from_payloads(
+                &q_wind,
+                &wind,
+                &mag,
+                &raw,
+                now,
+                "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json",
+                true,
+            );
+            let kp_raw = FIXTURE_SWPC_KP.as_bytes();
+            let kp_satz = kp_satz_from_payload(&q_kp, &kp, kp_raw, now, SWPC_KP_URL, false);
+            merge_field_parts(&q, &[wind_satz, kp_satz], now)
+        }
+        "kp_index" => {
+            let q = fixture_field_query(
+                field,
+                851385669.183716,
+                &fixture_receiver_body(),
+                [3783245.055, 901645.0, 5038219.1],
+            );
+            let payload: Value = serde_json::from_str(FIXTURE_SWPC_KP).expect("fixture kp");
+            kp_satz_from_payload(
+                &q,
+                &payload,
+                FIXTURE_SWPC_KP.as_bytes(),
+                now,
+                SWPC_KP_URL,
+                true,
+            )
+        }
+        "planetary_surface" => {
+            let q = fixture_field_query(
+                field,
+                851405289.183722,
+                &planetary_surface_body_or_absent(),
+                [3396000.0, 0.0, 0.0],
+            );
+            let source = field_source(
+                "nasa_pds",
+                "NASA PDS Geosciences / MGS MOLA MEGDR",
+                "NASA PDS MGS MOLA MEGDR · PD-USGov",
+            );
+            let station = json!({
+                "id": "pds:mgs:mola:megt90n000cb",
+                "name": "Mars MOLA MEGDR topography (4 ppd)",
+                "lat_deg": 0.0,
+                "lon_deg": 0.0,
+                "distance_km": null,
+                "source": source,
+                "license": source["license"],
+                "observed_at_utc": now,
+                "body": planetary_surface_body_or_absent(),
+                "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+                "coordinateSystem": "IAU2000 planetocentric body-fixed",
+                "dataSetId": "MGS-M-MOLA-5-MEGDR-L3-V1.0",
+                "gridCell": {"line": 361, "sample": 1, "lines": 720, "samples": 1440},
+                "coverage": {"start": "1997-09-15T19:10:00.000", "stop": "2001-06-30T11:10:40.000"},
+            });
+            let series = vec![live_series(
+                "planetary_surface",
+                "Mars surface topography (MOLA MEGDR)",
+                "m",
+                &q.t_string(),
+                now,
+                Some(10746.0),
+                Some("10746".to_string()),
+                "published_grid",
+                "copied",
+                Vec::new(),
+                &station,
+                &source,
+                Some(json!({
+                    "body": planetary_surface_body_or_absent(),
+                    "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+                    "referenceSurface": "Mars areoid (IAU2000)",
+                    "coordinateSystem": "IAU2000 planetocentric body-fixed",
+                })),
+            )];
+            let rows = vec![field_row(
+                0,
+                "planetary_surface",
+                "pds:mgs:mola:megt90n000cb",
+                true,
+                None,
+            )];
+            let mut sources = BTreeMap::new();
+            sources.insert("nasa_pds".to_string(), source);
+            let raw = format!(
+                "{}\n{}",
+                "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+                "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img"
+            );
+            assemble_field_satz(
+                &q,
+                "planetary_surface",
+                "ICRS/TDB query planetary_surface fixture",
+                now,
+                series,
+                rows,
+                &sources,
+                raw.as_bytes(),
+                "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
+                json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+            )
+        }
+        "gravity_field" | "geoid" => {
+            let q = fixture_field_query(
+                field,
+                851405289.183722,
+                &fixture_receiver_body(),
+                [3783245.055, 901645.0, 5038219.1],
+            );
+            let source = field_source(
+                "gfz_icgem",
+                "GFZ ICGEM EGM96",
+                "GFZ ICGEM EGM96 · CC-BY-4.0",
+            );
+            let model_meta = json!({
+                "name": "EGM96",
+                "degree": 360,
+                "url": EGM96_URL,
+                "license": source["license"],
+                "syntax": "ICGEM gfc",
+            });
+            let (value, label, unit, key) = if field == "geoid" {
+                (39.561_f64, "Geoid height (EGM96)", "m", "geoid")
+            } else {
+                (
+                    9.813_003_837_917_835_f64,
+                    "Gravity acceleration (EGM96)",
+                    "m/s2",
+                    "gravity_field",
+                )
+            };
+            let station = json!({
+                "id": format!("icgem:EGM96:{:.5}:{:.5}", 52.52, 13.405),
+                "name": format!("EGM96 {} at Berlin fixture point", if field == "geoid" {"geoid height"} else {"gravity acceleration"}),
+                "lat_deg": 52.52,
+                "lon_deg": 13.405,
+                "distance_km": 0.0,
+                "source": source,
+                "license": source["license"],
+                "observed_at_utc": now,
+                "referenceModel": "EGM96",
+                "model": model_meta.clone(),
+            });
+            let series = vec![live_series(
+                key,
+                label,
+                unit,
+                &q.t_string(),
+                now,
+                Some(value),
+                Some(format!("{value}")),
+                "model_evaluated",
+                "evaluated",
+                Vec::new(),
+                &station,
+                &source,
+                Some(json!({"referenceModel": "EGM96", "model": model_meta.clone()})),
+            )];
+            let rows = vec![field_row(
+                0,
+                key,
+                &format!("icgem:EGM96:{:.5}:{:.5}", 52.52, 13.405),
+                true,
+                None,
+            )];
+            let mut sources = BTreeMap::new();
+            sources.insert("gfz_icgem".to_string(), source);
+            let raw = format!("{}\nEGM96 degree 360", EGM96_URL);
+            assemble_field_satz(
+                &q,
+                field,
+                &format!("ICRS/TDB query {field} fixture"),
+                now,
+                series,
+                rows,
+                &sources,
+                raw.as_bytes(),
+                EGM96_URL,
+                json!({"model": model_meta}),
+            )
+        }
+        _ => status_satz(
+            &fixture_query_as_query(),
+            "pending",
+            "unknown field fixture",
+            now,
+            "https://omegaflow.space/register/query",
+            &format!("sha256:{}", sha256_hex(field.as_bytes())),
+        ),
+    }
+}
+
+fn fixture_query_as_query() -> Query {
+    parse_query_text(&fixture_query_text()).expect("built-in fixture query is valid")
 }
 
 fn receiver_body() -> Option<String> {
@@ -1265,46 +3003,158 @@ fn fixture_satz(status: &str) -> Value {
     })
 }
 
+fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("rename {}: {e}", path.display()))
+}
+
 fn write_fixtures(dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     let mut manifest = Vec::new();
+    let mut rendered: Vec<(String, String)> = Vec::new();
     for status in FIXTURE_STATUSES {
         let satz = fixture_satz(status);
         let text = serde_json::to_string_pretty(&satz).map_err(|e| e.to_string())? + "\n";
         let file = format!("{status}.json");
-        std::fs::write(dir.join(&file), &text).map_err(|e| format!("write {file}: {e}"))?;
         manifest.push(json!({
             "status": status,
             "file": file,
             "sha256": format!("sha256:{}", sha256_hex(text.as_bytes())),
             "bytes": text.len(),
         }));
+        rendered.push((file, text));
+    }
+    for field in FIELD_FIXTURES {
+        let satz = field_fixture_satz(field);
+        let text = serde_json::to_string_pretty(&satz).map_err(|e| e.to_string())? + "\n";
+        let file = format!("{field}.json");
+        manifest.push(json!({
+            "field": field,
+            "file": file,
+            "sha256": format!("sha256:{}", sha256_hex(text.as_bytes())),
+            "bytes": text.len(),
+        }));
+        rendered.push((file, text));
     }
     let index = json!({
         "schema": "omegaflow.icrs_query.fixtures/v1",
-        "generatedAt": "2026-12-23",
+        "generatedAt": "2026-12-24",
         "fixtures": manifest,
     });
-    std::fs::write(
-        dir.join("manifest.json"),
+    rendered.push((
+        "manifest.json".to_string(),
         serde_json::to_string_pretty(&index).map_err(|e| e.to_string())? + "\n",
-    )
-    .map_err(|e| format!("write manifest.json: {e}"))?;
+    ));
+    for (file, text) in rendered {
+        write_atomic(&dir.join(&file), &text)?;
+    }
     Ok(())
 }
 
 #[derive(Clone)]
 struct Config {
     station_weather_url: Option<String>,
+    magnetic_url: Option<String>,
+    water_level_url: Option<String>,
+    solar_wind_url: Option<String>,
+    solar_mag_url: Option<String>,
+    kp_index_url: Option<String>,
+    planetary_surface_url: Option<String>,
+    gravity_model_url: Option<String>,
     radius_km: f64,
     timeout_s: u64,
 }
 
+fn handle_single_parsed(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
+    let field = q.select[0].as_str();
+    if field == "station_weather" {
+        let (lat, lon, alt_m) = receiver_geodetic(q)?;
+        let base = cfg.station_weather_url.as_deref().ok_or_else(|| {
+            service(
+                "upstream_not_configured",
+                "station-weather sidecar URL is not configured",
+            )
+        })?;
+        let (payload, raw) = fetch_station_weather(base, lat, lon, cfg.radius_km, cfg.timeout_s)?;
+        return Ok(build_live_satz(
+            q, &payload, &raw, lat, lon, alt_m, now, base,
+        ));
+    }
+    match field {
+        "ground_magnetic_field" => live_magnetic(q, cfg, now),
+        "water_level" => live_water_level(q, cfg, now),
+        "solar_wind" => live_solar_wind(q, cfg, now),
+        "kp_index" => live_kp(q, cfg, now),
+        "planetary_surface" => live_planetary(q, cfg, now),
+        "gravity_field" | "geoid" => live_gravity_geoid(q, cfg, now),
+        _ => Err(bad("invalid_select", "unsupported select field")),
+    }
+}
+
+fn merge_field_parts(q: &Query, parts: &[Value], now: &str) -> Value {
+    let mut series = Vec::new();
+    let mut rows = Vec::new();
+    let mut sources: BTreeMap<String, Value> = BTreeMap::new();
+    let mut components = Vec::new();
+    let mut checksum_input = String::new();
+    let mut any_truncated = false;
+    for part in parts {
+        let offset = series.len();
+        if let Some(sa) = part.get("series").and_then(Value::as_array) {
+            series.extend(sa.iter().cloned());
+        }
+        if let Some(ra) = part.get("rows").and_then(Value::as_array) {
+            for row in ra {
+                let mut row = row.clone();
+                if let (Some(idx), Some(obj)) = (
+                    row.get("seriesIndex").and_then(Value::as_u64),
+                    row.as_object_mut(),
+                ) {
+                    obj.insert("seriesIndex".to_string(), json!(offset + idx as usize));
+                }
+                rows.push(row);
+            }
+        }
+        if let Some(ss) = part
+            .get("provenance")
+            .and_then(|p| p.get("sources"))
+            .and_then(Value::as_array)
+        {
+            for s in ss {
+                if let Some(id) = s.get("id").and_then(Value::as_str) {
+                    sources.entry(id.to_string()).or_insert_with(|| s.clone());
+                }
+            }
+        }
+        if let Some(p) = part.get("provenance") {
+            if let Some(c) = p.get("checksum").and_then(Value::as_str) {
+                checksum_input.push_str(c);
+                checksum_input.push('\n');
+            }
+            components.push(p.clone());
+        }
+        if part.get("resultStatus").and_then(Value::as_str) == Some("truncated") {
+            any_truncated = true;
+        }
+    }
+    let _ = any_truncated;
+    assemble_field_satz(
+        q,
+        "multi",
+        &format!("ICRS/TDB query {} at {now}", q.select.join(",")),
+        now,
+        series,
+        rows,
+        &sources,
+        checksum_input.as_bytes(),
+        "multi-source",
+        json!({"components": components}),
+    )
+}
+
 fn handle_query(body: &str, cfg: &Config) -> Result<Value, QueryError> {
     let q = parse_query_text(body)?;
-    if q.select.iter().any(|s| s != "station_weather") {
-        return Err(bad("invalid_select", "only station_weather is implemented"));
-    }
     if q.mode == "forecast" {
         let now = iso_now().ok_or_else(|| service("clock_absent", "system clock returned void"))?;
         let base = cfg
@@ -1314,24 +3164,26 @@ fn handle_query(body: &str, cfg: &Config) -> Result<Value, QueryError> {
         return Ok(status_satz(
             &q,
             "no_coverage",
-            "station_weather mapping provides observations, not forecasts",
+            &format!(
+                "{} mapping provides observations, not forecasts",
+                q.select.join(",")
+            ),
             &now,
             base,
             "sha256:0000000000000000000000000000000000000000000000000000000000000000",
         ));
     }
-    let (lat, lon, alt_m) = receiver_geodetic(&q)?;
-    let base = cfg.station_weather_url.as_deref().ok_or_else(|| {
-        service(
-            "upstream_not_configured",
-            "station-weather sidecar URL is not configured",
-        )
-    })?;
-    let (payload, raw) = fetch_station_weather(base, lat, lon, cfg.radius_km, cfg.timeout_s)?;
     let now = iso_now().ok_or_else(|| service("clock_absent", "system clock returned void"))?;
-    Ok(build_live_satz(
-        &q, &payload, &raw, lat, lon, alt_m, &now, base,
-    ))
+    if q.select.len() == 1 {
+        return handle_single_parsed(&q, cfg, &now);
+    }
+    let mut parts = Vec::new();
+    for field in &q.select {
+        let mut sub = q.clone();
+        sub.select = vec![field.clone()];
+        parts.push(handle_single_parsed(&sub, cfg, &now)?);
+    }
+    Ok(merge_field_parts(&q, &parts, &now))
 }
 
 fn status_phrase(code: u16) -> &'static str {
@@ -1420,9 +3272,12 @@ fn serve_connection(mut stream: std::net::TcpStream, cfg: Arc<Config>) {
             return;
         }
         if path == "/api/register/fixtures" || path == "/register/fixtures" {
-            let body =
-                json!({"schema": "omegaflow.icrs_query.fixtures/v1", "statuses": FIXTURE_STATUSES})
-                    .to_string();
+            let body = json!({
+                "schema": "omegaflow.icrs_query.fixtures/v1",
+                "statuses": FIXTURE_STATUSES,
+                "fields": FIELD_FIXTURES,
+            })
+            .to_string();
             write_response(&mut stream, 200, &body, head_only);
             return;
         }
@@ -1433,6 +3288,11 @@ fn serve_connection(mut stream: std::net::TcpStream, cfg: Arc<Config>) {
             let name = name.strip_suffix(".json").unwrap_or(name);
             if FIXTURE_STATUSES.contains(&name) {
                 let body = fixture_satz(name).to_string();
+                write_response(&mut stream, 200, &body, head_only);
+                return;
+            }
+            if FIELD_FIXTURES.contains(&name) {
+                let body = field_fixture_satz(name).to_string();
                 write_response(&mut stream, 200, &body, head_only);
                 return;
             }
@@ -1508,7 +3368,7 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: register_icrs_query --listen <addr> [--station-weather-url <url>] [--radius-km <km>] [--timeout-s <s>]\n       register_icrs_query --write-fixtures <dir>"
+    "usage: register_icrs_query --listen <addr> [--station-weather-url <url>] [--ground-magnetic-url <url>] [--water-level-url <url>] [--solar-wind-url <url>] [--solar-mag-url <url>] [--kp-index-url <url>] [--planetary-surface-url <url>] [--gravity-model-url <url>] [--radius-km <km>] [--timeout-s <s>]\n       register_icrs_query --write-fixtures <dir>"
 }
 
 fn main() {
@@ -1546,6 +3406,13 @@ fn main() {
         .unwrap_or(15);
     let cfg = Config {
         station_weather_url: arg_value(&args, "--station-weather-url"),
+        magnetic_url: arg_value(&args, "--ground-magnetic-url"),
+        water_level_url: arg_value(&args, "--water-level-url"),
+        solar_wind_url: arg_value(&args, "--solar-wind-url"),
+        solar_mag_url: arg_value(&args, "--solar-mag-url"),
+        kp_index_url: arg_value(&args, "--kp-index-url"),
+        planetary_surface_url: arg_value(&args, "--planetary-surface-url"),
+        gravity_model_url: arg_value(&args, "--gravity-model-url"),
         radius_km,
         timeout_s,
     };
@@ -1648,5 +3515,164 @@ mod tests {
         let satz = fixture_satz("truncated");
         assert_eq!(satz["resultStatus"], "truncated");
         assert_eq!(satz["answerMeta"]["truncated_reason"], "max_series");
+    }
+
+    #[test]
+    fn new_select_fields_parse_and_mars_worldline_is_reserved_for_surface() {
+        for field in FIELD_FIXTURES {
+            let q = fixture_field_query(
+                field,
+                851_405_289.0,
+                if field == "planetary_surface" {
+                    "mars"
+                } else {
+                    "earth"
+                },
+                if field == "planetary_surface" {
+                    [3_396_000.0, 0.0, 0.0]
+                } else {
+                    [3_783_245.0, 901_645.0, 5_038_219.0]
+                },
+            );
+            assert_eq!(q.select, vec![field]);
+        }
+        let mars_rejected = parse_query_text(
+            &json!({
+                "frame": "ICRS",
+                "timeScale": "TDB",
+                "t": 820_454_400.0,
+                "mode": "time_slice",
+                "worldline": {
+                    "kind": "point",
+                    "frame": "ICRS",
+                    "body": planetary_surface_body_or_absent(),
+                    "center": "mars",
+                    "position_m": [3_396_000.0, 0.0, 0.0],
+                    "velocity_m_s": [0.0, 0.0, 0.0],
+                },
+                "delta_t": {"latency_s": 0.0, "uncertainty_s": 1.0},
+                "select": ["station_weather"],
+            })
+            .to_string(),
+        )
+        .expect_err("mars is only accepted for planetary_surface");
+        assert_eq!(mars_rejected.code, "unsupported_receiver_body");
+    }
+
+    #[test]
+    fn every_field_fixture_is_a_measured_record_with_source_license() {
+        for field in FIELD_FIXTURES {
+            let satz = field_fixture_satz(field);
+            assert_eq!(satz["schema"], SCHEMA, "{field}");
+            assert_eq!(satz["resultStatus"], "measured", "{field}");
+            assert_eq!(satz["query"]["select"][0], field, "{field}");
+            let series = satz["series"].as_array().expect("series");
+            assert!(!series.is_empty(), "{field}: empty series");
+            for item in series {
+                assert!(
+                    item["source"]["license"]["id"].is_string(),
+                    "{field}: missing source license"
+                );
+                assert!(item["unit"].is_string(), "{field}: missing unit");
+                assert!(
+                    item["resultStatus"] == "measured" || item["resultStatus"] == "pending",
+                    "{field}: series status must stay on the value/gap axis"
+                );
+                if item["resultStatus"] == "pending" {
+                    assert!(
+                        item["samples"][0]["value"].is_null(),
+                        "{field}: pending must be null"
+                    );
+                    assert_eq!(item["samples"][0]["quality"], "missing", "{field}");
+                }
+            }
+            let rows = satz["rows"].as_array().expect("rows");
+            assert!(!rows.is_empty(), "{field}: empty rows");
+        }
+    }
+
+    #[test]
+    fn field_fixtures_expose_real_gaps_as_null_not_zero() {
+        let mag = field_fixture_satz("ground_magnetic_field");
+        let f_row = mag["series"]
+            .as_array()
+            .expect("series")
+            .iter()
+            .find(|s| s["observedProperty"]["key"] == "f")
+            .expect("f series");
+        assert_eq!(f_row["resultStatus"], "pending");
+        assert!(f_row["samples"][0]["value"].is_null());
+        assert_eq!(f_row["samples"][0]["quality"], "missing");
+
+        let water = field_fixture_satz("water_level");
+        let water_series = water["series"].as_array().expect("series");
+        assert!(
+            water_series
+                .iter()
+                .any(|s| s["resultStatus"] == "measured" && s["unit"] == "m")
+        );
+        assert!(
+            water_series
+                .iter()
+                .any(|s| s["resultStatus"] == "pending" && s["samples"][0]["value"].is_null())
+        );
+
+        let wind = field_fixture_satz("solar_wind");
+        let wind_series = wind["series"].as_array().expect("series");
+        assert!(
+            wind_series
+                .iter()
+                .any(|s| s["observedProperty"]["key"] == "proton_speed"
+                    && s["samples"][0]["value"] != Value::Null)
+        );
+        assert!(
+            wind_series
+                .iter()
+                .any(|s| s["observedProperty"]["key"] == "proton_speed"
+                    && s["samples"][0]["value"].is_null()
+                    && s["resultStatus"] == "pending")
+        );
+
+        let kp = field_fixture_satz("kp_index");
+        assert_eq!(kp["series"][0]["observedProperty"]["key"], "kp_index");
+        assert_eq!(kp["series"][0]["unit"], "1");
+
+        let surface = field_fixture_satz("planetary_surface");
+        assert_eq!(surface["series"][0]["body"], "mars");
+        assert!(surface["series"][0]["productId"].is_string());
+        assert_eq!(surface["series"][0]["samples"][0]["value"], 10746.0);
+
+        for field in ["gravity_field", "geoid"] {
+            let satz = field_fixture_satz(field);
+            assert_eq!(satz["series"][0]["referenceModel"], "EGM96");
+            assert_eq!(satz["provenance"]["model"]["name"], "EGM96");
+        }
+    }
+
+    #[test]
+    fn pegelonline_offset_timestamp_and_meter_conversion_are_kept() {
+        assert_eq!(
+            parse_iso_offset_unix("2026-12-24T18:27:00+01:00"),
+            parse_iso_offset_unix("2026-12-24T17:27:00Z")
+        );
+        let water = field_fixture_satz("water_level");
+        let measured = water["series"]
+            .as_array()
+            .expect("series")
+            .iter()
+            .find(|s| s["resultStatus"] == "measured")
+            .expect("measured water level");
+        assert_eq!(measured["unit"], "m");
+        assert!((measured["samples"][0]["value"].as_f64().unwrap() - 5.98).abs() < 1e-9);
+        assert_eq!(measured["samples"][0]["raw"], "598.0");
+        assert_eq!(measured["method"], "converted");
+    }
+
+    #[test]
+    fn mars_position_maps_to_planetocentric_lat_lon() {
+        let q = fixture_field_query("planetary_surface", 1.0, "mars", [0.0, 3_396_000.0, 0.0]);
+        let (lat, lon) = mars_body_fixed_lat_lon(&q).expect("mars lat lon");
+        assert!(lat.abs() < 1e-12);
+        assert!((lon - 90.0).abs() < 1e-12);
     }
 }

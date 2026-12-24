@@ -1,0 +1,204 @@
+{
+  "id": "icrs-query:planetary_surface:5c72c26501c2bf63",
+  "title": "ICRS/TDB query planetary_surface fixture",
+  "version": "1",
+  "citation": "Omegaflow register ICRS/TDB query; see provenance and license",
+  "featureOfInterest": {
+    "type": "station_network",
+    "name": "planetary_surface",
+    "receiver": {
+      "body": "mars",
+      "center": "mars",
+      "position_icrs_m": [
+        3396000,
+        0,
+        0
+      ],
+      "velocity_icrs_m_s": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "frame": "ICRS",
+  "center": "mars",
+  "timeScale": "TDB",
+  "resultTime": "2026-12-24T17:30:00Z",
+  "series": [
+    {
+      "observedProperty": {
+        "key": "planetary_surface",
+        "name": "Mars surface topography (MOLA MEGDR)"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "m",
+      "phenomenonTime": {
+        "start": "851405289.183722",
+        "end": "851405289.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851405289.183722",
+          "value": 10746,
+          "raw": "10746",
+          "quality": "published_grid",
+          "t_utc": "2026-12-24T17:30:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "pds:mgs:mola:megt90n000cb",
+        "name": "Mars MOLA MEGDR topography (4 ppd)",
+        "lat_deg": 0,
+        "lon_deg": 0,
+        "distance_km": null,
+        "source": {
+          "id": "nasa_pds",
+          "label": "NASA PDS Geosciences / MGS MOLA MEGDR",
+          "attribution": "NASA PDS MGS MOLA MEGDR · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://sti.nasa.gov/disclaimers/"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://sti.nasa.gov/disclaimers/"
+        },
+        "observed_at_utc": "2026-12-24T17:30:00Z",
+        "body": "mars",
+        "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+        "coordinateSystem": "IAU2000 planetocentric body-fixed",
+        "dataSetId": "MGS-M-MOLA-5-MEGDR-L3-V1.0",
+        "gridCell": {
+          "line": 361,
+          "sample": 1,
+          "lines": 720,
+          "samples": 1440
+        },
+        "coverage": {
+          "start": "1997-09-15T19:10:00.000",
+          "stop": "2001-06-30T11:10:40.000"
+        }
+      },
+      "source": {
+        "id": "nasa_pds",
+        "label": "NASA PDS Geosciences / MGS MOLA MEGDR",
+        "attribution": "NASA PDS MGS MOLA MEGDR · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://sti.nasa.gov/disclaimers/"
+        }
+      },
+      "body": "mars",
+      "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+      "referenceSurface": "Mars areoid (IAU2000)",
+      "coordinateSystem": "IAU2000 planetocentric body-fixed"
+    }
+  ],
+  "provenance": {
+    "accessURL": "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
+    "checksum": "sha256:080ab693debe71cdbd6362f136417b9e2920482f66d6c15780cdaa2a6632d4f8",
+    "publisher": "Omegaflow Register",
+    "mediaType": "application/json",
+    "retrievedAt": "2026-12-24T17:30:00Z",
+    "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+    "wasDerivedFrom": "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
+    "sources": [
+      {
+        "id": "nasa_pds",
+        "label": "NASA PDS Geosciences / MGS MOLA MEGDR",
+        "attribution": "NASA PDS MGS MOLA MEGDR · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://sti.nasa.gov/disclaimers/"
+        }
+      }
+    ],
+    "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"
+  },
+  "license": {
+    "id": "LicenseRef-PD-USGov",
+    "url": "https://sti.nasa.gov/disclaimers/"
+  },
+  "schema": "omegaflow.icrs_query/v1",
+  "query": {
+    "frame": "ICRS",
+    "timeScale": "TDB",
+    "t": 851405289.183722,
+    "mode": "time_slice",
+    "worldline": {
+      "kind": "point",
+      "frame": "ICRS",
+      "body": "mars",
+      "center": "mars",
+      "position_m": [
+        3396000,
+        0,
+        0
+      ],
+      "velocity_m_s": [
+        0,
+        0,
+        0
+      ]
+    },
+    "delta_t": {
+      "latency_s": 0,
+      "uncertainty_s": 1
+    },
+    "aperture": {
+      "extent_m": 1000
+    },
+    "select": [
+      "planetary_surface"
+    ],
+    "limit": {
+      "max_series": 500,
+      "max_cells": null,
+      "cursor": null
+    }
+  },
+  "queryHash": "sha256:5c72c26501c2bf633faa2dc7f9015fe86054b7032a15f858a61351df7547642f",
+  "resultStatus": "measured",
+  "rows": [
+    {
+      "seriesIndex": 0,
+      "observedProperty": "planetary_surface",
+      "stationId": "pds:mgs:mola:megt90n000cb",
+      "resultStatus": "measured",
+      "reason": null
+    }
+  ],
+  "counts": {
+    "measured": 1,
+    "pending": 0,
+    "total": 1,
+    "sources": 1
+  },
+  "answerMeta": {
+    "enclosure_version": "1",
+    "model_version": "channel-descriptor-v1",
+    "catalog_version": "phi/sources.tsv",
+    "ephemeris_version": "receiver-iau2006-2000a",
+    "eop_version": "src/archivar/kernels/eop.tsv",
+    "lsk_version": "src/archivar/kernels/naif0012.tls",
+    "rho_m": 299792458,
+    "front_m": 299792458,
+    "pad_terms": [
+      {
+        "name": "delta_t_uncertainty_s",
+        "value": 1
+      },
+      {
+        "name": "delta_t_latency_s",
+        "value": 0
+      }
+    ],
+    "truncated_reason": null
+  }
+}

@@ -1,4 +1,23 @@
+use crate::archivar::fits::{FitsColumn, FitsHeader, FitsTable};
+use crate::archivar::lsk::LeapSeconds;
+use crate::lsk::days_from_civil;
+
 pub const MAGIC: [u8; 4] = *b"EVL1";
+pub const L2_CADENCE_S: f64 = 10.0;
+pub const L2_MAX_ROWS_PER_HOUR: usize = 360;
+pub const L2_LINES: [(u32, &str); 11] = [
+    (0, "Fe XVIII 94A"),
+    (1, "Fe VIII 131A"),
+    (3, "Fe IX 171A"),
+    (6, "Fe XII 195A"),
+    (8, "Fe XIV 211A"),
+    (10, "Fe XV 284A"),
+    (11, "He II 304A"),
+    (12, "Fe XVI 335A"),
+    (23, "He I 584A"),
+    (36, "C III 977A"),
+    (38, "O VI 1032A"),
+];
 
 pub const COMP_94: u32 = 0;
 pub const COMP_131: u32 = 1;
@@ -53,6 +72,102 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         out.push((t, val, comp));
     }
     Some(out)
+}
+
+fn l2_cell_array_f32(
+    table: &FitsTable,
+    buf: &[u8],
+    row: usize,
+    col: &FitsColumn,
+    k: usize,
+) -> Option<f64> {
+    if col.code != 'E' || k >= col.repeat {
+        return None;
+    }
+    let base = table.data_start + row * table.row_bytes + col.tbcol - 1;
+    let off = base + k * 4;
+    let raw = buf.get(off..off + 4)?;
+    let v = f32::from_be_bytes(raw.try_into().ok()?);
+    if !v.is_finite() || v <= 0.0 {
+        return None;
+    }
+    Some(v as f64)
+}
+
+pub fn parse_l2_10s_fits(bytes: &[u8], lsk: &LeapSeconds) -> Result<Vec<(f64, f64, u32)>, String> {
+    let (_, mut off) = FitsHeader::parse(bytes, 0)
+        .ok_or_else(|| "the primary FITS header stays unread".to_string())?;
+    while off + 80 <= bytes.len() {
+        let Some((header, _)) = FitsHeader::parse(bytes, off) else {
+            break;
+        };
+        let Some((table, next)) = FitsTable::parse(bytes, off) else {
+            break;
+        };
+        let Some(irr) = table.column("LINE_IRRADIANCE") else {
+            off = next;
+            continue;
+        };
+        if irr.repeat < 71 {
+            off = next;
+            continue;
+        }
+        let cadence = header
+            .f64("CADENCE")
+            .ok_or_else(|| "CADENCE absent in the LinesData header".to_string())?;
+        if (cadence - L2_CADENCE_S).abs() > 1e-9 {
+            return Err(format!("CADENCE {cadence} is not the 10 s EVE L2 contract"));
+        }
+        if table.n_rows > L2_MAX_ROWS_PER_HOUR {
+            return Err(format!(
+                "{} rows exceed the 360 rows per hour contract",
+                table.n_rows
+            ));
+        }
+        let doy = table.column("YYYYDOY");
+        let sod = table.column("SOD");
+        let flags = table.column("FLAGS");
+        let dio = table.column("DIODE_IRRADIANCE");
+        let mut records = Vec::new();
+        for row in 0..table.n_rows {
+            if let Some(f) = flags
+                && table
+                    .cell_f64(bytes, row, f)
+                    .map(|v| v != 0.0)
+                    .unwrap_or(true)
+            {
+                continue;
+            }
+            let Some(yy_doy) = doy.and_then(|c| table.cell_f64(bytes, row, c)) else {
+                continue;
+            };
+            let Some(sod_v) = sod.and_then(|c| table.cell_f64(bytes, row, c)) else {
+                continue;
+            };
+            let yyyydoy = yy_doy as i64;
+            let year = yyyydoy / 1000;
+            let doy_of_year = yyyydoy % 1000;
+            let Some(days) = days_from_civil(year, 1, 1) else {
+                continue;
+            };
+            let unix = (days + doy_of_year - 1) as f64 * 86400.0 + sod_v;
+            let Some(tdb) = lsk.unix_to_tdb(unix) else {
+                continue;
+            };
+            for (idx, _) in L2_LINES {
+                if let Some(v) = l2_cell_array_f32(&table, bytes, row, irr, idx as usize) {
+                    records.push((tdb, v, idx));
+                }
+            }
+            if let Some(dio) = dio
+                && let Some(v) = l2_cell_array_f32(&table, bytes, row, dio, 0)
+            {
+                records.push((tdb, v, COMP_DIODE));
+            }
+        }
+        return Ok(records);
+    }
+    Err("no table carries LINE_IRRADIANCE with 71 lines".to_string())
 }
 
 #[cfg(test)]

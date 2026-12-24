@@ -149,6 +149,7 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "goes_euvs" => euvs::parse_bin(bytes),
         "euvi" => euvi::parse_bin(bytes),
         "aia" => aia::parse_bin(bytes),
+        "aia_cutout" => aia_cutout::parse_series(bytes),
         "hmi" => hmi::parse_bin(bytes),
         "eve" => eve::parse_bin(bytes),
         "hapi_csv" => hapi_csv::parse_bin(bytes),
@@ -299,6 +300,7 @@ pub fn verify_records(format: &str, bytes: &[u8]) -> Option<usize> {
             }
             Some(n)
         }
+        "aia_cutout" => aia_cutout::parse_bin(bytes).map(|rows| rows.len()),
         "hips_png" => hips::parse_bin(bytes).map(|_| 1),
         "hips3d" => hips3d::parse_bin(bytes).map(|m| m.tiles.len()),
         "wallaby_pdr2" => wallaby::parse_bin(bytes).map(|rows| rows.len()),
@@ -435,6 +437,13 @@ pub fn series_named(format: &str, bytes: &[u8]) -> Option<NamedSeries> {
             let name = fink_cutout::component_name(fink_cutout::COMP_FLUX)?.to_string();
             (vec![name], rows)
         }
+        "aia_cutout" => {
+            let rows = aia_cutout::parse_series(bytes)?;
+            let names: Vec<String> = (0..aia_cutout::BANDS.len() as u32)
+                .filter_map(|comp| aia_cutout::component_name(comp).map(str::to_string))
+                .collect();
+            (names, rows)
+        }
         "jaxa_gpm_ku" => {
             let rows = jaxa_gpm_ku::parse_series(bytes)?;
             let name = jaxa_gpm_ku::component_name(jaxa_gpm_ku::COMP_ECHO_POWER)?.to_string();
@@ -534,6 +543,7 @@ pub fn series_declared_fields(format: &str, names: &[String], tau: f64) -> Vec<F
         "wqp_result" => wqp_result::declared_fields(tau),
         "fink" => fink::declared_fields(tau),
         "fink_cutout" => fink_cutout::declared_fields(tau),
+        "aia_cutout" => aia_cutout::declared_fields(tau),
         "jaxa_gpm_ku" => jaxa_gpm_ku::declared_fields(tau),
         "eea_noise" => eea_noise::declared_fields(tau),
         "gaia_rrl" => gaia_rrl::declared_fields(tau),
@@ -1052,6 +1062,7 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
         "wqp_result" => wqp_result::component_name(comp),
         "fink" => fink::component_name(comp),
         "fink_cutout" => fink_cutout::component_name(comp),
+        "aia_cutout" => aia_cutout::component_name(comp),
         "jaxa_gpm_ku" => jaxa_gpm_ku::component_name(comp),
         "eea_noise" => eea_noise::component_name(comp),
         "gaia_rrl" => gaia_rrl::component_name(comp),

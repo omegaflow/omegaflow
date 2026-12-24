@@ -1,6 +1,6 @@
 {
   "schema": "omegaflow.icrs_query.fixtures/v1",
-  "generatedAt": "2026-12-23",
+  "generatedAt": "2026-12-24",
   "fixtures": [
     {
       "status": "measured",
@@ -55,6 +55,48 @@
       "file": "mixed.json",
       "sha256": "sha256:b752da43f7675e47353680613b25168eb42477276dd2f23f53b6b74fe068ad40",
       "bytes": 4584
+    },
+    {
+      "field": "ground_magnetic_field",
+      "file": "ground_magnetic_field.json",
+      "sha256": "sha256:607ccc0a9ac307b72c6d10a568fdb0a8a0c3a85ed9a017ab5926a09da2f4f3e4",
+      "bytes": 10449
+    },
+    {
+      "field": "water_level",
+      "file": "water_level.json",
+      "sha256": "sha256:1b98ff881ae9c55fa4c8d565024f33ccdbb6ff1cc4f59cfb0db7a4dfa00df90f",
+      "bytes": 7208
+    },
+    {
+      "field": "solar_wind",
+      "file": "solar_wind.json",
+      "sha256": "sha256:ba254d5bfcc13a07492c013c8cb4b46045d5c99af8b1fc1bb4e08f26a40458ae",
+      "bytes": 20943
+    },
+    {
+      "field": "kp_index",
+      "file": "kp_index.json",
+      "sha256": "sha256:0e9711366ce6fccb3728dbc3766825f42a1d9922beeb747bb2ba755eba753c8b",
+      "bytes": 6613
+    },
+    {
+      "field": "planetary_surface",
+      "file": "planetary_surface.json",
+      "sha256": "sha256:1173df7d66b9a04b40af96e421bc0d049e64db3cce95c258e4f85cb145e22fc4",
+      "bytes": 5571
+    },
+    {
+      "field": "gravity_field",
+      "file": "gravity_field.json",
+      "sha256": "sha256:787adeae156936ee69481a4e4baf67d170e56dca52f6022c5d0399b3d49a625d",
+      "bytes": 5946
+    },
+    {
+      "field": "geoid",
+      "file": "geoid.json",
+      "sha256": "sha256:a1adf91aa54595c198e5d81dc4dc6dff99f313c9e9863d44d267e2bfe220e71f",
+      "bytes": 5857
     }
   ]
 }

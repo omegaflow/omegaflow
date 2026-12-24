@@ -82,21 +82,20 @@ fn resolve_field_config(field: &mut FieldConfig, definition_id: &str) {
         if let Some(aperture) = Aperture::of_class(class) {
             field.aperture = aperture;
         } else {
-            eprintln!(
-                "field model refused: unknown aperture class {class} for {model_key}"
-            );
+            eprintln!("field model refused: unknown aperture class {class} for {model_key}");
         }
     }
-    if field.band_id.is_none() {
-        if let Some(freq) = model_freq {
-            field.freq = *freq;
-        }
+    if field.band_id.is_none()
+        && let Some(freq) = model_freq
+    {
+        field.freq = *freq;
     }
-    if let Some(tau) = model_tau {
-        if tau.is_finite() && *tau >= 0.0 {
-            field.tau = *tau;
-            field.tau_src = TauSource::Measured;
-        }
+    if let Some(tau) = model_tau
+        && tau.is_finite()
+        && *tau >= 0.0
+    {
+        field.tau = *tau;
+        field.tau_src = TauSource::Measured;
     }
 }
 

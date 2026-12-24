@@ -20,3 +20,8 @@
 mariner_occlt	gemessen	gemessen	gemessen
 mariner4_odg	gemessen	gemessen	gemessen
 mariner_rst	gemessen	gemessen	gemessen
+# 2026-12-24: pds4_binary/pds3_binary descriptors measure structure from the
+# real PDS label and raw source arithmetic; a foreign reader and external law
+# remain absent.
+pds4_binary	gemessen	absent	absent
+pds3_binary	gemessen	absent	absent

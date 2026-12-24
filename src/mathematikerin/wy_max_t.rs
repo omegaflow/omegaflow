@@ -433,16 +433,28 @@ pub fn null_matrix(
     nulls
 }
 
+pub struct NullMatrixConfig<'a> {
+    pub mean_block: usize,
+    pub scheme: ResampleScheme,
+    pub seed: u64,
+    pub threads: usize,
+    pub phase: &'a PhaseIndex,
+    pub iaaft_iterations: usize,
+}
+
 pub fn null_matrix_scheme(
     members: &[Member],
     perm: std::ops::Range<usize>,
-    mean_block: usize,
-    scheme: ResampleScheme,
-    seed: u64,
-    threads: usize,
-    phase: &PhaseIndex,
-    iaaft_iterations: usize,
+    cfg: NullMatrixConfig<'_>,
 ) -> Vec<Vec<f64>> {
+    let NullMatrixConfig {
+        mean_block,
+        scheme,
+        seed,
+        threads,
+        phase,
+        iaaft_iterations,
+    } = cfg;
     let m = members.len();
     let n = match members.first() {
         Some(member) => member.target.len(),
@@ -470,11 +482,8 @@ pub fn null_matrix_scheme(
                         ResampleScheme::Iaaft => {
                             for (mi, member) in members.iter().enumerate() {
                                 let mut state = rng_for(seed, replicate);
-                                let surrogate = iaaft_surrogate(
-                                    &member.driver,
-                                    &mut state,
-                                    iaaft_iterations,
-                                );
+                                let surrogate =
+                                    iaaft_surrogate(&member.driver, &mut state, iaaft_iterations);
                                 if surrogate.len() != n {
                                     continue;
                                 }

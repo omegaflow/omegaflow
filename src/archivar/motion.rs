@@ -63,8 +63,8 @@ pub fn orientation_angles_at(bp: &BodyProperties, jd: f64) -> Option<(f64, f64, 
         None if bp.nutation.is_some() => return None,
         None => (0.0, 0.0, 0.0),
     };
-    let ra = bp.α0_deg + bp.dα0_dt_deg_per_century * tc + d_ra;
-    let dec = bp.δ0_deg + bp.dδ0_dt_deg_per_century * tc + d_dec;
+    let ra = bp.alpha0_deg + bp.dalpha0_dt_deg_per_century * tc + d_ra;
+    let dec = bp.delta0_deg + bp.ddelta0_dt_deg_per_century * tc + d_dec;
     let pm = bp.w0_deg + bp.dw_dt_deg_per_day * (jd - J2000_EPOCH) + d_pm;
     Some((ra, dec, pm))
 }
@@ -574,10 +574,10 @@ pub fn gestalt_surface_threads(recs: &[crate::geo::GbcoRec], body_name: &str) ->
 
 #[derive(Clone)]
 pub struct BodyProperties {
-    pub α0_deg: f64,
-    pub dα0_dt_deg_per_century: f64,
-    pub δ0_deg: f64,
-    pub dδ0_dt_deg_per_century: f64,
+    pub alpha0_deg: f64,
+    pub dalpha0_dt_deg_per_century: f64,
+    pub delta0_deg: f64,
+    pub ddelta0_dt_deg_per_century: f64,
     pub w0_deg: f64,
     pub dw_dt_deg_per_day: f64,
     pub radius_m: f64,
@@ -690,10 +690,10 @@ pub fn parse_ephemeris_binary(data: &[u8]) -> Option<BodyEphemeris> {
             let radii_b = slot(f(7), 7);
             let radii_c = slot(f(8), 8);
             props = Some(BodyProperties {
-                α0_deg: f(0),
-                dα0_dt_deg_per_century: f(1),
-                δ0_deg: f(2),
-                dδ0_dt_deg_per_century: f(3),
+                alpha0_deg: f(0),
+                dalpha0_dt_deg_per_century: f(1),
+                delta0_deg: f(2),
+                ddelta0_dt_deg_per_century: f(3),
                 w0_deg: f(4),
                 dw_dt_deg_per_day: f(5),
                 radius_m,
@@ -873,10 +873,10 @@ mod tests {
 
     fn earth_props() -> BodyProperties {
         BodyProperties {
-            α0_deg: 0.0,
-            dα0_dt_deg_per_century: -0.641,
-            δ0_deg: 90.0,
-            dδ0_dt_deg_per_century: -0.557,
+            alpha0_deg: 0.0,
+            dalpha0_dt_deg_per_century: -0.641,
+            delta0_deg: 90.0,
+            ddelta0_dt_deg_per_century: -0.557,
             w0_deg: 190.147,
             dw_dt_deg_per_day: 360.9856235,
             radius_m: 6378136.6,
@@ -971,7 +971,7 @@ mod tests {
     #[test]
     fn the_earth_transforms_reproduce_the_erfa_c2t06a_reference() {
         let map = earth_at_j2000(earth_props());
-        let tdb = -43_135.816_113_747_838;
+        let tdb = -43135.81611374784;
         let want_xyz = [
             3_834_167.454_123_646,
             885_187.304_606_031_6,
@@ -1012,15 +1012,9 @@ mod tests {
                 want_icrs[k]
             );
         }
-        let (xb, yb, zb) = icrs_to_body_fixed(
-            want_icrs[0],
-            want_icrs[1],
-            want_icrs[2],
-            tdb,
-            "earth",
-            &map,
-        )
-        .expect("the ICRS vector returns to the earth body frame");
+        let (xb, yb, zb) =
+            icrs_to_body_fixed(want_icrs[0], want_icrs[1], want_icrs[2], tdb, "earth", &map)
+                .expect("the ICRS vector returns to the earth body frame");
         for (k, got_b) in [xb, yb, zb].into_iter().enumerate() {
             assert!(
                 (got_b - want_xyz[k]).abs() < 0.1,
@@ -1028,26 +1022,14 @@ mod tests {
                 want_xyz[k]
             );
         }
-        let (lat, lon) = icrs_to_body_surface(
-            want_icrs[0],
-            want_icrs[1],
-            want_icrs[2],
-            tdb,
-            "earth",
-            &map,
-        )
-        .expect("the earth surface coordinates resolve");
+        let (lat, lon) =
+            icrs_to_body_surface(want_icrs[0], want_icrs[1], want_icrs[2], tdb, "earth", &map)
+                .expect("the earth surface coordinates resolve");
         assert!((lat - 52.0).abs() < 1e-6, "lat {lat}");
         assert!((lon - 13.0).abs() < 1e-6, "lon {lon}");
-        let (lat, lon, depth) = icrs_to_body_geodetic(
-            want_icrs[0],
-            want_icrs[1],
-            want_icrs[2],
-            tdb,
-            "earth",
-            &map,
-        )
-        .expect("the earth geodetic coordinates resolve");
+        let (lat, lon, depth) =
+            icrs_to_body_geodetic(want_icrs[0], want_icrs[1], want_icrs[2], tdb, "earth", &map)
+                .expect("the earth geodetic coordinates resolve");
         assert!((lat - 52.0).abs() < 1e-6, "lat {lat}");
         assert!((lon - 13.0).abs() < 1e-6, "lon {lon}");
         assert!((depth - (-0.1)).abs() < 1e-6, "depth {depth}");
@@ -1057,10 +1039,10 @@ mod tests {
     fn rotate_icrs_to_body_frame_reproduces_the_erfa_wgccre_reference() {
         let jd = 2_461_041.5;
         let props = BodyProperties {
-            α0_deg: 317.68143,
-            dα0_dt_deg_per_century: -0.1061,
-            δ0_deg: 52.88650,
-            dδ0_dt_deg_per_century: -0.0609,
+            alpha0_deg: 317.68143,
+            dalpha0_dt_deg_per_century: -0.1061,
+            delta0_deg: 52.88650,
+            ddelta0_dt_deg_per_century: -0.0609,
             w0_deg: 176.630,
             dw_dt_deg_per_day: 350.89198226,
             radius_m: 3_389_500.0,
@@ -1079,8 +1061,8 @@ mod tests {
             -2_532_364.180_858_850_5,
             79_917.548_705_124_3,
         ];
-        let got_body = rotate_icrs_to_body_frame(&props, want_icrs, jd)
-            .expect("the Mars body frame resolves");
+        let got_body =
+            rotate_icrs_to_body_frame(&props, want_icrs, jd).expect("the Mars body frame resolves");
         for k in 0..3 {
             assert!(
                 (got_body[k] - body_p[k]).abs() < 1e-2,

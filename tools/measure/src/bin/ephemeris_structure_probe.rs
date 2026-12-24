@@ -60,8 +60,8 @@ fn report(path: &str, eph: &BodyEphemeris, size: u64) {
     let props = match &eph.props {
         Some(p) => format!(
             "α0 {:.4} δ0 {:.4} w0 {:.4} radius {:.0} m flattening {} gm {} j2 {} j4 {} ω_g {}",
-            p.α0_deg,
-            p.δ0_deg,
+            p.alpha0_deg,
+            p.delta0_deg,
             p.w0_deg,
             p.radius_m,
             fmt_opt(p.flattening),

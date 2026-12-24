@@ -1,0 +1,264 @@
+{
+  "id": "icrs-query:water_level:bf6d52093c9d4728",
+  "title": "ICRS/TDB query water_level at 2026-12-24T17:30:00Z",
+  "version": "1",
+  "citation": "Omegaflow register ICRS/TDB query; see provenance and license",
+  "featureOfInterest": {
+    "type": "station_network",
+    "name": "water_level",
+    "receiver": {
+      "body": "earth",
+      "center": "earth",
+      "position_icrs_m": [
+        3734157.624,
+        624213.715,
+        5115728.537
+      ],
+      "velocity_icrs_m_s": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "frame": "ICRS",
+  "center": "earth",
+  "timeScale": "TDB",
+  "resultTime": "2026-12-24T17:30:00Z",
+  "series": [
+    {
+      "observedProperty": {
+        "key": "water_level",
+        "name": "Water level"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "m",
+      "phenomenonTime": {
+        "start": "851405289.183722",
+        "end": "851405289.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851405289.183722",
+          "value": 5.98,
+          "raw": "598.0",
+          "quality": "ok",
+          "t_utc": "2026-12-24T17:27:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "converted",
+      "transforms": [
+        {
+          "op": "unit_conversion",
+          "from": "cm",
+          "to": "m",
+          "factor": 0.01
+        }
+      ],
+      "station": {
+        "id": "pegelonline:7398029b-c6a1-484f-b1f6-1afe568ee1e2",
+        "name": "GRAUERORT REEDE",
+        "lat_deg": 53.67915,
+        "lon_deg": 9.494796,
+        "distance_km": 0.3297064937995951,
+        "source": {
+          "id": "pegelonline",
+          "label": "PEGELONLINE / WSV",
+          "attribution": "PEGELONLINE / WSV · DL-DE-ZERO-2.0",
+          "license": {
+            "id": "DL-DE-ZERO-2.0",
+            "url": "https://www.govdata.de/dl-de/zero-2-0"
+          }
+        },
+        "license": {
+          "id": "DL-DE-ZERO-2.0",
+          "url": "https://www.govdata.de/dl-de/zero-2-0"
+        },
+        "observed_at_utc": "2026-12-24T17:27:00Z",
+        "station_uuid": "7398029b-c6a1-484f-b1f6-1afe568ee1e2",
+        "query_lat_deg": 53.68,
+        "query_lon_deg": 9.49,
+        "radius_km": 250,
+        "unit_source": "cm"
+      },
+      "source": {
+        "id": "pegelonline",
+        "label": "PEGELONLINE / WSV",
+        "attribution": "PEGELONLINE / WSV · DL-DE-ZERO-2.0",
+        "license": {
+          "id": "DL-DE-ZERO-2.0",
+          "url": "https://www.govdata.de/dl-de/zero-2-0"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "water_level",
+        "name": "Water level"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "m",
+      "phenomenonTime": {
+        "start": "851405469.183722",
+        "end": "851405469.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851405469.183722",
+          "value": null,
+          "raw": null,
+          "quality": "missing",
+          "t_utc": "2026-12-24T17:30:00Z"
+        }
+      ],
+      "resultStatus": "pending",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "pegelonline:28ec91e8-90c0-44d1-8fd2-b0b64c00c43b",
+        "name": "ABBENFLETH SPERRWERK",
+        "lat_deg": 53.668963,
+        "lon_deg": 9.494307,
+        "distance_km": 1.259623531532673,
+        "source": {
+          "id": "pegelonline",
+          "label": "PEGELONLINE / WSV",
+          "attribution": "PEGELONLINE / WSV · DL-DE-ZERO-2.0",
+          "license": {
+            "id": "DL-DE-ZERO-2.0",
+            "url": "https://www.govdata.de/dl-de/zero-2-0"
+          }
+        },
+        "license": {
+          "id": "DL-DE-ZERO-2.0",
+          "url": "https://www.govdata.de/dl-de/zero-2-0"
+        },
+        "observed_at_utc": "2026-12-24T17:30:00Z",
+        "station_uuid": "28ec91e8-90c0-44d1-8fd2-b0b64c00c43b",
+        "query_lat_deg": 53.68,
+        "query_lon_deg": 9.49,
+        "radius_km": 250,
+        "unit_source": null
+      },
+      "source": {
+        "id": "pegelonline",
+        "label": "PEGELONLINE / WSV",
+        "attribution": "PEGELONLINE / WSV · DL-DE-ZERO-2.0",
+        "license": {
+          "id": "DL-DE-ZERO-2.0",
+          "url": "https://www.govdata.de/dl-de/zero-2-0"
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "accessURL": "https://pegelonline.wsv.de/webservices/rest-api/v2/stations/7398029b-c6a1-484f-b1f6-1afe568ee1e2/W/currentmeasurement.json",
+    "checksum": "sha256:142e576654191de8314f84c5dffdbb9ad3305146c68a8950a920eecb5ffee58e",
+    "publisher": "Omegaflow Register",
+    "mediaType": "application/json",
+    "retrievedAt": "2026-12-24T17:30:00Z",
+    "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+    "wasDerivedFrom": "https://pegelonline.wsv.de/webservices/rest-api/v2/stations/7398029b-c6a1-484f-b1f6-1afe568ee1e2/W/currentmeasurement.json",
+    "sources": [
+      {
+        "id": "pegelonline",
+        "label": "PEGELONLINE / WSV",
+        "attribution": "PEGELONLINE / WSV · DL-DE-ZERO-2.0",
+        "license": {
+          "id": "DL-DE-ZERO-2.0",
+          "url": "https://www.govdata.de/dl-de/zero-2-0"
+        }
+      }
+    ]
+  },
+  "license": {
+    "id": "DL-DE-ZERO-2.0",
+    "url": "https://www.govdata.de/dl-de/zero-2-0"
+  },
+  "schema": "omegaflow.icrs_query/v1",
+  "query": {
+    "frame": "ICRS",
+    "timeScale": "TDB",
+    "t": 851405289.183722,
+    "mode": "time_slice",
+    "worldline": {
+      "kind": "point",
+      "frame": "ICRS",
+      "body": "earth",
+      "center": "earth",
+      "position_m": [
+        3734157.624,
+        624213.715,
+        5115728.537
+      ],
+      "velocity_m_s": [
+        0,
+        0,
+        0
+      ]
+    },
+    "delta_t": {
+      "latency_s": 0,
+      "uncertainty_s": 1
+    },
+    "aperture": {
+      "extent_m": 1000
+    },
+    "select": [
+      "water_level"
+    ],
+    "limit": {
+      "max_series": 500,
+      "max_cells": null,
+      "cursor": null
+    }
+  },
+  "queryHash": "sha256:bf6d52093c9d4728ebedff25735f0311df1d23a2b8849412961eb303554ac036",
+  "resultStatus": "measured",
+  "rows": [
+    {
+      "seriesIndex": 0,
+      "observedProperty": "water_level",
+      "stationId": "pegelonline:7398029b-c6a1-484f-b1f6-1afe568ee1e2",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 1,
+      "observedProperty": "water_level",
+      "stationId": "pegelonline:28ec91e8-90c0-44d1-8fd2-b0b64c00c43b",
+      "resultStatus": "pending",
+      "reason": "timeseries does not exist"
+    }
+  ],
+  "counts": {
+    "measured": 1,
+    "pending": 1,
+    "total": 2,
+    "sources": 1
+  },
+  "answerMeta": {
+    "enclosure_version": "1",
+    "model_version": "channel-descriptor-v1",
+    "catalog_version": "phi/sources.tsv",
+    "ephemeris_version": "receiver-iau2006-2000a",
+    "eop_version": "src/archivar/kernels/eop.tsv",
+    "lsk_version": "src/archivar/kernels/naif0012.tls",
+    "rho_m": 299792458,
+    "front_m": 299792458,
+    "pad_terms": [
+      {
+        "name": "delta_t_uncertainty_s",
+        "value": 1
+      },
+      {
+        "name": "delta_t_latency_s",
+        "value": 0
+      }
+    ],
+    "truncated_reason": null
+  }
+}

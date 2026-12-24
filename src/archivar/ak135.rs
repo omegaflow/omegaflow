@@ -104,8 +104,7 @@ fn build_grid(nodes: &[(f64, f64)]) -> Vec<f64> {
         .collect()
 }
 
-static MODELS: [OnceLock<Model>; MODEL_COUNT] =
-    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+static MODELS: [OnceLock<Model>; MODEL_COUNT] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
 
 fn model_for(which: EarthModel) -> &'static Model {
     MODELS[which.index()].get_or_init(|| {
@@ -490,11 +489,7 @@ pub fn p_travel_depth(delta_deg: f64, depth_km: f64) -> Option<f64> {
     p_travel_depth_model(EarthModel::Ak135, delta_deg, depth_km)
 }
 
-pub fn p_travel_depth_model(
-    which: EarthModel,
-    delta_deg: f64,
-    depth_km: f64,
-) -> Option<f64> {
+pub fn p_travel_depth_model(which: EarthModel, delta_deg: f64, depth_km: f64) -> Option<f64> {
     if !delta_deg.is_finite() || !(0.0..=MAX_DELTA_DEG).contains(&delta_deg) {
         return None;
     }
@@ -504,11 +499,7 @@ pub fn p_travel_depth_model(
     interp_depth_grid(depth_grid_for(which), delta_deg, depth_km)
 }
 
-pub fn s_travel_depth_model(
-    which: EarthModel,
-    delta_deg: f64,
-    depth_km: f64,
-) -> Option<f64> {
+pub fn s_travel_depth_model(which: EarthModel, delta_deg: f64, depth_km: f64) -> Option<f64> {
     if !delta_deg.is_finite() || !(0.0..=MAX_DELTA_DEG).contains(&delta_deg) {
         return None;
     }

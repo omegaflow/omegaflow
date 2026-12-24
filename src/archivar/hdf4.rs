@@ -588,7 +588,10 @@ impl<'a> Hdf4<'a> {
                     }
                     match vh.vsname.as_str() {
                         "scale_factor" => {
-                            scale = attr_nums.get("scale_factor").and_then(|v| v.first()).copied()
+                            scale = attr_nums
+                                .get("scale_factor")
+                                .and_then(|v| v.first())
+                                .copied()
                         }
                         "add_offset" => {
                             offset = attr_nums.get("add_offset").and_then(|v| v.first()).copied()
@@ -597,10 +600,10 @@ impl<'a> Hdf4<'a> {
                             fill = attr_nums.get("_FillValue").and_then(|v| v.first()).copied()
                         }
                         "valid_range" => {
-                            if let Some(v) = attr_nums.get("valid_range") {
-                                if let (Some(&lo), Some(&hi)) = (v.first(), v.get(1)) {
-                                    range = Some((lo, hi));
-                                }
+                            if let Some(v) = attr_nums.get("valid_range")
+                                && let (Some(&lo), Some(&hi)) = (v.first(), v.get(1))
+                            {
+                                range = Some((lo, hi));
                             }
                         }
                         _ => {}

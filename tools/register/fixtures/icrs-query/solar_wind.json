@@ -1,0 +1,734 @@
+{
+  "id": "icrs-query:multi:da57c9ed0fc7e076",
+  "title": "ICRS/TDB query solar_wind,kp_index at 2026-12-24T17:30:00Z",
+  "version": "1",
+  "citation": "Omegaflow register ICRS/TDB query; see provenance and license",
+  "featureOfInterest": {
+    "type": "station_network",
+    "name": "solar_wind,kp_index",
+    "receiver": {
+      "body": "earth",
+      "center": "earth",
+      "position_icrs_m": [
+        3783245.055,
+        901645,
+        5038219.1
+      ],
+      "velocity_icrs_m_s": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "frame": "ICRS",
+  "center": "earth",
+  "timeScale": "TDB",
+  "resultTime": "2026-12-24T17:30:00Z",
+  "series": [
+    {
+      "observedProperty": {
+        "key": "proton_speed",
+        "name": "Solar wind proton speed"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "km/s",
+      "phenomenonTime": {
+        "start": "851404449.183722",
+        "end": "851404449.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851404449.183722",
+          "value": 553.9,
+          "raw": "553.9",
+          "quality": "ok",
+          "t_utc": "2026-12-24T17:13:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "proton_density",
+        "name": "Solar wind proton density"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "1/cm3",
+      "phenomenonTime": {
+        "start": "851404449.183722",
+        "end": "851404449.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851404449.183722",
+          "value": 6.19,
+          "raw": "6.19",
+          "quality": "ok",
+          "t_utc": "2026-12-24T17:13:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "proton_temperature",
+        "name": "Solar wind proton temperature"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "K",
+      "phenomenonTime": {
+        "start": "851404449.183722",
+        "end": "851404449.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851404449.183722",
+          "value": 504720,
+          "raw": "504720",
+          "quality": "ok",
+          "t_utc": "2026-12-24T17:13:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "bt",
+        "name": "IMF total field Bt"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "nT",
+      "phenomenonTime": {
+        "start": "851404449.183722",
+        "end": "851404449.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851404449.183722",
+          "value": 8.59,
+          "raw": "8.59",
+          "quality": "ok",
+          "t_utc": "2026-12-24T17:13:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "bz_gsm",
+        "name": "IMF Bz GSM"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "nT",
+      "phenomenonTime": {
+        "start": "851404449.183722",
+        "end": "851404449.183722"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851404449.183722",
+          "value": -2.29,
+          "raw": "-2.29",
+          "quality": "ok",
+          "t_utc": "2026-12-24T17:13:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "proton_speed",
+        "name": "Solar wind proton speed"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "km/s",
+      "phenomenonTime": {
+        "start": "851344869.183703",
+        "end": "851344869.183703"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851344869.183703",
+          "value": null,
+          "raw": null,
+          "quality": "missing",
+          "t_utc": "2026-12-24T00:40:00Z"
+        }
+      ],
+      "resultStatus": "pending",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "proton_density",
+        "name": "Solar wind proton density"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "1/cm3",
+      "phenomenonTime": {
+        "start": "851344869.183703",
+        "end": "851344869.183703"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851344869.183703",
+          "value": null,
+          "raw": null,
+          "quality": "missing",
+          "t_utc": "2026-12-24T00:40:00Z"
+        }
+      ],
+      "resultStatus": "pending",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "proton_temperature",
+        "name": "Solar wind proton temperature"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "K",
+      "phenomenonTime": {
+        "start": "851344869.183703",
+        "end": "851344869.183703"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851344869.183703",
+          "value": null,
+          "raw": null,
+          "quality": "missing",
+          "t_utc": "2026-12-24T00:40:00Z"
+        }
+      ],
+      "resultStatus": "pending",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:rtsw",
+        "name": "NOAA SWPC real-time solar wind (L1)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_l1",
+        "observed_at_utc": "2026-12-24T17:13:00Z"
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "kp_index",
+        "name": "Planetary K-index"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "1",
+      "phenomenonTime": {
+        "start": "851385669.183716",
+        "end": "851385669.183716"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851385669.183716",
+          "value": 4.67,
+          "raw": "4.67",
+          "quality": "ok",
+          "t_utc": "2026-12-24T12:00:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "noaa_swpc:kp",
+        "name": "NOAA SWPC planetary K-index (3-hour)",
+        "lat_deg": null,
+        "lon_deg": null,
+        "distance_km": null,
+        "source": {
+          "id": "noaa_swpc",
+          "label": "NOAA SWPC planetary K-index",
+          "attribution": "NOAA SWPC · PD-USGov",
+          "license": {
+            "id": "LicenseRef-PD-USGov",
+            "url": "https://gml.noaa.gov/about/disclaimer.html"
+          }
+        },
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        },
+        "frame": "earth_geomagnetic",
+        "observed_at_utc": null
+      },
+      "source": {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC planetary K-index",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      },
+      "referenceModel": "Kp (NOAA SWPC 3-hour planetary index)"
+    }
+  ],
+  "provenance": {
+    "accessURL": "multi-source",
+    "checksum": "sha256:063ed381cf261db7e744613d31683749a1e93fbbb8481f0cc7019f89bbdbb581",
+    "publisher": "Omegaflow Register",
+    "mediaType": "application/json",
+    "retrievedAt": "2026-12-24T17:30:00Z",
+    "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+    "wasDerivedFrom": "multi-source",
+    "sources": [
+      {
+        "id": "noaa_swpc",
+        "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+        "attribution": "NOAA SWPC · PD-USGov",
+        "license": {
+          "id": "LicenseRef-PD-USGov",
+          "url": "https://gml.noaa.gov/about/disclaimer.html"
+        }
+      }
+    ],
+    "components": [
+      {
+        "accessURL": "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json",
+        "checksum": "sha256:9d00461f2afb8dc0d8748a60139b1f912ebbe1ea9ec82349a0ea37865d78f685",
+        "publisher": "Omegaflow Register",
+        "mediaType": "application/json",
+        "retrievedAt": "2026-12-24T17:30:00Z",
+        "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+        "wasDerivedFrom": "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json",
+        "sources": [
+          {
+            "id": "noaa_swpc",
+            "label": "NOAA SWPC DSCOVR/ACE real-time solar wind",
+            "attribution": "NOAA SWPC · PD-USGov",
+            "license": {
+              "id": "LicenseRef-PD-USGov",
+              "url": "https://gml.noaa.gov/about/disclaimer.html"
+            }
+          }
+        ]
+      },
+      {
+        "accessURL": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+        "checksum": "sha256:bb8afea63346c72b7913b1953722ef72305c30a6a56b8eebc3a5e96778961dc7",
+        "publisher": "Omegaflow Register",
+        "mediaType": "application/json",
+        "retrievedAt": "2026-12-24T17:30:00Z",
+        "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+        "wasDerivedFrom": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+        "sources": [
+          {
+            "id": "noaa_swpc",
+            "label": "NOAA SWPC planetary K-index",
+            "attribution": "NOAA SWPC · PD-USGov",
+            "license": {
+              "id": "LicenseRef-PD-USGov",
+              "url": "https://gml.noaa.gov/about/disclaimer.html"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "license": {
+    "id": "LicenseRef-PD-USGov",
+    "url": "https://gml.noaa.gov/about/disclaimer.html"
+  },
+  "schema": "omegaflow.icrs_query/v1",
+  "query": {
+    "frame": "ICRS",
+    "timeScale": "TDB",
+    "t": 851404449.183722,
+    "mode": "time_slice",
+    "worldline": {
+      "kind": "point",
+      "frame": "ICRS",
+      "body": "earth",
+      "center": "earth",
+      "position_m": [
+        3783245.055,
+        901645,
+        5038219.1
+      ],
+      "velocity_m_s": [
+        0,
+        0,
+        0
+      ]
+    },
+    "delta_t": {
+      "latency_s": 0,
+      "uncertainty_s": 1
+    },
+    "aperture": {
+      "extent_m": 1000
+    },
+    "select": [
+      "solar_wind",
+      "kp_index"
+    ],
+    "limit": {
+      "max_series": 500,
+      "max_cells": null,
+      "cursor": null
+    }
+  },
+  "queryHash": "sha256:da57c9ed0fc7e07671a225d0602323c0af8fb7989b89ca519efc873871e22c49",
+  "resultStatus": "measured",
+  "rows": [
+    {
+      "seriesIndex": 0,
+      "observedProperty": "proton_speed",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 1,
+      "observedProperty": "proton_density",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 2,
+      "observedProperty": "proton_temperature",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 3,
+      "observedProperty": "bt",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 4,
+      "observedProperty": "bz_gsm",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 5,
+      "observedProperty": "proton_speed",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "pending",
+      "reason": "not reported"
+    },
+    {
+      "seriesIndex": 6,
+      "observedProperty": "proton_density",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "pending",
+      "reason": "not reported"
+    },
+    {
+      "seriesIndex": 7,
+      "observedProperty": "proton_temperature",
+      "stationId": "noaa_swpc:rtsw",
+      "resultStatus": "pending",
+      "reason": "not reported"
+    },
+    {
+      "seriesIndex": 8,
+      "observedProperty": "kp_index",
+      "stationId": "noaa_swpc:kp",
+      "resultStatus": "measured",
+      "reason": null
+    }
+  ],
+  "counts": {
+    "measured": 6,
+    "pending": 3,
+    "total": 9,
+    "sources": 1
+  },
+  "answerMeta": {
+    "enclosure_version": "1",
+    "model_version": "channel-descriptor-v1",
+    "catalog_version": "phi/sources.tsv",
+    "ephemeris_version": "receiver-iau2006-2000a",
+    "eop_version": "src/archivar/kernels/eop.tsv",
+    "lsk_version": "src/archivar/kernels/naif0012.tls",
+    "rho_m": 299792458,
+    "front_m": 299792458,
+    "pad_terms": [
+      {
+        "name": "delta_t_uncertainty_s",
+        "value": 1
+      },
+      {
+        "name": "delta_t_latency_s",
+        "value": 0
+      }
+    ],
+    "truncated_reason": null
+  }
+}

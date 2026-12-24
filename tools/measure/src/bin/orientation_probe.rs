@@ -440,10 +440,10 @@ mod tests {
 
     fn mars_props() -> BodyProperties {
         BodyProperties {
-            α0_deg: 317.68143,
-            dα0_dt_deg_per_century: 0.0,
-            δ0_deg: 52.88650,
-            dδ0_dt_deg_per_century: 0.0,
+            alpha0_deg: 317.68143,
+            dalpha0_dt_deg_per_century: 0.0,
+            delta0_deg: 52.88650,
+            ddelta0_dt_deg_per_century: 0.0,
             w0_deg: 176.630,
             dw_dt_deg_per_day: 350.89198226,
             radius_m: 3389500.0,
@@ -494,7 +494,7 @@ mod tests {
         let props = mars_props();
         let jd0 = J2000_EPOCH + 5.0;
         let w_mt = props.w0_deg + props.dw_dt_deg_per_day * (jd0 - J2000_EPOCH);
-        let m = rotation_matrix_from_angles(props.α0_deg, props.δ0_deg, w_mt);
+        let m = rotation_matrix_from_angles(props.alpha0_deg, props.delta0_deg, w_mt);
         let body_matrix = synthetic_eph(Some(props.clone()), [1.5e9, 0.0, 0.0], Some((jd0, m)));
         let body_analytic = synthetic_eph(Some(props), [1.5e9, 0.0, 0.0], None);
         let sun = synthetic_eph(None, [2.0e11, 3.0e10, 1.0e10], None);

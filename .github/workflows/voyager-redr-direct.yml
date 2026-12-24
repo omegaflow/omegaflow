@@ -1,0 +1,41 @@
+name: voyager-redr-direct
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+    inputs:
+      data_url:
+        description: PDS4 data directory of the Voyager RSS raw bundle
+        required: true
+        default: https://pds-rings.seti.org/pds4/bundles/voyager_rss_raw/voyager1_rss_jupiter_raw_v1.0/data/
+      limit:
+        description: harvest at most this many .odr files
+        required: true
+        default: "1"
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  redr-direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Harvest raw REDR records directly from PDS (no CDN upload)
+        run: |
+          set -euo pipefail
+          cargo run --release -p omegaflow-harvest --bin redr_direct_compiler -- \
+            --index "${{ inputs.data_url }}" \
+            --out-dir build/redr \
+            --limit "${{ inputs.limit }}"
+          find build/redr -type f -name 'redr_*.bin' -printf '%f\t%s bytes\n'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voyager-redr-direct
+          path: build/redr/redr_*.bin
+          if-no-files-found: error

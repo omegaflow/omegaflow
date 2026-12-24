@@ -1,0 +1,62 @@
+name: aia-cutout
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      time:
+        description: 'AIA observation time (ISO-8601 UTC)'
+        type: string
+        default: '2024-05-10T12:00:14Z'
+      band:
+        description: 'AIA wavelength in angstrom (94, 131, 171, 193, 211, 304, 335)'
+        type: string
+        default: '335'
+      x:
+        description: 'JSOC im_patch box x in full-disk pixels'
+        type: string
+        default: '2000'
+      y:
+        description: 'JSOC im_patch box y in full-disk pixels'
+        type: string
+        default: '2000'
+      width:
+        description: 'cutout width in pixels (<= 512, area <= 65536 px)'
+        type: string
+        default: '64'
+      height:
+        description: 'cutout height in pixels (<= 512, area <= 65536 px)'
+        type: string
+        default: '64'
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  aia-cutout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch and compile one small AIA FITS cutout
+        run: |
+          mkdir -p build
+          cargo run --release -p omegaflow-harvest --bin aia_cutout_compiler -- \
+            --time '${{ inputs.time }}' \
+            --band '${{ inputs.band }}' \
+            --x '${{ inputs.x }}' \
+            --y '${{ inputs.y }}' \
+            --width '${{ inputs.width }}' \
+            --height '${{ inputs.height }}' \
+            --out build/aia_cutout.bin
+          test -s build/aia_cutout.bin
+          sha256sum build/aia_cutout.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aia-cutout
+          path: build/aia_cutout.bin

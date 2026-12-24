@@ -886,10 +886,10 @@ mod station_thread_tests {
     #[test]
     fn icrs_at_reproduces_the_erfa_c2t06a_reference() {
         let props = BodyProperties {
-            α0_deg: 0.0,
-            dα0_dt_deg_per_century: -0.641,
-            δ0_deg: 90.0,
-            dδ0_dt_deg_per_century: -0.557,
+            alpha0_deg: 0.0,
+            dalpha0_dt_deg_per_century: -0.641,
+            delta0_deg: 90.0,
+            ddelta0_dt_deg_per_century: -0.557,
             w0_deg: 190.147,
             dw_dt_deg_per_day: 360.9856235,
             radius_m: 6_378_136.6,
@@ -918,7 +918,7 @@ mod station_thread_tests {
         };
         let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
         map.insert("earth".to_string(), eph);
-        let tdb = -43_135.816_113_747_838;
+        let tdb = -43135.81611374784;
         let thread = StationThread {
             body_name: "earth".to_string(),
             lat: 52.0,

@@ -322,10 +322,10 @@ mod matrix_rebuild_tests {
 
     fn body(x_m: f64, gm: Option<f64>) -> BodyEphemeris {
         let props = BodyProperties {
-            α0_deg: 0.0,
-            dα0_dt_deg_per_century: 0.0,
-            δ0_deg: 90.0,
-            dδ0_dt_deg_per_century: 0.0,
+            alpha0_deg: 0.0,
+            dalpha0_dt_deg_per_century: 0.0,
+            delta0_deg: 90.0,
+            ddelta0_dt_deg_per_century: 0.0,
             w0_deg: 0.0,
             dw_dt_deg_per_day: 0.0,
             radius_m: 6378137.0,

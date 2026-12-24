@@ -1,0 +1,379 @@
+{
+  "id": "icrs-query:ground_magnetic_field:9142e29e7edc752c",
+  "title": "ICRS/TDB query ground_magnetic_field at 2026-12-24T17:30:00Z",
+  "version": "1",
+  "citation": "Omegaflow register ICRS/TDB query; see provenance and license",
+  "featureOfInterest": {
+    "type": "station_network",
+    "name": "ground_magnetic_field",
+    "receiver": {
+      "body": "earth",
+      "center": "earth",
+      "position_icrs_m": [
+        3783245.055,
+        901645,
+        5038219.1
+      ],
+      "velocity_icrs_m_s": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "frame": "ICRS",
+  "center": "earth",
+  "timeScale": "TDB",
+  "resultTime": "2026-12-24T17:30:00Z",
+  "series": [
+    {
+      "observedProperty": {
+        "key": "x",
+        "name": "Magnetic field X"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "nT",
+      "phenomenonTime": {
+        "start": "851256069.183674",
+        "end": "851256069.183674"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851256069.183674",
+          "value": 11064.8,
+          "raw": "11064.8",
+          "quality": "ok",
+          "t_utc": "2026-12-23T00:00:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "iaga:sod",
+        "name": "SOD (Sodankylä, INTERMAGNET)",
+        "lat_deg": 67.37,
+        "lon_deg": 26.63,
+        "distance_km": null,
+        "source": {
+          "id": "intermagnet",
+          "label": "INTERMAGNET / BGS GIN",
+          "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+          "license": {
+            "id": "CC-BY-NC-4.0",
+            "url": "https://intermagnet.org/data_conditions.html"
+          }
+        },
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        },
+        "observed_at_utc": "2026-12-23T00:00:00Z",
+        "observatory": "sod",
+        "dataset": "sod/best-avail/PT1M/xyzf"
+      },
+      "source": {
+        "id": "intermagnet",
+        "label": "INTERMAGNET / BGS GIN",
+        "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "y",
+        "name": "Magnetic field Y"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "nT",
+      "phenomenonTime": {
+        "start": "851256069.183674",
+        "end": "851256069.183674"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851256069.183674",
+          "value": 2745.7,
+          "raw": "2745.7",
+          "quality": "ok",
+          "t_utc": "2026-12-23T00:00:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "iaga:sod",
+        "name": "SOD (Sodankylä, INTERMAGNET)",
+        "lat_deg": 67.37,
+        "lon_deg": 26.63,
+        "distance_km": null,
+        "source": {
+          "id": "intermagnet",
+          "label": "INTERMAGNET / BGS GIN",
+          "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+          "license": {
+            "id": "CC-BY-NC-4.0",
+            "url": "https://intermagnet.org/data_conditions.html"
+          }
+        },
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        },
+        "observed_at_utc": "2026-12-23T00:00:00Z",
+        "observatory": "sod",
+        "dataset": "sod/best-avail/PT1M/xyzf"
+      },
+      "source": {
+        "id": "intermagnet",
+        "label": "INTERMAGNET / BGS GIN",
+        "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "z",
+        "name": "Magnetic field Z"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "nT",
+      "phenomenonTime": {
+        "start": "851256069.183674",
+        "end": "851256069.183674"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851256069.183674",
+          "value": 52207.4,
+          "raw": "52207.4",
+          "quality": "ok",
+          "t_utc": "2026-12-23T00:00:00Z"
+        }
+      ],
+      "resultStatus": "measured",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "iaga:sod",
+        "name": "SOD (Sodankylä, INTERMAGNET)",
+        "lat_deg": 67.37,
+        "lon_deg": 26.63,
+        "distance_km": null,
+        "source": {
+          "id": "intermagnet",
+          "label": "INTERMAGNET / BGS GIN",
+          "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+          "license": {
+            "id": "CC-BY-NC-4.0",
+            "url": "https://intermagnet.org/data_conditions.html"
+          }
+        },
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        },
+        "observed_at_utc": "2026-12-23T00:00:00Z",
+        "observatory": "sod",
+        "dataset": "sod/best-avail/PT1M/xyzf"
+      },
+      "source": {
+        "id": "intermagnet",
+        "label": "INTERMAGNET / BGS GIN",
+        "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        }
+      }
+    },
+    {
+      "observedProperty": {
+        "key": "f",
+        "name": "Magnetic field magnitude F"
+      },
+      "procedure": "omegaflow-register-icrs-query 1.0",
+      "unit": "nT",
+      "phenomenonTime": {
+        "start": "851256069.183674",
+        "end": "851256069.183674"
+      },
+      "temporalResolution": null,
+      "samples": [
+        {
+          "t": "851256069.183674",
+          "value": null,
+          "raw": null,
+          "quality": "missing",
+          "t_utc": "2026-12-23T00:00:00Z"
+        }
+      ],
+      "resultStatus": "pending",
+      "method": "copied",
+      "transforms": [],
+      "station": {
+        "id": "iaga:sod",
+        "name": "SOD (Sodankylä, INTERMAGNET)",
+        "lat_deg": 67.37,
+        "lon_deg": 26.63,
+        "distance_km": null,
+        "source": {
+          "id": "intermagnet",
+          "label": "INTERMAGNET / BGS GIN",
+          "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+          "license": {
+            "id": "CC-BY-NC-4.0",
+            "url": "https://intermagnet.org/data_conditions.html"
+          }
+        },
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        },
+        "observed_at_utc": "2026-12-23T00:00:00Z",
+        "observatory": "sod",
+        "dataset": "sod/best-avail/PT1M/xyzf"
+      },
+      "source": {
+        "id": "intermagnet",
+        "label": "INTERMAGNET / BGS GIN",
+        "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "accessURL": "https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=sod/best-avail/PT1M/xyzf&start=2026-12-23T00:00:00Z&stop=2026-12-23T00:01:00Z&format=json",
+    "checksum": "sha256:e161ba61fca93090d721aaf291e1cca53771d6e20c51b270260a0da50977991a",
+    "publisher": "Omegaflow Register",
+    "mediaType": "application/json",
+    "retrievedAt": "2026-12-24T17:30:00Z",
+    "wasGeneratedBy": "omegaflow-register-icrs-query 1.0",
+    "wasDerivedFrom": "https://imag-data.bgs.ac.uk/GIN_V1/hapi/data?id=sod/best-avail/PT1M/xyzf&start=2026-12-23T00:00:00Z&stop=2026-12-23T00:01:00Z&format=json",
+    "sources": [
+      {
+        "id": "intermagnet",
+        "label": "INTERMAGNET / BGS GIN",
+        "attribution": "INTERMAGNET data via BGS GIN · CC-BY-NC-4.0",
+        "license": {
+          "id": "CC-BY-NC-4.0",
+          "url": "https://intermagnet.org/data_conditions.html"
+        }
+      }
+    ]
+  },
+  "license": {
+    "id": "CC-BY-NC-4.0",
+    "url": "https://intermagnet.org/data_conditions.html"
+  },
+  "schema": "omegaflow.icrs_query/v1",
+  "query": {
+    "frame": "ICRS",
+    "timeScale": "TDB",
+    "t": 851256069.183674,
+    "mode": "time_slice",
+    "worldline": {
+      "kind": "point",
+      "frame": "ICRS",
+      "body": "earth",
+      "center": "earth",
+      "position_m": [
+        3783245.055,
+        901645,
+        5038219.1
+      ],
+      "velocity_m_s": [
+        0,
+        0,
+        0
+      ]
+    },
+    "delta_t": {
+      "latency_s": 0,
+      "uncertainty_s": 1
+    },
+    "aperture": {
+      "extent_m": 1000
+    },
+    "select": [
+      "ground_magnetic_field"
+    ],
+    "limit": {
+      "max_series": 500,
+      "max_cells": null,
+      "cursor": null
+    }
+  },
+  "queryHash": "sha256:9142e29e7edc752c2525c524917b9497a3f758eb3b1cf14629d8c9f0423d6097",
+  "resultStatus": "measured",
+  "rows": [
+    {
+      "seriesIndex": 0,
+      "observedProperty": "x",
+      "stationId": "iaga:sod",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 1,
+      "observedProperty": "y",
+      "stationId": "iaga:sod",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 2,
+      "observedProperty": "z",
+      "stationId": "iaga:sod",
+      "resultStatus": "measured",
+      "reason": null
+    },
+    {
+      "seriesIndex": 3,
+      "observedProperty": "f",
+      "stationId": "iaga:sod",
+      "resultStatus": "pending",
+      "reason": "fill value"
+    }
+  ],
+  "counts": {
+    "measured": 3,
+    "pending": 1,
+    "total": 4,
+    "sources": 1
+  },
+  "answerMeta": {
+    "enclosure_version": "1",
+    "model_version": "channel-descriptor-v1",
+    "catalog_version": "phi/sources.tsv",
+    "ephemeris_version": "receiver-iau2006-2000a",
+    "eop_version": "src/archivar/kernels/eop.tsv",
+    "lsk_version": "src/archivar/kernels/naif0012.tls",
+    "rho_m": 299792458,
+    "front_m": 299792458,
+    "pad_terms": [
+      {
+        "name": "delta_t_uncertainty_s",
+        "value": 1
+      },
+      {
+        "name": "delta_t_latency_s",
+        "value": 0
+      }
+    ],
+    "truncated_reason": null
+  }
+}
