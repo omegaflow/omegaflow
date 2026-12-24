@@ -409,6 +409,7 @@ impl<'a> Hdf4<'a> {
             return None;
         }
         let mut dims = Vec::with_capacity(ndims);
+        let mut chunk_dims = Vec::with_capacity(ndims);
         let mut q = 29usize;
         for _ in 0..ndims {
             let dl = be_i32(head, q + 4)?;
@@ -417,6 +418,7 @@ impl<'a> Hdf4<'a> {
                 return None;
             }
             dims.push(dl);
+            chunk_dims.push(cl);
             q += 12;
         }
         let tail = raw.get(head_end..)?;
@@ -455,13 +457,15 @@ impl<'a> Hdf4<'a> {
                     ok = false;
                     break;
                 }
-                idx += origin as u64 * stride;
+                idx += origin as u64 * chunk_dims[d] as u64 * stride;
             }
             if !ok {
                 continue;
             }
             let start = (idx as usize).checked_mul(nt_size as usize)?;
-            let dst = out.get_mut(start..)?;
+            let end = start.checked_add(chunk.len())?;
+            let end = end.min(out.len());
+            let dst = out.get_mut(start..end)?;
             for (d, s) in dst.iter_mut().zip(chunk.iter()) {
                 *d = *s;
             }
@@ -1202,7 +1206,7 @@ mod tests {
         vh.extend_from_slice(b"cls");
         place(DFTAG_VH, 4, vh);
         let mut vs = Vec::new();
-        for (o0, o1, r) in [(0i32, 0i32, 2u16), (2i32, 0i32, 6u16)] {
+        for (o0, o1, r) in [(0i32, 0i32, 2u16), (1i32, 0i32, 6u16)] {
             vs.extend_from_slice(&o0.to_be_bytes());
             vs.extend_from_slice(&o1.to_be_bytes());
             vs.extend_from_slice(&DFTAG_CHUNK.to_be_bytes());

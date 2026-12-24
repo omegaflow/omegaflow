@@ -14,6 +14,8 @@ const THERMAL_BAND: &str = "32";
 const NTI_DAY: f64 = -0.60;
 const NTI_NIGHT: f64 = -0.80;
 const SATURATION: f64 = -10.0;
+const MODIS_SATURATION_DN: f64 = 65533.0;
+const MODIS_INVALID_DN_FLOOR: f64 = 65528.0;
 const SUN_GLINT_DEG: f64 = 12.0;
 const COLUMNS: usize = 25;
 
@@ -253,23 +255,25 @@ fn band_value(
     col: usize,
     scale: f64,
     offset: f64,
+    fill_radiance: bool,
 ) -> Option<Option<f64>> {
     let raw = raw_at(sds, rows, cols, Some(band), row, col)?;
     if !raw.is_finite() {
         return Some(None);
     }
-    if !is_float(sds.typ) {
-        if let Some(fill) = sds.fill {
-            if raw == fill {
-                return Some(Some(SATURATION));
-            }
+    if is_float(sds.typ) {
+        if (raw - MODIS_SATURATION_DN).abs() < 0.5 {
+            return Some(Some(SATURATION));
         }
+        return Some(Some(raw));
     }
-    let value = if is_float(sds.typ) {
-        raw
-    } else {
-        raw * scale + offset
-    };
+    if raw == MODIS_SATURATION_DN {
+        return Some(Some(SATURATION));
+    }
+    if raw >= MODIS_INVALID_DN_FLOOR && !(fill_radiance && raw == 65535.0) {
+        return Some(None);
+    }
+    let value = (raw - offset) * scale;
     if value.is_finite() {
         Some(Some(value))
     } else {
@@ -305,6 +309,13 @@ fn geometry_value(
         }
     }
     raw.is_finite().then_some(raw)
+}
+
+fn format_radiance(value: Option<f64>) -> String {
+    match value {
+        Some(v) if v.is_finite() => format!("{v:.3}"),
+        _ => "NaN".to_string(),
+    }
 }
 
 fn sun_glint_deg(solar_zenith: f64, solar_azimuth: f64, view_zenith: f64, view_azimuth: f64) -> Option<f64> {
@@ -465,7 +476,7 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 continue;
             };
 
-            let Some(Some(r22)) = band_value(
+            let r22 = band_value(
                 emissive,
                 rows,
                 cols,
@@ -474,10 +485,10 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 col,
                 e_scales[b22],
                 e_offsets[b22],
-            ) else {
-                continue;
-            };
-            let Some(Some(r21)) = band_value(
+                false,
+            )
+            .flatten();
+            let r21 = band_value(
                 emissive,
                 rows,
                 cols,
@@ -486,10 +497,10 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 col,
                 e_scales[b21],
                 e_offsets[b21],
-            ) else {
-                continue;
-            };
-            let Some(Some(r31)) = band_value(
+                false,
+            )
+            .flatten();
+            let r31 = band_value(
                 emissive,
                 rows,
                 cols,
@@ -498,10 +509,10 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 col,
                 e_scales[b31],
                 e_offsets[b31],
-            ) else {
-                continue;
-            };
-            let Some(Some(r32)) = band_value(
+                false,
+            )
+            .flatten();
+            let Some(r32) = band_value(
                 emissive,
                 rows,
                 cols,
@@ -510,10 +521,14 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 col,
                 e_scales[b32],
                 e_offsets[b32],
-            ) else {
+                false,
+            )
+            .flatten()
+            .filter(|v| v.is_finite() && *v != SATURATION && *v > 0.0)
+            else {
                 continue;
             };
-            let Some(Some(r6)) = band_value(
+            let r6 = band_value(
                 reflective,
                 rows,
                 cols,
@@ -522,14 +537,17 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 col,
                 r_scales[b6],
                 r_offsets[b6],
-            ) else {
-                continue;
-            };
+                true,
+            )
+            .flatten();
 
-            let r4 = if r22 != SATURATION { r22 } else { r21 };
-            if r4 == SATURATION || r32 == SATURATION {
-                continue;
-            }
+            let r4 = match r22 {
+                Some(v) if v.is_finite() && v != SATURATION && v > 0.0 => v,
+                _ => match r21 {
+                    Some(v) if v.is_finite() && v != SATURATION && v > 0.0 => v,
+                    _ => continue,
+                },
+            };
             let denom = r4 + r32;
             if denom == 0.0 {
                 continue;
@@ -560,10 +578,10 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
             f.push(start.minute.to_string());
             f.push(format!("{lon:.6}"));
             f.push(format!("{lat:.6}"));
-            f.push(format!("{r21:.3}"));
-            f.push(format!("{r22:.3}"));
-            f.push(format!("{r6:.3}"));
-            f.push(format!("{r31:.3}"));
+            f.push(format_radiance(r21));
+            f.push(format_radiance(r22));
+            f.push(format_radiance(r6));
+            f.push(format_radiance(r31));
             f.push(format!("{r32:.3}"));
             f.push(format!("{vzen:.3}"));
             f.push(format!("{vaz:.3}"));

@@ -10,11 +10,11 @@ on:
       granule:
         description: 'MOD021KM HDF4 granule URL'
         type: string
-        default: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD021KM/2024/197/MOD021KM.A2024197.0950.061.2024197194230.hdf'
+        default: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD021KM/2024/162/MOD021KM.A2024162.1045.061.2024162192022.hdf'
       mod03:
         description: 'MOD03 geolocation granule URL'
         type: string
-        default: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD03/2024/197/MOD03.A2024197.0950.061.2024197152012.hdf'
+        default: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD03/2024/162/MOD03.A2024162.1045.061.2024162172421.hdf'
 permissions:
   contents: read
 env:
