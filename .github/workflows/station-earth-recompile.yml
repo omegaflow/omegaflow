@@ -44,15 +44,43 @@ jobs:
           printf '%s  %s\n' \
             007eb0aad5dd022c6d61bdbfb2395680bd1eb31c49a8637d0b0a1cfbea737c6b \
             build/station-earth/earthstns_itrf93_260814.bsp | sha256sum -c -
-      - name: Recompile the DSN station reference and compare with the archive hash
+      - name: Recompile the DSN station reference and record the archive diff
         run: |
           cargo run --release -p omegaflow-harvest --bin station_reference_compiler -- \
             --bsp build/station-earth/earthstns_itrf93_260814.bsp \
             --extra workshop/research/ephemerides/stations/nn11.tsv \
             --body earth \
-            --out build/station-earth/stations_itrf93_2005.tsv \
-            --expect-sha256 eac212138165ea644648e2993a22eb9f6f3823e1f65f6eb2d993e7c00250ca51
-          sha256sum build/station-earth/stations_itrf93_2005.tsv
+            --out build/station-earth/stations_itrf93_2005.tsv
+          # The old station-reference-cdn.yml saved the same kernel bytes under
+          # /tmp/earthstns.bsp. The compiler writes the kernel basename into the
+          # reference column, so eac212… is the table with reference=earthstns.bsp.
+          sed 's/earthstns_itrf93_260814\.bsp/earthstns.bsp/g' \
+            build/station-earth/stations_itrf93_2005.tsv \
+            > build/station-earth/stations_itrf93_2005.oldref.tsv
+          archive_sha=eac212138165ea644648e2993a22eb9f6f3823e1f65f6eb2d993e7c00250ca51
+          raw_sha=$(sha256sum build/station-earth/stations_itrf93_2005.tsv | cut -d' ' -f1)
+          oldref_sha=$(sha256sum build/station-earth/stations_itrf93_2005.oldref.tsv | cut -d' ' -f1)
+          {
+            echo "kernel_sha256 007eb0aad5dd022c6d61bdbfb2395680bd1eb31c49a8637d0b0a1cfbea737c6b"
+            echo "kernel_url https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/stations/earthstns_itrf93_260814.bsp"
+            echo "archive_source .github/workflows/station-reference-cdn.yml at 3a96e7507..e20a97c54^ (kernel saved as /tmp/earthstns.bsp)"
+            echo "archive_sha256 ${archive_sha}"
+            echo "recompiled_sha256 ${raw_sha}"
+            echo "recompiled_old_reference_name_sha256 ${oldref_sha}"
+            if [ "$oldref_sha" = "$archive_sha" ]; then
+              echo "archive_diff: only the reference filename column differs (earthstns_itrf93_260814.bsp vs old workflow /tmp/earthstns.bsp); all station rows and NN11 are byte-identical after normalizing that column"
+            else
+              echo "archive_diff: station table differs beyond the reference filename column"
+            fi
+          } | tee build/station-earth/stations_itrf93_2005.archive-diff.txt
+          diff -u build/station-earth/stations_itrf93_2005.oldref.tsv \
+            build/station-earth/stations_itrf93_2005.tsv \
+            > build/station-earth/stations_itrf93_2005.reference-name.diff || true
+          sha256sum build/station-earth/stations_itrf93_2005.tsv \
+            build/station-earth/stations_itrf93_2005.oldref.tsv
+          if [ "$oldref_sha" != "$archive_sha" ]; then
+            exit 1
+          fi
       - name: Diff the archived USGS geomag response and recompile the station list
         run: |
           curl -sSfL -m 120 \
