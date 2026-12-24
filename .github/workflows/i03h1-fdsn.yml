@@ -21,13 +21,7 @@ jobs:
       - name: Fetch and compile the I03H1 BDF window
         run: |
           cargo run --release -p omegaflow-harvest --bin fdsn_waveform_compiler -- \
-            --stations "https://service.earthscope.org/fdsnws/station/1/query?network=IM&station=I03H1&level=channel&format=text" \
-            --network IM --station I03H1 --channel BDF \
-            --start 2018-12-01T00:00:00 --end 2018-12-01T00:10:00 \
-            --out i03h1-diag.txt > i03h1-diag.log 2>&1 || true
-          cat i03h1-diag.log
-          cargo run --release -p omegaflow-harvest --bin fdsn_waveform_compiler -- \
-            --stations "https://service.earthscope.org/fdsnws/station/1/query?network=IM&station=I03H1&level=channel&format=text" \
+            --stations "https://service.earthscope.org/fdsnws/station/1/query?network=IM&station=I03H1&level=station&format=text" \
             --network IM --station I03H1 --channel BDF \
             --start 2018-12-01T00:00:00 --end 2018-12-01T00:10:00 \
             --out i03h1_bdf.txt \
@@ -42,7 +36,5 @@ jobs:
           name: i03h1-fdsn
           path: |
             i03h1-fdsn.txt
-            i03h1-diag.txt
-            i03h1-diag.log
             i03h1_bdf.txt
             i03h1_bdf_pressure_pa.bin
