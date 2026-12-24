@@ -967,6 +967,7 @@ const GRAVITY_FIT_DEGREE: u32 = 64;
 const IONO_CALIBRATION_HZ: f64 = 2.295e9;
 const TROPO_MAPPING_CONVENTION: &str = "one-way slant delay = zenith delay / sin(elevation), plane-parallel geometric mapping; the VMF3 a-coefficient product is not local, so the zenith samples from METEO (ESTRACK) or ATC (DSN) are mapped by the geometric sine";
 const ANTENNA_PHASE_SOURCE: &str = "ESA-RO-FD-DP-0001 sections 5.1.1 and 5.2: LGAF (0.95, 0, 3.09) m, LGAR (-1.16, -0.5, -0.09) m, HGA rotation origin (2.15153, 0, 0.08) m, HGA phase centre (0, 0, -1.3045) m from the rotation origin";
+const STATION_DELAY_CONVENTION: &str = "ESA-RO-FD-DP-0001 section 4.3: ESTRACK RANGE CORRECTION_RANGE already carries the New Norcia long-loop station range calibration and the TDM declares no TRANSMIT_DELAY/RECEIVE_DELAY, so an absent station delay adds no separate term; DSN range blocks declare both delays and both are added";
 const LGA_F_PHASE_BODY_M: [f64; 3] = [0.95, 0.0, 3.09];
 const LGA_R_PHASE_BODY_M: [f64; 3] = [-1.16, -0.5, -0.09];
 const HGA_ORIGIN_BODY_M: [f64; 3] = [2.15153, 0.0, 0.08];
@@ -2282,10 +2283,10 @@ fn evaluate_fit_obs(
                 Some(value) => reading.unfolded_seconds + value,
                 None => reading.unfolded_seconds,
             };
-            let predicted = geom_two_way_s
-                + transponder_s
-                + station_delay_s?
-                + media_two_way_s;
+            let mut predicted = geom_two_way_s + transponder_s + media_two_way_s;
+            if let Some(station_delay) = station_delay_s {
+                predicted += station_delay;
+            }
             let residual_m =
                 (observed - predicted) * omegaflow::archivar::C_LIGHT / 2.0;
             let u_dn = [
@@ -2756,31 +2757,6 @@ fn fit_rosetta(
         iono: &iono,
         tx: &tx_series,
     };
-    let range_stations: HashSet<String> = observations
-        .iter()
-        .filter(|obs| matches!(obs.kind, FitKind::Range { .. }))
-        .map(|obs| obs.station.clone())
-        .collect();
-    let mut bias_stations: Vec<String> = stations
-        .keys()
-        .filter(|name| range_stations.contains(*name))
-        .cloned()
-        .collect();
-    bias_stations.sort();
-    let bias_index: HashMap<String, usize> = bias_stations
-        .iter()
-        .enumerate()
-        .map(|(index, name)| (name.clone(), index))
-        .collect();
-    println!(
-        "rosetta_od: fit bias stations: {}",
-        bias_stations.join(", ")
-    );
-    let nparams = 7 + bias_stations.len();
-    let mut params = vec![0.0f64; nparams];
-    for (index, value) in state0.iter().enumerate() {
-        params[index] = *value;
-    }
     println!(
         "rosetta_od: fit oem epoch {t0:.3} s, perigee {t_perigee:.3} s, span {t0:.3}..{t_end:.3} s, step {step_s} s, observations {}",
         observations.len()
@@ -2814,6 +2790,7 @@ fn fit_rosetta(
     let mut initial_absent = 0usize;
     let mut initial_range_absent = 0usize;
     let mut initial_doppler_absent = 0usize;
+    let mut used_range_stations: HashSet<String> = HashSet::new();
     for obs in &observations {
         if obs.time_tdb < t0 {
             continue;
@@ -2827,7 +2804,10 @@ fn fit_rosetta(
             continue;
         };
         match eval {
-            FitEval::Range { residual_m, .. } => range_residuals.push(residual_m),
+            FitEval::Range { residual_m, .. } => {
+                used_range_stations.insert(obs.station.clone());
+                range_residuals.push(residual_m);
+            }
             FitEval::Doppler { residual_hz, .. } => doppler_residuals.push(residual_hz),
         }
     }
@@ -2854,8 +2834,28 @@ fn fit_rosetta(
         println!("rosetta_od: fit pending — the Doppler residuals carry no robust scale");
         return None;
     };
+    let mut bias_stations: Vec<String> = stations
+        .keys()
+        .filter(|name| used_range_stations.contains(*name))
+        .cloned()
+        .collect();
+    bias_stations.sort();
+    let bias_index: HashMap<String, usize> = bias_stations
+        .iter()
+        .enumerate()
+        .map(|(index, name)| (name.clone(), index))
+        .collect();
     println!(
-        "rosetta_od: fit gravity {} degree {} gm {:.6} m³/s² radius {:.3} m · bodies {} · phase source: {} · tropo: {} · iono calibration {} Hz",
+        "rosetta_od: fit bias stations: {}",
+        bias_stations.join(", ")
+    );
+    let nparams = 7 + bias_stations.len();
+    let mut params = vec![0.0f64; nparams];
+    for (index, value) in state0.iter().enumerate() {
+        params[index] = *value;
+    }
+    println!(
+        "rosetta_od: fit gravity {} degree {} gm {:.6} m³/s² radius {:.3} m · bodies {} · phase source: {} · tropo: {} · iono calibration {} Hz · station delay: {}",
         gravity.head.modelname,
         gravity.nmax,
         gravity.head.gm_m3_s2,
@@ -2863,7 +2863,8 @@ fn fit_rosetta(
         bodies.len(),
         ANTENNA_PHASE_SOURCE,
         TROPO_MAPPING_CONVENTION,
-        IONO_CALIBRATION_HZ
+        IONO_CALIBRATION_HZ,
+        STATION_DELAY_CONVENTION
     );
     println!(
         "rosetta_od: fit observations {} carried, {} used-build, {} time absent, {} station absent, {} meta absent, {} carrier absent, {} transponder absent, {} antenna absent, {} correction absent, {} station-delay absent",
