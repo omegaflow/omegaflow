@@ -79,7 +79,7 @@ wasQuotedFrom observedProperty cf:mole_fraction_of_carbon_dioxide_in_air openmet
 procedure CAMS
 wasQuotedFrom procedure CAMS 2026-12-19 "https://open-meteo.com/en/docs/air-quality-api — Forecast is based on the 11 kilometre CAMS European air quality forecast and the 45 kilometre CAMS global atmospheric composition forecasts."
 frequency 3600
-wasQuotedFrom frequency 3600 2026-12-19 "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=19.5&longitude=-155.6&current=carbon_dioxide — "current_units":{"time":"iso8601","interval":"seconds","carbon_dioxide":"ppm"},"current":{"time":"2026-12-20T10:00:00Z","interval":3600,"carbon_dioxide":442}"
+wasQuotedFrom frequency 3600 2026-12-19 "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=19.5&longitude=-155.6&current=carbon_dioxide — "current_units":{"time":"iso8601","interval":"seconds","carbon_dioxide":"ppm"},"current":{"time":"2026-12-20T10:00","interval":3600,"carbon_dioxide":442}"
 featureOfInterest on earth lat=19.5 lon=-155.6 alt=3927 datum=sea_surface frame=body
 map current
 epoch time
