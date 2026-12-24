@@ -38,7 +38,7 @@ struct Report {
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let mut root: Option<String> = None;
-    let mut sources_rel = String::from("phi/measurements.φ");
+    let mut sources_rel = String::from("phi/sources.tsv");
     let mut json_mode = false;
     let mut full = false;
     let mut limit = 30usize;
@@ -80,7 +80,7 @@ fn main() {
         None => match find_repo_root() {
             Some(root) => root,
             None => {
-                eprintln!("area_reconcile: phi/measurements.φ absent here and in the parents");
+                eprintln!("area_reconcile: phi/sources.tsv absent here and in the parents");
                 std::process::exit(2);
             }
         },
@@ -129,7 +129,7 @@ fn usage() -> ! {
         "usage: area_reconcile [--root <dir>] [--sources <path>] [--json] [--full] [--limit <n>]"
     );
     eprintln!(
-        "       reconciles the four asset areas: CDN (local-cdn), data/, cache/, phi/measurements.φ"
+        "       reconciles the four asset areas: CDN (local-cdn), data/, cache/, phi/sources.tsv"
     );
     eprintln!("       --json emits the whole reconciliation as one JSON object");
     eprintln!(
@@ -142,7 +142,7 @@ fn find_repo_root() -> Option<PathBuf> {
     if let Ok(env_root) = env::var("OMEGAFLOW_REPO") {
         if !env_root.is_empty() {
             let root = PathBuf::from(env_root);
-            if root.join("phi").join("sources.φ").is_file() {
+            if root.join("phi").join("sources.tsv").is_file() {
                 return Some(root);
             }
             return None;
@@ -150,7 +150,7 @@ fn find_repo_root() -> Option<PathBuf> {
     }
     let mut dir = env::current_dir().ok()?;
     loop {
-        if dir.join("phi").join("sources.φ").is_file() {
+        if dir.join("phi").join("sources.tsv").is_file() {
             return Some(dir);
         }
         match dir.parent() {
@@ -465,7 +465,7 @@ fn print_plain(report: &Report, full: bool, limit: usize) {
         report.cache_hosts, report.cache_files
     );
     println!(
-        "  4 phi/measurements.φ — {} registered CDN url-lines, {} distinct assets",
+        "  4 phi/sources.tsv — {} registered CDN url-lines, {} distinct assets",
         report.registered.len(),
         report.registered_names.len()
     );
@@ -486,7 +486,7 @@ fn print_plain(report: &Report, full: bool, limit: usize) {
     }
     println!();
     println!(
-        "  (b) {} registered-but-unmanifested — sources.φ CDN url whose asset is absent on the CDN (register debt)",
+        "  (b) {} registered-but-unmanifested — sources.tsv CDN url whose asset is absent on the CDN (register debt)",
         b.len()
     );
     for (tag, asset) in &b {
@@ -497,7 +497,7 @@ fn print_plain(report: &Report, full: bool, limit: usize) {
     let d: BTreeSet<String> = d.into_iter().collect();
     println!();
     println!(
-        "  (c) {} orphaned CDN assets — CDN asset not registered in sources.φ (by basename)",
+        "  (c) {} orphaned CDN assets — CDN asset not registered in sources.tsv (by basename)",
         c.len()
     );
     print_tag_histogram("      ", report, &c, full);

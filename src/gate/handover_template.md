@@ -31,4 +31,4 @@ Der Automat hat Drift gemessen und die Session eingefroren.
 
 ## Offene Punkte
 
-Das Register sind die Handover in docs/handover/ — die neue Session liest die jüngste Übergabe zuerst.
+Das Register sind die Handover in handover/ — die neue Session liest die jüngste Übergabe zuerst.

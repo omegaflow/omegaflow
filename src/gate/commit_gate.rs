@@ -1499,14 +1499,17 @@ fn check_phi_terms_admitted(path: &str, content: &str) -> Option<Verdict> {
         return None;
     }
     for (idx, line) in content.lines().enumerate() {
-        let Some(rest) = line.strip_prefix("terms ") else {
+        let Some(rest) = line
+            .strip_prefix("license ")
+            .or_else(|| line.strip_prefix("terms "))
+        else {
             continue;
         };
         let token = rest.split_whitespace().next().unwrap_or("");
         if !admitted_terms(token) {
             return Some(Verdict {
                 severity: Severity::Hard,
-                rule: "phi-terms-unadmitted".to_string(),
+                rule: "phi-license-unadmitted".to_string(),
                 line: idx + 1,
                 feedback: "an unadmitted licence token in phi/measurements.φ — src/archivar/licences.tsv is the one table: a token is admitted only with verdict admitted, everything else (no text, acknowledgement-only, no redistribution grant) is refused (measure the licence or remove the source)".to_string(),
                 quote: clip(line, 90),
@@ -1553,13 +1556,13 @@ fn check_register_directives(path: &str, content: &str) -> Option<Verdict> {
     };
     if !matches!(
         name,
-        "measurements"
-            | "delivery"
+        "sources"
             | "instruments"
             | "stations"
             | "documents"
             | "derived"
             | "ephemerides"
+            | "artifacts"
     ) {
         return None;
     }
@@ -2604,29 +2607,37 @@ pub fn unbacked_mirror_violations(added: &[&str]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < added.len() {
-        if !added[i].starts_with("url ") || !added[i].contains("local/") {
+        let is_local_url = added[i]
+            .strip_prefix("accessURL ")
+            .or_else(|| added[i].strip_prefix("url "))
+            .is_some_and(|url| url.contains("local/"));
+        if !is_local_url {
             i += 1;
             continue;
         }
         let body_data = BODY_DATA_NETLOCS.iter().any(|n| added[i].contains(n));
         let mut has_basis = false;
-        let mut has_terms = false;
+        let mut has_license = false;
         let mut j = i + 1;
         while j < added.len() {
             let line = added[j];
-            if line.is_empty() || line.starts_with("url ") {
+            if line.is_empty()
+                || line.starts_with("observedProperty ")
+                || line.starts_with("accessURL ")
+                || line.starts_with("url ")
+            {
                 break;
             }
-            if line.starts_with("origin ") {
+            if line.starts_with("publisher ") || line.starts_with("origin ") {
                 has_basis = true;
             }
-            if line.starts_with("terms ") {
+            if line.starts_with("license ") || line.starts_with("terms ") {
                 has_basis = true;
-                has_terms = true;
+                has_license = true;
             }
             j += 1;
         }
-        if !has_basis || (body_data && !has_terms) {
+        if !has_basis || (body_data && !has_license) {
             out.push((i + 1, feedback("unbacked_mirror").to_string()));
         }
         i += 1;
@@ -2634,78 +2645,34 @@ pub fn unbacked_mirror_violations(added: &[&str]) -> Vec<(usize, String)> {
     out
 }
 
-pub fn ingest_terms_absent_violations(
-    added: &[&str],
-    delivery: Option<&str>,
-) -> Vec<(usize, String)> {
+pub fn ingest_license_absent_violations(lines: &[&str]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut i = 0;
-    while i < added.len() {
-        if !added[i].starts_with("url ") {
+    while i < lines.len() {
+        while i < lines.len() && lines[i].trim().is_empty() {
             i += 1;
-            continue;
         }
-        let mut ingest = false;
-        let mut has_terms = false;
-        let mut url: Option<&str> = None;
-        let mut sha: Option<&str> = None;
-        let mut j = i;
-        while j < added.len() {
-            let line = added[j];
-            if j > i && line.starts_with("url ") {
-                break;
-            }
-            if let Some(rest) = line.strip_prefix("url ") {
-                url = Some(rest.trim());
-            }
-            if let Some(rest) = line.strip_prefix("sha256 ") {
-                sha = Some(rest.trim());
-            }
-            if line.starts_with("terms ") {
-                has_terms = true;
-            }
-            if line.starts_with("format ")
-                || line.starts_with("field ")
-                || line.starts_with("map ")
-                || line.starts_with("fold ")
+        if i >= lines.len() {
+            break;
+        }
+        let start = i;
+        while i < lines.len() && !lines[i].trim().is_empty() {
+            i += 1;
+        }
+        let block = &lines[start..i];
+        let ingest = block.iter().any(|line| {
+            line.starts_with("harvest ")
+                || line.starts_with("wasGeneratedBy ")
+                || line.starts_with("format ")
+                || line.starts_with("observedProperty ")
                 || line.starts_with("hapi ")
-            {
-                ingest = true;
-            }
-            j += 1;
+        });
+        let has_license = block.iter().any(|line| line.starts_with("license "));
+        if ingest && !has_license {
+            out.push((start + 1, feedback("ingest-license-absent").to_string()));
         }
-        if ingest && !has_terms && !delivery_covers(delivery, url, sha) {
-            out.push((i + 1, feedback("ingest-terms-absent").to_string()));
-        }
-        i += 1;
     }
     out
-}
-
-fn delivery_covers(delivery: Option<&str>, url: Option<&str>, sha: Option<&str>) -> bool {
-    let Some(delivery) = delivery else {
-        return false;
-    };
-    for block in delivery.split("\n\n") {
-        if !block.lines().any(|line| line.starts_with("terms ")) {
-            continue;
-        }
-        if let Some(url) = url
-            && block
-                .lines()
-                .any(|line| line.trim() == format!("url {url}"))
-        {
-            return true;
-        }
-        if let Some(sha) = sha
-            && block
-                .lines()
-                .any(|line| line.trim() == format!("sha256 {sha}"))
-        {
-            return true;
-        }
-    }
-    false
 }
 
 pub const DOC_OPEN_MARKERS: [&str; 11] = [
@@ -5373,53 +5340,59 @@ mod tests {
 
     #[test]
     fn fp_unbacked_mirror_requires_basis() {
-        let bare = ["url local/tag/a.bin"];
+        let bare = ["accessURL local/tag/a.bin"];
         assert_eq!(unbacked_mirror_violations(&bare).len(), 1);
-        let origin = ["url local/tag/a.bin", "origin https://example.org/x"];
-        assert!(unbacked_mirror_violations(&origin).is_empty());
-        let terms = ["url local/tag/b.bin", "terms CC BY-NC-SA"];
-        assert!(unbacked_mirror_violations(&terms).is_empty());
+        let publisher = [
+            "accessURL local/tag/a.bin",
+            "publisher https://example.org/x",
+        ];
+        assert!(unbacked_mirror_violations(&publisher).is_empty());
+        let license = [
+            "accessURL local/tag/b.bin",
+            "license CC-BY-NC-SA-4.0 https://example.org/l",
+        ];
+        assert!(unbacked_mirror_violations(&license).is_empty());
         let body_bare = [
-            "url local/openneuro.org/x.bin",
-            "origin https://openneuro.org/crn/graphql",
+            "accessURL local/openneuro.org/x.bin",
+            "publisher https://openneuro.org/crn/graphql",
         ];
         assert_eq!(unbacked_mirror_violations(&body_bare).len(), 1);
         let body_ok = [
-            "url local/openneuro.org/x.bin",
-            "origin https://openneuro.org/crn/graphql",
-            "terms CC0 https://openneuro.org/datasets/ds005034",
+            "accessURL local/openneuro.org/x.bin",
+            "publisher https://openneuro.org/crn/graphql",
+            "license CC0 https://openneuro.org/datasets/ds005034",
         ];
         assert!(unbacked_mirror_violations(&body_ok).is_empty());
     }
 
     #[test]
-    fn fp_ingest_terms_absent_requires_a_licence() {
+    fn fp_ingest_license_absent_requires_a_licence() {
         let ingest_bare = [
-            "url https://example.org/x.cdf",
-            "format cdf",
-            "witness presence",
-        ];
-        assert_eq!(ingest_terms_absent_violations(&ingest_bare, None).len(), 1);
-        let ingest_terms = [
-            "url https://example.org/x.cdf",
-            "terms erg-sc-rules-of-the-road https://example.org/licence",
+            "observedProperty cf:x x 1",
+            "wasGeneratedBy tools/harvest/src/bin/x.rs",
             "format cdf",
         ];
-        assert!(ingest_terms_absent_violations(&ingest_terms, None).is_empty());
+        assert_eq!(ingest_license_absent_violations(&ingest_bare).len(), 1);
+        let ingest_license = [
+            "observedProperty cf:x x 1",
+            "wasGeneratedBy tools/harvest/src/bin/x.rs",
+            "license CC-BY-4.0 https://example.org/licence",
+            "format cdf",
+        ];
+        assert!(ingest_license_absent_violations(&ingest_license).is_empty());
         let field_bare = [
-            "url https://example.org/y",
+            "observedProperty cf:y y 1",
             "hapi ktemp=ktemp",
-            "field ktemp ktemp inverse-square thermal k 3600 0.0 0.0",
+            "harvest tools/harvest/src/bin/y.rs",
         ];
-        assert_eq!(ingest_terms_absent_violations(&field_bare, None).len(), 1);
+        assert_eq!(ingest_license_absent_violations(&field_bare).len(), 1);
         let reference = [
-            "url https://data.hawc-observatory.org/datasets/3hwc-survey/3HWC.yaml",
             "witness s2-direction",
             "record sky1",
             "force em",
             "no-sampling",
         ];
-        assert!(ingest_terms_absent_violations(&reference, None).is_empty());
+        assert!(ingest_license_absent_violations(&reference).is_empty());
     }
 
     #[test]

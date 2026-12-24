@@ -638,7 +638,7 @@ fn main() {
         "GOES-30d candidate NGDC netCDF: 404 on four samples (18./12./05.08., 25.07.) — no block entered."
     );
     println!(
-        "Radio cadence irregular (~4–8 samples/day); the block left sources.φ on 2026-08-21 (path 0.details.0.flux picked a station/frequency chimera — parser-def nested-filter in sources.φ); the series harvests all details entries at 2695 MHz."
+        "Radio cadence irregular (~4–8 samples/day); the block left sources.tsv on 2026-08-21 (path 0.details.0.flux picked a station/frequency chimera — parser-def nested-filter in sources.tsv); the series harvests all details entries at 2695 MHz."
     );
     println!("EUV lines 256/1175/1216/1335/1405 + mgii_index stay unharvested (not declared).");
     println!(

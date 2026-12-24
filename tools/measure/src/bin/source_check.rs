@@ -211,7 +211,7 @@ fn main() {
         Some(v) => v,
         None => {
             println!(
-                "usage: source_check --register <sources.φ> --root <sources dir> [--show <n>] [--threads <n>]"
+                "usage: source_check --register <sources.tsv> --root <sources dir> [--show <n>] [--threads <n>]"
             );
             return;
         }

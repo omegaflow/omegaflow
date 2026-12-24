@@ -84,7 +84,10 @@ fn register_hosts_raw(content: &str) -> BTreeSet<String> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        if let Some(rest) = line.strip_prefix("url ") {
+        if let Some(rest) = line
+            .strip_prefix("accessURL ")
+            .or_else(|| line.strip_prefix("url "))
+        {
             let url = rest.trim();
             if let Some(tag) = cdn_tag_from_url(url) {
                 hosts.insert(tag.to_string());
@@ -93,7 +96,10 @@ fn register_hosts_raw(content: &str) -> BTreeSet<String> {
                 hosts.insert(nl.to_string());
             }
         }
-        if let Some(rest) = line.strip_prefix("origin ") {
+        if let Some(rest) = line
+            .strip_prefix("publisher ")
+            .or_else(|| line.strip_prefix("origin "))
+        {
             for nl in origin_netlocs(rest.trim()) {
                 hosts.insert(nl);
             }
@@ -105,7 +111,11 @@ fn register_hosts_raw(content: &str) -> BTreeSet<String> {
 fn raw_cdn_urls(content: &str) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = BTreeSet::new();
     for line in content.lines() {
-        if let Some(rest) = line.trim().strip_prefix("url ") {
+        if let Some(rest) = line
+            .trim()
+            .strip_prefix("accessURL ")
+            .or_else(|| line.trim().strip_prefix("url "))
+        {
             let url = rest.trim();
             if cdn_tag_from_url(url).is_some() {
                 out.insert(url.to_string());
@@ -818,14 +828,28 @@ mod tests {
     #[test]
     fn register_hosts_raw_binds_ttl_less_cdn_blocks() {
         let content = "\
-url local/www2.census.gov/zcta_gazetteer.bin
-origin https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_zcta_national.zip
-compiler tools/harvest/src/bin/zcta_gazetteer_compiler.rs
+accessURL local/www2.census.gov/zcta_gazetteer.bin
+publisher https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2020_Gazetteer/2020_Gaz_zcta_national.zip
+wasGeneratedBy tools/harvest/src/bin/zcta_gazetteer_compiler.rs
 format zcta_gazetteer
 no-sampling
 ";
         let hosts = register_hosts_raw(content);
         assert!(host_known("www2.census.gov", &hosts), "{hosts:?}");
+    }
+
+    #[test]
+    fn register_hosts_raw_parses_the_current_measurement_register() {
+        let content = "\
+observedProperty cf:x x 1
+Dataset sha256:00
+title example/x.bin
+accessURL https://api.dataplatform.knmi.nl/edr/v1/collections/x
+publisher https://api.dataplatform.knmi.nl/
+license CC-BY-4.0 https://developer.dataplatform.knmi.nl/fair-use
+";
+        let hosts = register_hosts_raw(content);
+        assert!(host_known("api.dataplatform.knmi.nl", &hosts), "{hosts:?}");
     }
 
     #[test]
@@ -872,15 +896,15 @@ no-sampling
     #[test]
     fn raw_cdn_urls_binds_blocks_the_parser_drops() {
         let content = "\
-url local/zenodo.org/a.tif
-compiler tools/harvest/src/bin/raw_mirror.rs
-sha256 00
+accessURL local/zenodo.org/a.tif
+wasGeneratedBy tools/harvest/src/bin/raw_mirror.rs
+checksum 00
 no-sampling
 
-url https://example.com/not-a-cdn.bin
-origin https://example.com/x
+accessURL https://example.com/not-a-cdn.bin
+publisher https://example.com/x
 
-origin https://example.com/origin-only
+publisher https://example.com/origin-only
 ";
         let urls = raw_cdn_urls(content);
         assert_eq!(urls.len(), 1);

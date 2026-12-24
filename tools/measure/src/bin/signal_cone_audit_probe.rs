@@ -433,7 +433,7 @@ fn main() {
             name: "XRSA",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "goes_xrs.bin (sources.φ, goes_xrs_xrsa) at sun",
+            register_ref: "goes_xrs.bin (sources.tsv, goes_xrs_xrsa) at sun",
             values: goes_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_XRSA)
@@ -444,7 +444,7 @@ fn main() {
             name: "XRSB",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "goes_xrs.bin (sources.φ, goes_xrs_xrsb) at sun",
+            register_ref: "goes_xrs.bin (sources.tsv, goes_xrs_xrsb) at sun",
             values: goes_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_XRSB)
@@ -466,7 +466,7 @@ fn main() {
             name: "Bz",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "omni2_serie.bin (sources.φ, omni_imf_bz_gsm_nt) at sun",
+            register_ref: "omni2_serie.bin (sources.tsv, omni_imf_bz_gsm_nt) at sun",
             values: omni2_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_BZ)
@@ -477,7 +477,7 @@ fn main() {
             name: "Density",
             force: FORCE_DIFFUSION,
             anchor: Anchor::Sun,
-            register_ref: "omni2_serie.bin (sources.φ, omni_solarwind_density_percc) at sun",
+            register_ref: "omni2_serie.bin (sources.tsv, omni_solarwind_density_percc) at sun",
             values: omni2_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_N1800)
@@ -488,7 +488,7 @@ fn main() {
             name: "Vwind",
             force: FORCE_ADVECTIVE,
             anchor: Anchor::Sun,
-            register_ref: "omni2_serie.bin (sources.φ, omni_solarwind_flow_speed_kms) at sun — the anchor at sun carries advection 0,0 → ADVECTIVE_BASE_SPEED; the audit computes the measured wind velocity",
+            register_ref: "omni2_serie.bin (sources.tsv, omni_solarwind_flow_speed_kms) at sun — the anchor at sun carries advection 0,0 → ADVECTIVE_BASE_SPEED; the audit computes the measured wind velocity",
             values: omni2_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_V1800)
@@ -499,7 +499,7 @@ fn main() {
             name: "RAD1",
             force: FORCE_EM,
             anchor: Anchor::Wind,
-            register_ref: "wind_waves.bin (sources.φ, wind_waves_rad1) at wind (L1)",
+            register_ref: "wind_waves.bin (sources.tsv, wind_waves_rad1) at wind (L1)",
             values: waves_records
                 .iter()
                 .flatten()
@@ -511,7 +511,7 @@ fn main() {
             name: "RAD2",
             force: FORCE_EM,
             anchor: Anchor::Wind,
-            register_ref: "wind_waves.bin (sources.φ, wind_waves_rad2) at wind (L1)",
+            register_ref: "wind_waves.bin (sources.tsv, wind_waves_rad2) at wind (L1)",
             values: waves_records
                 .iter()
                 .flatten()
@@ -523,7 +523,7 @@ fn main() {
             name: "TNR",
             force: FORCE_EM,
             anchor: Anchor::Wind,
-            register_ref: "wind_waves.bin (sources.φ, wind_waves_tnr) at wind (L1)",
+            register_ref: "wind_waves.bin (sources.tsv, wind_waves_tnr) at wind (L1)",
             values: waves_records
                 .iter()
                 .flatten()

@@ -4,7 +4,7 @@ use std::path::Path;
 
 const DEFAULT_LEGACY_PIN: &str = "docs/state/dropped-legacy-baseline.txt";
 const HEADER_PREFIX: &str = "# dropped-events v1 pin=";
-const LIVE_HANDOVER_DIR: &str = "docs/handover";
+const LIVE_HANDOVER_DIR: &str = "handover";
 const REGISTER_DIR: &str = "phi";
 
 #[derive(Debug)]

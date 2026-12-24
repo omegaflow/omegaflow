@@ -5,7 +5,7 @@ fn main() {
     let path = match std::env::args().nth(1) {
         Some(p) => p,
         None => {
-            eprintln!("usage: wartend_validate <state/wartend.φ>");
+            eprintln!("usage: wartend_validate <state/pending.φ>");
             std::process::exit(2);
         }
     };

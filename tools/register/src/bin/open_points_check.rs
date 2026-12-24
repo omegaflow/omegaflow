@@ -3,15 +3,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-const PREFIXES: [&str; 8] = [
+const PREFIXES: [&str; 12] = [
     "src/",
     "tools/",
     "docs/",
     "phi/",
     "bin/",
     "state/",
+    "bindend/",
+    "projects/",
+    "handover/",
+    "rat/",
+    "research/",
     ".github/",
-    "firmware/",
 ];
 
 fn main() {
@@ -29,7 +33,7 @@ fn main() {
             }
             "-h" | "--help" => {
                 println!(
-                    "usage: open_points_check [<handover.md>] [--root <dir>]  (default: newest live docs/handover/*.md)"
+                    "usage: open_points_check [<handover.md>] [--root <dir>]  (default: newest live handover/*.md)"
                 );
                 return;
             }
@@ -43,7 +47,7 @@ fn main() {
         None => match newest_live_handover(&root) {
             Some(f) => f,
             None => {
-                println!("open_points_check: no live handover under docs/handover/");
+                println!("open_points_check: no live handover under handover/");
                 return;
             }
         },
@@ -159,7 +163,7 @@ fn bindung_linie_owner(line: &str) -> Option<String> {
 
 fn owner_drift(root: &Path) -> Vec<String> {
     let mut out = Vec::new();
-    let dir = root.join("docs/handover");
+    let dir = root.join("handover");
     let entries = match fs::read_dir(&dir) {
         Ok(e) => e,
         Err(_) => return out,
@@ -195,11 +199,11 @@ fn owner_drift(root: &Path) -> Vec<String> {
 }
 
 fn post_md_resurrected(root: &Path) -> bool {
-    root.join("docs/handover/post.md").exists()
+    root.join("handover/post.md").exists()
 }
 
 fn newest_live_handover(root: &Path) -> Option<PathBuf> {
-    let dir = root.join("docs/handover");
+    let dir = root.join("handover");
     let entries = fs::read_dir(&dir).ok()?;
     let mut best: Option<(SystemTime, PathBuf)> = None;
     for entry in entries.flatten() {
@@ -306,7 +310,7 @@ fn is_repo_path(token: &str) -> bool {
     PREFIXES.iter().any(|p| token.starts_with(p)) && token.contains('/')
 }
 
-const CITATION_REGISTERS: [(&str, &str, bool); 6] = [
+const CITATION_REGISTERS: [(&str, &str, bool); 5] = [
     (".secrets.local", ".secrets.local", true),
     (
         "mail_ledger.\u{3c6}",
@@ -319,8 +323,7 @@ const CITATION_REGISTERS: [(&str, &str, bool); 6] = [
         false,
     ),
     ("external-state.md", "state/external-state.md", false),
-    ("wartend.\u{3c6}", "state/wartend.\u{3c6}", false),
-    ("standing-pass.md", "state/standing-pass.md", false),
+    ("pending.\u{3c6}", "state/pending.\u{3c6}", false),
 ];
 
 fn trim_citation(token: &str) -> &str {
@@ -639,9 +642,9 @@ mod tests {
 
     #[test]
     fn extracts_backticked_and_bare_paths() {
-        let toks = path_tokens("step: `tools/service/src/bin/smail.rs` and docs/handover/post.md");
+        let toks = path_tokens("step: `tools/service/src/bin/smail.rs` and handover/post.md");
         assert!(toks.contains(&"tools/service/src/bin/smail.rs".to_string()));
-        assert!(toks.contains(&"docs/handover/post.md".to_string()));
+        assert!(toks.contains(&"handover/post.md".to_string()));
     }
 
     #[test]
@@ -651,16 +654,16 @@ mod tests {
             Some("src/gate/commit_gate.rs")
         );
         assert_eq!(
-            normalize("`docs/handover/post.md`").as_deref(),
-            Some("docs/handover/post.md")
+            normalize("`handover/post.md`").as_deref(),
+            Some("handover/post.md")
         );
         assert_eq!(
             normalize("(`.github/workflows/hyperscanning-te.yml:41`).").as_deref(),
             Some(".github/workflows/hyperscanning-te.yml")
         );
         assert_eq!(
-            normalize("docs/handover/post.md).").as_deref(),
-            Some("docs/handover/post.md")
+            normalize("handover/post.md).").as_deref(),
+            Some("handover/post.md")
         );
         assert_eq!(
             normalize("`state/mail/mail_ledger.φ`:").as_deref(),
@@ -737,14 +740,14 @@ mod tests {
     fn reports_owner_drift_bindung_linie_fremd() {
         let base = std::env::temp_dir().join(format!("opc-drift-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-24-river-folge5.md"),
+            base.join("handover/handover-2026-09-24-river-folge5.md"),
             "- **Bindung:** linie:mountain\n",
         )
         .unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-24-river-folge6.md"),
+            base.join("handover/handover-2026-09-24-river-folge6.md"),
             "- **Bindung:** linie:river\n",
         )
         .unwrap();
@@ -759,9 +762,9 @@ mod tests {
     fn reports_post_md_resurrected() {
         let base = std::env::temp_dir().join(format!("opc-post-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         assert!(!post_md_resurrected(&base));
-        fs::write(base.join("docs/handover/post.md"), "a point travels here").unwrap();
+        fs::write(base.join("handover/post.md"), "a point travels here").unwrap();
         assert!(post_md_resurrected(&base));
         let _ = fs::remove_dir_all(&base);
     }
@@ -781,8 +784,8 @@ mod tests {
             Some("state/mail/mail_ledger.\u{3c6}".to_string())
         );
         assert_eq!(
-            resolve_citation("wartend.\u{3c6}:4.").map(|c| c.0),
-            Some("state/wartend.\u{3c6}".to_string())
+            resolve_citation("pending.\u{3c6}:4.").map(|c| c.0),
+            Some("state/pending.\u{3c6}".to_string())
         );
         assert!(resolve_citation("docs/paper/gic-causal-driver.md:531").is_none());
         assert!(resolve_citation("src/gate/commit_gate.rs:1804").is_none());

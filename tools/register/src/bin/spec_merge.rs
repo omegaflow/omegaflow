@@ -17,14 +17,14 @@ fn work_root() -> std::path::PathBuf {
 
 fn reg_path() -> String {
     work_root()
-        .join("phi/instruments.φ")
+        .join("phi/instruments.tsv")
         .to_string_lossy()
         .into_owned()
 }
 
 fn phi_work_path() -> String {
     work_root()
-        .join("research/sources/sources.φ")
+        .join("phi/sources.tsv")
         .to_string_lossy()
         .into_owned()
 }

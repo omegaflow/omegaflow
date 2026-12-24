@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'docs/handover/**'
+      - 'handover/**'
       - 'phi/**'
       - 'tools/register/**'
 concurrency:

@@ -664,7 +664,7 @@ fn manifest_root(tokens: &[String]) -> String {
 }
 
 fn discover_handovers(line: &str) -> Vec<PathBuf> {
-    let dir = repo_root().join("docs/handover");
+    let dir = repo_root().join("handover");
     let mut out = Vec::new();
     if let Ok(entries) = fs::read_dir(&dir) {
         for e in entries.flatten() {

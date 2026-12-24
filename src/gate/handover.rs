@@ -37,7 +37,7 @@ pub fn handover_markdown(reason: &str, state: &str, git_log: &str, git_status: &
 }
 
 pub fn write_handover(root: &str, content: &str) -> std::io::Result<String> {
-    let dir = format!("{}/docs/handover", root);
+    let dir = format!("{}/handover", root);
     std::fs::create_dir_all(&dir)?;
     let path = format!("{}/handover-{}-drift.md", dir, date_str());
     let mut f = std::fs::File::create(&path)?;
@@ -82,7 +82,7 @@ mod tests {
         assert!(md.contains("M src/friction.rs"));
         assert!(md.contains("class: handover"));
         assert!(md.contains("status: live"));
-        assert!(md.contains("docs/handover"));
+        assert!(md.contains("handover/"));
     }
 
     #[test]

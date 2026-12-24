@@ -3898,7 +3898,7 @@ pub fn draft_context_mode(path: &str) -> i32 {
     }
     let registry = build_frame_registry();
     let mut reg = String::from(
-        "# frame-registry — route (host/path, query stripped) → frame, self-learning from sources.φ + frame_learned.φ\n",
+        "# frame-registry — route (host/path, query stripped) → frame, self-learning from sources.tsv + frame_learned.φ\n",
     );
     let mut reg_keys: Vec<(&String, &String)> = registry.iter().collect();
     reg_keys.sort();
@@ -4018,7 +4018,7 @@ pub fn gate_learn_mode() -> i32 {
         }
     }
     let mut d = String::from(
-        "# gate-delta — netloc weights, self-learning from sources.φ (+ force sources, w witnesses)\n",
+        "# gate-delta — netloc weights, self-learning from sources.tsv (+ force sources, w witnesses)\n",
     );
     for (w, f, tag) in &delta {
         d.push_str(&format!("{} {} {}\n", w, f, tag));

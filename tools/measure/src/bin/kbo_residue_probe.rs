@@ -174,7 +174,7 @@ fn load_kbo_asset(bin: &str) -> Vec<KboRec> {
         let sources = load_sources();
         let block = sources.iter().find(|s| s.url.contains("kbo_elements.json"));
         match block {
-            Some(s) => (fetch_raw(&s.url, None, &[]), format!("sources.φ {}", s.url)),
+            Some(s) => (fetch_raw(&s.url, None, &[]), format!("sources.tsv {}", s.url)),
             None => (None, "block absent".to_string()),
         }
     };

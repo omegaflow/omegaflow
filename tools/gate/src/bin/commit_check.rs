@@ -1,7 +1,7 @@
 use omegaflow::commit_gate::{
     Gate, addressed_origin_violations, canon_diff, check_handover_burn, declared_canon,
     doc_open_marker_line, ereignis_folge_violations, handover_dupe_violations,
-    ingest_terms_absent_violations, is_test_file_path, json_write, prose_violation_for,
+    ingest_license_absent_violations, is_test_file_path, json_write, prose_violation_for,
     register_field_unit_issues, status_proof_violations, unbacked_mirror_violations,
     word_register_origin_violations,
 };
@@ -518,7 +518,7 @@ fn main() {
         },
     };
     if let Ok(ereignisse) = std::fs::read_to_string(zustand.join("ereignisse.φ")) {
-        let wartend = std::fs::read_to_string(zustand.join("wartend.φ")).ok();
+        let wartend = std::fs::read_to_string(zustand.join("pending.φ")).ok();
         let blocked: Option<String> = None;
         match session.as_deref() {
             Some(name) => {
@@ -568,11 +568,9 @@ fn main() {
                 Err(_) => String::new(),
             };
             let file_lines: Vec<&str> = content.lines().collect();
-            let delivery = std::fs::read_to_string("phi/delivery.φ").ok();
-            for (line, message) in ingest_terms_absent_violations(&file_lines, delivery.as_deref())
-            {
+            for (line, message) in ingest_license_absent_violations(&file_lines) {
                 eprintln!(
-                    "commit_check: phi/measurements.φ:{line}: ingest-terms-absent - {message}"
+                    "commit_check: phi/measurements.φ:{line}: ingest-license-absent - {message}"
                 );
                 fail = true;
             }
@@ -594,7 +592,7 @@ fn main() {
         let tracked: Vec<String> = String::from_utf8_lossy(&canon_files.stdout)
             .lines()
             .map(str::trim)
-            .filter(|l| !l.is_empty() && *l != "phi/canon.φ")
+            .filter(|l| !l.is_empty())
             .map(str::to_string)
             .collect();
         let declared = declared_canon();

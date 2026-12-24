@@ -6,89 +6,20 @@ use std::process::exit;
 const SOURCES: &str = "phi/measurements.φ";
 const CENSUS: &str = "state/mountain/license-census.tsv";
 
-const TERMS: &[&str] = &[
-    "CC-BY-3.0",
-    "CC-BY-4.0",
-    "CC-BY-NC-3.0-IGO",
-    "CC-BY-NC-4.0",
-    "CC-BY-NC-SA-4.0",
-    "CC-BY-SA-2.0",
-    "CC-BY-SA-3.0",
-    "CC-BY-SA-4.0",
-    "CC0-1.0",
-    "GPL-3.0",
-    "ODC-By-1.0",
-    "ODbL-1.0",
-    "OGL-Canada-2.0",
-    "OGL-UK-3.0",
-    "etalab-2.0",
-    "PD",
-    "PDDL-1.0",
-    "free-open",
-    "own-work",
-    "unknown",
-    "no-license",
-    "arXiv-nonexclusive-distrib-1.0",
-    "non-commercial-government-licence-2.0",
-    "10.11575/AFYX-M516",
-    "CDLA-Permissive-1.0",
-    "MIT",
-    "ODC-DbCL-1.0",
-    "Open-Licence-2.0",
-    "PD-USGov",
-    "PD-USGov-PDS",
-    "USGov-disclaimer",
-    "alma-publication-acknowledgement",
-    "argo-free",
-    "cadc-open",
-    "cedar-rules-of-the-road",
-    "columbia-research-noncommercial",
-    "datacentral-acknowledgement",
-    "dataverse-per-dataset",
-    "dl-de-by-2.0",
-    "eccc-end-use-licence",
-    "eida-data-policy",
-    "eiscat-rules-of-the-road",
-    "erg-sc-rules-of-the-road",
-    "eso-data-access-policy",
-    "gosat-data-policy",
-    "hawc-public",
-    "ia2-acknowledgement",
-    "ioc-data-exchange-no-commercial",
-    "ipac-public",
-    "jp-public-data-license-1.0",
-    "kari-public-release",
-    "kcdc-eula",
-    "license-per-project",
-    "ligo-public",
-    "nmdb-non-commercial",
-    "noaa-nodd-open",
-    "noaa-open-disclaimer",
-    "onc-open",
-    "open-data-policy-registration",
-    "other-attribution",
-    "per-service-terms",
-    "rpw-public-ack",
-    "vires-esa-data-terms",
-    "vizier-scientific-free",
-    "wdc-kyoto-scientific-noncommercial",
-    "wdcb-sep-policy",
-    "wmo-data-policy",
-    "bgi-nc",
-    "cems-floods-licence",
-    "copernicus-sentinel",
-    "cdpp-sipad-licence",
-    "DHM-open",
-    "dlr-license",
-    "galah-dr3-terms",
-    "gebco-terms",
-    "ieeg-terms",
-    "lasair-copyright",
-    "naoj-copyright",
-    "no-redistribution",
-    "pradan-terms",
-    "SWS-WDC",
-];
+const LICENCES: &str = include_str!("../../../../src/archivar/licences.tsv");
+
+fn closed_vocab() -> &'static HashSet<String> {
+    static TERMS: std::sync::OnceLock<HashSet<String>> = std::sync::OnceLock::new();
+    TERMS.get_or_init(|| {
+        LICENCES
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .filter_map(|line| line.split('\t').next().map(|t| t.trim().to_string()))
+            .filter(|token| !token.is_empty() && token != "term")
+            .collect()
+    })
+}
 
 fn blocks(content: &str) -> Vec<Vec<&str>> {
     let mut out: Vec<Vec<&str>> = Vec::new();
@@ -128,7 +59,10 @@ fn url_basename(url: &str) -> Option<&str> {
 }
 
 fn block_identity(block: &[&str]) -> Option<String> {
-    if let Some(url) = block_token(block, "url") {
+    if let Some(title) = block_token(block, "title") {
+        return Some(title.to_string());
+    }
+    if let Some(url) = block_token(block, "accessURL").or_else(|| block_token(block, "url")) {
         if let Some(base) = url_basename(url) {
             return Some(base.to_string());
         }
@@ -145,7 +79,7 @@ fn block_identity(block: &[&str]) -> Option<String> {
 fn parse_terms(content: &str) -> HashSet<(String, String)> {
     let mut out = HashSet::new();
     for block in blocks(content) {
-        let value = match block_token(&block, "terms") {
+        let value = match block_token(&block, "license") {
             Some(value) => value,
             None => continue,
         };
@@ -178,7 +112,7 @@ fn terms_entries(sources: &str) -> Vec<(usize, String)> {
             terms_value = None;
         }
         let mut fields = line.split_whitespace();
-        if fields.next() == Some("terms") {
+        if fields.next() == Some("license") {
             if let Some(value) = fields.next() {
                 terms_value = Some(value.to_string());
             }
@@ -193,9 +127,10 @@ fn terms_entries(sources: &str) -> Vec<(usize, String)> {
 }
 
 fn closed_vocab_violations(sources: &str) -> Vec<(usize, String)> {
+    let vocab = closed_vocab();
     terms_entries(sources)
         .into_iter()
-        .filter(|(_, value)| !TERMS.contains(&value.as_str()))
+        .filter(|(_, value)| !vocab.contains(value))
         .collect()
 }
 
@@ -261,11 +196,13 @@ fn counts(content: &str) -> Counts {
     let mut values: HashSet<String> = HashSet::new();
     for block in blocks(content) {
         total += 1;
-        if let Some(value) = block_token(&block, "terms") {
+        if let Some(value) = block_token(&block, "license") {
             with_terms += 1;
             values.insert(value.to_string());
         }
-        if block_token(&block, "compiler").is_some() || block_token(&block, "url").is_some() {
+        if block_token(&block, "wasGeneratedBy").is_some()
+            || block_token(&block, "accessURL").is_some()
+        {
             with_compiler_or_url += 1;
         }
     }
@@ -281,10 +218,12 @@ fn no_terms_identities(content: &str) -> Vec<String> {
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<String> = Vec::new();
     for block in blocks(content) {
-        if block_token(&block, "terms").is_some() {
+        if block_token(&block, "license").is_some() {
             continue;
         }
-        if block_token(&block, "compiler").is_none() && block_token(&block, "url").is_none() {
+        if block_token(&block, "wasGeneratedBy").is_none()
+            && block_token(&block, "accessURL").is_none()
+        {
             continue;
         }
         if let Some(identity) = block_identity(&block) {
@@ -300,11 +239,15 @@ fn no_terms_identities(content: &str) -> Vec<String> {
 fn redistribution_violations(content: &str) -> Vec<String> {
     let mut out = Vec::new();
     for block in blocks(content) {
-        if block_token(&block, "terms") != Some("no-license") {
+        let license = block_token(&block, "license").unwrap_or("");
+        let bare = license.strip_prefix("LicenseRef-").unwrap_or(license);
+        if bare != "no-license" {
             continue;
         }
         for line in &block {
-            if let Some(url) = line.strip_prefix("url ")
+            if let Some(url) = line
+                .strip_prefix("accessURL ")
+                .or_else(|| line.strip_prefix("url "))
                 && url.contains("github.com/local-cdn/releases/")
             {
                 out.push(url.to_string());
@@ -385,12 +328,12 @@ mod tests {
 
     #[test]
     fn drift_classifies_unmeasured_and_stale() {
-        let src = "url local/a.org/x.bin\n\
-                   terms CC0 https://a\n\n\
-                   url local/b.org/y.bin\n\
-                   terms MIT https://b\n\n\
-                   url local/x.org/z.bin\n\
-                   foo terms X https://c\n";
+        let src = "accessURL local/a.org/x.bin\n\
+                   license CC0 https://a\n\n\
+                   accessURL local/b.org/y.bin\n\
+                   license MIT https://b\n\n\
+                   accessURL local/x.org/z.bin\n\
+                   foo license X https://c\n";
         let tsv = "# key\tclass\tterms-url\tmeasured\n\
                    x.bin\tCC0\thttps://a\t2026-10-07\n\
                    c.bin\tGPL\thttps://c\t2026-10-07\n";
@@ -414,13 +357,13 @@ mod tests {
 
     #[test]
     fn join_keys_on_the_source_block() {
-        let src = "url https://example.org/data/observations.csv?token=abc\n\
-                   terms CC-BY-4.0 https://example.org/licence\n\n\
+        let src = "accessURL https://example.org/data/observations.csv?token=abc\n\
+                   license CC-BY-4.0 https://example.org/licence\n\n\
                    format tap\n\
-                   url https://other.example/tap/sync?QUERY=x\n\
-                   terms ODbL-1.0 https://other.example/terms\n\n\
+                   accessURL https://other.example/tap/sync?QUERY=x\n\
+                   license ODbL-1.0 https://other.example/terms\n\n\
                    format openneuro_pd_eeg\n\
-                   terms CC0 https://openneuro.org/datasets/ds007822\n";
+                   license CC0 https://openneuro.org/datasets/ds007822\n";
         let terms = parse_terms(src);
         assert!(
             terms.contains(&("observations.csv".to_string(), "CC-BY-4.0".to_string())),
@@ -442,20 +385,20 @@ mod tests {
 
     #[test]
     fn closed_vocab_accepts_the_vocab_and_refuses_others() {
-        let src = "terms CC-BY-4.0\n\n\
-                   terms CC-BY-NC-SA-4.0\n\n\
-                   terms CC0-1.0\n\n\
-                   terms ODC-By-1.0\n\n\
-                   terms ODbL-1.0\n\n\
-                   terms OGL-Canada-2.0\n\n\
-                   terms PD\n\n\
-                   terms PDDL-1.0\n\n\
-                   terms free-open\n\n\
-                   terms own-work\n\n\
-                   terms unknown\n\n\
-                   terms no-license\n\n\
-                   terms cc0\n\n\
-                   url https://example.org/x.bin\n";
+        let src = "license CC-BY-4.0\n\n\
+                   license CC-BY-NC-SA-4.0\n\n\
+                   license CC0-1.0\n\n\
+                   license ODC-By-1.0\n\n\
+                   license ODbL-1.0\n\n\
+                   license OGL-Canada-2.0\n\n\
+                   license PD\n\n\
+                   license PDDL-1.0\n\n\
+                   license free-open\n\n\
+                   license own-work\n\n\
+                   license LicenseRef-other-attribution\n\n\
+                   license no-license\n\n\
+                   license cc0\n\n\
+                   accessURL https://example.org/x.bin\n";
         let violations = closed_vocab_violations(src);
         let values: Vec<&str> = violations.iter().map(|(_, v)| v.as_str()).collect();
         assert_eq!(values, vec!["cc0"], "{:?}", violations);
@@ -469,13 +412,18 @@ mod tests {
 
     #[test]
     fn redistribution_flags_only_mirrored_restricted_blocks() {
-        let src = "url local/a.org/x.bin\n\
-                   terms no-license https://a\n\n\
-                   url https://direct.example/y.bin\n\
-                   terms no-license https://b\n\n\
-                   url local/c.org/z.bin\n\
-                   terms CC-BY-4.0 https://c\n";
+        let src = "accessURL https://github.com/local-cdn/releases/download/v1/local/a.org/x.bin\n\
+                   license no-license https://a\n\n\
+                   accessURL https://direct.example/y.bin\n\
+                   license no-license https://b\n\n\
+                   accessURL https://github.com/local-cdn/releases/download/v1/local/c.org/z.bin\n\
+                   license CC-BY-4.0 https://c\n";
         let v = redistribution_violations(src);
-        assert_eq!(v, vec!["local/a.org/x.bin".to_string()], "{:?}", v);
+        assert_eq!(
+            v,
+            vec!["https://github.com/local-cdn/releases/download/v1/local/a.org/x.bin".to_string()],
+            "{:?}",
+            v
+        );
     }
 }

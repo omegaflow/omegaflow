@@ -40,14 +40,14 @@ fn main() {
     let release = match arg_value(&args, "--register") {
         Some(v) => v,
         None => {
-            println!("usage: source_interval --register <sources.φ> --root <sources dir>");
+            println!("usage: source_interval --register <sources.tsv> --root <sources dir>");
             return;
         }
     };
     let root = match arg_value(&args, "--root") {
         Some(v) => v,
         None => {
-            println!("usage: source_interval --register <sources.φ> --root <sources dir>");
+            println!("usage: source_interval --register <sources.tsv> --root <sources dir>");
             return;
         }
     };

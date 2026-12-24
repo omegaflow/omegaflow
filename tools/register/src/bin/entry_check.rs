@@ -12,7 +12,7 @@ fn main() {
     let register = match arg_value(&args, "--register") {
         Some(v) => v,
         None => {
-            println!("usage: entry_check --register <sources.φ>");
+            println!("usage: entry_check --register <sources.tsv>");
             return;
         }
     };

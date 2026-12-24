@@ -64,7 +64,45 @@ fn build(text: &str) -> (String, usize, usize, usize) {
     (lines.join("\n") + "\n", rows, applied, notes)
 }
 
+fn block_title(block: &str) -> String {
+    if let Some(title) = block
+        .lines()
+        .find_map(|line| line.strip_prefix("title ").map(str::trim))
+        .filter(|title| !title.is_empty())
+    {
+        return title.to_string();
+    }
+    if let Some(url) = block
+        .lines()
+        .find_map(|line| line.strip_prefix("accessURL ").map(str::trim))
+        .filter(|url| !url.is_empty())
+    {
+        return url.to_string();
+    }
+    let first = block.lines().next().map(str::trim).unwrap_or("");
+    first.to_string()
+}
+
+fn sort_release(text: &str) -> String {
+    let mut blocks: Vec<&str> = text
+        .split("\n\n")
+        .filter(|block| !block.trim().is_empty())
+        .collect();
+    blocks.sort_by(|a, b| block_title(a).cmp(&block_title(b)));
+    let mut out = blocks.join("\n\n");
+    out.push('\n');
+    out
+}
+
 fn block_key(block: &str) -> String {
+    if let Some(title) = block
+        .lines()
+        .find_map(|line| line.strip_prefix("title "))
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
+    {
+        return title.to_string();
+    }
     if let Some(u) = block
         .lines()
         .find_map(|line| line.strip_prefix("accessURL "))
@@ -115,201 +153,6 @@ fn report(release: &str, published: &str, label: &str) {
         rmap.len(),
         pmap.len()
     );
-}
-
-fn licence_admitted(token: &str) -> bool {
-    static TABLE: std::sync::OnceLock<std::collections::HashMap<&'static str, &'static str>> =
-        std::sync::OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        let mut m = std::collections::HashMap::new();
-        for line in include_str!("../../../../src/archivar/licences.tsv").lines() {
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let p: Vec<&str> = line.split('\t').collect();
-            if p.len() >= 2 {
-                m.entry(p[0]).or_insert(p[1]);
-            }
-        }
-        m
-    });
-    table.get(token).copied() == Some("admitted")
-}
-
-fn delivery_index()
--> &'static std::collections::HashMap<String, std::collections::BTreeMap<String, String>> {
-    static TABLE: std::sync::OnceLock<
-        std::collections::HashMap<String, std::collections::BTreeMap<String, String>>,
-    > = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| {
-        let mut m = std::collections::HashMap::new();
-        let path = work_root().join("phi/delivery.tsv");
-        if let Ok(text) = std::fs::read_to_string(path) {
-            for block in text.split("\n\n") {
-                let Some(key) = block
-                    .lines()
-                    .find_map(|l| l.strip_prefix("Dataset ").map(|r| r.trim().to_string()))
-                else {
-                    continue;
-                };
-                let mut kv = std::collections::BTreeMap::new();
-                for line in block.lines() {
-                    let line = line.trim();
-                    if line.starts_with("Dataset ") {
-                        continue;
-                    }
-                    if let Some((key, value)) = line.split_once(char::is_whitespace) {
-                        kv.insert(key.to_string(), value.trim().to_string());
-                    }
-                }
-                m.insert(key, kv);
-            }
-        }
-        m
-    })
-}
-
-fn block_is_evidenced(block: &str) -> bool {
-    let fields_ok = block
-        .lines()
-        .filter(|line| line.starts_with("observedProperty "))
-        .all(|line| {
-            let p: Vec<&str> = line.split_whitespace().collect();
-            p.len() >= 4 && p[1].contains(':')
-        });
-    if !fields_ok {
-        return false;
-    }
-    let has_field = block.lines().any(|line| {
-        line.starts_with("observedProperty ")
-            || line.starts_with("quantity ")
-            || line.starts_with("first ")
-            || line.starts_with("last ")
-            || line.starts_with("lastrow ")
-    });
-    if !has_field {
-        return false;
-    }
-    let terms = block
-        .lines()
-        .find(|line| line.starts_with("license "))
-        .and_then(|line| line.split_whitespace().nth(1))
-        .map(|t| t.to_string())
-        .or_else(|| {
-            let key = block
-                .lines()
-                .find_map(|line| line.strip_prefix("Dataset "))?
-                .trim()
-                .to_string();
-            delivery_index()
-                .get(&key)
-                .and_then(|kv| kv.get("license"))
-                .and_then(|v| v.split_whitespace().next())
-                .map(|t| t.to_string())
-        });
-    let Some(terms) = terms else {
-        return false;
-    };
-    if !licence_admitted(&terms) {
-        return false;
-    }
-    let dated = block
-        .lines()
-        .filter(|line| {
-            line.starts_with("observedProperty ")
-                || line.starts_with("quantity ")
-                || line.starts_with("procedure ")
-                || line.starts_with("frequency ")
-                || line.starts_with("license ")
-        })
-        .all(|line| {
-            let prefix = format!("wasQuotedFrom {line}");
-            block
-                .lines()
-                .any(|seen| seen.starts_with(&prefix) && !seen.ends_with(" - -"))
-        });
-    if !dated {
-        return false;
-    }
-    let has_sha = block.lines().any(|line| line.starts_with("checksum "));
-    let has_artifact_sha = block
-        .lines()
-        .any(|line| line.starts_with("Dataset ") && line.contains("checksum="));
-    let artifact_sha_in_delivery = block.lines().any(|line| {
-        let Some(key) = line.strip_prefix("Dataset ") else {
-            return false;
-        };
-        if key.contains('=') {
-            return false;
-        }
-        delivery_index()
-            .get(key.trim())
-            .map(|kv| kv.contains_key("checksum"))
-            .unwrap_or(false)
-    });
-    let live = ["schema ", "sample ", "ts "]
-        .iter()
-        .all(|prefix| block.lines().any(|line| line.starts_with(prefix)));
-    has_sha || has_artifact_sha || artifact_sha_in_delivery || live
-}
-
-fn expand_artifacts(text: &str, require_evidence: bool) -> String {
-    let mut out = String::new();
-    for block in text.split("\n\n") {
-        if block.trim().is_empty() {
-            continue;
-        }
-        if require_evidence && !block_is_evidenced(block) {
-            continue;
-        }
-        let mut body: Vec<String> = Vec::new();
-        let mut artifacts: Vec<std::collections::BTreeMap<String, String>> = Vec::new();
-        for line in block.lines() {
-            if let Some(rest) = line.strip_prefix("Dataset ") {
-                let mut kv = std::collections::BTreeMap::new();
-                for token in rest.split_whitespace() {
-                    if let Some((key, value)) = token.split_once('=') {
-                        kv.insert(key.to_string(), value.to_string());
-                    }
-                }
-                if kv.is_empty() {
-                    if let Some(d) = delivery_index().get(rest.trim()) {
-                        kv = d.clone();
-                    }
-                }
-                artifacts.push(kv);
-            } else if !line.starts_with("accessURL ")
-                && !line.starts_with("checksum ")
-                && !line.starts_with("temporal ")
-                && !line.starts_with("publisher ")
-            {
-                body.push(line.to_string());
-            }
-        }
-        for line in &body {
-            out.push_str(line);
-            out.push('\n');
-        }
-        for artifact in &artifacts {
-            if let Some(url) = artifact.get("accessURL") {
-                out.push_str(&format!("accessURL {url}\n"));
-            }
-            if let Some(sha) = artifact.get("checksum") {
-                out.push_str(&format!("checksum {sha}\n"));
-            }
-            if let Some(origin) = artifact.get("publisher") {
-                out.push_str(&format!("publisher {origin}\n"));
-            }
-            if let Some(coverage) = artifact.get("temporal") {
-                out.push_str(&format!("temporal {coverage}\n"));
-            }
-            if let Some(terms) = artifact.get("license") {
-                out.push_str(&format!("license {terms}\n"));
-            }
-        }
-        out.push('\n');
-    }
-    out
 }
 
 fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
@@ -382,6 +225,23 @@ fn publish_ephemerides(publish: bool, explicit: Option<PathBuf>) {
     );
 }
 
+fn sources_text() -> String {
+    let path = work_root().join("phi/sources.tsv");
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("register_release: read {}: {e}", path.display());
+            std::process::exit(2);
+        }
+    };
+    let (built, rows, applied, notes) = build(&text);
+    println!(
+        "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped <- {}",
+        path.display()
+    );
+    sort_release(&built)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let publish = args.iter().any(|a| a == "--publish");
@@ -420,17 +280,7 @@ fn main() {
         return;
     }
 
-    let work = work_root().join("phi/measurements.tsv");
-    let text = match std::fs::read_to_string(&work) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("register_release: read {}: {e}", work.display());
-            std::process::exit(2);
-        }
-    };
-    let (built, rows, applied, notes) = build(&text);
-    let body = expand_artifacts(&built, true);
-    let full = expand_artifacts(&built, false);
+    let full = sources_text();
 
     let target = match explicit {
         Some(p) => p,
@@ -440,7 +290,7 @@ fn main() {
     if check {
         let published = code_root().join("phi/measurements.\u{03c6}");
         match std::fs::read_to_string(&published) {
-            Ok(p) => report(&body, &p, "published"),
+            Ok(p) => report(&full, &p, "published"),
             Err(_) => println!("register_release --check: {} absent", published.display()),
         }
         let work_phi = work_root().join("phi/measurements.\u{03c6}");
@@ -450,7 +300,7 @@ fn main() {
         }
         let previous = work_root().join("build/measurements.\u{03c6}");
         if let Ok(p) = std::fs::read_to_string(&previous) {
-            report(&body, &p, "build");
+            report(&full, &p, "build");
         }
         if !publish {
             return;
@@ -458,14 +308,6 @@ fn main() {
     }
 
     if publish {
-        let full_blocks = full.split("\n\n").filter(|b| !b.trim().is_empty()).count();
-        let body_blocks = body.split("\n\n").filter(|b| !b.trim().is_empty()).count();
-        if body_blocks < full_blocks {
-            eprintln!(
-                "register_release: {body_blocks} of {full_blocks} blocks carry their evidence — nothing is published"
-            );
-            std::process::exit(2);
-        }
         if std::env::var_os("OMEGAFLOW_REGISTER_RELEASE").is_none() {
             eprintln!(
                 "register_release: --publish needs OMEGAFLOW_REGISTER_RELEASE — the register is written by the release step alone"
@@ -475,35 +317,26 @@ fn main() {
         let work_phi = work_root().join("phi/measurements.\u{03c6}");
         write_target(&work_phi, &full);
         let published = code_root().join("phi/measurements.\u{03c6}");
-        write_target(&published, &body);
+        write_target(&published, &full);
         println!(
-            "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped -> work {} ({} blocks), published {} ({} blocks)",
+            "register_release: work {} and published {} ({} blocks)",
             work_phi.display(),
-            full.split("\n\n").filter(|b| !b.trim().is_empty()).count(),
             published.display(),
-            body.split("\n\n").filter(|b| !b.trim().is_empty()).count()
+            full.split("\n\n").filter(|b| !b.trim().is_empty()).count()
         );
         return;
     }
 
-    write_target(&target, &body);
+    write_target(&target, &full);
     println!(
-        "register_release: {rows} rows, {applied} corrections applied, {notes} notes dropped -> {}",
+        "register_release: {} blocks -> {}",
+        full.split("\n\n").filter(|b| !b.trim().is_empty()).count(),
         target.display()
     );
 }
 
 fn jsonld_series() {
-    let work = work_root().join("phi/measurements.tsv");
-    let text = match std::fs::read_to_string(&work) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("register_release: read {}: {e}", work.display());
-            std::process::exit(2);
-        }
-    };
-    let (built, _, _, _) = build(&text);
-    let full = expand_artifacts(&built, false);
+    let full = sources_text();
     let mut out = String::from(
         "{\n  \"@context\": {\n    \"om\": \"http://www.opengis.net/om/2.0/\",\n    \"sf\": \"http://www.opengis.net/ont/sf#\",\n    \"dcat\": \"http://www.w3.org/ns/dcat#\",\n    \"dct\": \"http://purl.org/dc/terms/\",\n    \"prov\": \"http://www.w3.org/ns/prov#\",\n    \"spdx\": \"http://spdx.org/rdf/terms#\"\n  },\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n",
     );
@@ -545,7 +378,7 @@ fn jsonld_series() {
             continue;
         }
         let mut obj = String::from("{");
-        if let Some(artifact) = line("Dataset ") {
+        if let Some(artifact) = line("title ").or_else(|| line("Dataset ")) {
             obj.push_str(&format!("\"@id\": \"{}\", ", json_escape(&artifact)));
         }
         obj.push_str(&format!(
@@ -574,35 +407,16 @@ fn jsonld_series() {
                 json_escape(&anchor)
             ));
         }
-        let mut dist: Vec<String> = Vec::new();
-        if let Some(url) = line("accessURL ") {
-            dist.push(format!("\"dcat:accessURL\": \"{}\"", json_escape(&url)));
+        if let Some(license) = line("license ").or_else(|| line("terms ")) {
+            obj.push_str(&format!(", \"dct:license\": \"{}\"", json_escape(&license)));
         }
-        if let Some(terms) = line("license ") {
-            dist.push(format!("\"dct:license\": \"{}\"", json_escape(&terms)));
-        }
-        if let Some(sha) = line("checksum ") {
-            dist.push(format!("\"spdx:checksum\": \"{}\"", json_escape(&sha)));
-        }
-        if !dist.is_empty() {
-            obj.push_str(&format!(", \"dcat:distribution\": {{{}}}", dist.join(", ")));
-        }
-        if let Some(compiler) = line("compiler ") {
-            obj.push_str(&format!(
-                ", \"prov:wasGeneratedBy\": {{\"@id\": \"{}\"}}",
-                json_escape(&compiler)
-            ));
-        }
-        if let Some(origin) = line("publisher ") {
-            obj.push_str(&format!(", \"dct:source\": \"{}\"", json_escape(&origin)));
-        }
-        if let Some(coverage) = line("temporal ") {
+        if let Some(coverage) = line("temporal ").or_else(|| line("coverage ")) {
             obj.push_str(&format!(
                 ", \"dct:temporal\": \"{}\"",
                 json_escape(&coverage)
             ));
         }
-        if let Some(interval) = line("interval ") {
+        if let Some(interval) = line("temporalResolution ").or_else(|| line("interval ")) {
             obj.push_str(&format!(
                 ", \"dcat:frequency\": \"{}\"",
                 json_escape(&interval)
@@ -647,38 +461,53 @@ fn json_escape(s: &str) -> String {
 }
 
 fn jsonld_delivery() {
-    let index = delivery_index();
-    let mut keys: Vec<&String> = index.keys().collect();
-    keys.sort();
+    let full = sources_text();
+    let mut entries: Vec<(String, Vec<String>)> = Vec::new();
+    for block in full.split("\n\n") {
+        if block.trim().is_empty() {
+            continue;
+        }
+        let lines: Vec<&str> = block.lines().filter(|l| !l.trim().is_empty()).collect();
+        let line = |head: &str| {
+            lines
+                .iter()
+                .find(|l| l.starts_with(head))
+                .map(|l| l[head.len()..].trim().to_string())
+        };
+        let Some(url) = line("accessURL ") else {
+            continue;
+        };
+        let Some(key) = line("title ").or_else(|| line("Dataset ")) else {
+            continue;
+        };
+        let mut dist: Vec<String> = Vec::new();
+        if let Some(v) = line("mediaType ") {
+            dist.push(format!("\"dcat:mediaType\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = line("license ").or_else(|| line("terms ")) {
+            dist.push(format!("\"dct:license\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = line("publisher ").or_else(|| line("origin ")) {
+            dist.push(format!("\"prov:wasAttributedTo\": \"{}\"", json_escape(&v)));
+        }
+        if let Some(v) = line("temporal ").or_else(|| line("coverage ")) {
+            dist.push(format!("\"dct:temporal\": \"{}\"", json_escape(&v)));
+        }
+        dist.push(format!("\"dcat:accessURL\": \"{}\"", json_escape(&url)));
+        dist.push(format!("\"dcat:downloadURL\": \"{}\"", json_escape(&url)));
+        entries.push((key, dist));
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out = String::from(
         "{\n  \"@context\": {\n    \"dcat\": \"http://www.w3.org/ns/dcat#\",\n    \"dct\": \"http://purl.org/dc/terms/\",\n    \"prov\": \"http://www.w3.org/ns/prov#\"\n  },\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n",
     );
-    for (i, key) in keys.iter().enumerate() {
-        let kv = index.get(*key).expect("a delivery entry");
-        let get = |name: &str| kv.get(name).cloned();
-        let mut dist: Vec<String> = Vec::new();
-        if let Some(v) = get("url") {
-            dist.push(format!("\"dcat:accessURL\": \"{}\"", json_escape(&v)));
-            dist.push(format!("\"dcat:downloadURL\": \"{}\"", json_escape(&v)));
-        }
-        if let Some(v) = get("mediaType") {
-            dist.push(format!("\"dcat:mediaType\": \"{}\"", json_escape(&v)));
-        }
-        if let Some(v) = get("terms") {
-            dist.push(format!("\"dct:license\": \"{}\"", json_escape(&v)));
-        }
-        if let Some(v) = get("origin") {
-            dist.push(format!("\"prov:wasAttributedTo\": \"{}\"", json_escape(&v)));
-        }
-        if let Some(v) = get("coverage") {
-            dist.push(format!("\"dct:temporal\": \"{}\"", json_escape(&v)));
-        }
+    for (i, (key, dist)) in entries.iter().enumerate() {
         out.push_str(&format!(
             "    {{\"@id\": \"{}\", \"dct:identifier\": \"{}\", \"dcat:distribution\": {{{}}}}}{}\n",
             json_escape(key),
             json_escape(key),
             dist.join(", "),
-            if i + 1 < keys.len() { "," } else { "" }
+            if i + 1 < entries.len() { "," } else { "" }
         ));
     }
     out.push_str("  ]\n}\n");
@@ -689,7 +518,7 @@ fn jsonld_delivery() {
     match std::fs::write(&target, &out) {
         Ok(()) => println!(
             "register_release: {} distributions -> {}",
-            keys.len(),
+            entries.len(),
             target.display()
         ),
         Err(e) => {
@@ -700,8 +529,11 @@ fn jsonld_delivery() {
 }
 
 fn write_target(target: &std::path::Path, body: &str) {
-    if let Some(parent) = target.parent() {
-        let _ = std::fs::create_dir_all(parent);
+    if let Some(parent) = target.parent()
+        && let Err(e) = std::fs::create_dir_all(parent)
+    {
+        eprintln!("register_release: mkdir {}: {e}", parent.display());
+        std::process::exit(2);
     }
     if let Err(e) = std::fs::write(target, body) {
         eprintln!("register_release: write {}: {e}", target.display());

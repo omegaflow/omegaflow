@@ -835,7 +835,7 @@ fn main() {
         "Schwelle: per-lag mean + 2σ over phase-randomized surrogates (f64 FFT, {N_SURR}) plus the round-max family bound fam over the measured directed pairs (§3.2 rule)."
     );
     println!(
-        "Fenster: n = {} months | SST 1854-01-01…2026-08-01 (ERSSTv5, cut NINO3.4) | Bz OMNI_HRO_1MIN hourly → monthly | φ/sources.φ omni_hro_imf_bz_gsm_nt × ersstv5_nino34_ssta.",
+        "Fenster: n = {} months | SST 1854-01-01…2026-08-01 (ERSSTv5, cut NINO3.4) | Bz OMNI_HRO_1MIN hourly → monthly | φ/sources.tsv omni_hro_imf_bz_gsm_nt × ersstv5_nino34_ssta.",
         sst_paired.len()
     );
 

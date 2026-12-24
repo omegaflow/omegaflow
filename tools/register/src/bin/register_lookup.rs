@@ -6,28 +6,24 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const REGISTER: &[(&str, &str)] = &[
-    ("phi/sources.\u{3c6}", "live"),
-    ("phi/witnesses.\u{3c6}", "witness"),
-    ("phi/pipeline/ledger.\u{3c6}", "ledger"),
+    ("phi/sources.tsv", "live"),
+    ("phi/measurements.\u{3c6}", "release"),
+    ("phi/documents.tsv", "document"),
+    ("phi/instruments.tsv", "instrument"),
+    ("phi/stations.tsv", "station"),
+    ("phi/ephemerides.tsv", "ephemeris"),
+    ("phi/derived.tsv", "derived"),
+    ("phi/artifacts.tsv", "artifact"),
 ];
 
 const REGISTER_DIRS: &[(&str, &str)] = &[
     ("handover", "handover"),
-    ("docs/surveys", "survey"),
-    ("docs/specs", "spec"),
-    ("docs/reference", "ref"),
-    ("auftrag", "auftrag"),
-    ("docs/blatt", "blatt"),
-    ("docs/concepts", "concept"),
-    ("docs/paper", "paper"),
+    ("projects", "auftrag"),
+    ("rat", "rat"),
+    ("research", "research"),
 ];
 
-const ARCHIV_DIRS: &[&str] = &[
-    "docs/handover/archiv",
-    "docs/surveys/archiv",
-    "docs/projects/archiv",
-    "docs/blatt/archiv",
-];
+const ARCHIV_DIRS: &[&str] = &[];
 
 const OPEN_MARKERS: &[&str] = &[
     "offen",
@@ -46,20 +42,8 @@ const OPEN_MARKERS: &[&str] = &[
 const RELEASED_MARKERS: &[&str] = &["declined"];
 
 const ZUSTAND_PATH: &str = "state/external-state.md";
-const EREIGNISSE_PATH: &str = "state/ereignisse.\u{3c6}";
-
-const LEDGER_PATH: &str = "phi/pipeline/ledger.\u{3c6}";
-const INDEX_PATH: &str = "phi/pipeline/index.\u{3c6}";
-const SOURCES_PATH: &str = "phi/sources.\u{3c6}";
-const WITNESSES_PATH: &str = "phi/witnesses.\u{3c6}";
-const NRS_PATH: &str = "phi/nrs_stations.\u{3c6}";
-const PROBE_PATHS: &[&str] = &[
-    "phi/pipeline/probe_wave.\u{3c6}",
-    "phi/pipeline/probe_hapi_proposed.\u{3c6}",
-    "phi/pipeline/probe_batch_skymap.\u{3c6}",
-];
-const CATALOG_DIR: &str = "phi/pipeline/catalog";
-const DISPOSITION_REGISTER_PATHS: &[&str] = &["phi/sources.\u{3c6}"];
+const SOURCES_PATH: &str = "phi/sources.tsv";
+const DISPOSITION_REGISTER_PATHS: &[&str] = &["phi/sources.tsv"];
 
 fn snippet(line: &str, max: usize) -> String {
     let trimmed = line.trim();
@@ -1040,7 +1024,7 @@ fn orphan_docs_full(root: &Path) -> (Vec<String>, Vec<String>) {
     let mut out: Vec<String> = Vec::new();
     let mut terms_out: Vec<String> = Vec::new();
     for (dir, _) in REGISTER_DIRS {
-        if *dir == "docs/handover" || *dir == "handover" {
+        if *dir == "handover" || *dir == "handover" {
             continue;
         }
         let entries = match fs::read_dir(root.join(dir)) {
@@ -1181,6 +1165,7 @@ fn parse_blocks(text: &str) -> Vec<(usize, Vec<(usize, &str)>)> {
     blocks
 }
 
+#[cfg(test)]
 fn scan_state_blocks_text(
     text: &str,
     path: &str,
@@ -1212,6 +1197,7 @@ fn scan_state_blocks_text(
     open
 }
 
+#[cfg(test)]
 fn scan_index_text(
     text: &str,
     path: &str,
@@ -1279,6 +1265,7 @@ fn scan_note_markers_text(
     open
 }
 
+#[cfg(test)]
 fn scan_probe_text(
     text: &str,
     path: &str,
@@ -1307,26 +1294,6 @@ fn scan_probe_text(
     open
 }
 
-fn scan_state_blocks(
-    path: &Path,
-    open_out: &mut Vec<String>,
-    released_out: &mut Vec<String>,
-) -> usize {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(_) => return 0,
-    };
-    scan_state_blocks_text(&text, &path.to_string_lossy(), open_out, released_out)
-}
-
-fn scan_index(path: &Path, open_out: &mut Vec<String>, released_out: &mut Vec<String>) -> usize {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(_) => return 0,
-    };
-    scan_index_text(&text, &path.to_string_lossy(), open_out, released_out)
-}
-
 fn scan_note_markers(
     path: &Path,
     open_markers: &[&str],
@@ -1348,14 +1315,7 @@ fn scan_note_markers(
     )
 }
 
-fn scan_probe(path: &Path, open_out: &mut Vec<String>, released_out: &mut Vec<String>) -> usize {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(_) => return 0,
-    };
-    scan_probe_text(&text, &path.to_string_lossy(), open_out, released_out)
-}
-
+#[cfg(test)]
 fn ereignisse_owner(klasse: &str) -> Option<&'static str> {
     match klasse {
         "account" | "send" => Some("future"),
@@ -1363,6 +1323,7 @@ fn ereignisse_owner(klasse: &str) -> Option<&'static str> {
     }
 }
 
+#[cfg(test)]
 fn scan_ereignisse(path: &Path, open_out: &mut Vec<String>) -> usize {
     let text = match fs::read_to_string(path) {
         Ok(t) => t,
@@ -1396,6 +1357,7 @@ fn scan_ereignisse(path: &Path, open_out: &mut Vec<String>) -> usize {
     n
 }
 
+#[cfg(test)]
 fn collect_disposed_urls(paths: &[&str]) -> BTreeSet<String> {
     let mut urls = BTreeSet::new();
     for path in paths {
@@ -1405,7 +1367,10 @@ fn collect_disposed_urls(paths: &[&str]) -> BTreeSet<String> {
         };
         for line in text.lines() {
             let t = line.trim_start();
-            let value = t.strip_prefix("url ").or_else(|| t.strip_prefix("reg "));
+            let value = t
+                .strip_prefix("accessURL ")
+                .or_else(|| t.strip_prefix("url "))
+                .or_else(|| t.strip_prefix("reg "));
             if let Some(url) = value {
                 let url = url.trim();
                 if !url.is_empty() {
@@ -1421,6 +1386,7 @@ fn collect_disposed_urls(paths: &[&str]) -> BTreeSet<String> {
     urls
 }
 
+#[cfg(test)]
 fn scan_catalog_candidates(
     dir: &Path,
     disposed: &BTreeSet<String>,
@@ -1635,8 +1601,6 @@ fn run_open() {
         now_min,
         &mut zustand_out,
     );
-    let dispo = 0;
-
     for line in &docs {
         println!("{}", line);
     }
@@ -1670,20 +1634,6 @@ fn run_open() {
         println!("{}", line);
     }
 
-    let mut ledger_open: Vec<String> = Vec::new();
-    let mut ledger_released: Vec<String> = Vec::new();
-    let ledger = scan_state_blocks(
-        Path::new(LEDGER_PATH),
-        &mut ledger_open,
-        &mut ledger_released,
-    );
-    print_section("LEDGER", ledger, &ledger_open, &ledger_released);
-
-    let mut index_open: Vec<String> = Vec::new();
-    let mut index_released: Vec<String> = Vec::new();
-    let index = scan_index(Path::new(INDEX_PATH), &mut index_open, &mut index_released);
-    print_section("INDEX", index, &index_open, &index_released);
-
     let mut sources_open: Vec<String> = Vec::new();
     let mut sources_released: Vec<String> = Vec::new();
     let sources = scan_note_markers(
@@ -1695,54 +1645,12 @@ fn run_open() {
     );
     print_section("SOURCES", sources, &sources_open, &sources_released);
 
-    let mut witnesses_open: Vec<String> = Vec::new();
-    let mut witnesses_released: Vec<String> = Vec::new();
-    let witnesses = scan_note_markers(
-        Path::new(WITNESSES_PATH),
-        &["pending"],
-        &["declined"],
-        &mut witnesses_open,
-        &mut witnesses_released,
-    );
-    print_section("WITNESSES", witnesses, &witnesses_open, &witnesses_released);
-
-    let mut nrs_open: Vec<String> = Vec::new();
-    let mut nrs_released: Vec<String> = Vec::new();
-    let nrs = scan_note_markers(
-        Path::new(NRS_PATH),
-        &["pending"],
-        &[],
-        &mut nrs_open,
-        &mut nrs_released,
-    );
-    print_section("NRS", nrs, &nrs_open, &nrs_released);
-
-    let mut probe_open: Vec<String> = Vec::new();
-    let mut probe_released: Vec<String> = Vec::new();
-    let mut probe = 0;
-    for p in PROBE_PATHS {
-        probe += scan_probe(Path::new(p), &mut probe_open, &mut probe_released);
-    }
-    print_section("PROBES", probe, &probe_open, &probe_released);
-
-    let mut ereignisse_open: Vec<String> = Vec::new();
-    let ereignisse = scan_ereignisse(Path::new(EREIGNISSE_PATH), &mut ereignisse_open);
-    print_section("EREIGNISSE", ereignisse, &ereignisse_open, &[]);
-
-    let mut candidates_out: Vec<String> = Vec::new();
-    let disposed_urls = collect_disposed_urls(DISPOSITION_REGISTER_PATHS);
-    let (candidates, candidates_disposed) =
-        scan_catalog_candidates(Path::new(CATALOG_DIR), &disposed_urls, &mut candidates_out);
-    for line in &candidates_out {
-        println!("{}", line);
-    }
-
     let summary: Vec<String> = class_counts
         .iter()
         .map(|(c, n)| format!("{} {}", c, n))
         .collect();
     println!(
-        "register_lookup --open: {} docs, {} future, {} open acts, {} term mentions, {} released lines, {} duplicates, {} unverifiable, {} zustand due, {} orphan, {} disposition [{}], pipeline: ledger {} open, index {} open, sources {} open, witnesses {} open, nrs {} open, probes {} open, ereignisse {} open, {} candidates ({} disposed), {} orphan entries",
+        "register_lookup --open: {} docs, {} future, {} open acts, {} term mentions, {} released lines, {} duplicates, {} unverifiable, {} zustand due, {} orphan, [{}], sources {} open, {} orphan entries",
         docs.len(),
         future_lines.len(),
         opens.len(),
@@ -1752,17 +1660,8 @@ fn run_open() {
         unverifiable.len(),
         zustand,
         orphan_doc_lines.len(),
-        dispo,
         summary.join(", "),
-        ledger,
-        index,
         sources,
-        witnesses,
-        nrs,
-        probe,
-        ereignisse,
-        candidates,
-        candidates_disposed,
         orphan_total(&orphan_summary),
     );
 }
@@ -2061,7 +1960,7 @@ fn scan_dir(dir: &Path, class: &str, terms: &[String], out: &mut Vec<String>) ->
     n
 }
 
-const HANDOVER_DIRS: &[&str] = &["docs/handover", "docs/handover/archiv"];
+const HANDOVER_DIRS: &[&str] = &["handover"];
 
 fn work_handover_root() -> Option<std::path::PathBuf> {
     let base = match std::env::var("OMEGAFLOW_WORK") {
@@ -2748,7 +2647,7 @@ fn load_commit_content_index(tokens: &BTreeSet<String>) -> BTreeSet<String> {
 
 fn register_carrier_files() -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = Vec::new();
-    for dir in ["phi", "phi/pipeline"] {
+    for dir in ["phi"] {
         let entries = match fs::read_dir(dir) {
             Ok(e) => e,
             Err(_) => continue,
@@ -2758,12 +2657,13 @@ fn register_carrier_files() -> Vec<PathBuf> {
             if !path.is_file() {
                 continue;
             }
-            if file_name_string(&path).ends_with(".φ") {
+            let name = file_name_string(&path);
+            if name.ends_with(".φ") || name.ends_with(".tsv") {
                 files.push(path);
             }
         }
     }
-    let wartend = PathBuf::from("state/wartend.φ");
+    let wartend = PathBuf::from("state/pending.φ");
     if wartend.is_file() {
         files.push(wartend);
     }
@@ -2830,7 +2730,7 @@ fn changed_since(args: &[String]) -> Option<String> {
 fn changed_handover_paths(since: &str) -> BTreeSet<String> {
     let mut set = BTreeSet::new();
     let output = match Command::new("git")
-        .args(["diff", "--name-only", since, "HEAD", "--", "docs/handover"])
+        .args(["diff", "--name-only", since, "HEAD", "--", "handover"])
         .output()
     {
         Ok(o) if o.status.success() => o,
@@ -2892,7 +2792,7 @@ fn dropped_live_carriers() -> (BTreeMap<String, String>, String) {
     }
     let mut docs = String::new();
     for (dir, _) in REGISTER_DIRS {
-        if *dir == "docs/handover" || *dir == "handover" {
+        if *dir == "handover" || *dir == "handover" {
             continue;
         }
         let entries = match fs::read_dir(dir) {
@@ -3172,9 +3072,9 @@ fn run_dropped_roster(args: &[String]) {
     let public_only = args.iter().any(|a| a == "--public-only");
     let mut keys: BTreeSet<String> = BTreeSet::new();
     let dirs: &[&str] = if public_only {
-        &["docs/handover"]
+        &["handover"]
     } else {
-        &["docs/handover", PRIVATE_HANDOVER_DIR]
+        &["handover", PRIVATE_HANDOVER_DIR]
     };
     for dir in dirs {
         let entries = match fs::read_dir(dir) {
@@ -3658,7 +3558,7 @@ fn print_usage() -> ! {
         "usage: register_lookup <term>...   (queries the live register: is X already measured/registered?)\n       register_lookup --open            (digest: open points across all live prose documents + the disposition register, owner-tagged; its `orphan` integer is the --orphan-docs set, one counter for one fact)\n       register_lookup --dropped [<line>] [--persist <n>] [--count] [--changed-since <sha>]   (open points of handover N absent from handover N+1 with no resolving commit in between; two measurements are kept apart: absence (NO-WITNESS) and the missing resolving commit (UNMEASURED = no distinctive token at all); --persist <n> reports only points present in at least n consecutive handovers, default 1; --count prints the dropped integer net of commit-resolved and unmeasured points; --dropped-keys prints the canonical point-keys of the unresolved drops, one per line; --dropped-unmeasured prints the absent points that carry no distinctive token, one per line; --changed-since <sha> restricts the pairs to handovers changed in the range <sha>..HEAD and the witness log to that range — the diff-scoped CI gate)\n       register_lookup --dropped-roster [--count] [--public-only] [--baseline <datei>]   (the canonical point-key roster of the live handovers — the set form of --dropped; --count prints the distinct-key integer; --public-only skips the private handover dir so the set matches CI; --baseline compares against a stored roster and prints LOST/NEW, with --count printing the LOST integer)\n       register_lookup --orphans [--owner <line>] [--fail]   (owner-tagged open register entries no live handover of that owner names: ORPHAN_COMMITTED (in HEAD) or ORPHAN_UNCOMMITTED (working tree only); --owner restricts to one line; --fail exits 2 when the orphan count is > 0)\n       register_lookup --orphan-docs [--baseline <datei>]      (live prose documents under docs/{{surveys,specs,auftrag,blatt,concepts,paper}} carrying open markers or `status: draft` that no live handover carries; a Beleg/Braucht mention is not a carrier: ORPHAN_DOC <path> <markers>; --baseline compares the live set against a checked-in snapshot and prints LOST/NEW, exiting 1 on LOST — shrinking is committed by lowering the snapshot in the same commit)\n       register_lookup --addressed <line> [--fail]   (the `## An <line>` blocks addressed to the own line across the live handovers, sender-named; a block whose every token carries a durable CLOSED/FOLDED ledger event is no longer addressed and is not listed; never a full foreign-handover read; --fail exits 2 when an addressed block stands unbeglichen)\n       register_lookup --tokens [--fail] [--noecho-fail]   (per entry of every `## An <line>` transport block: XFER `<tok>` echoed|unbeglichen against the owner line's `## Offen` token echo OR a durable FOLDED/CLOSED ledger event, XFER-MANIFEST ok|open for a block carrying `[manifest n=<N> root=<h8>]`, XFER-MISSING for an entry without a token, XFER-NOECHO for a sender that dropped its block without an echo; --fail exits 2 on any unbeglichen/MISSING/MANIFEST-open/NOECHO, --noecho-fail only on MISSING/NOECHO — the CI-runtime gate)\n       register_lookup --stale [<line>] [--persist <n>]   (a point key present across n consecutive live handovers with an identical Lage line: STALE <line> <n> <key>; default n = 3)\n       register_lookup --fired [<line>]   (open points whose trigger is measured as arrived: an ISO date within the last year and <= today, a HEAD/sha reference != HEAD, a Wort: trigger (FIRED_MANUAL), or a ci/mail/run/lauf source token (FIRED_UNGEMESSEN))\n       register_lookup --history [--legacy <path>] [<term>]   (open points in archived + deleted documents; <term> adds git log -S over rewritten files)"
     );
     eprintln!(
-        "       register_lookup --compilers   (one line per phi/measurements.φ block carrying a compiler: <binary> | <format> | <source-url> | at <anchor>, then a domain/count summary over the format prefix)\n       register_lookup --compilers --no-directive   (tree compilers tools/*/src/bin/*_compiler.rs without a compiler directive: classified by measured channel workflow|register:<file>|variant|pending|unregistered)"
+        "       register_lookup --compilers   (one line per phi/sources.tsv block carrying a compiler: <binary> | <format> | <source-url> | at <anchor>, then a domain/count summary over the format prefix)\n       register_lookup --compilers --no-directive   (tree compilers tools/*/src/bin/*_compiler.rs without a compiler directive: classified by measured channel workflow|register:<file>|variant|pending|unregistered)"
     );
     std::process::exit(2);
 }
@@ -4285,8 +4185,7 @@ fn run_tokens(args: &[String]) {
 
 const COMPILER_SUFFIX: &str = "_compiler.rs";
 const WORKFLOWS_DIR: &str = ".github/workflows";
-const BINDINGS_DIR: &str = "phi/bindings";
-const LIVE_HANDOVER_DIR: &str = "docs/handover";
+const LIVE_HANDOVER_DIR: &str = "handover";
 
 struct CompilerEntry {
     path: String,
@@ -4333,7 +4232,9 @@ fn compiler_stem(line: &str) -> String {
 fn sources_compiler_entries(text: &str) -> Vec<CompilerEntry> {
     let mut out = Vec::new();
     for (_, lines) in parse_blocks(text) {
-        let compiler = match sources_value(&lines, "compiler") {
+        let compiler = match sources_value(&lines, "wasGeneratedBy")
+            .or_else(|| sources_value(&lines, "compiler"))
+        {
             Some(value) => value,
             None => continue,
         };
@@ -4341,8 +4242,12 @@ fn sources_compiler_entries(text: &str) -> Vec<CompilerEntry> {
             path: compiler.to_string(),
             binary: compiler_stem(compiler),
             format: sources_value(&lines, "format").map(|s| s.to_string()),
-            url: sources_value(&lines, "url").map(|s| s.to_string()),
-            anchor: sources_value(&lines, "at").map(|s| s.to_string()),
+            url: sources_value(&lines, "accessURL")
+                .or_else(|| sources_value(&lines, "url"))
+                .map(|s| s.to_string()),
+            anchor: sources_value(&lines, "featureOfInterest")
+                .or_else(|| sources_value(&lines, "at"))
+                .map(|s| s.to_string()),
             tags: sources_values(&lines, "tags")
                 .iter()
                 .map(|s| s.to_string())
@@ -4429,15 +4334,7 @@ fn workflows_text(root: &Path) -> String {
 }
 
 fn register_anchor(root: &Path, stem: &str) -> Option<String> {
-    let mut files = vec![WITNESSES_PATH.to_string(), SOURCES_PATH.to_string()];
-    if let Ok(entries) = fs::read_dir(root.join(BINDINGS_DIR)) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.ends_with(".φ") {
-                files.push(format!("{}/{}", BINDINGS_DIR, name));
-            }
-        }
-    }
+    let files = vec![SOURCES_PATH.to_string(), "phi/measurements.φ".to_string()];
     for file in files {
         if let Ok(text) = fs::read_to_string(root.join(&file)) {
             if text.contains(stem) {
@@ -4745,12 +4642,12 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     #[test]
     fn compilers_classifier_prefers_stronger_channels() {
         assert_eq!(
-            classify_compiler(true, Some("phi/witnesses.\u{3c6}"), true, true),
+            classify_compiler(true, Some("phi/documents.tsv"), true, true),
             "workflow"
         );
         assert_eq!(
-            classify_compiler(false, Some("phi/witnesses.\u{3c6}"), true, true),
-            "register:phi/witnesses.\u{3c6}"
+            classify_compiler(false, Some("phi/documents.tsv"), true, true),
+            "register:phi/documents.tsv"
         );
         assert_eq!(classify_compiler(false, None, true, true), "variant");
         assert_eq!(classify_compiler(false, None, false, true), "pending");
@@ -4943,11 +4840,11 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         let mut archiv = BTreeMap::new();
         archiv.insert(
             "handover-2026-09-01-x.md".to_string(),
-            "docs/handover/archiv/handover-2026-09-01-x.md".to_string(),
+            "handover/archiv/handover-2026-09-01-x.md".to_string(),
         );
         assert_eq!(
             find_duplicate("handover-2026-09-01-x.md", &archiv),
-            Some("docs/handover/archiv/handover-2026-09-01-x.md")
+            Some("handover/archiv/handover-2026-09-01-x.md")
         );
         assert_eq!(find_duplicate("other.md", &archiv), None);
     }
@@ -5454,10 +5351,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn orphan_report_flags_unheld_entries() {
         let base = env::temp_dir().join(format!("rl-orphan-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-25-mountain-folge150.md"),
+            base.join("handover/handover-2026-09-25-mountain-folge150.md"),
             "### Carried\n- **Braucht:** fix Argo BGC cores\n",
         )
         .unwrap();
@@ -5484,7 +5381,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn orphan_report_marks_absent_private_carrier_as_unverifiable() {
         let base = env::temp_dir().join(format!("rl-orphan-private-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
             base.join("phi/sources.\u{3c6}"),
@@ -5509,7 +5406,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn orphan_report_marks_a_head_entry_as_committed() {
         let base = env::temp_dir().join(format!("rl-orphan-head-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
             base.join("phi/sources.\u{3c6}"),
@@ -5534,30 +5431,30 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     #[test]
     fn doc_carried_matches_basename_and_stem() {
         let carrier = "see foo-bar-baz and alpha-beta notes";
-        assert!(doc_carried(carrier, "docs/specs/foo-bar-baz.md"));
-        assert!(doc_carried(carrier, "docs/specs/alpha-beta.md"));
-        assert!(!doc_carried(carrier, "docs/specs/nope.md"));
+        assert!(doc_carried(carrier, "projects/foo-bar-baz.md"));
+        assert!(doc_carried(carrier, "projects/alpha-beta.md"));
+        assert!(!doc_carried(carrier, "projects/nope.md"));
     }
 
     #[test]
     fn orphan_docs_flags_uncarried_open_document() {
         let base = env::temp_dir().join(format!("rl-orphandocs-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
-        fs::create_dir_all(base.join("docs/specs")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
+        fs::create_dir_all(base.join("projects")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-25-mountain-folge150.md"),
-            "# h\n- carried: docs/specs/carried.md\n",
+            base.join("handover/handover-2026-09-25-mountain-folge150.md"),
+            "# h\n- carried: projects/carried.md\n",
         )
         .unwrap();
         let header = "<!--\n  title: t\n  class: ref\n  date: 2026-01-01\n  sha256: x\n-->\n";
         fs::write(
-            base.join("docs/specs/carried.md"),
+            base.join("projects/carried.md"),
             format!("{header}# c\nOffener Punkt: noch zu bauen\n"),
         )
         .unwrap();
         fs::write(
-            base.join("docs/specs/lost.md"),
+            base.join("projects/lost.md"),
             format!("{header}# l\nOffener Punkt: noch zu bauen\n"),
         )
         .unwrap();
@@ -5565,7 +5462,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert!(
             lines
                 .iter()
-                .any(|l| l.starts_with("ORPHAN_DOC\tdocs/specs/lost.md\t")),
+                .any(|l| l.starts_with("ORPHAN_DOC\tprojects/lost.md\t")),
             "{:?}",
             lines
         );
@@ -5577,29 +5474,29 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn orphan_baseline_blocks_only_on_lost() {
         let base = env::temp_dir().join(format!("rl-orphanbaseline-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
-        fs::create_dir_all(base.join("docs/specs")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
+        fs::create_dir_all(base.join("projects")).unwrap();
         let header = "<!--\n  title: t\n  class: ref\n  date: 2026-01-01\n  sha256: x\n-->\n";
         fs::write(
-            base.join("docs/specs/offen.md"),
+            base.join("projects/offen.md"),
             format!("{header}# o\nOffener Punkt: noch zu bauen\n"),
         )
         .unwrap();
         let current: BTreeSet<String> = orphan_baseline_paths(&orphan_docs(&base).join("\n"));
-        assert!(current.contains("docs/specs/offen.md"));
+        assert!(current.contains("projects/offen.md"));
 
-        let own = format!("ORPHAN_DOC\tdocs/specs/offen.md\t1\n");
+        let own = format!("ORPHAN_DOC\tprojects/offen.md\t1\n");
         let (lost, new) = roster_diff(&orphan_baseline_paths(&own), &current);
         assert!(lost.is_empty() && new.is_empty());
 
-        let extra = format!("{own}ORPHAN_DOC\tdocs/specs/erfunden.md\t9\n");
+        let extra = format!("{own}ORPHAN_DOC\tprojects/erfunden.md\t9\n");
         let (lost, _) = roster_diff(&orphan_baseline_paths(&extra), &current);
-        assert_eq!(lost, vec!["docs/specs/erfunden.md".to_string()]);
+        assert_eq!(lost, vec!["projects/erfunden.md".to_string()]);
 
         let stale = "";
         let (lost, new) = roster_diff(&orphan_baseline_paths(stale), &current);
         assert!(lost.is_empty());
-        assert_eq!(new, vec!["docs/specs/offen.md".to_string()]);
+        assert_eq!(new, vec!["projects/offen.md".to_string()]);
 
         let noisy = format!("# baseline\n{own}register_lookup --orphan-docs: 1 orphan documents\n");
         assert_eq!(orphan_baseline_paths(&noisy).len(), 1);
@@ -5611,10 +5508,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn draft_status_is_an_open_marker_without_body_ceremony() {
         let base = env::temp_dir().join(format!("rl-orphandraft-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
-        fs::create_dir_all(base.join("docs/concepts")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
+        fs::create_dir_all(base.join("research")).unwrap();
         fs::write(
-            base.join("docs/concepts/entwurf.md"),
+            base.join("research/entwurf.md"),
             "<!--\n  title: t\n  class: concept\n  date: 2026-01-01\n  sha256: x\n  status: draft\n-->\n# e\nNur Prosa, kein Marker.\n",
         )
         .unwrap();
@@ -5622,7 +5519,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert!(
             lines
                 .iter()
-                .any(|l| l.starts_with("ORPHAN_DOC\tdocs/concepts/entwurf.md\t1")),
+                .any(|l| l.starts_with("ORPHAN_DOC\tresearch/entwurf.md\t1")),
             "{:?}",
             lines
         );
@@ -5633,34 +5530,34 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn prose_and_table_mentions_are_terms_not_acts() {
         let base = env::temp_dir().join(format!("rl-terms-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
-        fs::create_dir_all(base.join("docs/specs")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
+        fs::create_dir_all(base.join("projects")).unwrap();
         let header = "<!--\n  title: t\n  class: ref\n  date: 2026-01-01\n  sha256: x\n-->\n";
         fs::write(
-            base.join("docs/specs/prosa.md"),
+            base.join("projects/prosa.md"),
             format!("{header}# p\nZellen ohne Messung bleiben `pending` — nie 0.\n| a | pending |\n\n## Offen\n\n## Naechstes\nText.\n"),
         )
         .unwrap();
         fs::write(
-            base.join("docs/specs/akt.md"),
+            base.join("projects/akt.md"),
             format!("{header}# a\n- **Offen:** die Mail senden.\n"),
         )
         .unwrap();
         fs::write(
-            base.join("docs/specs/status.md"),
+            base.join("projects/status.md"),
             format!("{header}# s\n- **Status:** wartend\n"),
         )
         .unwrap();
         let (acts, terms) = orphan_docs_full(&base);
         assert!(
             acts.iter()
-                .any(|l| l.starts_with("ORPHAN_DOC\tdocs/specs/akt.md\t1")),
+                .any(|l| l.starts_with("ORPHAN_DOC\tprojects/akt.md\t1")),
             "{:?}",
             acts
         );
         assert!(
             acts.iter()
-                .any(|l| l.starts_with("ORPHAN_DOC\tdocs/specs/status.md\t1")),
+                .any(|l| l.starts_with("ORPHAN_DOC\tprojects/status.md\t1")),
             "{:?}",
             acts
         );
@@ -5668,7 +5565,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert!(
             terms
                 .iter()
-                .any(|l| l.starts_with("TERM_ONLY_DOC\tdocs/specs/prosa.md\t2")),
+                .any(|l| l.starts_with("TERM_ONLY_DOC\tprojects/prosa.md\t2")),
             "{:?}",
             terms
         );
@@ -5677,12 +5574,12 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
 
     #[test]
     fn reference_fields_do_not_carry_a_document() {
-        assert!(!carrier_line("- **Braucht:** `docs/concepts/entwurf.md:1`"));
+        assert!(!carrier_line("- **Braucht:** `research/entwurf.md:1`"));
         assert!(!carrier_line(
-            "- **Lage:** offen — Beleg: `docs/concepts/entwurf.md`"
+            "- **Lage:** offen — Beleg: `research/entwurf.md`"
         ));
         assert!(carrier_line(
-            "- **Offen:** `docs/concepts/entwurf.md` traegt den Faden"
+            "- **Offen:** `research/entwurf.md` traegt den Faden"
         ));
         assert!(carrier_line("## Träger"));
     }
@@ -5699,10 +5596,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn orphan_class_carrier_holds_entries_and_reports_drift() {
         let base = env::temp_dir().join(format!("rl-orphan-class-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-25-mountain-folge150.md"),
+            base.join("handover/handover-2026-09-25-mountain-folge150.md"),
             "### Class carrier\n- **Braucht:** fix phi/sources.\u{3c6}::gap:unit-auto-detect \u{d7}2\n",
         )
         .unwrap();
@@ -5731,10 +5628,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn orphan_class_reports_carrier_count_drift() {
         let base = env::temp_dir().join(format!("rl-orphan-drift-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-25-mountain-folge150.md"),
+            base.join("handover/handover-2026-09-25-mountain-folge150.md"),
             "phi/sources.\u{3c6}::gap:unit-auto-detect \u{d7}5\n",
         )
         .unwrap();
@@ -5821,12 +5718,12 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn stale_points_flag_identical_lage_over_three_folgen() {
         let base = env::temp_dir().join(format!("rl-stale-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let body = "# h\n\n## Offen\n\n### alpha-driver\n- **Status:** wartend\n- **Lage:** waiting on X\n";
         for (date, folge) in [("2026-09-01", 1u32), ("2026-09-02", 2), ("2026-09-03", 3)] {
             fs::write(
                 base.join(format!(
-                    "docs/handover/handover-{}-mountain-folge{}.md",
+                    "handover/handover-{}-mountain-folge{}.md",
                     date, folge
                 )),
                 body,
@@ -5844,13 +5741,13 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn fired_points_flag_past_date_and_manual_word() {
         let base = env::temp_dir().join(format!("rl-fired-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let body = format!(
             "# h\n\n## Offen\n\n### vergangen\n- **Status:** wartend\n- **Trigger:** {}\n\n### zukunft\n- **Status:** termin\n- **Trigger:** 2999-01-01\n\n### wort-punkt\n- **Status:** operator-gebunden\n- **Trigger:** Wort: /consent\n",
             iso_days_ago(30)
         );
         fs::write(
-            base.join("docs/handover/handover-2026-09-25-mountain-folge9.md"),
+            base.join("handover/handover-2026-09-25-mountain-folge9.md"),
             body,
         )
         .unwrap();
@@ -5878,10 +5775,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn fired_points_ignore_waiting_mail_trigger_but_flag_measured_ids() {
         let base = env::temp_dir().join(format!("rl-fired-mail-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let body = "# h\n\n## Offen\n\n### warte-mail\n- **Status:** wartend\n- **Trigger:** wartend Mail-Eingang\n\n### mail-antwort\n- **Status:** wartend\n- **Trigger:** `mail_ledger:1790533094` Antwort\n\n### ci-lauf\n- **Status:** wartend\n- **Trigger:** ci-check-Lauf 36385567226\n";
         fs::write(
-            base.join("docs/handover/handover-2026-09-28-mountain-folge9.md"),
+            base.join("handover/handover-2026-09-28-mountain-folge9.md"),
             body,
         )
         .unwrap();
@@ -5898,13 +5795,13 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn fired_points_read_inline_trigger_not_measurement_stamp() {
         let base = env::temp_dir().join(format!("rl-fired-stamp-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let past = iso_days_ago(30);
         let body = format!(
-            "# h\n\n## Offen\n\n- **ox64-m2c** (wartend) \u{2014} Trigger Zustellung LZ473049629CN; measured {past}; ETA {past}.\n\n- **enso-cut** (wartend) | (measured {past}) state/wartend.\u{3c6}:23.\n\n- **enso-zuschnitt** (wartend) (gemessen {past}) \u{2014} no render carries a status line.\n\n- **inline-trigger** (termin) \u{2014} *Trigger:* {past}.\n"
+            "# h\n\n## Offen\n\n- **ox64-m2c** (wartend) \u{2014} Trigger Zustellung LZ473049629CN; measured {past}; ETA {past}.\n\n- **enso-cut** (wartend) | (measured {past}) state/pending.\u{3c6}:23.\n\n- **enso-zuschnitt** (wartend) (gemessen {past}) \u{2014} no render carries a status line.\n\n- **inline-trigger** (termin) \u{2014} *Trigger:* {past}.\n"
         );
         fs::write(
-            base.join("docs/handover/handover-2026-09-29-mountain-folge9.md"),
+            base.join("handover/handover-2026-09-29-mountain-folge9.md"),
             body,
         )
         .unwrap();
@@ -5940,13 +5837,13 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn fired_points_lage_block_stamp_not_trigger() {
         let base = env::temp_dir().join(format!("rl-fired-block-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let past = iso_days_ago(30);
         let body = format!(
             "# h\n\n## Offen\n\n### kein-trigger-feld\n- **Status:** wartend\n- **Lage:** (gemessen {past}) Trigger weder best\u{e4}tigt noch ausgeschlossen.\n\n### trigger-ohne-datum\n- **Status:** wartend\n- **Trigger:** Zustellung LZ473049629CN.\n- **Lage:** (gemessen {past}) kein Render.\n\n### vergangen\n- **Status:** termin\n- **Trigger:** {past}.\n"
         );
         fs::write(
-            base.join("docs/handover/handover-2026-09-29-mountain-folge9.md"),
+            base.join("handover/handover-2026-09-29-mountain-folge9.md"),
             body,
         )
         .unwrap();
@@ -5977,13 +5874,13 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn fired_points_inline_field_stops_before_lage_and_filenames() {
         let base = env::temp_dir().join(format!("rl-fired-inline-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let past = iso_days_ago(30);
         let body = format!(
-            "# h\n\n## Offen\n\n- **paused-doctrine** \u{2014} carrier is the pause itself. *Braucht:* operator word.\n- **dated-b** \u{2014} *Status:* termin | *Trigger:* {past}.\n- **inline-lage** \u{2014} *Status:* wartend | *Bindung:* eigen | *Trigger:* hardware. *Lage:* unmeasured, absent (gemessen {past}); Wort: kein Mess-Akt jetzt.\n- **filename-trigger** \u{2014} *Status:* wartend | *Trigger:* published in `docs/paper/x-{past}.md`.\n"
+            "# h\n\n## Offen\n\n- **paused-doctrine** \u{2014} carrier is the pause itself. *Braucht:* operator word.\n- **dated-b** \u{2014} *Status:* termin | *Trigger:* {past}.\n- **inline-lage** \u{2014} *Status:* wartend | *Bindung:* eigen | *Trigger:* hardware. *Lage:* unmeasured, absent (gemessen {past}); Wort: kein Mess-Akt jetzt.\n- **filename-trigger** \u{2014} *Status:* wartend | *Trigger:* published in `research/x-{past}.md`.\n"
         );
         fs::write(
-            base.join("docs/handover/handover-2026-09-29-mountain-folge9.md"),
+            base.join("handover/handover-2026-09-29-mountain-folge9.md"),
             body,
         )
         .unwrap();
@@ -6019,14 +5916,14 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn addressed_report_extracts_only_the_addressed_block() {
         let base = env::temp_dir().join(format!("rl-addressed-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover/archiv")).unwrap();
+        fs::create_dir_all(base.join("handover/archiv")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-09-28-sensory-folge9.md"),
+            base.join("handover/handover-2026-09-28-sensory-folge9.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An River\n- the HUD line\n- Origin: sensory-folge9\n\n## An Mountain\n- the ports\n- Origin: sensory-folge9\n",
         )
         .unwrap();
         fs::write(
-            base.join("docs/handover/archiv/handover-2026-09-27-sensory-folge8.md"),
+            base.join("handover/archiv/handover-2026-09-27-sensory-folge8.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An River\n- the old line\n- Origin: sensory-folge8\n",
         )
         .unwrap();
@@ -6055,10 +5952,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn addressed_unsettled_counts_only_blocks_without_a_disposition() {
         let base = env::temp_dir().join(format!("rl-addressed-fail-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("state/ledger/sender")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-sender-folge331.md"),
+            base.join("handover/handover-2026-10-12-sender-folge331.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An river\n\n- settled xfer:sender.ses_a.1~deadbeef\n\n## An river\n\n- open xfer:sender.ses_a.2~cafebabe\n",
         )
         .unwrap();
@@ -6084,10 +5981,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn addressed_report_hides_a_block_whose_tokens_are_all_disposed() {
         let base = env::temp_dir().join(format!("rl-addressed-disposed-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("state/ledger/sender")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-sender-folge331.md"),
+            base.join("handover/handover-2026-10-12-sender-folge331.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An river\n\n- closed xfer:sender.ses_a.1~deadbeef\n\n## An river\n\n- still open xfer:sender.ses_a.2~cafebabe\n\n## An river\n\n- mixed xfer:sender.ses_a.3~feedface and xfer:sender.ses_a.4~0badf00d\n",
         )
         .unwrap();
@@ -6118,10 +6015,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn noecho_resolves_a_pass_suffixed_sender_to_its_line() {
         let base = env::temp_dir().join(format!("rl-noecho-pass-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("state/ledger/sensory-259")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-14-sensory-folge259.md"),
+            base.join("handover/handover-2026-10-14-sensory-folge259.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An mountain\n\n- carried xfer:sensory-259.ses_test.1~abcd1234\n",
         )
         .unwrap();
@@ -6182,14 +6079,14 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn tokens_mode_measures_the_offen_echo_only() {
         let base = env::temp_dir().join(format!("rl-tokens-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-river-folge196.md"),
+            base.join("handover/handover-2026-10-12-river-folge196.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An mountain\n\n- **echoed entry** carries xfer:river-196-1.\n- **un-echoed entry** carries xfer:river-196-2.\n- **missing entry** no token here.\n- **prose-only entry** carries xfer:river-196-3.\n- **foreign-block entry** carries xfer:river-196-4.\n",
         )
         .unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-mountain-folge327.md"),
+            base.join("handover/handover-2026-10-12-mountain-folge327.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## Offen\n\n- a folded point carrying xfer:river-196-1\n\n## Operator-Queue\n\n- an operator point carrying xfer:river-196-5\n\n## An river\n\n- xfer:river-196-4 quoted inside a transport block\n\n## Operator-Wort-Register\n\n- prose mention of xfer:river-196-3\n",
         )
         .unwrap();
@@ -6239,15 +6136,14 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn bold_offen_marker_is_a_section() {
         let base = env::temp_dir().join(format!("rl-bold-offen-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-19-future-folge1.md"),
+            base.join("handover/handover-2026-10-19-future-folge1.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n**Offen:**\n- **mycelium .4** · `xfer:…4~a4de4b8f` · offen.\n\n**Übersicht:**\n- kein weiterer Punkt.\n",
         )
         .unwrap();
         let text =
-            fs::read_to_string(base.join("docs/handover/handover-2026-10-19-future-folge1.md"))
-                .unwrap();
+            fs::read_to_string(base.join("handover/handover-2026-10-19-future-folge1.md")).unwrap();
         let echo = echo_sections(&text);
         assert!(echo.contains("4~a4de4b8f"), "{echo:?}");
         assert!(!echo.contains("kein weiterer Punkt"), "{echo:?}");
@@ -6258,14 +6154,14 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn abbreviated_offen_echo_matches_index_and_hash() {
         let base = env::temp_dir().join(format!("rl-abbrev-echo-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-20-mountain-folge327.md"),
+            base.join("handover/handover-2026-10-20-mountain-folge327.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An future\n\n- **entry** carries `xfer:future.ses_x.4~a4de4b8f`.\n",
         )
         .unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-19-future-folge1.md"),
+            base.join("handover/handover-2026-10-19-future-folge1.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## Offen\n\n- **mycelium .4** · `xfer:…4~a4de4b8f` · offen.\n",
         )
         .unwrap();
@@ -6299,15 +6195,15 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn noecho_reports_a_ledger_sent_without_carry_or_echo() {
         let base = env::temp_dir().join(format!("rl-noecho-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("state/ledger/future")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-future-folge242.md"),
+            base.join("handover/handover-2026-10-12-future-folge242.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An mountain\n\n- **carried entry** carries xfer:future-242-3.\n",
         )
         .unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-mountain-folge327.md"),
+            base.join("handover/handover-2026-10-12-mountain-folge327.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## Offen\n\n- a folded point carrying xfer:future-242-1\n",
         )
         .unwrap();
@@ -6336,10 +6232,10 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn ledger_disposed_token_clears_the_echo_without_offen_residence() {
         let base = env::temp_dir().join(format!("rl-ledger-echo-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("state/ledger/mountain")).unwrap();
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-mountain-folge331.md"),
+            base.join("handover/handover-2026-10-12-mountain-folge331.md"),
             "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An mycelium\n\n- **entry** carries xfer:mountain.ses_a.1~deadbeef.\n",
         )
         .unwrap();
@@ -6391,11 +6287,11 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     fn manifest_open_reports_while_a_token_is_unfolded() {
         let base = env::temp_dir().join(format!("rl-manifest-open-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
+        fs::create_dir_all(base.join("handover")).unwrap();
         let toks = vec!["xfer:mountain.s.1~aaaaaaaa".to_string()];
         let root = manifest_root(&toks);
         fs::write(
-            base.join("docs/handover/handover-2026-10-12-mountain-folge331.md"),
+            base.join("handover/handover-2026-10-12-mountain-folge331.md"),
             format!(
                 "<!--\n  class: handover\n  status: live\n-->\n# H\n\n## An mycelium\n\n- **entry** xfer:mountain.s.1~aaaaaaaa\n[manifest n=1 root={root}]\n"
             ),

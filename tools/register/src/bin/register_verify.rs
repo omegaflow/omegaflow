@@ -99,7 +99,7 @@ fn main() {
 }
 
 fn live_handovers(root: &Path) -> Vec<PathBuf> {
-    let dir = root.join("docs/handover");
+    let dir = root.join("handover");
     let mut out = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for e in entries.flatten() {
@@ -268,7 +268,7 @@ fn module_shorthand(root: &Path, path: &str) -> Option<PathBuf> {
 }
 
 fn is_allowlisted(path: &str) -> bool {
-    if path.starts_with("docs/handover/") {
+    if path.starts_with("handover/") {
         return true;
     }
     matches!(

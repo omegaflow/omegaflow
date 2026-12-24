@@ -26,7 +26,7 @@ fn main() {
     let register = match arg_value(&args, "--register") {
         Some(v) => v,
         None => {
-            println!("usage: source_tau --register <sources.φ>");
+            println!("usage: source_tau --register <sources.tsv>");
             return;
         }
     };
