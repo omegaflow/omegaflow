@@ -2,7 +2,7 @@
   title: The directional driver of geomagnetically induced currents
   class: paper
   date: 2026-10-01
-  sha256: 221718763011337d0d4ed2570c88b60783ad5cc86dcbe3534983a4d43cf8085d
+  sha256: 1ff97cabcf893698e626963372b271da319e34faaf7ca2dd0fe76234b283a027
   fam-machine: post-fix
   status: live
   see-also: broken-null-control
@@ -14,7 +14,7 @@
 
 ## Abstract
 
-Geomagnetically induced currents (GIC) are driven by the induced geoelectric field; dB/dt is the proxy. Which solar-wind quantity drives it — southward Bz, speed, or density — is open sub-daily. We measure transfer entropy (TE) from L1 drivers to hourly and daily maxima of dB/dt at INTERMAGNET Abisko, with phase-randomized surrogates and a round-maximum family bound whose near-nominal AR(1) calibration does not establish family-wise control for this dependent, non-stationary design (§3.2). At the hourly grain two witnesses refuse to converge. The yearly-round witness finds Bz→dB/dt above the family bound in Abisko 2024/2025 and Sodankylä 2024 (0.12670 vs 0.10557; 0.13309 vs 0.12136; 0.11695 vs 0.10571), but the arrows sit at the lag-0/1 edge bin, so no lag is resolved (§3.1, §5). The hardened quarterly witness keeps all rows family bound; density never clears it, and the daily 32-year pairs stay below. A separate daily-minimum Bz arm over 2018–2025 clears the within-year shift null at lag 0–1, but the nine-band solar radio stage stays silent, so the chain's first edge is not closed (§4.10). No family-clearing hourly driver is established; Bz remains the leading sub-daily candidate. PCMCI removes the conditioned edge in 13/16 shards. The estimator's ground-truth verdict is NOT PASS on two arms: the Takens-embedded KSG arm nulls the reverse channel at strong coupling yet not its c = 0 null control, while the scalar Silverman-KDE reference does not — the riss stands.
+Geoelectric fields drive geomagnetically induced currents (GIC); dB/dt is the proxy. The sub-daily driver among southward Bz, speed, and density is open. We measure transfer entropy (TE) from L1 drivers to hourly and daily maxima of dB/dt at INTERMAGNET Abisko, with a round-maximum family bound whose near-nominal AR(1) calibration does not establish family-wise control (§3.2). At the hourly grain two witnesses refuse to converge. The yearly witness finds Bz→dB/dt above the family bound in Abisko 2024/2025 and Sodankylä 2024 (0.12670 vs 0.10557; 0.13309 vs 0.12136; 0.11695 vs 0.10571), but the arrows sit at the lag-0/1 edge bin, so no lag is resolved (§3.1, §5). Quarterly witness keeps all rows bound; density never clears it, and daily 32-year pairs stay below. Daily-minimum Bz 2018–2025 clears the within-year shift null at lag 0–1, but the nine-band solar radio stage stays silent, so the chain's first edge is not closed (§4.10). No family-clearing hourly driver stands; Bz remains the leading sub-daily candidate. PCMCI removes the conditioned edge in 13/16 shards. Two arms fail the estimator's ground-truth verdict: Takens-embedded KSG nulls the reverse channel at strong coupling but not its c = 0 control; scalar Silverman-KDE does not — the riss stands.
 
 ## Key Points
 

@@ -38,6 +38,20 @@ fn arg_or(args: &[String], flag: &str, default: &str) -> String {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum EpochMode {
+    Utc,
+    Tdb,
+}
+
+fn parse_epoch_mode(args: &[String]) -> Result<EpochMode, String> {
+    match arg_str(args, "--epoch").as_deref() {
+        None | Some("tdb") => Ok(EpochMode::Tdb),
+        Some("utc") => Ok(EpochMode::Utc),
+        Some(other) => Err(format!("--epoch {other}: expected utc or tdb")),
+    }
+}
+
 fn num_label(v: Option<f64>) -> String {
     match v {
         None => "pending".to_string(),
@@ -259,6 +273,13 @@ fn main() {
     let de_path = arg_or(&args, "--de", DEFAULT_DE);
     let inpop_path = arg_or(&args, "--inpop", DEFAULT_INPOP);
     let epm_path = arg_or(&args, "--epm", DEFAULT_EPM);
+    let epoch_mode = match parse_epoch_mode(&args) {
+        Ok(mode) => mode,
+        Err(e) => {
+            eprintln!("flyby_anderson_probe: {e}");
+            std::process::exit(2);
+        }
+    };
 
     println!("flyby_anderson_probe — Anderson flyby residual, convention {ANDERSON_TOWARD_EARTH}");
 
@@ -285,11 +306,15 @@ fn main() {
     let epm = load_house(&epm_path);
     let lsk = parse_lsk(NAIF_LSK_EMBEDDED);
 
+    let effective_overrides: Vec<Option<f64>> = match epoch_mode {
+        EpochMode::Tdb => epoch_override.clone(),
+        EpochMode::Utc => vec![None; lines.len()],
+    };
     let mut house: Vec<HouseLine> = Vec::with_capacity(lines.len());
     let mut t_prev: Option<f64> = None;
     let mut overrides_used = 0usize;
     for (i, l) in lines.iter().enumerate() {
-        let t_tdb = match epoch_override.get(i).copied().flatten() {
+        let t_tdb = match effective_overrides.get(i).copied().flatten() {
             Some(u) => {
                 overrides_used += 1;
                 lsk.as_ref().and_then(|lsk| lsk.unix_to_tdb(u))
@@ -359,7 +384,7 @@ fn main() {
         .count();
     println!("count: {n_meas} measured, {n_pred} predicted, {n_anom} residual lines");
 
-    let json = register_json(&lines, &house, &epoch_override);
+    let json = register_json(&lines, &house, &effective_overrides);
     if let Some(parent) = std::path::Path::new(&register_path).parent() {
         std::fs::create_dir_all(parent).ok();
     }
@@ -389,6 +414,16 @@ mod tests {
     #[test]
     fn parse_residuals_rejects_two_columns() {
         assert!(parse_residuals("100.0 +1.0\n").is_err());
+    }
+
+    #[test]
+    fn epoch_mode_reads_tdb_and_utc() {
+        let args = vec!["--epoch".to_string(), "tdb".to_string()];
+        assert_eq!(parse_epoch_mode(&args), Ok(EpochMode::Tdb));
+        let args = vec!["--epoch".to_string(), "utc".to_string()];
+        assert_eq!(parse_epoch_mode(&args), Ok(EpochMode::Utc));
+        let args = vec!["--epoch".to_string(), "tt".to_string()];
+        assert!(parse_epoch_mode(&args).is_err());
     }
 
     #[test]
