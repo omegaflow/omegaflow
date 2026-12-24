@@ -1,4 +1,4 @@
-# One row per deduplicated terms token of phi/sources.φ.
+# One row per deduplicated terms token of phi/sources.tsv.
 # admitted = may be manifested; declined = must not. Two verdicts only.
 # A token without a row is not admitted (no verdict = no manifestation).
 CC-BY-3.0	admitted	standard licence text

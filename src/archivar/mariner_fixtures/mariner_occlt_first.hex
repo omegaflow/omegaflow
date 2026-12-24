@@ -1,0 +1,13 @@
+# MOCC row from the first record of DD029604_F1.DAT (Mariner 10, 1974 day 36 17:13:04)
+# Quelle: https://spdf.gsfc.nasa.gov/pub/data/mariner/mariner10/celestial_mechanics_and_radio_science/red_tele_signal_data_venus_occlt/PSPA-00316_DD029604_05-FEB-74.tar
+# tar sha256 065cd743e6b1c4dd0c729dba21b732909f1e4bbcef08a92526ffec81ccae9a04
+# member sha256 ffe5a48bde10cc6841cd8cea31bb2a561e7f03b9512cd8f125b60ebba0046667
+# bin sha256 ddebe9e3b9b08c2eb5822d35e16c0412fd164d0555ec88a0a8736e00c7fedd2d
+# 112 bytes: 4-byte magic MOCC, 4-byte count, 13 little-endian f64
+4d 4f 43 43 01 00 00 00 00 00 00 80 d8 d4 9e 41
+00 00 00 00 00 00 31 40 00 00 00 00 00 00 2a 40
+00 00 00 00 00 00 10 40 00 00 00 00 00 38 80 40
+00 00 00 00 00 00 42 40 00 00 00 00 00 00 b0 40
+00 00 00 00 00 00 2e c0 00 00 00 00 00 00 2e 40
+00 00 00 00 00 30 08 c0 30 73 f8 b0 71 33 21 40
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00

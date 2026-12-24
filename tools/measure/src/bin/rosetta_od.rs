@@ -1,9 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use omegaflow::archivar::ephemeris::body_of_ephemeris_asset;
+use omegaflow::archivar::ephemeris::{body_of_ephemeris_asset, body_table};
+use omegaflow::archivar::geoid::{WGS84_A_M, WGS84_F};
+use omegaflow::archivar::motion::body_fixed_direction_to_icrs;
 use omegaflow::archivar::{
-    BodyEphemeris, aem, aux, body_barycenter_position, body_barycenter_velocity,
+    BodyEphemeris, LeapSeconds, aem, aux, body_barycenter_position, body_barycenter_velocity,
     body_fixed_vector_to_icrs, csp, embedded_lsk, gfc, icrs_to_body_fixed, oem,
     parse_ephemeris_binary, parse_iso_tdb, tdm,
 };
@@ -18,6 +20,7 @@ struct Station {
     vy_m_per_year: f64,
     vz_m_per_year: f64,
     epoch_year: f64,
+    dry_offset_m: Option<f64>,
 }
 
 fn load_stations(path: &Path) -> Option<HashMap<String, Station>> {
@@ -38,6 +41,17 @@ fn load_stations(path: &Path) -> Option<HashMap<String, Station>> {
         let numbers: Vec<f64> = (0..7)
             .map(|_| parts.next().and_then(|p| p.trim().parse::<f64>().ok()))
             .collect::<Option<Vec<f64>>>()?;
+        let dry_offset_m = match parts.next() {
+            Some(part) => {
+                let value = part.trim();
+                if value.is_empty() {
+                    None
+                } else {
+                    Some(value.parse::<f64>().ok()?)
+                }
+            }
+            None => None,
+        };
         out.insert(
             name.to_string(),
             Station {
@@ -49,6 +63,7 @@ fn load_stations(path: &Path) -> Option<HashMap<String, Station>> {
                 vy_m_per_year: numbers[4],
                 vz_m_per_year: numbers[5],
                 epoch_year: numbers[6],
+                dry_offset_m,
             },
         );
     }
@@ -948,6 +963,1974 @@ fn check_lighttime(
     Some(tally)
 }
 
+const GRAVITY_FIT_DEGREE: u32 = 64;
+const IONO_CALIBRATION_HZ: f64 = 2.295e9;
+const TROPO_MAPPING_CONVENTION: &str = "one-way slant delay = zenith delay / sin(elevation), plane-parallel geometric mapping; the VMF3 a-coefficient product is not local, so the zenith samples from METEO (ESTRACK) or ATC (DSN) are mapped by the geometric sine";
+const ANTENNA_PHASE_SOURCE: &str = "ESA-RO-FD-DP-0001 sections 5.1.1 and 5.2: LGAF (0.95, 0, 3.09) m, LGAR (-1.16, -0.5, -0.09) m, HGA rotation origin (2.15153, 0, 0.08) m, HGA phase centre (0, 0, -1.3045) m from the rotation origin";
+const LGA_F_PHASE_BODY_M: [f64; 3] = [0.95, 0.0, 3.09];
+const LGA_R_PHASE_BODY_M: [f64; 3] = [-1.16, -0.5, -0.09];
+const HGA_ORIGIN_BODY_M: [f64; 3] = [2.15153, 0.0, 0.08];
+const HGA_PHASE_ROT_BODY_M: [f64; 3] = [0.0, 0.0, -1.3045];
+
+struct AuxRows {
+    times: Vec<f64>,
+    rows: Vec<Vec<f64>>,
+}
+
+impl AuxRows {
+    fn load(path: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let file = aux::parse_aux(&text)?;
+        let mut pairs: Vec<(f64, Vec<f64>)> = Vec::new();
+        for block in &file.blocks {
+            for record in &block.records {
+                if record.len() < 2 {
+                    continue;
+                }
+                let t = record[0];
+                if !t.is_finite() {
+                    continue;
+                }
+                pairs.push((t, record[1..].to_vec()));
+            }
+        }
+        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut times: Vec<f64> = Vec::new();
+        let mut rows: Vec<Vec<f64>> = Vec::new();
+        for (t, row) in pairs {
+            if let Some(last) = times.last().copied()
+                && (last - t).abs() <= 1.0e-12
+            {
+                *rows.last_mut()? = row;
+            } else {
+                times.push(t);
+                rows.push(row);
+            }
+        }
+        if times.len() < 2 {
+            return None;
+        }
+        Some(Self { times, rows })
+    }
+
+    fn at<const N: usize>(&self, mjd2000: f64) -> Option<[f64; N]> {
+        let first = *self.times.first()?;
+        let last = *self.times.last()?;
+        if !mjd2000.is_finite() || mjd2000 < first || mjd2000 > last {
+            return None;
+        }
+        if mjd2000 == first {
+            return array_from_row::<N>(self.rows.first()?);
+        }
+        if mjd2000 == last {
+            return array_from_row::<N>(self.rows.last()?);
+        }
+        let right = self.times.partition_point(|t| *t < mjd2000);
+        let left = right - 1;
+        let span = self.times[right] - self.times[left];
+        if span <= 0.0 {
+            return None;
+        }
+        let w = (mjd2000 - self.times[left]) / span;
+        let a = self.rows[left].as_slice();
+        let b = self.rows[right].as_slice();
+        let mut out = [0.0f64; N];
+        for (index, slot) in out.iter_mut().enumerate() {
+            let av = *a.get(index)?;
+            let bv = *b.get(index)?;
+            *slot = av + (bv - av) * w;
+        }
+        if out.iter().all(|value| value.is_finite()) {
+            Some(out)
+        } else {
+            None
+        }
+    }
+}
+
+fn array_from_row<const N: usize>(row: &[f64]) -> Option<[f64; N]> {
+    let mut out = [0.0f64; N];
+    for (index, slot) in out.iter_mut().enumerate() {
+        *slot = *row.get(index)?;
+    }
+    if out.iter().all(|value| value.is_finite()) {
+        Some(out)
+    } else {
+        None
+    }
+}
+
+struct TxSeries {
+    points: Vec<(f64, f64)>,
+}
+
+impl TxSeries {
+    fn from_tdm(tdm: &tdm::Tdm, lsk: &LeapSeconds) -> Self {
+        let mut points: Vec<(f64, f64)> = Vec::new();
+        for observation in tdm::observations(tdm) {
+            if observation.name != "TRANSMIT_FREQ" {
+                continue;
+            }
+            let Some(t) = parse_iso_tdb(&observation.time, lsk) else {
+                continue;
+            };
+            if observation.value.is_finite() && observation.value > 0.0 {
+                points.push((t, observation.value));
+            }
+        }
+        points.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut dedup: Vec<(f64, f64)> = Vec::new();
+        for (t, value) in points {
+            if let Some(last) = dedup.last_mut()
+                && (last.0 - t).abs() <= 1.0e-9
+            {
+                last.1 = value;
+            } else {
+                dedup.push((t, value));
+            }
+        }
+        Self { points: dedup }
+    }
+
+    fn at(&self, t: f64) -> Option<f64> {
+        let first = self.points.first()?;
+        let last = self.points.last()?;
+        if t < first.0 || !t.is_finite() {
+            return None;
+        }
+        if t >= last.0 {
+            return Some(last.1);
+        }
+        let right = self.points.partition_point(|p| p.0 < t);
+        if right == 0 {
+            return None;
+        }
+        let left = right - 1;
+        let (t0, f0) = self.points[left];
+        let (t1, f1) = self.points[right];
+        if t1 <= t0 {
+            return Some(f1);
+        }
+        let w = (t - t0) / (t1 - t0);
+        Some(f0 + (f1 - f0) * w)
+    }
+}
+
+struct ParsedTdm {
+    _file: String,
+    tdm: tdm::Tdm,
+    tx: TxSeries,
+}
+
+struct CarrierSegment {
+    station: String,
+    from: f64,
+    to: f64,
+    down_hz: f64,
+    ratio: f64,
+}
+
+fn load_parsed_tdms(package: &Path, lsk: &LeapSeconds) -> Vec<ParsedTdm> {
+    let mut out = Vec::new();
+    for path in tdm_files(package) {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Some(parsed) = tdm::parse_tdm(&text) else {
+            continue;
+        };
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("<unnamed>")
+            .to_string();
+        let tx = TxSeries::from_tdm(&parsed, lsk);
+        out.push(ParsedTdm {
+            _file: file,
+            tdm: parsed,
+            tx,
+        });
+    }
+    out
+}
+
+fn collect_carrier_segments(files: &[ParsedTdm], lsk: &LeapSeconds) -> Vec<CarrierSegment> {
+    let mut out = Vec::new();
+    for file in files {
+        for block in &file.tdm.blocks {
+            let Some(station) = block.meta.participant_1.clone() else {
+                continue;
+            };
+            let (Some(down_hz), Some(num), Some(den)) = (
+                block.meta.freq_offset,
+                block.meta.turnaround_numerator,
+                block.meta.turnaround_denominator,
+            ) else {
+                continue;
+            };
+            if !down_hz.is_finite() || down_hz <= 0.0 || num <= 0.0 || den <= 0.0 {
+                continue;
+            }
+            let (Some(from), Some(to)) = (
+                parse_iso_tdb(&block.meta.start_time, lsk),
+                parse_iso_tdb(&block.meta.stop_time, lsk),
+            ) else {
+                continue;
+            };
+            out.push(CarrierSegment {
+                station,
+                from,
+                to,
+                down_hz,
+                ratio: num / den,
+            });
+        }
+    }
+    out
+}
+
+fn carrier_from_segments(
+    segments: &[CarrierSegment],
+    station: &str,
+    t: f64,
+) -> Option<(f64, f64)> {
+    segments
+        .iter()
+        .find(|segment| segment.station == station && t >= segment.from && t <= segment.to)
+        .map(|segment| (segment.down_hz / segment.ratio, segment.down_hz))
+}
+
+#[derive(Clone, Copy)]
+enum AntennaKind {
+    Hga,
+    LgaF,
+    LgaR,
+}
+
+struct AntennaModel {
+    lga_f_body_m: [f64; 3],
+    lga_r_body_m: [f64; 3],
+    hga_origin_body_m: [f64; 3],
+    hga_rot_body_m: [f64; 3],
+    hga_fixed_body_m: Option<[f64; 3]>,
+    schedule: Vec<(f64, f64, AntennaKind)>,
+    attitude_nodes: Vec<(f64, [f64; 4])>,
+    attitude_degree: usize,
+    hga: AuxRows,
+    com: AuxRows,
+}
+
+impl AntennaModel {
+    fn load(
+        package: &Path,
+        lsk: &LeapSeconds,
+        lga_f: Option<[f64; 3]>,
+        lga_r: Option<[f64; 3]>,
+        hga_fixed: Option<[f64; 3]>,
+    ) -> Option<Self> {
+        let aem_text = std::fs::read_to_string(package.join("ros.aem")).ok()?;
+        let attitude = aem::parse_aem(&aem_text)?;
+        let attitude_degree = attitude
+            .iter()
+            .find_map(|segment| segment.interpolation_degree)
+            .map(|d| d as usize)?;
+        let mut attitude_nodes: Vec<(f64, [f64; 4])> = Vec::new();
+        for segment in &attitude {
+            for record in &segment.records {
+                let Some(t) = omegaflow::archivar::parse_iso_tdb_label(&record.time) else {
+                    continue;
+                };
+                let Some(q) = record.quaternion_qc_last() else {
+                    continue;
+                };
+                attitude_nodes.push((t, q));
+            }
+        }
+        attitude_nodes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for index in 1..attitude_nodes.len() {
+            let previous = attitude_nodes[index - 1].1;
+            let current = attitude_nodes[index].1;
+            let dot = previous[0] * current[0]
+                + previous[1] * current[1]
+                + previous[2] * current[2]
+                + previous[3] * current[3];
+            if dot < 0.0 {
+                attitude_nodes[index].1 =
+                    [-current[0], -current[1], -current[2], -current[3]];
+            }
+        }
+        let hga = AuxRows::load(&package.join("AUXILIARY_data/hga.ascii"))?;
+        let com = AuxRows::load(&package.join("AUXILIARY_data/com.ascii"))?;
+        let t = |stamp: &str| parse_iso_tdb(stamp, lsk);
+        let switch_hga = t("2005-03-02T12:15:00")?;
+        let switch_lgaf_pre = t("2005-03-04T22:10:00")?;
+        let switch_lgar_post = t("2005-03-05T04:45:00")?;
+        let switch_lgaf_post = t("2005-03-05T11:37:00")?;
+        let switch_lgaf_end = t("2005-03-07T04:20:00")?;
+        let switch_hga_post = t("2005-03-07T10:45:00")?;
+        let schedule = vec![
+            (f64::NEG_INFINITY, switch_hga, AntennaKind::Hga),
+            (switch_hga, switch_lgaf_pre, AntennaKind::LgaF),
+            (switch_lgaf_pre, switch_lgar_post, AntennaKind::LgaR),
+            (switch_lgaf_post, switch_lgaf_end, AntennaKind::LgaF),
+            (switch_hga_post, f64::INFINITY, AntennaKind::Hga),
+        ];
+        Some(Self {
+            lga_f_body_m: lga_f.unwrap_or(LGA_F_PHASE_BODY_M),
+            lga_r_body_m: lga_r.unwrap_or(LGA_R_PHASE_BODY_M),
+            hga_origin_body_m: HGA_ORIGIN_BODY_M,
+            hga_rot_body_m: HGA_PHASE_ROT_BODY_M,
+            hga_fixed_body_m: hga_fixed,
+            schedule,
+            attitude_nodes,
+            attitude_degree,
+            hga,
+            com,
+        })
+    }
+
+    fn quaternion_at(&self, tdb: f64) -> Option<[f64; 4]> {
+        let nodes = &self.attitude_nodes;
+        if nodes.len() < 2 || !tdb.is_finite() {
+            return None;
+        }
+        let right = nodes.partition_point(|(t, _)| *t < tdb);
+        let pivot = if right == 0 {
+            0
+        } else if right >= nodes.len() {
+            nodes.len() - 1
+        } else if (nodes[right].0 - tdb).abs() < (nodes[right - 1].0 - tdb).abs() {
+            right
+        } else {
+            right - 1
+        };
+        if self.attitude_degree == 0 {
+            return None;
+        }
+        let degree = self.attitude_degree;
+        let half = degree / 2;
+        let start = pivot
+            .saturating_sub(half)
+            .min(nodes.len().saturating_sub(degree + 1));
+        let end = (start + degree + 1).min(nodes.len());
+        let window = &nodes[start..end];
+        let mut out = [0.0f64; 4];
+        for (index, (t_i, q_i)) in window.iter().enumerate() {
+            let mut weight = 1.0;
+            for (other, (t_j, _)) in window.iter().enumerate() {
+                if other == index {
+                    continue;
+                }
+                let divisor = t_i - t_j;
+                if divisor == 0.0 {
+                    return None;
+                }
+                weight *= (tdb - t_j) / divisor;
+            }
+            for component in 0..4 {
+                out[component] += weight * q_i[component];
+            }
+        }
+        let norm = (out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3]).sqrt();
+        if !norm.is_finite() || norm <= 0.0 {
+            return None;
+        }
+        Some([out[0] / norm, out[1] / norm, out[2] / norm, out[3] / norm])
+    }
+
+    fn kind_at(&self, tdb: f64) -> Option<AntennaKind> {
+        self.schedule
+            .iter()
+            .find(|(from, to, _)| tdb >= *from && (tdb < *to || *to == f64::INFINITY))
+            .map(|(_, _, kind)| *kind)
+    }
+
+    fn hga_phase_body(&self, elevation: f64, azimuth: f64) -> [f64; 3] {
+        let (sd, cd) = elevation.sin_cos();
+        let (sa, ca) = azimuth.sin_cos();
+        let rot = [
+            [cd * ca, -cd * sa, sd],
+            [sa, ca, 0.0],
+            [-sd * ca, sd * sa, cd],
+        ];
+        let p = self.hga_rot_body_m;
+        let rotated = [
+            rot[0][0] * p[0] + rot[0][1] * p[1] + rot[0][2] * p[2],
+            rot[1][0] * p[0] + rot[1][1] * p[1] + rot[1][2] * p[2],
+            rot[2][0] * p[0] + rot[2][1] * p[1] + rot[2][2] * p[2],
+        ];
+        [
+            self.hga_origin_body_m[0] + rotated[0],
+            self.hga_origin_body_m[1] + rotated[1],
+            self.hga_origin_body_m[2] + rotated[2],
+        ]
+    }
+
+    fn offset_icrs_km(&self, tdb: f64) -> Option<[f64; 3]> {
+        let kind = self.kind_at(tdb)?;
+        let mjd2000 = tdb / 86_400.0 + 0.5;
+        let com = self.com.at::<3>(mjd2000)?;
+        let phase_body = match kind {
+            AntennaKind::LgaF => self.lga_f_body_m,
+            AntennaKind::LgaR => self.lga_r_body_m,
+            AntennaKind::Hga => match self.hga_fixed_body_m {
+                Some(value) => value,
+                None => {
+                    let angles = self.hga.at::<2>(mjd2000)?;
+                    self.hga_phase_body(angles[0], angles[1])
+                }
+            },
+        };
+        let delta_body = [
+            phase_body[0] - com[0],
+            phase_body[1] - com[1],
+            phase_body[2] - com[2],
+        ];
+        let q = self.quaternion_at(tdb)?;
+        let r = aem::body_to_reference(q);
+        let delta_icrs = [
+            r[0][0] * delta_body[0] + r[0][1] * delta_body[1] + r[0][2] * delta_body[2],
+            r[1][0] * delta_body[0] + r[1][1] * delta_body[1] + r[1][2] * delta_body[2],
+            r[2][0] * delta_body[0] + r[2][1] * delta_body[1] + r[2][2] * delta_body[2],
+        ];
+        if delta_icrs.iter().all(|value| value.is_finite()) {
+            Some([
+                delta_icrs[0] / 1000.0,
+                delta_icrs[1] / 1000.0,
+                delta_icrs[2] / 1000.0,
+            ])
+        } else {
+            None
+        }
+    }
+}
+
+fn rotate_body_vector_to_icrs(
+    body: &str,
+    vector: [f64; 3],
+    tdb: f64,
+    ephemerides: &HashMap<String, BodyEphemeris>,
+) -> Option<[f64; 3]> {
+    body_fixed_direction_to_icrs(body, vector, tdb, ephemerides)
+}
+
+#[derive(Clone, Copy)]
+enum FitKind {
+    Range {
+        raw: f64,
+        unit_seconds: f64,
+        modulus: Option<f64>,
+        correction_range: Option<f64>,
+        transponder_s: f64,
+        station_delay_s: Option<f64>,
+        reference: tdm::TimetagRef,
+    },
+    Doppler {
+        measured_hz: f64,
+        freq_offset: f64,
+        turn_num: f64,
+        turn_den: f64,
+        interval_s: f64,
+        ref_kind: u8,
+        tx_file: Option<usize>,
+    },
+}
+
+struct FitObs {
+    time_tdb: f64,
+    station: String,
+    kind: FitKind,
+    phase_offset_icrs_km: [f64; 3],
+    carrier_hz: Option<(f64, f64)>,
+}
+
+struct BuildTally {
+    total: usize,
+    absent_time: usize,
+    absent_station: usize,
+    absent_meta: usize,
+    absent_carrier: usize,
+    absent_transponder: usize,
+    absent_antenna: usize,
+    absent_correction: usize,
+    absent_station_delay: usize,
+}
+
+fn select_transponder(
+    meta: &tdm::TdmMeta,
+    override_all: Option<f64>,
+    override_x: Option<f64>,
+    override_s: Option<f64>,
+) -> Option<f64> {
+    if let Some(value) = override_all {
+        return Some(value);
+    }
+    if let Some(value) = meta.transponder_delay_s {
+        return Some(value);
+    }
+    let tx = meta.transmit_band.as_deref().map(str::to_ascii_uppercase);
+    let rx = meta
+        .receive_band
+        .as_deref()
+        .map(str::to_ascii_uppercase)
+        .or_else(|| tx.clone());
+    match (tx.as_deref(), rx.as_deref()) {
+        (Some("X"), Some("X")) => override_x,
+        (Some("S"), Some("S")) => override_s,
+        _ => None,
+    }
+}
+
+fn build_fit_observations(
+    files: &[ParsedTdm],
+    lsk: &LeapSeconds,
+    stations: &HashMap<String, Station>,
+    segments: &[CarrierSegment],
+    antenna: &AntennaModel,
+    trans_override: Option<f64>,
+    trans_x: Option<f64>,
+    trans_s: Option<f64>,
+) -> (Vec<FitObs>, BuildTally) {
+    let mut out = Vec::new();
+    let mut tally = BuildTally {
+        total: 0,
+        absent_time: 0,
+        absent_station: 0,
+        absent_meta: 0,
+        absent_carrier: 0,
+        absent_transponder: 0,
+        absent_antenna: 0,
+        absent_correction: 0,
+        absent_station_delay: 0,
+    };
+    for (file_index, file) in files.iter().enumerate() {
+        for block in &file.tdm.blocks {
+            let Some(station_name) = block.meta.participant_1.clone() else {
+                tally.absent_station += block.observations.len();
+                continue;
+            };
+            for observation in &block.observations {
+                if observation.name != "RANGE" && observation.name != "RECEIVE_FREQ" {
+                    continue;
+                }
+                tally.total += 1;
+                if !stations.contains_key(&station_name) {
+                    tally.absent_station += 1;
+                    continue;
+                }
+                let Some(time_tdb) = parse_iso_tdb(&observation.time, lsk) else {
+                    tally.absent_time += 1;
+                    continue;
+                };
+                let Some(phase_offset_icrs_km) = antenna.offset_icrs_km(time_tdb) else {
+                    tally.absent_antenna += 1;
+                    continue;
+                };
+                if observation.name == "RANGE" {
+                    let Some(unit) = block.meta.range_unit() else {
+                        tally.absent_meta += 1;
+                        continue;
+                    };
+                    let ratio = match (
+                        block.meta.turnaround_numerator,
+                        block.meta.turnaround_denominator,
+                    ) {
+                        (Some(num), Some(den)) if num > 0.0 && den > 0.0 => Some(num / den),
+                        _ => None,
+                    };
+                    let carrier = match file.tx.at(time_tdb) {
+                        Some(up) => (Some(up), ratio.map(|r| up * r)),
+                        None => match carrier_from_segments(segments, &station_name, time_tdb) {
+                            Some((up, down)) => (Some(up), Some(down)),
+                            None => (None, None),
+                        },
+                    };
+                    let unit_seconds = match unit {
+                        tdm::RangeUnit::Seconds => Some(1.0),
+                        tdm::RangeUnit::Ru => {
+                            let band = block.meta.transmit_band.as_deref();
+                            let up = carrier.0;
+                            match (band, up) {
+                                (Some(band), Some(hz)) => tdm::range_unit_seconds(band, hz),
+                                _ => None,
+                            }
+                        }
+                    };
+                    let Some(unit_seconds) = unit_seconds else {
+                        tally.absent_carrier += 1;
+                        continue;
+                    };
+                    let Some(transponder_s) = select_transponder(
+                        &block.meta,
+                        trans_override,
+                        trans_x,
+                        trans_s,
+                    ) else {
+                        tally.absent_transponder += 1;
+                        continue;
+                    };
+                    let Some(reference) = block.meta.timetag_reference() else {
+                        tally.absent_meta += 1;
+                        continue;
+                    };
+                    if block.meta.correction_range.is_none() {
+                        tally.absent_correction += 1;
+                    }
+                    let station_delay_s = match (
+                        block.meta.transmit_delay_s,
+                        block.meta.receive_delay_s,
+                    ) {
+                        (Some(transmit), Some(receive)) => Some(transmit + receive),
+                        _ => {
+                            tally.absent_station_delay += 1;
+                            None
+                        }
+                    };
+                    let carrier_hz = match (carrier.0, carrier.1) {
+                        (Some(up), Some(down)) if up > 0.0 && down > 0.0 => Some((up, down)),
+                        _ => None,
+                    };
+                    out.push(FitObs {
+                        time_tdb,
+                        station: station_name.clone(),
+                        kind: FitKind::Range {
+                            raw: observation.value,
+                            unit_seconds,
+                            modulus: block.meta.range_modulus,
+                            correction_range: block.meta.correction_range,
+                            transponder_s,
+                            station_delay_s,
+                            reference,
+                        },
+                        phase_offset_icrs_km,
+                        carrier_hz,
+                    });
+                } else {
+                    let (Some(freq_offset), Some(num), Some(den)) = (
+                        block.meta.freq_offset,
+                        block.meta.turnaround_numerator,
+                        block.meta.turnaround_denominator,
+                    ) else {
+                        tally.absent_meta += 1;
+                        continue;
+                    };
+                    if freq_offset <= 0.0 || num <= 0.0 || den <= 0.0 {
+                        tally.absent_meta += 1;
+                        continue;
+                    }
+                    let Some(interval_s) = block.meta.integration_interval_s else {
+                        tally.absent_meta += 1;
+                        continue;
+                    };
+                    if !interval_s.is_finite() || interval_s <= 0.0 {
+                        tally.absent_meta += 1;
+                        continue;
+                    }
+                    let Some(reference_text) = block.meta.integration_ref.as_deref() else {
+                        tally.absent_meta += 1;
+                        continue;
+                    };
+                    let ref_kind = match reference_text.trim().to_ascii_uppercase().as_str() {
+                        "START" => 0u8,
+                        "MIDDLE" => 1u8,
+                        "END" => 2u8,
+                        _ => {
+                            tally.absent_meta += 1;
+                            continue;
+                        }
+                    };
+                    if block.meta.timetag_reference() != Some(tdm::TimetagRef::Receive) {
+                        tally.absent_meta += 1;
+                        continue;
+                    }
+                    let ratio = num / den;
+                    let tx_file = if file.tx.at(time_tdb).is_some() {
+                        Some(file_index)
+                    } else {
+                        None
+                    };
+                    let up_hz = file
+                        .tx
+                        .at(time_tdb)
+                        .unwrap_or(freq_offset / ratio);
+                    let down_hz = up_hz * ratio;
+                    out.push(FitObs {
+                        time_tdb,
+                        station: station_name.clone(),
+                        kind: FitKind::Doppler {
+                            measured_hz: observation.value,
+                            freq_offset,
+                            turn_num: num,
+                            turn_den: den,
+                            interval_s,
+                            ref_kind,
+                            tx_file,
+                        },
+                        phase_offset_icrs_km,
+                        carrier_hz: Some((up_hz, down_hz)),
+                    });
+                }
+            }
+        }
+    }
+    (out, tally)
+}
+
+fn csp_lookup(adjustments: &[csp::CspAdjust], part: &str, complex: &str, unix: f64) -> Option<f64> {
+    adjustments
+        .iter()
+        .filter(|adjustment| {
+            adjustment.part == part && adjustment.complex.trim() == complex
+        })
+        .find_map(|adjustment| adjustment.at(unix))
+}
+
+fn load_fit_media(
+    package: &Path,
+) -> (
+    Option<tdm::TropoSeries>,
+    Vec<csp::CspAdjust>,
+    Vec<csp::CspAdjust>,
+) {
+    let tropo = load_tropo(package);
+    let mut atc = Vec::new();
+    let mut iono = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(package.join("DSN_data")) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.extension().is_some_and(|ext| ext == "csp") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Some(parsed) = csp::parse_csp(&text) else {
+                continue;
+            };
+            for adjustment in parsed {
+                if adjustment.part == "CHPART" {
+                    iono.push(adjustment);
+                } else {
+                    atc.push(adjustment);
+                }
+            }
+        }
+    }
+    (tropo, atc, iono)
+}
+
+struct FitContext<'a> {
+    lsk: &'a LeapSeconds,
+    stations: &'a HashMap<String, Station>,
+    ephemerides: &'a HashMap<String, BodyEphemeris>,
+    tropo: &'a Option<tdm::TropoSeries>,
+    atc: &'a [csp::CspAdjust],
+    iono: &'a [csp::CspAdjust],
+    tx: &'a [TxSeries],
+}
+
+fn station_zenith_icrs(
+    station: &Station,
+    tdb: f64,
+    ephemerides: &HashMap<String, BodyEphemeris>,
+) -> Option<[f64; 3]> {
+    let years = tdb / 86_400.0 / 365.25 + 2000.0;
+    let dt = years - station.epoch_year;
+    let x = station.x_m + station.vx_m_per_year * dt;
+    let y = station.y_m + station.vy_m_per_year * dt;
+    let z = station.z_m + station.vz_m_per_year * dt;
+    let e2 = 2.0 * WGS84_F - WGS84_F * WGS84_F;
+    let p = (x * x + y * y).sqrt();
+    if !p.is_finite() || p <= 0.0 {
+        return None;
+    }
+    let mut lat = z.atan2(p * (1.0 - e2));
+    for _ in 0..6 {
+        let sl = lat.sin();
+        let radius = WGS84_A_M / (1.0 - e2 * sl * sl).sqrt();
+        let height = p / lat.cos() - radius;
+        lat = z.atan2(p * (1.0 - e2 * radius / (radius + height)));
+    }
+    let lon = y.atan2(x);
+    let up_itrf = [lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin()];
+    let rotated =
+        rotate_body_vector_to_icrs(&station.body, up_itrf, tdb, ephemerides)?;
+    let norm = (rotated[0] * rotated[0] + rotated[1] * rotated[1] + rotated[2] * rotated[2]).sqrt();
+    if !norm.is_finite() || norm <= 0.0 {
+        return None;
+    }
+    Some([
+        rotated[0] / norm,
+        rotated[1] / norm,
+        rotated[2] / norm,
+    ])
+}
+
+fn media_delays_for_observation(
+    ctx: &FitContext<'_>,
+    obs: &FitObs,
+    tdb: f64,
+    station_pos_km: [f64; 3],
+    target_pos_km: [f64; 3],
+) -> Option<(f64, f64)> {
+    let station = ctx.stations.get(&obs.station)?;
+    let unix = ctx.lsk.tdb_to_unix(tdb)?;
+    let complex = station_complex(&obs.station)?;
+    let atc_dry = csp_lookup(ctx.atc, "DRY", complex, unix);
+    let atc_wet = csp_lookup(ctx.atc, "WET", complex, unix);
+    let (dry, wet) = match (atc_dry, atc_wet) {
+        (Some(dry), Some(wet)) => (dry, wet),
+        _ => {
+            let series = ctx.tropo.as_ref()?;
+            let terms = series.at(tdb);
+            (terms.dry_m?, terms.wet_m?)
+        }
+    };
+    let dry = dry + station.dry_offset_m?;
+    if !dry.is_finite() || !wet.is_finite() {
+        return None;
+    }
+    let zenith = station_zenith_icrs(station, tdb, ctx.ephemerides)?;
+    let dir = [
+        target_pos_km[0] - station_pos_km[0],
+        target_pos_km[1] - station_pos_km[1],
+        target_pos_km[2] - station_pos_km[2],
+    ];
+    let distance = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+    if !distance.is_finite() || distance <= 0.0 {
+        return None;
+    }
+    let sin_el = (dir[0] * zenith[0] + dir[1] * zenith[1] + dir[2] * zenith[2]) / distance;
+    if !sin_el.is_finite() || sin_el <= 0.0 {
+        return None;
+    }
+    let tropo_one_way_m = (dry + wet) / sin_el;
+    let iono_cal = csp_lookup(ctx.iono, "CHPART", complex, unix)?;
+    let (up_hz, down_hz) = obs.carrier_hz?;
+    if !up_hz.is_finite() || up_hz <= 0.0 || !down_hz.is_finite() || down_hz <= 0.0 {
+        return None;
+    }
+    let up_scale = (IONO_CALIBRATION_HZ / up_hz).powi(2);
+    let down_scale = (IONO_CALIBRATION_HZ / down_hz).powi(2);
+    let iono_two_way_m = iono_cal * (up_scale + down_scale);
+    if !tropo_one_way_m.is_finite() || !iono_two_way_m.is_finite() {
+        return None;
+    }
+    Some((tropo_one_way_m, iono_two_way_m))
+}
+
+struct FitDynamics<'a> {
+    center_body: &'a str,
+    ephemerides: &'a HashMap<String, BodyEphemeris>,
+    bodies: &'a [(String, f64)],
+    gravity: &'a gfc::GfcModel,
+    srp: &'a AuxRows,
+    albedo: &'a AuxRows,
+    attitude: &'a AntennaModel,
+    sun_name: &'a str,
+    albedo_outside: std::sync::atomic::AtomicUsize,
+}
+
+impl FitDynamics<'_> {
+    fn acceleration(&self, t: f64, r_m: [f64; 3]) -> Option<[f64; 3]> {
+        let (bx, by, bz) = icrs_to_body_fixed(
+            r_m[0],
+            r_m[1],
+            r_m[2],
+            t,
+            self.center_body,
+            self.ephemerides,
+        )?;
+        let radius = (bx * bx + by * by + bz * bz).sqrt();
+        if !radius.is_finite() || radius <= 0.0 {
+            return None;
+        }
+        let colat = (bz / radius).clamp(-1.0, 1.0).acos().to_degrees();
+        let lon = by.atan2(bx).to_degrees();
+        let a_body = self.gravity.acceleration_analytic(radius, colat, lon)?;
+        let a_rot = rotate_body_vector_to_icrs(
+            self.center_body,
+            a_body,
+            t,
+            self.ephemerides,
+        )?;
+        let mut a = [a_rot[0], a_rot[1], a_rot[2]];
+        for (name, gm) in self.bodies {
+            if name == self.center_body {
+                continue;
+            }
+            let Some(body_pos) = body_barycenter_position(name, t, self.ephemerides) else {
+                return None;
+            };
+            let dx = body_pos[0] - r_m[0];
+            let dy = body_pos[1] - r_m[1];
+            let dz = body_pos[2] - r_m[2];
+            let d2 = dx * dx + dy * dy + dz * dz;
+            if !d2.is_finite() || d2 <= 0.0 {
+                return None;
+            }
+            let d3 = d2 * d2.sqrt();
+            a[0] += gm * dx / d3;
+            a[1] += gm * dy / d3;
+            a[2] += gm * dz / d3;
+        }
+        let mjd2000 = t / 86_400.0 + 0.5;
+        let srp = self.srp.at::<3>(mjd2000)?;
+        let Some(sun_pos) = body_barycenter_position(self.sun_name, t, self.ephemerides) else {
+            return None;
+        };
+        let mut to_sun = [
+            sun_pos[0] - r_m[0],
+            sun_pos[1] - r_m[1],
+            sun_pos[2] - r_m[2],
+        ];
+        let sun_dist = (to_sun[0] * to_sun[0] + to_sun[1] * to_sun[1] + to_sun[2] * to_sun[2]).sqrt();
+        if !sun_dist.is_finite() || sun_dist <= 0.0 {
+            return None;
+        }
+        to_sun = [to_sun[0] / sun_dist, to_sun[1] / sun_dist, to_sun[2] / sun_dist];
+        let q = self.attitude.quaternion_at(t)?;
+        let matrix = aem::body_to_reference(q);
+        let body_y = [matrix[0][1], matrix[1][1], matrix[2][1]];
+        let dot_y = body_y[0] * to_sun[0] + body_y[1] * to_sun[1] + body_y[2] * to_sun[2];
+        let mut e2 = [
+            body_y[0] - dot_y * to_sun[0],
+            body_y[1] - dot_y * to_sun[1],
+            body_y[2] - dot_y * to_sun[2],
+        ];
+        let e2_norm = (e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]).sqrt();
+        if !e2_norm.is_finite() || e2_norm <= 0.0 {
+            return None;
+        }
+        e2 = [e2[0] / e2_norm, e2[1] / e2_norm, e2[2] / e2_norm];
+        let e3 = [
+            to_sun[1] * e2[2] - to_sun[2] * e2[1],
+            to_sun[2] * e2[0] - to_sun[0] * e2[2],
+            to_sun[0] * e2[1] - to_sun[1] * e2[0],
+        ];
+        for axis in 0..3 {
+            a[axis] += 1000.0
+                * (srp[0] * to_sun[axis] + srp[1] * e2[axis] + srp[2] * e3[axis]);
+        }
+        match self.albedo.at::<3>(mjd2000) {
+            Some(albedo) => {
+                a[0] += 1000.0 * albedo[0];
+                a[1] += 1000.0 * albedo[1];
+                a[2] += 1000.0 * albedo[2];
+            }
+            None => {
+                self.albedo_outside.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        if a.iter().all(|value| value.is_finite()) {
+            Some(a)
+        } else {
+            None
+        }
+    }
+}
+
+fn deriv6(t: f64, state: [f64; 6], dynamics: &FitDynamics<'_>) -> Option<[f64; 6]> {
+    let acc = dynamics.acceleration(t, [state[0], state[1], state[2]])?;
+    Some([state[3], state[4], state[5], acc[0], acc[1], acc[2]])
+}
+
+fn rk4_state_step(
+    state: [f64; 6],
+    t: f64,
+    dt: f64,
+    dynamics: &FitDynamics<'_>,
+) -> Option<[f64; 6]> {
+    let k1 = deriv6(t, state, dynamics)?;
+    let mut s2 = state;
+    for i in 0..6 {
+        s2[i] = state[i] + 0.5 * dt * k1[i];
+    }
+    let k2 = deriv6(t + 0.5 * dt, s2, dynamics)?;
+    let mut s3 = state;
+    for i in 0..6 {
+        s3[i] = state[i] + 0.5 * dt * k2[i];
+    }
+    let k3 = deriv6(t + 0.5 * dt, s3, dynamics)?;
+    let mut s4 = state;
+    for i in 0..6 {
+        s4[i] = state[i] + dt * k3[i];
+    }
+    let k4 = deriv6(t + dt, s4, dynamics)?;
+    let mut out = [0.0f64; 6];
+    for i in 0..6 {
+        out[i] = state[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
+    }
+    if out.iter().all(|value| value.is_finite()) {
+        Some(out)
+    } else {
+        None
+    }
+}
+
+struct TrajGrid {
+    times: Vec<f64>,
+    states: Vec<[f64; 6]>,
+}
+
+impl TrajGrid {
+    fn state_at(&self, t: f64) -> Option<([f64; 3], [f64; 3])> {
+        if self.times.is_empty() || !t.is_finite() {
+            return None;
+        }
+        let first = *self.times.first()?;
+        let last = *self.times.last()?;
+        if t < first || t > last {
+            return None;
+        }
+        if t == first {
+            let s = self.states.first()?;
+            return Some(([s[0], s[1], s[2]], [s[3], s[4], s[5]]));
+        }
+        if t == last {
+            let s = self.states.last()?;
+            return Some(([s[0], s[1], s[2]], [s[3], s[4], s[5]]));
+        }
+        let right = self.times.partition_point(|tt| *tt < t);
+        if right == 0 || right >= self.times.len() {
+            return None;
+        }
+        let left = right - 1;
+        let t0 = self.times[left];
+        let t1 = self.times[right];
+        let span = t1 - t0;
+        if span <= 0.0 {
+            return None;
+        }
+        let s = (t - t0) / span;
+        let s2 = s * s;
+        let s3 = s2 * s;
+        let h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+        let h10 = s3 - 2.0 * s2 + s;
+        let h01 = -2.0 * s3 + 3.0 * s2;
+        let h11 = s3 - s2;
+        let dh00 = 6.0 * s2 - 6.0 * s;
+        let dh10 = 3.0 * s2 - 4.0 * s + 1.0;
+        let dh01 = -6.0 * s2 + 6.0 * s;
+        let dh11 = 3.0 * s2 - 2.0 * s;
+        let a = self.states[left];
+        let b = self.states[right];
+        let mut pos = [0.0f64; 3];
+        let mut vel = [0.0f64; 3];
+        for axis in 0..3 {
+            pos[axis] = a[axis] * h00
+                + a[axis + 3] * span * h10
+                + b[axis] * h01
+                + b[axis + 3] * span * h11;
+            vel[axis] = (a[axis] * dh00
+                + a[axis + 3] * span * dh10
+                + b[axis] * dh01
+                + b[axis + 3] * span * dh11)
+                / span;
+        }
+        Some((pos, vel))
+    }
+}
+
+fn propagate_fit(
+    state0: [f64; 6],
+    t0: f64,
+    t_end: f64,
+    t_impulse: f64,
+    dv_m_s: f64,
+    impulse_dir: [f64; 3],
+    step_s: f64,
+    dynamics: &FitDynamics<'_>,
+) -> Option<TrajGrid> {
+    if !step_s.is_finite() || step_s <= 0.0 || !dv_m_s.is_finite() {
+        return None;
+    }
+    let mut times = vec![t0];
+    let mut states = vec![state0];
+    let mut t = t0;
+    let mut s = state0;
+    let mut impulse_applied = t_impulse <= t0;
+    if impulse_applied {
+        s[3] += dv_m_s * impulse_dir[0];
+        s[4] += dv_m_s * impulse_dir[1];
+        s[5] += dv_m_s * impulse_dir[2];
+        states[0] = s;
+    }
+    while t < t_end - 1.0e-9 {
+        let near = if impulse_applied {
+            (t - t_impulse).abs() < 3600.0
+        } else {
+            (t_impulse - t).abs() < 3600.0
+        };
+        let base = if near { step_s.min(10.0) } else { step_s };
+        let mut next = t + base;
+        if !impulse_applied && next >= t_impulse {
+            next = t_impulse;
+        }
+        if next > t_end {
+            next = t_end;
+        }
+        let h = next - t;
+        if h <= 0.0 {
+            break;
+        }
+        s = rk4_state_step(s, t, h, dynamics)?;
+        t = next;
+        if !impulse_applied && (t - t_impulse).abs() <= 1.0e-9 {
+            s[3] += dv_m_s * impulse_dir[0];
+            s[4] += dv_m_s * impulse_dir[1];
+            s[5] += dv_m_s * impulse_dir[2];
+            impulse_applied = true;
+        }
+        times.push(t);
+        states.push(s);
+    }
+    Some(TrajGrid { times, states })
+}
+
+fn target_position_km(
+    grid: &TrajGrid,
+    tdb: f64,
+    phase_offset_km: [f64; 3],
+) -> Option<[f64; 3]> {
+    let (pos, _vel) = grid.state_at(tdb)?;
+    Some([
+        pos[0] / 1000.0 + phase_offset_km[0],
+        pos[1] / 1000.0 + phase_offset_km[1],
+        pos[2] / 1000.0 + phase_offset_km[2],
+    ])
+}
+
+fn station_position_km(
+    station: &Station,
+    tdb: f64,
+    ephemerides: &HashMap<String, BodyEphemeris>,
+) -> Option<[f64; 3]> {
+    let pos = station_position(station, tdb, ephemerides)?;
+    Some([pos[0] / 1000.0, pos[1] / 1000.0, pos[2] / 1000.0])
+}
+
+fn target_state_km(
+    grid: &TrajGrid,
+    tdb: f64,
+    phase_offset_km: [f64; 3],
+) -> Option<([f64; 3], [f64; 3])> {
+    let (pos, vel) = grid.state_at(tdb)?;
+    Some((
+        [
+            pos[0] / 1000.0 + phase_offset_km[0],
+            pos[1] / 1000.0 + phase_offset_km[1],
+            pos[2] / 1000.0 + phase_offset_km[2],
+        ],
+        [vel[0] / 1000.0, vel[1] / 1000.0, vel[2] / 1000.0],
+    ))
+}
+
+struct EndpointSolution {
+    t_tx_actual: f64,
+    bounce_tdb: f64,
+    u_sum: [f64; 3],
+}
+
+fn solve_doppler_endpoint(
+    grid: &TrajGrid,
+    obs: &FitObs,
+    t_rx: f64,
+    ctx: &FitContext<'_>,
+) -> Option<EndpointSolution> {
+    let station = ctx.stations.get(&obs.station)?;
+    let ephemerides = ctx.ephemerides;
+    let offset = obs.phase_offset_icrs_km;
+    let station_at = |t: f64| station_position_km(station, t, ephemerides);
+    let target_state = |t: f64| target_state_km(grid, t, offset);
+    let light = tdm::observation_light_time_station(
+        t_rx,
+        tdm::TimetagRef::Receive,
+        station_at,
+        target_state,
+    )?;
+    let geom_two_way = light.receive_tdb - light.transmit_tdb;
+    let target_pos = target_position_km(grid, light.bounce_tdb, offset)?;
+    let station_rx = station_position_km(station, light.receive_tdb, ephemerides)?;
+    let station_tx = station_position_km(station, light.transmit_tdb, ephemerides)?;
+    let (tropo_one_way_m, iono_two_way_m) =
+        media_delays_for_observation(ctx, obs, light.receive_tdb, station_rx, target_pos)?;
+    let media_two_way_s =
+        (2.0 * tropo_one_way_m + iono_two_way_m) / omegaflow::archivar::C_LIGHT;
+    let t_tx_actual = t_rx - geom_two_way - media_two_way_s;
+    let u_dn = [
+        target_pos[0] - station_rx[0],
+        target_pos[1] - station_rx[1],
+        target_pos[2] - station_rx[2],
+    ];
+    let u_up = [
+        target_pos[0] - station_tx[0],
+        target_pos[1] - station_tx[1],
+        target_pos[2] - station_tx[2],
+    ];
+    let dn = (u_dn[0] * u_dn[0] + u_dn[1] * u_dn[1] + u_dn[2] * u_dn[2]).sqrt();
+    let up = (u_up[0] * u_up[0] + u_up[1] * u_up[1] + u_up[2] * u_up[2]).sqrt();
+    if !dn.is_finite() || !up.is_finite() || dn <= 0.0 || up <= 0.0 {
+        return None;
+    }
+    let u_sum = [
+        u_dn[0] / dn + u_up[0] / up,
+        u_dn[1] / dn + u_up[1] / up,
+        u_dn[2] / dn + u_up[2] / up,
+    ];
+    if !t_tx_actual.is_finite() || u_sum.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    Some(EndpointSolution {
+        t_tx_actual,
+        bounce_tdb: light.bounce_tdb,
+        u_sum,
+    })
+}
+
+enum FitEval {
+    Range {
+        residual_m: f64,
+        bounce_tdb: f64,
+        grad_r: [f64; 3],
+    },
+    Doppler {
+        residual_hz: f64,
+        bounce_a: f64,
+        bounce_b: f64,
+        grad_a: [f64; 3],
+        grad_b: [f64; 3],
+    },
+}
+
+fn evaluate_fit_obs(
+    grid: &TrajGrid,
+    obs: &FitObs,
+    ctx: &FitContext<'_>,
+) -> Option<FitEval> {
+    let station = ctx.stations.get(&obs.station)?;
+    let ephemerides = ctx.ephemerides;
+    let offset = obs.phase_offset_icrs_km;
+    match obs.kind {
+        FitKind::Range {
+            raw,
+            unit_seconds,
+            modulus,
+            correction_range,
+            transponder_s,
+            station_delay_s,
+            reference,
+        } => {
+            let station_at = |t: f64| station_position_km(station, t, ephemerides);
+            let target_state = |t: f64| target_state_km(grid, t, offset);
+            let light = tdm::observation_light_time_station(
+                obs.time_tdb,
+                reference,
+                station_at,
+                target_state,
+            )?;
+            let geom_two_way_s = light.receive_tdb - light.transmit_tdb;
+            let target_pos = target_position_km(grid, light.bounce_tdb, offset)?;
+            let station_rx = station_position_km(station, light.receive_tdb, ephemerides)?;
+            let station_tx = station_position_km(station, light.transmit_tdb, ephemerides)?;
+            let (tropo_one_way_m, iono_two_way_m) =
+                media_delays_for_observation(ctx, obs, light.receive_tdb, station_rx, target_pos)?;
+            let media_two_way_s =
+                (2.0 * tropo_one_way_m + iono_two_way_m) / omegaflow::archivar::C_LIGHT;
+            let reading = tdm::unfold_range(
+                raw,
+                modulus,
+                Some(unit_seconds),
+                geom_two_way_s,
+                transponder_s,
+            )?;
+            let observed = match correction_range {
+                Some(value) => reading.unfolded_seconds + value,
+                None => reading.unfolded_seconds,
+            };
+            let predicted = geom_two_way_s
+                + transponder_s
+                + station_delay_s?
+                + media_two_way_s;
+            let residual_m =
+                (observed - predicted) * omegaflow::archivar::C_LIGHT / 2.0;
+            let u_dn = [
+                target_pos[0] - station_rx[0],
+                target_pos[1] - station_rx[1],
+                target_pos[2] - station_rx[2],
+            ];
+            let u_up = [
+                target_pos[0] - station_tx[0],
+                target_pos[1] - station_tx[1],
+                target_pos[2] - station_tx[2],
+            ];
+            let dn = (u_dn[0] * u_dn[0] + u_dn[1] * u_dn[1] + u_dn[2] * u_dn[2]).sqrt();
+            let up = (u_up[0] * u_up[0] + u_up[1] * u_up[1] + u_up[2] * u_up[2]).sqrt();
+            if !dn.is_finite() || !up.is_finite() || dn <= 0.0 || up <= 0.0 {
+                return None;
+            }
+            let grad_r = [
+                0.5 * (u_dn[0] / dn + u_up[0] / up),
+                0.5 * (u_dn[1] / dn + u_up[1] / up),
+                0.5 * (u_dn[2] / dn + u_up[2] / up),
+            ];
+            if !residual_m.is_finite() || grad_r.iter().any(|v| !v.is_finite()) {
+                return None;
+            }
+            Some(FitEval::Range {
+                residual_m,
+                bounce_tdb: light.bounce_tdb,
+                grad_r,
+            })
+        }
+        FitKind::Doppler {
+            measured_hz,
+            freq_offset,
+            turn_num,
+            turn_den,
+            interval_s,
+            ref_kind,
+            tx_file,
+        } => {
+            let ratio = turn_num / turn_den;
+            let (t_a, t_b) = match ref_kind {
+                0 => (obs.time_tdb, obs.time_tdb + interval_s),
+                1 => (
+                    obs.time_tdb - 0.5 * interval_s,
+                    obs.time_tdb + 0.5 * interval_s,
+                ),
+                2 => (obs.time_tdb - interval_s, obs.time_tdb),
+                _ => return None,
+            };
+            let ea = solve_doppler_endpoint(grid, obs, t_a, ctx)?;
+            let eb = solve_doppler_endpoint(grid, obs, t_b, ctx)?;
+            let mid_tx = 0.5 * (ea.t_tx_actual + eb.t_tx_actual);
+            let f_up = match tx_file {
+                Some(index) => ctx.tx.get(index)?.at(mid_tx)?,
+                None => freq_offset / ratio,
+            };
+            let dt_tx = eb.t_tx_actual - ea.t_tx_actual;
+            let predicted_hz = f_up * ratio * dt_tx / interval_s;
+            let observed_hz = freq_offset + measured_hz;
+            let residual_hz = observed_hz - predicted_hz;
+            let k = f_up * ratio / interval_s;
+            let c = omegaflow::archivar::C_LIGHT;
+            let grad_b = [
+                -k * eb.u_sum[0] / c,
+                -k * eb.u_sum[1] / c,
+                -k * eb.u_sum[2] / c,
+            ];
+            let grad_a = [
+                k * ea.u_sum[0] / c,
+                k * ea.u_sum[1] / c,
+                k * ea.u_sum[2] / c,
+            ];
+            if !residual_hz.is_finite()
+                || grad_a.iter().any(|v| !v.is_finite())
+                || grad_b.iter().any(|v| !v.is_finite())
+            {
+                return None;
+            }
+            Some(FitEval::Doppler {
+                residual_hz,
+                bounce_a: ea.bounce_tdb,
+                bounce_b: eb.bounce_tdb,
+                grad_a,
+                grad_b,
+            })
+        }
+    }
+}
+
+fn median(sorted: &[f64]) -> f64 {
+    let n = sorted.len();
+    if n == 0 {
+        return f64::NAN;
+    }
+    if n % 2 == 1 {
+        sorted[n / 2]
+    } else {
+        0.5 * (sorted[n / 2 - 1] + sorted[n / 2])
+    }
+}
+
+fn robust_scale(values: &mut [f64]) -> Option<f64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_by(|a, b| a.total_cmp(b));
+    let centre = median(values);
+    if !centre.is_finite() {
+        return None;
+    }
+    let mut deviations: Vec<f64> = values.iter().map(|v| (v - centre).abs()).collect();
+    deviations.sort_by(|a, b| a.total_cmp(b));
+    let mad = median(&deviations);
+    let scale = 1.4826 * mad;
+    if scale.is_finite() && scale > 0.0 {
+        Some(scale)
+    } else {
+        None
+    }
+}
+
+fn invert_matrix(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
+    let n = matrix.len();
+    if n == 0 || matrix.iter().any(|row| row.len() != n) {
+        return None;
+    }
+    let mut a = vec![vec![0.0f64; 2 * n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            a[i][j] = matrix[i][j];
+        }
+        a[i][n + i] = 1.0;
+    }
+    for col in 0..n {
+        let mut pivot = col;
+        for row in col + 1..n {
+            if a[row][col].abs() > a[pivot][col].abs() {
+                pivot = row;
+            }
+        }
+        let magnitude = a[pivot][col].abs();
+        if !magnitude.is_finite() || magnitude < 1.0e-18 {
+            return None;
+        }
+        a.swap(col, pivot);
+        let divisor = a[col][col];
+        for j in 0..2 * n {
+            a[col][j] /= divisor;
+        }
+        for row in 0..n {
+            if row == col {
+                continue;
+            }
+            let factor = a[row][col];
+            if factor == 0.0 {
+                continue;
+            }
+            for j in 0..2 * n {
+                a[row][j] -= factor * a[col][j];
+            }
+        }
+    }
+    let mut out = vec![vec![0.0f64; n]; n];
+    for i in 0..n {
+        for j in 0..n {
+            let value = a[i][n + j];
+            if !value.is_finite() {
+                return None;
+            }
+            out[i][j] = value;
+        }
+    }
+    Some(out)
+}
+
+fn load_fit_dynamics_inputs<'a>(
+    earth_path: &Path,
+    planets_dir: &Path,
+    ephemerides: &'a mut HashMap<String, BodyEphemeris>,
+) -> Option<(String, String, Vec<(String, f64)>)> {
+    let bytes = std::fs::read(earth_path).ok()?;
+    let earth = parse_ephemeris_binary(&bytes)?;
+    let center_body = body_of_ephemeris_asset(earth_path.to_str()?)?;
+    ephemerides.insert(center_body.clone(), earth);
+    let table = body_table();
+    let known: HashSet<String> = table.values().map(|body| body.name.clone()).collect();
+    let sun_token = table
+        .iter()
+        .find(|(id, _)| **id == 10)
+        .map(|(_, body)| body.name.clone())?;
+    let mut chosen: HashMap<String, (usize, String, BodyEphemeris)> = HashMap::new();
+    if let Ok(entries) = std::fs::read_dir(planets_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            let Some(stem) = file_name.strip_prefix("ephemeris_") else {
+                continue;
+            };
+            let Some(stem) = stem.strip_suffix(".bin") else {
+                continue;
+            };
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            let Some(parsed) = parse_ephemeris_binary(&bytes) else {
+                continue;
+            };
+            let tokens: Vec<&str> = stem.split('_').collect();
+            let Some(token) = tokens
+                .iter()
+                .find(|token| known.contains(**token))
+                .map(|token| (*token).to_string())
+            else {
+                continue;
+            };
+            let rank = if stem == token { 0 } else { 1 + stem.len() };
+            let replace = match chosen.get(&token) {
+                Some((best, _, _)) => rank < *best,
+                None => true,
+            };
+            if replace {
+                chosen.insert(token, (rank, stem.to_string(), parsed));
+            }
+        }
+    }
+    let mut bodies = Vec::new();
+    let mut sun_name = None;
+    for (token, (_, name, parsed)) in chosen {
+        if token == center_body {
+            continue;
+        }
+        let gm = parsed
+            .props
+            .as_ref()
+            .and_then(|props| props.gm)
+            .filter(|value| value.is_finite() && *value > 0.0);
+        let gm = match gm {
+            Some(value) => value,
+            None if token == sun_token => omegaflow::archivar::odp::SUN_MU,
+            None => continue,
+        };
+        if token == sun_token {
+            sun_name = Some(name.clone());
+        }
+        ephemerides.insert(name.clone(), parsed);
+        bodies.push((name, gm));
+    }
+    let sun_name = sun_name?;
+    Some((center_body, sun_name, bodies))
+}
+
+fn fit_rosetta(
+    package: &Path,
+    earth_path: Option<&Path>,
+    stations_path: Option<&Path>,
+    gravity_path: &Path,
+    planets_dir: &Path,
+    lga_f: Option<[f64; 3]>,
+    lga_r: Option<[f64; 3]>,
+    hga_override: Option<[f64; 3]>,
+    trans_override: Option<f64>,
+    trans_x: Option<f64>,
+    trans_s: Option<f64>,
+    step_s: f64,
+) -> Option<()> {
+    let earth_path = earth_path?;
+    let stations_path = stations_path?;
+    if gravity_path.as_os_str().is_empty() || !planets_dir.is_dir() {
+        println!("rosetta_od: fit pending — --gravity and --planets name the field and the third-body set");
+        return None;
+    }
+    let lsk = embedded_lsk()?;
+    let stations = load_stations(stations_path)?;
+    let mut ephemerides = HashMap::new();
+    let (center_body, sun_name, bodies) =
+        load_fit_dynamics_inputs(earth_path, planets_dir, &mut ephemerides)?;
+    let gravity_bytes = std::fs::read(gravity_path).ok()?;
+    let gravity_full = gfc::GfcModel::from_bytes(&gravity_bytes)?;
+    let gravity = gravity_full.truncated(GRAVITY_FIT_DEGREE)?;
+    let srp = AuxRows::load(&package.join("AUXILIARY_data/srp.ascii"))?;
+    let albedo = AuxRows::load(&package.join("AUXILIARY_data/alb.ascii"))?;
+    let antenna = AntennaModel::load(package, &lsk, lga_f, lga_r, hga_override)?;
+    let dynamics = FitDynamics {
+        center_body: &center_body,
+        ephemerides: &ephemerides,
+        bodies: &bodies,
+        gravity: &gravity,
+        srp: &srp,
+        albedo: &albedo,
+        attitude: &antenna,
+        sun_name: &sun_name,
+        albedo_outside: std::sync::atomic::AtomicUsize::new(0),
+    };
+    let files = load_parsed_tdms(package, &lsk);
+    let segments = collect_carrier_segments(&files, &lsk);
+    let (tropo, atc, iono) = load_fit_media(package);
+    let (observations, tally) = build_fit_observations(
+        &files,
+        &lsk,
+        &stations,
+        &segments,
+        &antenna,
+        trans_override,
+        trans_x,
+        trans_s,
+    );
+    if observations.is_empty() {
+        println!("rosetta_od: fit pending — no observation carries time, station, media and phase centre");
+        return None;
+    }
+    let oem_text = std::fs::read_to_string(package.join("ros.oem")).ok()?;
+    let oem_segments = oem::parse_oem(&oem_text)?;
+    let center_name = oem_segments.first()?.center_name.clone();
+    let points = oem::positions_in_center(&oem_segments, &center_name);
+    let first = points.first()?;
+    let t0 = first.seconds;
+    let earth_pos = body_barycenter_position(&center_body, t0, &ephemerides)?;
+    let earth_vel = body_barycenter_velocity(&center_body, t0, &ephemerides)?;
+    let state0 = [
+        first.position_km[0] * 1000.0 + earth_pos[0],
+        first.position_km[1] * 1000.0 + earth_pos[1],
+        first.position_km[2] * 1000.0 + earth_pos[2],
+        first.velocity_km_s[0] * 1000.0 + earth_vel[0],
+        first.velocity_km_s[1] * 1000.0 + earth_vel[1],
+        first.velocity_km_s[2] * 1000.0 + earth_vel[2],
+    ];
+    let perigee_point = points
+        .iter()
+        .min_by(|a, b| norm3(a.position_km).total_cmp(&norm3(b.position_km)))?;
+    let t_perigee = perigee_point.seconds;
+    let v_norm = norm3(perigee_point.velocity_km_s);
+    if !v_norm.is_finite() || v_norm <= 0.0 {
+        return None;
+    }
+    let impulse_dir = [
+        perigee_point.velocity_km_s[0] / v_norm,
+        perigee_point.velocity_km_s[1] / v_norm,
+        perigee_point.velocity_km_s[2] / v_norm,
+    ];
+    let max_time = observations
+        .iter()
+        .map(|obs| obs.time_tdb)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let t_end = max_time + 7200.0;
+    let tx_series: Vec<TxSeries> = files
+        .iter()
+        .map(|file| TxSeries {
+            points: file.tx.points.clone(),
+        })
+        .collect();
+    let ctx = FitContext {
+        lsk: &lsk,
+        stations: &stations,
+        ephemerides: &ephemerides,
+        tropo: &tropo,
+        atc: &atc,
+        iono: &iono,
+        tx: &tx_series,
+    };
+    let mut bias_stations: Vec<String> = stations.keys().cloned().collect();
+    bias_stations.sort();
+    let bias_index: HashMap<String, usize> = bias_stations
+        .iter()
+        .enumerate()
+        .map(|(index, name)| (name.clone(), index))
+        .collect();
+    let nparams = 7 + bias_stations.len();
+    let mut params = vec![0.0f64; nparams];
+    for (index, value) in state0.iter().enumerate() {
+        params[index] = *value;
+    }
+    let initial_grid = propagate_fit(
+        state0,
+        t0,
+        t_end,
+        t_perigee,
+        0.0,
+        impulse_dir,
+        step_s,
+        &dynamics,
+    )?;
+    let mut range_residuals: Vec<f64> = Vec::new();
+    let mut doppler_residuals: Vec<f64> = Vec::new();
+    for obs in &observations {
+        if obs.time_tdb < t0 {
+            continue;
+        }
+        let Some(eval) = evaluate_fit_obs(&initial_grid, obs, &ctx) else {
+            continue;
+        };
+        match eval {
+            FitEval::Range { residual_m, .. } => range_residuals.push(residual_m),
+            FitEval::Doppler { residual_hz, .. } => doppler_residuals.push(residual_hz),
+        }
+    }
+    let Some(sigma_range_m) = robust_scale(&mut range_residuals) else {
+        println!("rosetta_od: fit pending — the range residuals carry no robust scale");
+        return None;
+    };
+    let Some(sigma_doppler_hz) = robust_scale(&mut doppler_residuals) else {
+        println!("rosetta_od: fit pending — the Doppler residuals carry no robust scale");
+        return None;
+    };
+    println!(
+        "rosetta_od: fit gravity {} degree {} gm {:.6} m³/s² radius {:.3} m · bodies {} · phase source: {} · tropo: {} · iono calibration {} Hz",
+        gravity.head.modelname,
+        gravity.nmax,
+        gravity.head.gm_m3_s2,
+        gravity.head.radius_m,
+        bodies.len(),
+        ANTENNA_PHASE_SOURCE,
+        TROPO_MAPPING_CONVENTION,
+        IONO_CALIBRATION_HZ
+    );
+    println!(
+        "rosetta_od: fit observations {} carried, {} used-build, {} time absent, {} station absent, {} meta absent, {} carrier absent, {} transponder absent, {} antenna absent, {} correction absent, {} station-delay absent",
+        tally.total,
+        observations.len(),
+        tally.absent_time,
+        tally.absent_station,
+        tally.absent_meta,
+        tally.absent_carrier,
+        tally.absent_transponder,
+        tally.absent_antenna,
+        tally.absent_correction,
+        tally.absent_station_delay
+    );
+    let mut last_inverse: Option<Vec<Vec<f64>>> = None;
+    let mut last_chi2 = 0.0f64;
+    let mut last_used = 0usize;
+    let mut last_rms_range = 0.0f64;
+    let mut last_rms_doppler = 0.0f64;
+    let epsilons = [10.0, 10.0, 10.0, 1.0e-3, 1.0e-3, 1.0e-3, 1.0e-6];
+    for iteration in 0..4 {
+        let iterations = iteration + 1;
+        let grid = propagate_fit(
+            [params[0], params[1], params[2], params[3], params[4], params[5]],
+            t0,
+            t_end,
+            t_perigee,
+            params[6],
+            impulse_dir,
+            step_s,
+            &dynamics,
+        )?;
+        let mut partials: Vec<TrajGrid> = Vec::new();
+        for index in 0..7 {
+            let mut perturbed = params.clone();
+            perturbed[index] += epsilons[index];
+            let grid_p = propagate_fit(
+                [
+                    perturbed[0],
+                    perturbed[1],
+                    perturbed[2],
+                    perturbed[3],
+                    perturbed[4],
+                    perturbed[5],
+                ],
+                t0,
+                t_end,
+                t_perigee,
+                perturbed[6],
+                impulse_dir,
+                step_s,
+                &dynamics,
+            )?;
+            if grid_p.times.len() != grid.times.len() {
+                return None;
+            }
+            let mut diff_states: Vec<[f64; 6]> = Vec::with_capacity(grid.states.len());
+            for (a, b) in grid_p.states.iter().zip(grid.states.iter()) {
+                let mut d = [0.0f64; 6];
+                for axis in 0..6 {
+                    d[axis] = (a[axis] - b[axis]) / epsilons[index];
+                }
+                diff_states.push(d);
+            }
+            partials.push(TrajGrid {
+                times: grid.times.clone(),
+                states: diff_states,
+            });
+        }
+        let mut ata = vec![vec![0.0f64; nparams]; nparams];
+        let mut atb = vec![0.0f64; nparams];
+        let mut chi2 = 0.0f64;
+        let mut used = 0usize;
+        let mut sum_range_sq = 0.0f64;
+        let mut count_range = 0usize;
+        let mut sum_doppler_sq = 0.0f64;
+        let mut count_doppler = 0usize;
+        let mut absent_eval = 0usize;
+        for obs in &observations {
+            if obs.time_tdb < t0 || obs.time_tdb > t_end {
+                continue;
+            }
+            let Some(eval) = evaluate_fit_obs(&grid, obs, &ctx) else {
+                absent_eval += 1;
+                continue;
+            };
+            let (residual, weight, bounce_range, bounce_a, bounce_b, grad_r, grad_a, grad_b, is_range) =
+                match eval {
+                    FitEval::Range {
+                        residual_m,
+                        bounce_tdb,
+                        grad_r,
+                    } => {
+                        let bias = params[7 + *bias_index.get(&obs.station)?];
+                        (
+                            residual_m - bias,
+                            1.0 / (sigma_range_m * sigma_range_m),
+                            Some(bounce_tdb),
+                            None,
+                            None,
+                            Some(grad_r),
+                            None,
+                            None,
+                            true,
+                        )
+                    }
+                    FitEval::Doppler {
+                        residual_hz,
+                        bounce_a,
+                        bounce_b,
+                        grad_a,
+                        grad_b,
+                    } => (
+                        residual_hz,
+                        1.0 / (sigma_doppler_hz * sigma_doppler_hz),
+                        None,
+                        Some(bounce_a),
+                        Some(bounce_b),
+                        None,
+                        Some(grad_a),
+                        Some(grad_b),
+                        false,
+                    ),
+                };
+            if !residual.is_finite() {
+                absent_eval += 1;
+                continue;
+            }
+            let mut jac = vec![0.0f64; nparams];
+            if is_range {
+                let bounce = bounce_range?;
+                let grad = grad_r?;
+                for index in 0..7 {
+                    let (dpos, _dvel) = partials[index].state_at(bounce)?;
+                    jac[index] = grad[0] * dpos[0] + grad[1] * dpos[1] + grad[2] * dpos[2];
+                }
+                if let Some(index) = bias_index.get(&obs.station) {
+                    jac[7 + index] = 1.0;
+                }
+                sum_range_sq += residual * residual;
+                count_range += 1;
+            } else {
+                let bounce_a = bounce_a?;
+                let bounce_b = bounce_b?;
+                let grad_a = grad_a?;
+                let grad_b = grad_b?;
+                for index in 0..7 {
+                    let (da, _) = partials[index].state_at(bounce_a)?;
+                    let (db, _) = partials[index].state_at(bounce_b)?;
+                    jac[index] = grad_a[0] * da[0]
+                        + grad_a[1] * da[1]
+                        + grad_a[2] * da[2]
+                        + grad_b[0] * db[0]
+                        + grad_b[1] * db[1]
+                        + grad_b[2] * db[2];
+                }
+                sum_doppler_sq += residual * residual;
+                count_doppler += 1;
+            }
+            if jac.iter().any(|value| !value.is_finite()) {
+                absent_eval += 1;
+                continue;
+            }
+            for i in 0..nparams {
+                let ji = jac[i];
+                if ji == 0.0 {
+                    continue;
+                }
+                atb[i] += weight * ji * residual;
+                for j in 0..nparams {
+                    ata[i][j] += weight * ji * jac[j];
+                }
+            }
+            chi2 += weight * residual * residual;
+            used += 1;
+        }
+        if used <= nparams {
+            println!(
+                "rosetta_od: fit pending — {} finite observation(s), {} parameter(s), {} model-absent",
+                used, nparams, absent_eval
+            );
+            return None;
+        }
+        let inverse = invert_matrix(&ata)?;
+        let dx: Vec<f64> = (0..nparams)
+            .map(|i| {
+                (0..nparams)
+                    .map(|j| inverse[i][j] * atb[j])
+                    .sum::<f64>()
+            })
+            .collect();
+        if dx.iter().any(|value| !value.is_finite()) {
+            println!("rosetta_od: fit pending — the normal-equation step is not finite");
+            return None;
+        }
+        for i in 0..nparams {
+            params[i] += dx[i];
+        }
+        last_inverse = Some(inverse);
+        last_chi2 = chi2;
+        last_used = used;
+        last_rms_range = if count_range > 0 {
+            (sum_range_sq / count_range as f64).sqrt()
+        } else {
+            f64::NAN
+        };
+        last_rms_doppler = if count_doppler > 0 {
+            (sum_doppler_sq / count_doppler as f64).sqrt()
+        } else {
+            f64::NAN
+        };
+        let max_pos = dx[0].abs().max(dx[1].abs()).max(dx[2].abs());
+        let max_vel = dx[3].abs().max(dx[4].abs()).max(dx[5].abs());
+        let max_dv = dx[6].abs();
+        println!(
+            "rosetta_od: fit iteration {iterations} — used {used}, model-absent {absent_eval}, steps |dr| {max_pos:.3} m · |dv0| {max_vel:.6e} m/s · |ddV| {max_dv:.6e} m/s · dV {:.6} mm/s",
+            params[6] * 1000.0
+        );
+        if max_pos < 0.05 && max_vel < 1.0e-5 && max_dv < 1.0e-8 {
+            break;
+        }
+    }
+    let inverse = last_inverse?;
+    let dof = last_used as f64 - nparams as f64;
+    if dof <= 0.0 {
+        println!("rosetta_od: fit pending — no degree of freedom in the normal equations");
+        return None;
+    }
+    let scale = last_chi2 / dof;
+    let cov_dv = inverse[6][6] * scale;
+    if !cov_dv.is_finite() || cov_dv < 0.0 {
+        println!("rosetta_od: fit pending — the dV variance is not finite");
+        return None;
+    }
+    let sigma_dv_mm_s = cov_dv.sqrt() * 1000.0;
+    let dv_mm_s = params[6] * 1000.0;
+    let mut pass_keys: HashSet<(String, i64)> = HashSet::new();
+    for obs in &observations {
+        if obs.time_tdb < t0 {
+            continue;
+        }
+        if let Some(unix) = lsk.tdb_to_unix(obs.time_tdb) {
+            pass_keys.insert((obs.station.clone(), (unix / 86_400.0).floor() as i64));
+        }
+    }
+    let passes = pass_keys.len();
+    println!(
+        "rosetta_od: fit residuals rms range {:.3} m · rms Doppler {:.3} Hz · robust sigma range {:.3} m · robust sigma Doppler {:.3} Hz · scale {:.3}",
+        last_rms_range, last_rms_doppler, sigma_range_m, sigma_doppler_hz, scale
+    );
+    println!(
+        "rosetta_od: fit albedo samples outside the flyby window omitted: {} force-evaluation(s)",
+        dynamics
+            .albedo_outside
+            .load(std::sync::atomic::Ordering::Relaxed)
+    );
+    println!(
+        "dV at perigee {:.3} +- {:.3} mm/s from {} passes",
+        dv_mm_s, sigma_dv_mm_s, passes
+    );
+    Some(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut package = PathBuf::from(".");
@@ -956,6 +2939,9 @@ fn main() {
     let mut gravity = PathBuf::new();
     let mut planets_dir = PathBuf::from("sources/ssd.jpl.nasa.gov");
     let mut transponder: Option<f64> = None;
+    let mut transponder_x: Option<f64> = None;
+    let mut transponder_s: Option<f64> = None;
+    let mut step_s: Option<f64> = None;
     let mut check = false;
     let mut fit: Option<String> = None;
     let mut media = false;
@@ -1038,6 +3024,24 @@ fn main() {
                 }
                 i += 2;
             }
+            "--transponder-delay-x" => {
+                if let Some(value) = args.get(i + 1) {
+                    transponder_x = value.parse().ok();
+                }
+                i += 2;
+            }
+            "--transponder-delay-s" => {
+                if let Some(value) = args.get(i + 1) {
+                    transponder_s = value.parse().ok();
+                }
+                i += 2;
+            }
+            "--step-s" => {
+                if let Some(value) = args.get(i + 1) {
+                    step_s = value.parse().ok();
+                }
+                i += 2;
+            }
             "--gravity" => {
                 if let Some(value) = args.get(i + 1) {
                     gravity = PathBuf::from(value);
@@ -1096,9 +3100,30 @@ fn main() {
             }
         );
         if absent.is_empty() {
-            println!(
-                "pending: no observation model — normal equations require the variational propagation with degree-64 gravity, troposphere, ionosphere and antenna phase centres"
-            );
+            let step = match step_s {
+                Some(value) if value.is_finite() && value > 0.0 => value,
+                _ => 60.0,
+            };
+            if fit_rosetta(
+                &package,
+                earth_arg,
+                stations_arg,
+                &gravity,
+                &planets_dir,
+                lga_f,
+                lga_r,
+                hga_phase,
+                transponder,
+                transponder_x,
+                transponder_s,
+                step,
+            )
+            .is_none()
+            {
+                println!(
+                    "rosetta_od: fit pending — the observation model or the normal equations left the finite range"
+                );
+            }
         } else {
             println!(
                 "pending: no observation model — fit inputs absent: {}",

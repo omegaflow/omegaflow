@@ -1,6 +1,7 @@
 use crate::mathematikerin::least_squares::solve_normal_equations_with_pivot_ratio;
 use crate::mathematikerin::te::{
-    TE_SURR_FLOOR, conditional_embedded_te_phase, topological_te_phase,
+    TE_SURR_FLOOR, add_one_p_value, conditional_embedded_te_phase, required_surrogates,
+    topological_te_phase,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -326,6 +327,184 @@ fn residual_variance(series: &[f64]) -> f64 {
     series.iter().map(|r| (r - mean) * (r - mean)).sum::<f64>() / n as f64
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct TransitivityMeasure {
+    pub closed_triples: usize,
+    pub connected_triples: usize,
+    pub value: Option<f64>,
+}
+
+pub fn directed_transitivity(edges: &[(usize, usize)]) -> TransitivityMeasure {
+    let mut out: std::collections::BTreeMap<usize, std::collections::BTreeSet<usize>> =
+        std::collections::BTreeMap::new();
+    let mut nodes: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+    for &(a, b) in edges {
+        if a == b {
+            continue;
+        }
+        nodes.insert(a);
+        nodes.insert(b);
+        out.entry(a).or_default().insert(b);
+    }
+    let mut incoming: std::collections::BTreeMap<usize, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for (&a, bs) in &out {
+        for &b in bs {
+            incoming.entry(b).or_default().push(a);
+        }
+    }
+    let mut closed = 0usize;
+    let mut connected = 0usize;
+    for j in nodes {
+        let Some(ins) = incoming.get(&j) else {
+            continue;
+        };
+        let Some(outs) = out.get(&j) else {
+            continue;
+        };
+        for &i in ins {
+            for &k in outs {
+                if i == k || i == j || k == j {
+                    continue;
+                }
+                connected += 1;
+                if out.get(&i).is_some_and(|s| s.contains(&k)) {
+                    closed += 1;
+                }
+            }
+        }
+    }
+    TransitivityMeasure {
+        closed_triples: closed,
+        connected_triples: connected,
+        value: (connected > 0).then(|| closed as f64 / connected as f64),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NegativeIndexState {
+    Candidate,
+    Coupled,
+    Pending,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NegativeIndexNode {
+    pub node: String,
+    pub state: NegativeIndexState,
+    pub coupled_with: Vec<String>,
+    pub pending_with: Vec<String>,
+}
+
+pub fn negative_index_nodes(
+    nodes: &[String],
+    cells: &[(String, String, bool, bool)],
+) -> Vec<NegativeIndexNode> {
+    let mut sorted_nodes: Vec<String> = nodes.to_vec();
+    sorted_nodes.sort();
+    sorted_nodes.dedup();
+    sorted_nodes
+        .into_iter()
+        .map(|node| {
+            let mut coupled = Vec::new();
+            let mut pending = Vec::new();
+            let mut measured_cells = 0usize;
+            for (driver, target, measured, pass) in cells {
+                if driver != &node && target != &node {
+                    continue;
+                }
+                let other = if driver == &node { target } else { driver };
+                if !*measured {
+                    pending.push(other.clone());
+                } else {
+                    measured_cells += 1;
+                    if *pass {
+                        coupled.push(other.clone());
+                    }
+                }
+            }
+            coupled.sort();
+            coupled.dedup();
+            pending.sort();
+            pending.dedup();
+            let state = if !coupled.is_empty() {
+                NegativeIndexState::Coupled
+            } else if !pending.is_empty() || measured_cells == 0 {
+                NegativeIndexState::Pending
+            } else {
+                NegativeIndexState::Candidate
+            };
+            NegativeIndexNode {
+                node,
+                state,
+                coupled_with: coupled,
+                pending_with: pending,
+            }
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetworkNullWait {
+    InvalidLevelOrFamily,
+    NoSurrogates,
+    InsufficientSurrogates { given: usize, required: usize },
+    NonFinite,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NetworkNullTest {
+    pub observed: f64,
+    pub surrogates_used: usize,
+    pub required: usize,
+    pub p_value: f64,
+    pub alpha: f64,
+    pub family_size: usize,
+    pub threshold: f64,
+    pub pass: bool,
+}
+
+pub fn network_null_required_surrogates(alpha: f64, family_size: usize) -> Option<usize> {
+    required_surrogates(alpha, family_size)
+}
+
+pub fn network_null_test(
+    observed: f64,
+    surrogates: &[f64],
+    alpha: f64,
+    family_size: usize,
+) -> Result<NetworkNullTest, NetworkNullWait> {
+    let Some(required) = required_surrogates(alpha, family_size) else {
+        return Err(NetworkNullWait::InvalidLevelOrFamily);
+    };
+    if surrogates.is_empty() {
+        return Err(NetworkNullWait::NoSurrogates);
+    }
+    if surrogates.len() < required {
+        return Err(NetworkNullWait::InsufficientSurrogates {
+            given: surrogates.len(),
+            required,
+        });
+    }
+    if !observed.is_finite() || surrogates.iter().any(|v| !v.is_finite()) {
+        return Err(NetworkNullWait::NonFinite);
+    }
+    let Some(p_value) = add_one_p_value(observed, surrogates) else {
+        return Err(NetworkNullWait::NoSurrogates);
+    };
+    let threshold = alpha / family_size as f64;
+    Ok(NetworkNullTest {
+        observed,
+        surrogates_used: surrogates.len(),
+        required,
+        p_value,
+        alpha,
+        family_size,
+        threshold,
+        pass: p_value <= threshold,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -517,5 +696,70 @@ mod tests {
                 "the disjoint test witness {name} carries no positive verdict, got {word:?}"
             );
         }
+    }
+
+    #[test]
+    fn directed_transitivity_is_a_descriptive_triple_ratio() {
+        let triangle = directed_transitivity(&[(0, 1), (1, 2), (0, 2)]);
+        assert_eq!(triangle.closed_triples, 1);
+        assert_eq!(triangle.connected_triples, 1);
+        assert_eq!(triangle.value, Some(1.0));
+
+        let open = directed_transitivity(&[(0, 1), (1, 2)]);
+        assert_eq!(open.closed_triples, 0);
+        assert_eq!(open.connected_triples, 1);
+        assert_eq!(open.value, Some(0.0));
+
+        let disjoint = directed_transitivity(&[(0, 1), (2, 3)]);
+        assert_eq!(disjoint.connected_triples, 0);
+        assert_eq!(disjoint.value, None);
+    }
+
+    #[test]
+    fn network_null_enforces_the_surrogate_floor_and_family_correction() {
+        assert_eq!(network_null_required_surrogates(0.05, 1), Some(20));
+        assert_eq!(network_null_required_surrogates(0.05, 4), Some(80));
+        assert_eq!(network_null_required_surrogates(0.05, 0), None);
+        let low = vec![0.1f64; 19];
+        assert_eq!(
+            network_null_test(1.0, &low, 0.05, 1),
+            Err(NetworkNullWait::InsufficientSurrogates {
+                given: 19,
+                required: 20
+            })
+        );
+        let enough = vec![0.1f64; 20];
+        let pass = network_null_test(1.0, &enough, 0.05, 1).expect("the floor is met");
+        assert!((pass.p_value - 1.0 / 21.0).abs() < 1e-12);
+        assert!(pass.pass);
+        let silent = network_null_test(0.0, &enough, 0.05, 1).expect("the floor is met");
+        assert_eq!(silent.p_value, 1.0);
+        assert!(!silent.pass);
+
+        let family_surrogates = vec![0.1f64; 80];
+        let family_pass =
+            network_null_test(1.0, &family_surrogates, 0.05, 4).expect("the family floor is met");
+        assert!((family_pass.threshold - 0.0125).abs() < 1e-12);
+        assert!(family_pass.pass);
+    }
+
+    #[test]
+    fn negative_index_keeps_candidates_pending_and_coupled_distinct() {
+        let nodes: Vec<String> = ["a", "b", "c", "d"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let cells = vec![
+            ("a".to_string(), "b".to_string(), true, true),
+            ("b".to_string(), "c".to_string(), true, false),
+            ("c".to_string(), "a".to_string(), true, false),
+            ("d".to_string(), "a".to_string(), false, false),
+        ];
+        let out = negative_index_nodes(&nodes, &cells);
+        let state = |name: &str| out.iter().find(|n| n.node == name).unwrap().state;
+        assert_eq!(state("a"), NegativeIndexState::Coupled);
+        assert_eq!(state("b"), NegativeIndexState::Coupled);
+        assert_eq!(state("c"), NegativeIndexState::Candidate);
+        assert_eq!(state("d"), NegativeIndexState::Pending);
     }
 }

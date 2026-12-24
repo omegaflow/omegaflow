@@ -1,0 +1,50 @@
+# UCUM-Zuordnung der 46 Einheiten-Zeichenketten, die der NLM-Validator als ungueltig fuehrt.
+# Quelle: UCUM 2.2, https://ucum.org/ucum, eingefrorene Tabelle ucum-essence.xml.
+# {…} ist die UCUM-Annotation fuer eine Groesse ohne Einheit (z. B. SIGNAL, pixel, count).
+# code	ucum	note
+degC	Cel	temperature
+inverse-square	{inverse-square}	distribution descriptor, not a unit
+TECU	10*16.m-2	total electron content
+null	{null}	metadata placeholder, no unit
+primary	{primary}	quantity role, not a unit
+pfu/kev	1/(cm2.s.sr.keV)	particle flux per energy
+pfu	1/(cm2.s.sr)	particle flux
+wm2	W/m2	typo of W/m2
+cpm	{count}/min	counts per minute
+erfc	{erfc}	function, not a unit
+gaussian-inverse-square	{gaussian-inverse-square}	distribution descriptor, not a unit
+patch-levy	{patch-levy}	distribution descriptor, not a unit
+sfu	10*-22.W/m2/Hz	solar flux unit
+exponential-decay	{exponential-decay}	function, not a unit
+point	{point}	geometric descriptor, not a unit
+1e-4W/m2	10*-4.W/m2	scale and unit
+µV	uV	microvolt
+mag	mag	UCUM 2.2 atom; NLM validator rejects it
+DN	{DN}	data number, annotation
+mm/day	mm/d	millimetre per day
+m/yr	m/a	metre per year
+INTENSITY"	{INTENSITY}	label, not a unit
+INTENSITY	{INTENSITY}	label, not a unit
+relative	{relative}	quantity role, not a unit
+mas	m''	milliarcsecond
+count	{count}	count, annotation
+mJy	10*-29.W/m2/Hz	millijansky
+m-2.s-1.tev-1	m-2.s-1.TeV-1	teraelectronvolt case
+X-BAND	{X-BAND}	instrument band label, not a unit
+CALIBRATED	{CALIBRATED}	quality label, not a unit
+OBSERVED	{OBSERVED}	quality label, not a unit
+LEVEL	{LEVEL}	label, not a unit
+SIGNAL	{SIGNAL}	label, not a unit
+pixel	{pixel}	pixel count, annotation
+cycle	{cycle}	cycle count, annotation
+pds3_mischa_bx_pso	{pds3_mischa_bx_pso}	field name, not a unit
+pds3_mischa_by_pso	{pds3_mischa_by_pso}	field name, not a unit
+pds3_mischa_bz_pso	{pds3_mischa_bz_pso}	field name, not a unit
+pds3_mischa_bt_pso	{pds3_mischa_bt_pso}	field name, not a unit
+pds3_mischa_bu_pso	{pds3_mischa_bu_pso}	field name, not a unit
+cps	{count}/s	counts per second
+arcsec	''	arcsecond
+Msun	Msun	UCUM 2.2 atom; NLM validator rejects it
+0.1nT	10*-1.nT	scale and unit
+none	{none}	no unit, annotation
+TECu	10*16.m-2	total electron content

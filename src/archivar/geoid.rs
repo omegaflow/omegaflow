@@ -321,6 +321,13 @@ mod tests {
     }
 
     #[test]
+    fn exact_radius_reproduces_the_wgs84_ellipsoid() {
+        assert!((exact_radius(0.0) - 6_378_137.0).abs() < 1e-6);
+        assert!((exact_radius(45.0) - 6_367_489.543_863_465).abs() < 1e-6);
+        assert!((exact_radius(90.0) - 6_356_752.314_245_179).abs() < 1e-6);
+    }
+
+    #[test]
     fn a_kaula_model_to_degree_180_is_smooth_over_the_latitude_range() {
         let mut text = String::from("radius 6378136.3\n");
         for n in 2..=180usize {

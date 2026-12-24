@@ -7801,6 +7801,9 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
 }
 
 pub fn extract(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> ExtractResult {
+    let mut resolved = src.clone();
+    crate::archivar::membrane::resolve_field_configs(&mut resolved);
+    let src = &resolved;
     let mut result = extract_raw(src, body, now, lsk);
     match &mut result {
         ExtractResult::Measurements(channels) | ExtractResult::WithEphemeris(channels, _) => {
@@ -7881,6 +7884,9 @@ fn hapi_csv_body(src: &SourceConfig, body: &str) -> Option<JsonVal> {
 }
 
 pub fn extract_series(src: &SourceConfig, body: &str, lsk: &LeapSeconds) -> Vec<(f64, f64)> {
+    let mut resolved = src.clone();
+    crate::archivar::membrane::resolve_field_configs(&mut resolved);
+    let src = &resolved;
     let parsed = match src.format.as_str() {
         "votable" => votable_to_json(body),
         "html" => html_to_json(body),
@@ -9685,6 +9691,14 @@ pub fn series_dbdt(series: &[(f64, [f64; 3])], bucket_s: f64) -> Vec<(f64, f64)>
 #[cfg(test)]
 mod dbdt_tests {
     use super::series_dbdt;
+    use super::tdb_to_jd;
+
+    #[test]
+    fn tdb_to_jd_maps_the_spice_et_epoch_to_j2000() {
+        assert!((tdb_to_jd(0.0) - 2_451_545.0).abs() < 1e-12);
+        assert!((tdb_to_jd(86_400.0) - 2_451_546.0).abs() < 1e-12);
+        assert!((tdb_to_jd(7_305.0 * 86_400.0) - 2_458_850.0).abs() < 1e-12);
+    }
 
     #[test]
     fn series_dbdt_holds_the_peak_per_bucket() {

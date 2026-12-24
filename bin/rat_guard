@@ -8,7 +8,12 @@
 #   bin/rat_guard --grant    -> (nur Operator) den Grant für heute setzen
 set -u
 root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-grant="${OMEGAFLOW_WORK:-$HOME/projects/omegaflow-work}/state/rat-paid-grant"
+work="${OMEGAFLOW_WORK:-}"
+if [ -z "$work" ]; then
+    echo "rat_guard: OMEGAFLOW_WORK fehlt — der Grant liegt im Arbeitsbaum" >&2
+    exit 2
+fi
+grant="$work/state/rat-paid-grant"
 
 if [ "${1:-}" = "--grant" ]; then
     mkdir -p "$(dirname "$grant")"

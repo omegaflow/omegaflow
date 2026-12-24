@@ -390,4 +390,4 @@ pds3_fixed_width_1228f1.bin	170	224	absent	absent	absent	absent	absent	gated-str
 pds3_fixed_width_1228s.bin	89	475	absent	absent	absent	absent	absent	gated-structure
 pds3_fixed_width_1228sf.bin	170	50	absent	absent	absent	absent	absent	gated-structure
 pds3_fixed_width_krfm.bin	absent	absent	absent	absent	absent	absent	absent	3338 rows of 78 bytes are 260364, the file holds 260442 (+78 bytes, that is 1 whole record(s))
-pds3_fixed_width_l00074ng.bin	absent	absent	absent	absent	absent	absent	absent	https://sbnarchive.psi.edu/pds3/near/NEAR_A_NLR_5_CDR_EROS_ORBIT_V1_0/data/topo/l00074ng.lbl: curl reported exit status: 22
+pds3_fixed_width_l00074ng.bin	193	3456	absent	absent	absent	absent	absent	gated-structure

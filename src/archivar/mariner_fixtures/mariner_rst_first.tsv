@@ -1,0 +1,8 @@
+# format mariner_rst
+# rows from node tools/measure/mariner_bin_reference.mjs against mariner_rst_first.hex
+-26427064	51427.087890625	8
+-26426584	440557080	8
+-26426464	440944148	8
+-26426464	51629.49951171875	8
+-26426400	441137784	8
+-26426344	441331512	8

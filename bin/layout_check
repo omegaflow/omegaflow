@@ -7,7 +7,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 source ./bin/_roots.sh
 TMP="$OMEGAFLOW_TMP"
-WORK="$OMEGAFLOW_WORK"
+WORK="${OMEGAFLOW_WORK:-}"
 FAIL=0
 [ "${1:-}" = "--fail" ] && FAIL=1
 findings=0
@@ -74,12 +74,12 @@ if [ -d target ]; then
     [ -n "${mib:-}" ] && [ "$mib" -gt 5120 ] && finding "TARGET_OVER_BUDGET	${mib}MiB	cap 5120"
 fi
 
-if [ -d "$WORK/state" ]; then
+if [ -n "$WORK" ] && [ -d "$WORK/state" ]; then
     dirty=$(git -C "$WORK" status --porcelain 2>/dev/null | wc -l)
     [ "$dirty" -gt 0 ] && finding "WORK_DIRTY	$dirty"
 fi
 
-for r in "PUBLIC:$PWD" "WORK:$WORK"; do
+for r in "PUBLIC:$PWD" ${WORK:+"WORK:$WORK"}; do
     name="${r%%:*}"; dir="${r#*:}"
     ahead=$(git -C "$dir" rev-list --count "@{u}..HEAD" 2>/dev/null)
     [ -n "${ahead:-}" ] && [ "$ahead" -gt 0 ] && finding "${name}_UNPUSHED	$ahead"

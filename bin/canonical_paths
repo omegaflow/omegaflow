@@ -32,14 +32,14 @@ while IFS= read -r f; do
     fi
 done < "$tmp"
 
-# --- Gate 1 — nur die Register tragen `terms `-Zeilen -----------------------
-registries="phi/ephemerides.φ phi/measurements.φ phi/documents.φ research/sources/sources.tsv"
+# --- Gate 1 — nur die Register tragen `license `-Zeilen ----------------------
+registries="phi/ephemerides.φ phi/measurements.φ phi/documents.φ phi/instruments.φ phi/delivery.φ"
 while IFS= read -r f; do
     [ -f "$f" ] || continue
     case " $registries " in *" $f "*) continue ;; esac
-    n=$(perl -ne 'BEGIN{$n=0} $n++ if /^terms /; END{print $n+0}' "$f")
+    n=$(perl -ne 'BEGIN{$n=0} $n++ if /^license /; END{print $n+0}' "$f")
     if [ "${n:-0}" -ge 5 ]; then
-        echo "canonical_paths: $f traegt $n terms-Zeilen — ein zweites Register" >&2
+        echo "canonical_paths: $f traegt $n license-Zeilen — ein zweites Register" >&2
         fail=1
     fi
 done < "$tmp"

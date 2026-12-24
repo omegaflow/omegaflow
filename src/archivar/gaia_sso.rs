@@ -368,6 +368,16 @@ mod tests {
     }
 
     #[test]
+    fn epoch_utc_days_to_tdb_reproduces_the_erfa_dtdb_reference() {
+        let days = 3652.0;
+        let tdb = epoch_utc_days_to_tdb(days, &lsk()).expect("2020 resolves on the leap table");
+        assert!(
+            (tdb - 631_108_869.183_898_7).abs() < 1e-5,
+            "ERFA eraDtdb TDB at 2020-01-01: got {tdb:.9}"
+        );
+    }
+
+    #[test]
     fn combined_sigma_is_the_circular_one_sigma_radius() {
         let s = combined_sigma_arcsec(1000.0, 0.0, 0.0, 0.0).unwrap();
         let one_axis = std::f64::consts::FRAC_1_SQRT_2;

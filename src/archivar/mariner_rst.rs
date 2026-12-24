@@ -107,4 +107,41 @@ mod tests {
         assert_eq!(fields[0].unit, UNIT);
         assert_eq!(fields[0].freq, crate::archivar::spectral::SPECTRAL_NO_BAND);
     }
+
+    fn fixture_hex() -> Vec<u8> {
+        const HEX: &str = include_str!("mariner_fixtures/mariner_rst_first.hex");
+        let mut out = Vec::new();
+        for line in HEX.lines() {
+            if line.starts_with('#') || line.trim().is_empty() {
+                continue;
+            }
+            for token in line.split_whitespace() {
+                if let Ok(byte) = u8::from_str_radix(token, 16) {
+                    out.push(byte);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn real_mrst_fixture_matches_reference_reader() {
+        const REF: &str = include_str!("mariner_fixtures/mariner_rst_first.tsv");
+        let parsed = parse_bin(&fixture_hex()).expect("the real MRST fixture parses");
+        let expected: Vec<(f64, f64, u32)> = REF
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
+            .map(|line| {
+                let cells: Vec<&str> = line.split('\t').collect();
+                assert_eq!(cells.len(), 3);
+                (
+                    cells[0].parse().expect("f64 time"),
+                    cells[1].parse().expect("f64 value"),
+                    cells[2].parse().expect("u32 dtype"),
+                )
+            })
+            .collect();
+        assert_eq!(expected.len(), 6);
+        assert_eq!(parsed, expected);
+    }
 }

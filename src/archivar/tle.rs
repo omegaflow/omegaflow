@@ -559,4 +559,49 @@ mod tests {
         assert!(near(moment(r), moment(ri), 1.0e-6));
         assert!(near(moment(v), moment(vi), 1.0e-9));
     }
+
+    #[test]
+    fn gmst_iau82_reproduces_the_erfa_gmst06_reference() {
+        let e1 = gmst_iau82(2451545.0, 2451545.0).unwrap();
+        assert!(
+            near(e1, 4.894_961_283_150_828_5, 1e-10),
+            "ERFA eraGmst06 at J2000: got {e1:.17e}"
+        );
+        let e2 = gmst_iau82(2460000.5, 2460000.5).unwrap();
+        assert!(
+            near(e2, 2.698_312_726_206_461_7, 1e-10),
+            "ERFA eraGmst06 at 2460000.5: got {e2:.17e}"
+        );
+    }
+
+    #[test]
+    fn teme_to_icrs_reproduces_the_erfa_rotation_reference() {
+        let r = [7000.0, -1200.0, 300.0];
+        let v = [1.2, 6.3, 4.1];
+        let (ri, vi) = teme_to_icrs(r, v, 2461000.5).unwrap();
+        let want_r = [
+            -1691.253_799_023_725_6,
+            -6624.032_812_105_547,
+            -1947.267_288_134_037_5,
+        ];
+        let want_v = [
+            7.241_919_079_505_678_7,
+            -2.297_772_347_656_469_5,
+            0.463_519_454_000_471_23,
+        ];
+        for k in 0..3 {
+            assert!(
+                near(ri[k], want_r[k], 1e-7),
+                "ERFA TEME->ICRS r[{k}]: got {}, want {}",
+                ri[k],
+                want_r[k]
+            );
+            assert!(
+                near(vi[k], want_v[k], 1e-7),
+                "ERFA TEME->ICRS v[{k}]: got {}, want {}",
+                vi[k],
+                want_v[k]
+            );
+        }
+    }
 }

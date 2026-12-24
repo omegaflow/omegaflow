@@ -1,0 +1,69 @@
+name: modvolc-cdn
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      granule:
+        description: 'MOD021KM HDF4 granule URL'
+        type: string
+        default: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD021KM/2024/197/MOD021KM.A2024197.0950.061.2024197194230.hdf'
+      mod03:
+        description: 'MOD03 geolocation granule URL'
+        type: string
+        default: 'https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD03/2024/197/MOD03.A2024197.0950.061.2024197152012.hdf'
+permissions:
+  contents: read
+env:
+  EARTHDATA_EDL_TOKEN: ${{ secrets.EARTHDATA_EDL_TOKEN }}
+  RUSTFLAGS: -D warnings
+jobs:
+  modvolc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Download the MOD021KM granule and its MOD03 geolocation (EDL bearer)
+        run: |
+          mkdir -p build
+          curl -sSfL --retry 3 --max-time 900 \
+            -H "Authorization: Bearer $EARTHDATA_EDL_TOKEN" \
+            -o build/MOD021KM.hdf "${{ inputs.granule }}"
+          curl -sSfL --retry 3 --max-time 900 \
+            -H "Authorization: Bearer $EARTHDATA_EDL_TOKEN" \
+            -o build/MOD03.hdf "${{ inputs.mod03 }}"
+          sha256sum build/MOD021KM.hdf build/MOD03.hdf
+      - name: Compile the MOD021KM 25-column MODVOLC table
+        run: |
+          cargo run --release -p omegaflow-harvest --bin modvolc_compiler -- \
+            --granule build/MOD021KM.hdf \
+            --mod03 build/MOD03.hdf \
+            --out build/modvolc.dat
+          test -s build/modvolc.dat
+          sha256sum build/modvolc.dat
+      - name: Build the PD-USGov register block and run entry_check
+        run: |
+          cat > build/sources.φ <<EOF
+          sha256 $(sha256sum build/modvolc.dat | cut -d' ' -f1)
+          terms PD-USGov https://sti.nasa.gov/disclaimers/
+          origin ${{ inputs.granule }}
+          instrument MODIS
+          at earth
+          field modvolc_thermal modvolc_thermal inverse-square em w/m2/sr/um 86400 0.0 0.0
+          format modvolc
+          compiler tools/harvest/src/bin/modvolc_compiler.rs
+          coverage $(wc -l < build/modvolc.dat) rows
+          EOF
+          cargo run --release -p omegaflow-register --bin entry_check -- \
+            --register build/sources.φ
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modvolc
+          path: |
+            build/modvolc.dat
+            build/sources.φ

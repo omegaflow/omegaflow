@@ -2489,3 +2489,30 @@ mod hapi_window_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod machine_now_tdb_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn machine_now_tdb_tracks_the_standard_tt_epoch() {
+        let before = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("the clock is after 1970")
+            .as_secs_f64();
+        let tdb = machine_now_tdb().expect("the clock resolves to TDB");
+        let after = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("the clock is after 1970")
+            .as_secs_f64();
+        let lsk = embedded_lsk().expect("embedded leap-second kernel");
+        let leap = lsk.leap_at(before).expect("the current leap second");
+        let want_lo = before + 32.184 + leap - super::J2000_UNIX_OFFSET - 2.0e-3;
+        let want_hi = after + 32.184 + leap - super::J2000_UNIX_OFFSET + 2.0e-3;
+        assert!(
+            tdb >= want_lo && tdb <= want_hi,
+            "machine_now_tdb {tdb} outside TT + periodic bound [{want_lo}, {want_hi}]"
+        );
+    }
+}

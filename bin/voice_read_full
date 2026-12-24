@@ -21,14 +21,27 @@ real="$(realpath -m -- "$p" 2>/dev/null)" || { printf 'voice_read_full: bad path
 tmp="$(realpath -m -- "${TMPDIR:-/tmp}")"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 . "$root/bin/_roots.sh"
-repo_spill="$(realpath -m -- "${OMEGAFLOW_SPILL_DIR:-$OMEGAFLOW_WORK/research/tmp/archive_search/search}")"
+repo_spill=""
+if [ -n "${OMEGAFLOW_SPILL_DIR:-}" ]; then
+  repo_spill="$(realpath -m -- "$OMEGAFLOW_SPILL_DIR")"
+elif [ -n "${OMEGAFLOW_WORK:-}" ]; then
+  repo_spill="$(realpath -m -- "$OMEGAFLOW_WORK/research/tmp/archive_search/search")"
+fi
+allowed=0
 case "$real" in
-  "$tmp"/omegaflow_all_*.txt|"$repo_spill"/omegaflow_all_*.txt) : ;;
+  "$tmp"/omegaflow_all_*.txt) allowed=1 ;;
   *)
-    printf 'voice_read_full: only an archive_search --all spill under %s or %s is readable\n' "$tmp" "$repo_spill" >&2
-    exit 2
+    if [ -n "$repo_spill" ]; then
+      case "$real" in
+        "$repo_spill"/omegaflow_all_*.txt) allowed=1 ;;
+      esac
+    fi
     ;;
 esac
+if [ "$allowed" -ne 1 ]; then
+  printf 'voice_read_full: only an archive_search --all spill under %s or %s is readable\n' "$tmp" "${repo_spill:-(nicht gesetzt)}" >&2
+  exit 2
+fi
 [ -f "$real" ] || { printf 'voice_read_full: spill absent\n' >&2; exit 2; }
 end=$((off + lim - 1))
 exec sed -n "${off},${end}p" -- "$real"

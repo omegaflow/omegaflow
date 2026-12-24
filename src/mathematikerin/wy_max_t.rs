@@ -1,6 +1,13 @@
-use crate::te::transfer_entropy_lag;
+use crate::te::{iaaft_surrogate, transfer_entropy_lag};
 
 pub const FAMILY_K: usize = 6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResampleScheme {
+    Block,
+    Stationary,
+    Iaaft,
+}
 
 pub const MONTH_HOUR_BUCKETS: usize = 24 * 12;
 
@@ -194,6 +201,49 @@ pub fn bootstrap_indices_seasonal(
     out
 }
 
+pub fn stationary_indices_seasonal(
+    n: usize,
+    mean_block: usize,
+    state: &mut u64,
+    buckets: &[Vec<usize>],
+    pos_bucket: &[Option<usize>],
+) -> Vec<usize> {
+    let mut out = Vec::with_capacity(n);
+    if n == 0 {
+        return out;
+    }
+    if mean_block == 0 {
+        return Vec::new();
+    }
+    let p_new = 1.0 / mean_block as f64;
+    let mut current: Option<usize> = None;
+    while out.len() < n {
+        let k = out.len();
+        let Some(id) = pos_bucket.get(k).copied().flatten() else {
+            return Vec::new();
+        };
+        let continue_block = current.is_some() && uniform01(state) >= p_new;
+        let idx = if continue_block {
+            let Some(prev) = current else {
+                return Vec::new();
+            };
+            (prev + 1) % n
+        } else {
+            let cands = match buckets.get(id) {
+                Some(cands) => cands,
+                None => return Vec::new(),
+            };
+            if cands.is_empty() {
+                return Vec::new();
+            }
+            cands[(splitmix64(state) as usize) % cands.len()]
+        };
+        out.push(idx);
+        current = Some(idx);
+    }
+    out
+}
+
 fn inv_norm(p: f64) -> f64 {
     const A: [f64; 6] = [
         -3.969_683_028_665_376e1,
@@ -371,6 +421,102 @@ pub fn null_matrix(
                         }
                         if let Some(te) = transfer_entropy_lag(&member.target, &buf, member.lag) {
                             row[mi] = te;
+                        }
+                    }
+                }
+            }));
+        }
+        for h in handles {
+            let _ = h.join();
+        }
+    });
+    nulls
+}
+
+pub fn null_matrix_scheme(
+    members: &[Member],
+    perm: std::ops::Range<usize>,
+    mean_block: usize,
+    scheme: ResampleScheme,
+    seed: u64,
+    threads: usize,
+    phase: &PhaseIndex,
+    iaaft_iterations: usize,
+) -> Vec<Vec<f64>> {
+    let m = members.len();
+    let n = match members.first() {
+        Some(member) => member.target.len(),
+        None => return Vec::new(),
+    };
+    let count = perm.end.saturating_sub(perm.start);
+    let mut nulls: Vec<Vec<f64>> = vec![vec![f64::NAN; m]; count];
+    if count == 0 {
+        return nulls;
+    }
+    if threads == 0 {
+        return nulls;
+    }
+    let workers = threads.min(count);
+    let chunk = count.div_ceil(workers);
+    std::thread::scope(|s| {
+        let mut handles = Vec::new();
+        for (ti, slice) in nulls.chunks_mut(chunk).enumerate() {
+            let start = perm.start + ti * chunk;
+            handles.push(s.spawn(move || {
+                let mut buf = vec![0f32; n];
+                for (off, row) in slice.iter_mut().enumerate() {
+                    let replicate = start + off;
+                    match scheme {
+                        ResampleScheme::Iaaft => {
+                            for (mi, member) in members.iter().enumerate() {
+                                let mut state = rng_for(seed, replicate);
+                                let surrogate = iaaft_surrogate(
+                                    &member.driver,
+                                    &mut state,
+                                    iaaft_iterations,
+                                );
+                                if surrogate.len() != n {
+                                    continue;
+                                }
+                                if let Some(te) =
+                                    transfer_entropy_lag(&member.target, &surrogate, member.lag)
+                                {
+                                    row[mi] = te;
+                                }
+                            }
+                        }
+                        ResampleScheme::Block | ResampleScheme::Stationary => {
+                            let mut state = rng_for(seed, replicate);
+                            let idx = match scheme {
+                                ResampleScheme::Block => bootstrap_indices_seasonal(
+                                    n,
+                                    mean_block,
+                                    &mut state,
+                                    &phase.buckets,
+                                    &phase.pos_bucket,
+                                ),
+                                ResampleScheme::Stationary => stationary_indices_seasonal(
+                                    n,
+                                    mean_block,
+                                    &mut state,
+                                    &phase.buckets,
+                                    &phase.pos_bucket,
+                                ),
+                                ResampleScheme::Iaaft => Vec::new(),
+                            };
+                            if idx.len() != n {
+                                continue;
+                            }
+                            for (mi, member) in members.iter().enumerate() {
+                                for (k, &idx_k) in idx.iter().enumerate() {
+                                    buf[k] = member.driver[idx_k];
+                                }
+                                if let Some(te) =
+                                    transfer_entropy_lag(&member.target, &buf, member.lag)
+                                {
+                                    row[mi] = te;
+                                }
+                            }
                         }
                     }
                 }

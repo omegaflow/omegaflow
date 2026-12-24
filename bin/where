@@ -16,20 +16,20 @@ term="${1:?usage: where <term>}"
 cd "$root" || exit 2
 
 printf '== reference (archive-search, lokal) ==\n'
-if [ -d "$OMEGAFLOW_WORK/research/archive-search/reference" ]; then
+if [ -n "${OMEGAFLOW_WORK:-}" ] && [ -d "$OMEGAFLOW_WORK/research/archive-search/reference" ]; then
     grep -rI -i -m1 -- "$term" "$OMEGAFLOW_WORK/research/archive-search/reference" 2>/dev/null | cut -c1-240 | head -20
 fi
 
-printf '== register (phi/sources) ==\n'
+printf '== register (phi/measurements) ==\n'
 sgrep -i "$term" phi 2>/dev/null || true
 
 printf '== research (Notizen und Specs) ==\n'
-if [ -d "$OMEGAFLOW_WORK/research" ]; then
+if [ -n "${OMEGAFLOW_WORK:-}" ] && [ -d "$OMEGAFLOW_WORK/research" ]; then
     grep -rI -i -m1 -- "$term" "$OMEGAFLOW_WORK/research" 2>/dev/null | cut -c1-240 | head -40
 fi
 
 printf '== live handovers ==\n'
-if [ -d "$OMEGAFLOW_WORK/handover" ]; then
+if [ -n "${OMEGAFLOW_WORK:-}" ] && [ -d "$OMEGAFLOW_WORK/handover" ]; then
     grep -rI -i -m1 --include='handover-*.md' -- "$term" "$OMEGAFLOW_WORK/handover" 2>/dev/null | cut -c1-240 | head -20
 fi
 
@@ -56,7 +56,7 @@ if [ -n "${OMEGAFLOW_TMP:-}" ] && [ -d "$OMEGAFLOW_TMP" ]; then
 fi
 
 printf '== history (archiv) ==\n'
-if [ -d "$OMEGAFLOW_WORK/handover/archiv" ]; then
+if [ -n "${OMEGAFLOW_WORK:-}" ] && [ -d "$OMEGAFLOW_WORK/handover/archiv" ]; then
     grep -rI -i -m1 --include='handover-*.md' -- "$term" "$OMEGAFLOW_WORK/handover/archiv" 2>/dev/null | cut -c1-240 | head -20
 fi
 

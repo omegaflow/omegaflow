@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 fn attr(xml: &str, tag: &str, attr: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -111,6 +111,77 @@ fn unit_known(base: &str, atoms: &BTreeSet<String>, prefixes: &BTreeSet<String>)
     false
 }
 
+fn classify(unit: &str, atoms: &BTreeSet<String>, prefixes: &BTreeSet<String>) -> &'static str {
+    let clean = strip_annotations(unit);
+    let prefix: String = clean
+        .chars()
+        .take_while(|c| {
+            c.is_ascii_digit() || *c == '.' || *c == 'e' || *c == 'E' || *c == '-' || *c == '+'
+        })
+        .collect();
+    let rest = &clean[prefix.len()..];
+    let number_then_unit = !prefix.is_empty()
+        && prefix != "1"
+        && prefix.parse::<f64>().is_ok()
+        && rest
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphabetic())
+            .unwrap_or(false);
+    if number_then_unit {
+        return "number";
+    }
+    let mut ok = !clean.is_empty();
+    if clean.is_empty() && unit.trim_start().starts_with('{') {
+        ok = true;
+    }
+    for term in split_terms(&clean) {
+        if term == "1" {
+            continue;
+        }
+        if let Some(rest) = term.strip_prefix("10*") {
+            if rest.parse::<i32>().is_ok() {
+                continue;
+            }
+            ok = false;
+            break;
+        }
+        let (base, has_exp) = base_and_exp(&term);
+        if base.is_empty()
+            || (has_exp
+                && !term.contains('(')
+                && !term[base.len()..]
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == '-' || c == '+'))
+        {
+            ok = false;
+            break;
+        }
+        if !unit_known(&base, atoms, prefixes) {
+            ok = false;
+            break;
+        }
+    }
+    if ok { "valid" } else { "invalid" }
+}
+
+fn load_map(path: &str) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return map;
+    };
+    for line in text.lines() {
+        if line.starts_with('#') || line.trim().is_empty() {
+            continue;
+        }
+        let mut cols = line.split('\t');
+        if let (Some(code), Some(ucum)) = (cols.next(), cols.next()) {
+            map.insert(code.to_string(), ucum.to_string());
+        }
+    }
+    map
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let essence = match args.first() {
@@ -121,6 +192,11 @@ fn main() {
         Some(a) => a.clone(),
         None => "phi/measurements.φ".to_string(),
     };
+    let map_path = match args.get(2) {
+        Some(a) => a.clone(),
+        None => "src/archivar/kernels/ucum_map.tsv".to_string(),
+    };
+    let map = load_map(&map_path);
     let xml = match std::fs::read_to_string(&essence) {
         Ok(t) => t,
         Err(e) => {
@@ -145,6 +221,7 @@ fn main() {
     let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut bad: Vec<(String, usize)> = Vec::new();
     let mut numbers: Vec<(String, usize)> = Vec::new();
+    let mut mapped = 0usize;
     let mut total = 0usize;
     for (n, line) in text.lines().enumerate() {
         let Some(rest) = line.trim().strip_prefix("field") else {
@@ -170,66 +247,26 @@ fn main() {
         if !seen.insert(unit.to_string()) {
             continue;
         }
-        let clean = strip_annotations(unit);
-        let prefix: String = clean
-            .chars()
-            .take_while(|c| {
-                c.is_ascii_digit() || *c == '.' || *c == 'e' || *c == 'E' || *c == '-' || *c == '+'
-            })
-            .collect();
-        let rest = &clean[prefix.len()..];
-        let number_then_unit = !prefix.is_empty()
-            && prefix != "1"
-            && prefix.parse::<f64>().is_ok()
-            && rest
-                .chars()
-                .next()
-                .map(|c| c.is_ascii_alphabetic())
-                .unwrap_or(false);
-        if number_then_unit {
-            numbers.push((unit.to_string(), n + 1));
-            continue;
-        }
-        let mut ok = !clean.is_empty();
-        if clean.is_empty() && unit.trim_start().starts_with('{') {
-            ok = true;
-        }
-        for term in split_terms(&clean) {
-            if term == "1" {
-                continue;
-            }
-            if let Some(rest) = term.strip_prefix("10*") {
-                if rest.parse::<i32>().is_ok() {
-                    continue;
+        match classify(unit, &atoms, &prefixes) {
+            "number" => numbers.push((unit.to_string(), n + 1)),
+            "valid" => {}
+            _ => {
+                if let Some(target) = map.get(unit)
+                    && classify(target, &atoms, &prefixes) == "valid"
+                {
+                    mapped += 1;
+                } else {
+                    bad.push((unit.to_string(), n + 1));
                 }
-                ok = false;
-                break;
             }
-            let (base, has_exp) = base_and_exp(&term);
-            if base.is_empty()
-                || (has_exp
-                    && !term.contains('(')
-                    && !term[base.len()..]
-                        .chars()
-                        .all(|c| c.is_ascii_digit() || c == '-' || c == '+'))
-            {
-                ok = false;
-                break;
-            }
-            if !unit_known(&base, &atoms, &prefixes) {
-                ok = false;
-                break;
-            }
-        }
-        if !ok {
-            bad.push((unit.to_string(), n + 1));
         }
     }
     println!(
-        "{register}: {total} field lines, {} distinct units, {} atoms, {} prefixes",
+        "{register}: {total} field lines, {} distinct units, {} atoms, {} prefixes, {} mapped",
         seen.len(),
         atoms.len(),
-        prefixes.len()
+        prefixes.len(),
+        mapped
     );
     for (u, line) in &bad {
         println!("  not UCUM: {u} (line {line})");
@@ -238,7 +275,7 @@ fn main() {
         println!("  Zahl in der Einheit: {u} (line {line})");
     }
     println!(
-        "{} of {} distinct units parse against UCUM 2.2",
+        "{} of {} distinct units parse against UCUM 2.2 after mapping",
         seen.len() - bad.len() - numbers.len(),
         seen.len()
     );
@@ -252,60 +289,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn classify(unit: &str, atoms: &BTreeSet<String>, prefixes: &BTreeSet<String>) -> &'static str {
-        let clean = strip_annotations(unit);
-        let prefix: String = clean
-            .chars()
-            .take_while(|c| {
-                c.is_ascii_digit() || *c == '.' || *c == 'e' || *c == 'E' || *c == '-' || *c == '+'
-            })
-            .collect();
-        let rest = &clean[prefix.len()..];
-        let number_then_unit = !prefix.is_empty()
-            && prefix != "1"
-            && prefix.parse::<f64>().is_ok()
-            && rest
-                .chars()
-                .next()
-                .map(|c| c.is_ascii_alphabetic())
-                .unwrap_or(false);
-        if number_then_unit {
-            return "number";
-        }
-        let mut ok = !clean.is_empty();
-        if clean.is_empty() && unit.trim_start().starts_with('{') {
-            ok = true;
-        }
-        for term in split_terms(&clean) {
-            if term == "1" {
-                continue;
-            }
-            if let Some(rest) = term.strip_prefix("10*") {
-                if rest.parse::<i32>().is_ok() {
-                    continue;
-                }
-                ok = false;
-                break;
-            }
-            let (base, has_exp) = base_and_exp(&term);
-            if base.is_empty()
-                || (has_exp
-                    && !term.contains('(')
-                    && !term[base.len()..]
-                        .chars()
-                        .all(|c| c.is_ascii_digit() || c == '-' || c == '+'))
-            {
-                ok = false;
-                break;
-            }
-            if !unit_known(&base, atoms, prefixes) {
-                ok = false;
-                break;
-            }
-        }
-        if ok { "valid" } else { "invalid" }
-    }
 
     #[test]
     fn the_scanner_agrees_with_the_nlm_validator() {
@@ -335,5 +318,40 @@ mod tests {
             n += 1;
         }
         assert_eq!(n, 85, "85 distinct unit strings are compared");
+    }
+
+    #[test]
+    fn the_ucum_map_resolves_every_invalid_verdict() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let xml = std::fs::read_to_string(format!("{dir}/src/archivar/kernels/ucum-essence.xml"))
+            .expect("the frozen UCUM essence table");
+        let tsv = std::fs::read_to_string(format!("{dir}/tests/fixtures/ucum_verdicts.tsv"))
+            .expect("the NLM verdicts");
+        let map = load_map(&format!("{dir}/src/archivar/kernels/ucum_map.tsv"));
+        let mut atoms: BTreeSet<String> = attr(&xml, "unit", "Code").into_iter().collect();
+        atoms.extend(attr(&xml, "base-unit", "Code"));
+        let prefixes: BTreeSet<String> = attr(&xml, "prefix", "Code").into_iter().collect();
+        let mut invalid = 0usize;
+        for line in tsv.lines() {
+            if line.starts_with('#') || line.trim().is_empty() {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols[1].trim() != "invalid" {
+                continue;
+            }
+            let code = cols[0].trim();
+            let target = map
+                .get(code)
+                .unwrap_or_else(|| panic!("no UCUM mapping for invalid code {code}"));
+            assert_eq!(
+                classify(target, &atoms, &prefixes),
+                "valid",
+                "{code} maps to {target}, which does not validate"
+            );
+            invalid += 1;
+        }
+        assert_eq!(invalid, 46, "46 invalid UCUM verdicts are mapped");
+        assert_eq!(map.len(), 46, "the map carries exactly the 46 invalid codes");
     }
 }

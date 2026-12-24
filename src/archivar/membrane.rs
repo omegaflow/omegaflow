@@ -3,6 +3,117 @@ use crate::mathematikerin::channel::{
     Boundary, FluxKind, Medium, TransportOp, descriptor_for_channel_ref,
 };
 
+type FieldModelEntry = (
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<f64>,
+    Option<f64>,
+);
+type FieldModelMap = std::collections::HashMap<String, FieldModelEntry>;
+
+fn field_model_definition() -> &'static FieldModelMap {
+    static MODEL: std::sync::OnceLock<FieldModelMap> = std::sync::OnceLock::new();
+    MODEL.get_or_init(|| {
+        let mut m = std::collections::HashMap::new();
+        for line in include_str!("../../phi/field_model_definition.tsv").lines() {
+            let p: Vec<&str> = line.split('\t').collect();
+            if p.len() >= 4 {
+                let aperture = p.get(4).filter(|s| !s.is_empty()).copied();
+                let freq = p.get(5).and_then(|s| s.parse::<f64>().ok());
+                let tau = p.get(6).and_then(|s| s.parse::<f64>().ok());
+                m.entry(format!("{}\t{}", p[0], p[1]))
+                    .or_insert((p[2], p[3], aperture, freq, tau));
+            }
+        }
+        m
+    })
+}
+
+pub fn field_config_from(field: &SourceField) -> FieldConfig {
+    FieldConfig {
+        key: field.key.clone(),
+        name: field.name.clone(),
+        band_id: None,
+        tau: 0.0,
+        tau_src: TauSource::Pending,
+        unit: field.unit.clone(),
+        freq: crate::spectral::SPECTRAL_NO_BAND,
+        bin_width: crate::spectral::SPECTRAL_NO_BAND,
+        fold: None,
+        aperture: Aperture::None,
+    }
+}
+
+fn field_configs_mut(ext: &mut Extract) -> Vec<&mut FieldConfig> {
+    match ext {
+        Extract::Field(fc)
+        | Extract::Count(fc)
+        | Extract::LastRow(fc)
+        | Extract::ObjLast(fc)
+        | Extract::Path(fc)
+        | Extract::Deep(fc)
+        | Extract::Regex(fc) => vec![fc],
+        Extract::First(fc, _) | Extract::Last(fc, _) => vec![fc],
+        Extract::Map { fields, .. }
+        | Extract::CelestialMap { fields, .. }
+        | Extract::ProfileMap { fields, .. }
+        | Extract::EpnCore { fields, .. }
+        | Extract::Rows { fields, .. }
+        | Extract::Flatten { fields, .. }
+        | Extract::CmrPolygon { fields, .. }
+        | Extract::CelestialPolygon { fields, .. }
+        | Extract::KeplerMap { fields, .. } => fields.iter_mut().collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn resolve_field_config(field: &mut FieldConfig, definition_id: &str) {
+    if field.fold.is_some() || field.tau_src == TauSource::Measured {
+        return;
+    }
+    let model_key = format!("{definition_id}\t{}", field.key);
+    let Some((_, _, aperture_class, model_freq, model_tau)) =
+        field_model_definition().get(&model_key)
+    else {
+        return;
+    };
+    if let Some(class) = aperture_class {
+        if let Some(aperture) = Aperture::of_class(class) {
+            field.aperture = aperture;
+        } else {
+            eprintln!(
+                "field model refused: unknown aperture class {class} for {model_key}"
+            );
+        }
+    }
+    if field.band_id.is_none() {
+        if let Some(freq) = model_freq {
+            field.freq = *freq;
+        }
+    }
+    if let Some(tau) = model_tau {
+        if tau.is_finite() && *tau >= 0.0 {
+            field.tau = *tau;
+            field.tau_src = TauSource::Measured;
+        }
+    }
+}
+
+pub fn resolve_field_configs(src: &mut SourceConfig) {
+    let Some(definition_id) = src.definition_id.clone() else {
+        return;
+    };
+    if definition_id.is_empty() {
+        return;
+    }
+    for ext in &mut src.extracts {
+        for field in field_configs_mut(ext) {
+            resolve_field_config(field, &definition_id);
+        }
+    }
+}
+
 pub const NAIF_LSK_TTL_SECS: u64 = 86400;
 
 pub const NAIF_LSK_EMBEDDED: &str = include_str!("kernels/naif0012.tls");
@@ -848,5 +959,68 @@ mod tests {
                 (c, g) => panic!("cpu/wgsl disagreement: force {ft} — wgsl {g:?} cpu {c:?}"),
             }
         }
+    }
+
+    fn measurement_field(key: &str, name: &str, unit: &str) -> SourceField {
+        SourceField {
+            key: key.to_string(),
+            name: name.to_string(),
+            unit: unit.to_string(),
+            extract: SourceExtract::Field,
+            where_clause: None,
+            source_column: Some(0),
+            source_key: None,
+            alt_offset: None,
+            alt_min_offset: None,
+            alt_max_offset: None,
+        }
+    }
+
+    #[test]
+    fn field_config_from_carries_the_measurement_alone() {
+        let field = measurement_field("psfMag_g", "psfMag_g", "mag");
+        let fc = field_config_from(&field);
+        assert_eq!(fc.key, "psfMag_g");
+        assert_eq!(fc.name, "psfMag_g");
+        assert_eq!(fc.unit, "mag");
+        assert_eq!(fc.aperture, Aperture::None);
+        assert_eq!(fc.freq, crate::spectral::SPECTRAL_NO_BAND);
+        assert_eq!(fc.tau_src, TauSource::Pending);
+        assert_eq!(fc.tau, 0.0);
+    }
+
+    #[test]
+    fn the_membrane_resolves_band_and_aperture_from_the_definition_id() {
+        let field = measurement_field("psfMag_g", "psfMag_g", "mag");
+        let mut fc = field_config_from(&field);
+        resolve_field_config(&mut fc, "104ea636ce87dfa0");
+        assert_eq!(fc.aperture, Aperture::None);
+        assert_eq!(fc.tau_src, TauSource::Pending);
+
+        let field = measurement_field(
+            "JADES-GS-z10-0/data_f090w.0.mean",
+            "JADES-GS-z10-0/data_f090w.0.mean",
+            "Jy",
+        );
+        let mut fc = field_config_from(&field);
+        resolve_field_config(&mut fc, "18dbb3c8a6c3062e");
+        assert_eq!(fc.freq, 3.323078e+14);
+        assert_eq!(fc.tau_src, TauSource::Pending);
+
+        let field = measurement_field("flux", "flux", "W/m2");
+        let mut fc = field_config_from(&field);
+        resolve_field_config(&mut fc, "757d3674b6f08f1f");
+        assert_eq!(fc.aperture, Aperture::Flux);
+    }
+
+    #[test]
+    fn a_missing_definition_row_leaves_pending_instead_of_guessing() {
+        let field = measurement_field("no_such_key", "no_such_key", "1");
+        let mut fc = field_config_from(&field);
+        resolve_field_config(&mut fc, "0000000000000000");
+        assert_eq!(fc.freq, crate::spectral::SPECTRAL_NO_BAND);
+        assert_eq!(fc.aperture, Aperture::None);
+        assert_eq!(fc.tau_src, TauSource::Pending);
+        assert_eq!(fc.tau, 0.0);
     }
 }

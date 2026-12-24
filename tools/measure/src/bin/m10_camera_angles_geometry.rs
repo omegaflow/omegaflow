@@ -535,15 +535,28 @@ fn main() {
     let _ = writeln!(manifest, "holdout={holdout_manifest}");
     let _ = writeln!(
         manifest,
-        "independence=G1 refined against Robinson/ASU is not independent; G2 limb is absolute in 2 DOF with roll weak"
-    );
-    let _ = writeln!(
-        manifest,
         "position=borrowed DE/SPICE; M10 radio tracking = 0"
     );
-    let _ = writeln!(manifest, "shape_model=MESSENGER Global DEM v2");
-    let _ = writeln!(manifest, "camera_model=ISIS 10.0.0 Mariner 10");
-    if poses_path.is_none() {
+    if poses_path.is_some() {
+        let _ = writeln!(
+            manifest,
+            "independence=G1 refined against Robinson/ASU is not independent; G2 limb is absolute in 2 DOF with roll weak"
+        );
+        let _ = writeln!(manifest, "shape_model=MESSENGER Global DEM v2");
+        let _ = writeln!(manifest, "camera_model=ISIS 10.0.0 Mariner 10");
+    } else {
+        let _ = writeln!(
+            manifest,
+            "independence=no G1/G2 pose table; no G1 bundle adjustment or G2 limb fit performed"
+        );
+        let _ = writeln!(
+            manifest,
+            "shape_model=not applied; no G1/G2 run against the MESSENGER Global DEM v2"
+        );
+        let _ = writeln!(
+            manifest,
+            "camera_model=not applied; no G1/G2 run under ISIS 10.0.0 Mariner 10"
+        );
         let _ = writeln!(
             manifest,
             "pending=no G1/G2 pose table supplied; residual_px and source stay null in the JSON"

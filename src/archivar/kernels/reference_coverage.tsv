@@ -8,33 +8,38 @@
 # The guard test reads this file and fails when a `pub fn` with a model-claiming
 # token is missing here. Adding a claim means adding a line — no silent precision.
 
-body_fixed_to_icrs	pending	no reference test; the Earth path is covered by itrf_to_icrs, the body path by the IAU series only
-body_fixed_to_icrs_smooth	pending	no reference test
-body_fixed_vector_to_icrs	pending	no reference test
-diurnal_velocity_icrs	pending	no reference test
-elements_to_icrs	pending	no reference test
-elements_to_icrs_state	pending	no reference test
-epoch_utc_days_to_tdb	pending	no reference test
-frame_bias_fk5_to_icrs	pending	no reference test
-galactic_to_icrs	pending	no reference test
-gmst_iau82	pending	no reference test
-iau_angles_from_matrix	pending	no reference test
-icrs_at	pending	no reference test
-icrs_to_body_geodetic	pending	no reference test
-icrs_to_body_surface	pending	no reference test
-icrs_to_galactic	pending	no reference test
+body_fixed_to_icrs	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
+body_fixed_to_icrs_smooth	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
+body_fixed_vector_to_icrs	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
+diurnal_velocity_icrs	reference	WGS84/IERS Earth rotation rate (diurnal_velocity_icrs_reproduces_the_iers_earth_rotation_reference)
+elements_to_icrs	reference	NASA/JPL Horizons 1 Ceres vector (elements_to_icrs_state_matches_the_jpl_horizons_ceres_vector)
+elements_to_icrs_state	reference	NASA/JPL Horizons 1 Ceres vector (elements_to_icrs_state_matches_the_jpl_horizons_ceres_vector)
+epoch_utc_days_to_tdb	reference	ERFA eraDtdb at 2020-01-01 (epoch_utc_days_to_tdb_reproduces_the_erfa_dtdb_reference)
+frame_bias_fk5_to_icrs	reference	ERFA eraBp06 frame bias rb at J2000 (frame_bias_fk5_to_icrs_reproduces_the_erfa_bp06_reference)
+galactic_to_icrs	reference	ERFA eraG2icrs Hipparcos matrix (galactic_to_icrs_reproduces_the_erfa_g2icrs_reference)
+gmst_iau82	reference	ERFA eraGmst06 vector (gmst_iau82_reproduces_the_erfa_gmst06_reference)
+iau_angles_from_matrix	reference	ERFA eraRz/eraRx IAU WGCCRE Mars matrix (iau_angles_from_matrix_reproduces_the_erfa_wgccre_reference)
+icrs_at	reference	ERFA eraC2t06a + eraGd2gce (icrs_at_reproduces_the_erfa_c2t06a_reference)
+icrs_to_body_geodetic	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
+icrs_to_body_surface	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
+icrs_to_body_fixed	reference	ERFA eraC2t06a + eraGd2gce (the_earth_transforms_reproduce_the_erfa_c2t06a_reference)
+icrs_to_galactic	reference	ERFA eraIcrs2g Hipparcos matrix (icrs_to_galactic_reproduces_the_erfa_icrs2g_reference)
+icrs_to_itrf	reference	ERFA eraC2t06a inverse (icrs_to_itrf_reproduces_the_erfa_c2t06a_inverse_reference)
 itrf_to_icrs	reference	ERFA t_c2t06a (the_chain_matches_the_erfa_c2t06a_reference)
-jd_utc_to_tdb	pending	no reference test
-machine_now_tdb	pending	no reference test
+jd_utc_to_tdb	reference	ERFA eraDtdb at JD 2458849.5 UTC (jd_utc_to_tdb_reproduces_the_erfa_dtdb_reference)
+machine_now_tdb	reference	UTC/TT standard 32.184 s + leap + ERFA eraDtdb bound (machine_now_tdb_tracks_the_standard_tt_epoch)
 mean_obliquity_iau80	reference	ERFA eraObl80 vector (mean_obliquity_iau80_reproduces_the_erfa_obl80_vector)
-mjd_to_tdb	pending	no reference test
+mjd_to_tdb	reference	ERFA eraDtdb at MJD 58849 (mjd_to_tdb_reproduces_the_erfa_dtdb_reference)
+moyer_tdb_minus_tt_seconds	reference	ERFA eraDtdb at 1700000000 (moyer_tdb_minus_tt_seconds_reproduces_the_erfa_dtdb_reference)
 nutation_iau80	reference	SOFA 2006 vector (nutation_iau80_reproduces_the_sofa_2006_vector)
-parse_iso_tdb	pending	no reference test
+parse_iso_tdb	reference	ERFA eraDtdb at 2020-01-01 UTC (parse_iso_tdb_reproduces_the_erfa_dtdb_reference)
+parse_iso_tdb_label	reference	POSIX UTC epoch seconds (parse_iso_tdb_label_reproduces_posix_utc_seconds)
 precession_iau76	reference	ERFA eraPmat76 matrix (precession_iau76_reproduces_the_erfa_pmat76_matrix)
-rotate_icrs_to_body_frame	pending	no reference test
-system_now_tdb	pending	no reference test
-tdb_to_jd	pending	no reference test
-tdb_to_unix	pending	no reference test
-tdb_window	pending	no reference test
-teme_to_icrs	pending	no reference test
-unix_to_tdb	pending	no reference test; the TDB-TT term is bounded (<1.8 ms) but not compared
+rotate_icrs_to_body_frame	reference	ERFA eraRz/eraRx IAU WGCCRE Mars matrix (rotate_icrs_to_body_frame_reproduces_the_erfa_wgccre_reference)
+system_now_tdb	reference	UTC/TT standard 32.184 s + leap + TDB-TT bound (system_now_tdb_tracks_the_standard_tt_epoch)
+tdb_to_jd	reference	SPICE ET/TDB J2000 epoch 2451545.0 (tdb_to_jd_maps_the_spice_et_epoch_to_j2000)
+tdb_to_unix	reference	ERFA eraDtdb at 2020-01-01 UTC (unix_to_tdb_and_tdb_to_unix_reproduce_the_erfa_dtdb_reference)
+tdb_window	reference	ERFA eraDtdb January 2020 (tdb_window_reproduces_the_erfa_dtdb_reference)
+teme_to_icrs	reference	ERFA eraGmst06/eraNut80/eraPmat76/eraNutm80 (teme_to_icrs_reproduces_the_erfa_rotation_reference)
+exact_radius	reference	WGS84/NIMA TR8350.2 ellipsoid radii (exact_radius_reproduces_the_wgs84_ellipsoid)
+unix_to_tdb	reference	ERFA eraDtdb at 2020-01-01 UTC (unix_to_tdb_and_tdb_to_unix_reproduce_the_erfa_dtdb_reference)

@@ -315,4 +315,42 @@ mod tests {
         let bin = write_mocc_bin(&[row]);
         assert!(parse_series(&bin).is_none());
     }
+
+    fn fixture_hex() -> Vec<u8> {
+        const HEX: &str = include_str!("mariner_fixtures/mariner_occlt_first.hex");
+        let mut out = Vec::new();
+        for line in HEX.lines() {
+            if line.starts_with('#') || line.trim().is_empty() {
+                continue;
+            }
+            for token in line.split_whitespace() {
+                if let Ok(byte) = u8::from_str_radix(token, 16) {
+                    out.push(byte);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn real_mocc_fixture_matches_reference_reader() {
+        const REF: &str = include_str!("mariner_fixtures/mariner_occlt_first.tsv");
+        let parsed = parse_mocc_bin(&fixture_hex()).expect("the real MOCC fixture parses");
+        let expected: Vec<[f64; MOCC_STRIDE]> = REF
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
+            .map(|line| {
+                let cells: Vec<f64> = line
+                    .split('\t')
+                    .map(|cell| cell.parse().expect("f64 cell"))
+                    .collect();
+                assert_eq!(cells.len(), MOCC_STRIDE);
+                let mut row = [0.0; MOCC_STRIDE];
+                row.copy_from_slice(&cells);
+                row
+            })
+            .collect();
+        assert_eq!(expected.len(), 1);
+        assert_eq!(parsed, expected);
+    }
 }

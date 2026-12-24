@@ -1,0 +1,14 @@
+# Register-Schreib-Gate — Geltungsbereich.
+# Nur die Register aus bindend/orte.md; Commits und andere Pfade bleiben Operator.
+phi/sources.tsv
+phi/stations.tsv
+phi/instruments.tsv
+phi/ephemerides.tsv
+phi/derived.tsv
+phi/documents.tsv
+phi/artifacts.tsv
+phi/measurements.φ
+phi/instruments.φ
+phi/delivery.φ
+phi/ephemerides.φ
+phi/documents.φ

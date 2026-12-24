@@ -1905,6 +1905,178 @@ pub fn block_bootstrap_surrogate(v: &[f32], block: usize, rng: &mut u64) -> Vec<
     out
 }
 
+pub fn stationary_bootstrap_surrogate(v: &[f32], mean_block: usize, rng: &mut u64) -> Vec<f32> {
+    let n = v.len();
+    if n < 2 || mean_block == 0 {
+        return v.to_vec();
+    }
+    let p = 1.0 / mean_block as f64;
+    let mut out = Vec::with_capacity(n);
+    while out.len() < n {
+        let start = (next_rng(rng) * n as f64) as usize % n;
+        let mut len = 1usize;
+        while len < n && next_rng(rng) >= p {
+            len += 1;
+        }
+        for i in 0..len {
+            if out.len() >= n {
+                break;
+            }
+            out.push(v[(start + i) % n]);
+        }
+    }
+    out
+}
+
+pub fn iaaft_surrogate(v: &[f32], rng: &mut u64, iterations: usize) -> Vec<f32> {
+    let n = v.len();
+    if n < 2 {
+        return v.to_vec();
+    }
+    if v.iter().any(|x| !x.is_finite()) {
+        return v.to_vec();
+    }
+    let mut sorted_amp: Vec<f64> = v.iter().map(|&x| x as f64).collect();
+    sorted_amp.sort_by(f64::total_cmp);
+    let mut orig_re: Vec<f64> = v.iter().map(|&x| x as f64).collect();
+    let mut orig_im: Vec<f64> = vec![0.0; n];
+    exact_fft(&mut orig_re, &mut orig_im, false);
+    let orig_mag: Vec<f64> = orig_re
+        .iter()
+        .zip(orig_im.iter())
+        .map(|(&r, &i)| (r * r + i * i).sqrt())
+        .collect();
+    let mut current: Vec<f64> = v.iter().map(|&x| x as f64).collect();
+    for i in (1..n).rev() {
+        let j = (next_rng(rng) * (i as f64 + 1.0)) as usize % (i + 1);
+        current.swap(i, j);
+    }
+    for _ in 0..iterations {
+        let mut re = current.clone();
+        let mut im = vec![0.0; n];
+        exact_fft(&mut re, &mut im, false);
+        for k in 0..n {
+            let mag = (re[k] * re[k] + im[k] * im[k]).sqrt();
+            if mag > 0.0 {
+                let scale = orig_mag[k] / mag;
+                re[k] *= scale;
+                im[k] *= scale;
+            } else if orig_mag[k] > 0.0 {
+                re[k] = orig_re[k];
+                im[k] = orig_im[k];
+            }
+        }
+        exact_fft(&mut re, &mut im, true);
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by(|&a, &b| re[a].total_cmp(&re[b]).then(a.cmp(&b)));
+        let mut next = vec![0.0f64; n];
+        for (rank, &idx) in order.iter().enumerate() {
+            next[idx] = sorted_amp[rank];
+        }
+        let converged = next
+            .iter()
+            .zip(current.iter())
+            .all(|(a, b)| (a - b).abs() < 1e-12);
+        current = next;
+        if converged {
+            break;
+        }
+    }
+    current.iter().map(|&x| x as f32).collect()
+}
+
+pub fn add_one_p_value(observed: f64, surrogates: &[f64]) -> Option<f64> {
+    surrogate_rank_p_value(observed, surrogates)
+}
+
+pub fn required_surrogates(alpha: f64, family_size: usize) -> Option<usize> {
+    if !(alpha.is_finite() && alpha > 0.0 && alpha <= 1.0) || family_size == 0 {
+        return None;
+    }
+    let req = (family_size as f64 / alpha).ceil();
+    if !req.is_finite() || req < 1.0 {
+        return None;
+    }
+    Some(req as usize)
+}
+
+#[derive(Clone, Copy)]
+pub struct SurrogateComparisonParams {
+    pub lag: usize,
+    pub seed: u64,
+    pub n_surr: usize,
+    pub iaaft_iterations: usize,
+    pub block: usize,
+    pub stationary_mean_block: usize,
+}
+
+pub struct SurrogateComparison {
+    pub observed: f64,
+    pub iaaft: Vec<f64>,
+    pub block: Vec<f64>,
+    pub stationary: Vec<f64>,
+    pub p_iaaft: f64,
+    pub p_block: f64,
+    pub p_stationary: f64,
+}
+
+pub fn compare_te_surrogates(
+    x: &[f32],
+    y: &[f32],
+    p: SurrogateComparisonParams,
+) -> Option<SurrogateComparison> {
+    if p.n_surr == 0 {
+        return None;
+    }
+    let observed = transfer_entropy_lag(x, y, p.lag)?;
+    let seed_rng = |seed: u64| seed.wrapping_add(0x9e3779b97f4a7c15);
+    let mut rng = seed_rng(p.seed);
+    let mut iaaft = Vec::with_capacity(p.n_surr);
+    for _ in 0..p.n_surr {
+        let s = iaaft_surrogate(y, &mut rng, p.iaaft_iterations);
+        if let Some(v) = transfer_entropy_lag(x, &s, p.lag) {
+            iaaft.push(v);
+        }
+    }
+    if iaaft.len() < 2 {
+        return None;
+    }
+    let mut rng = seed_rng(p.seed);
+    let mut block = Vec::with_capacity(p.n_surr);
+    for _ in 0..p.n_surr {
+        let s = block_bootstrap_surrogate(y, p.block, &mut rng);
+        if let Some(v) = transfer_entropy_lag(x, &s, p.lag) {
+            block.push(v);
+        }
+    }
+    if block.len() < 2 {
+        return None;
+    }
+    let mut rng = seed_rng(p.seed);
+    let mut stationary = Vec::with_capacity(p.n_surr);
+    for _ in 0..p.n_surr {
+        let s = stationary_bootstrap_surrogate(y, p.stationary_mean_block, &mut rng);
+        if let Some(v) = transfer_entropy_lag(x, &s, p.lag) {
+            stationary.push(v);
+        }
+    }
+    if stationary.len() < 2 {
+        return None;
+    }
+    let p_iaaft = add_one_p_value(observed, &iaaft)?;
+    let p_block = add_one_p_value(observed, &block)?;
+    let p_stationary = add_one_p_value(observed, &stationary)?;
+    Some(SurrogateComparison {
+        observed,
+        iaaft,
+        block,
+        stationary,
+        p_iaaft,
+        p_block,
+        p_stationary,
+    })
+}
+
 pub fn cycle_phase_shift_surrogate(v: &[f32], cycle_len: usize, rng: &mut u64) -> Vec<f32> {
     let n = v.len();
     if n < 2 || cycle_len < 2 {
@@ -4677,6 +4849,122 @@ mod tests {
             let a = autocorr(&x, lag);
             let b = autocorr(&s, lag);
             assert!((a - b).abs() < 0.35, "lag {}: {} vs {}", lag, a, b);
+        }
+    }
+
+    #[test]
+    fn stationary_bootstrap_preserves_length_and_short_lag_autocorrelation() {
+        let n = 512;
+        let mut x = vec![0f32; n];
+        for t in 1..n {
+            x[t] = 0.8 * x[t - 1] + 0.2 * (t as f32 * 0.9).sin();
+        }
+        let mut rng = 17u64;
+        let s = stationary_bootstrap_surrogate(&x, 32, &mut rng);
+        assert_eq!(s.len(), n);
+        let mut sorted_x = x.clone();
+        sorted_x.sort_by(f32::total_cmp);
+        assert_eq!(sorted_x.len(), n);
+        for lag in 1..=5 {
+            let a = autocorr(&x, lag);
+            let b = autocorr(&s, lag);
+            assert!((a - b).abs() < 0.35, "lag {}: {} vs {}", lag, a, b);
+        }
+        let mut rng_a = 17u64;
+        let mut rng_b = 17u64;
+        assert_eq!(
+            stationary_bootstrap_surrogate(&x, 32, &mut rng_a),
+            stationary_bootstrap_surrogate(&x, 32, &mut rng_b),
+            "the stationary bootstrap is deterministic under one seed"
+        );
+    }
+
+    #[test]
+    fn iaaft_preserves_the_amplitude_multiset_and_autocorrelation() {
+        let n = 128;
+        let mut x = vec![0f32; n];
+        for t in 1..n {
+            x[t] = 0.75 * x[t - 1] + 0.25 * (t as f32 * 0.7).sin();
+        }
+        let mut rng = 23u64;
+        let s = iaaft_surrogate(&x, &mut rng, 40);
+        assert_eq!(s.len(), n);
+        let mut sx = x.clone();
+        let mut ss = s.clone();
+        sx.sort_by(f32::total_cmp);
+        ss.sort_by(f32::total_cmp);
+        for (a, b) in sx.iter().zip(ss.iter()) {
+            assert!(
+                (a - b).abs() < 1e-5,
+                "IAAFT must preserve the amplitude multiset: {a} vs {b}"
+            );
+        }
+        for lag in 1..=5 {
+            let a = autocorr(&x, lag);
+            let b = autocorr(&s, lag);
+            assert!(
+                (a - b).abs() < 0.35,
+                "IAAFT lag {lag}: autocorr {a} vs {b}"
+            );
+        }
+        let mut rng_a = 23u64;
+        let mut rng_b = 23u64;
+        assert_eq!(
+            iaaft_surrogate(&x, &mut rng_a, 40),
+            iaaft_surrogate(&x, &mut rng_b, 40),
+            "IAAFT is deterministic under one seed"
+        );
+    }
+
+    #[test]
+    fn add_one_p_value_uses_the_rank_formula_and_required_surrogates_floor() {
+        let surrogates = [0.1, 0.2, 0.2, 0.5];
+        let p = add_one_p_value(0.2, &surrogates).expect("the rank p-value exists");
+        assert!((p - 4.0 / 5.0).abs() < 1e-12, "p = {p}");
+        assert_eq!(add_one_p_value(1.0, &surrogates), Some(1.0 / 5.0));
+        assert_eq!(required_surrogates(0.05, 1), Some(20));
+        assert_eq!(required_surrogates(0.05, 22), Some(440));
+        assert_eq!(required_surrogates(0.0, 1), None);
+        assert_eq!(required_surrogates(0.05, 0), None);
+    }
+
+    #[test]
+    fn surrogate_comparison_uses_one_seed_add_one_p_and_family_correction() {
+        let n = 64;
+        let mut rng = 0x9E37_79B9_7F4A_7C15u64;
+        let x: Vec<f32> = (0..n).map(|_| gate_rng(&mut rng) as f32).collect();
+        let y: Vec<f32> = (0..n).map(|_| gate_rng(&mut rng) as f32).collect();
+        let params = SurrogateComparisonParams {
+            lag: 1,
+            seed: 42,
+            n_surr: 20,
+            iaaft_iterations: 20,
+            block: 8,
+            stationary_mean_block: 8,
+        };
+        let a = compare_te_surrogates(&x, &y, params).expect("the comparison measures");
+        let b = compare_te_surrogates(&x, &y, params).expect("the comparison repeats");
+        assert_eq!(a.observed, b.observed);
+        assert_eq!(a.p_iaaft, b.p_iaaft);
+        assert_eq!(a.p_block, b.p_block);
+        assert_eq!(a.p_stationary, b.p_stationary);
+        assert_eq!(a.iaaft, b.iaaft);
+        assert_eq!(a.block, b.block);
+        assert_eq!(a.stationary, b.stationary);
+        assert!((a.p_iaaft - add_one_p_value(a.observed, &a.iaaft).unwrap()).abs() < 1e-12);
+        assert!((a.p_block - add_one_p_value(a.observed, &a.block).unwrap()).abs() < 1e-12);
+        assert!(
+            (a.p_stationary - add_one_p_value(a.observed, &a.stationary).unwrap()).abs() < 1e-12
+        );
+        let pvals = [a.p_iaaft, a.p_block, a.p_stationary];
+        let expected = benjamini_hochberg_pass(&pvals, 0.05);
+        let mut family = TeFamily::new("IAAFT/block/stationary TE family");
+        for &p in &pvals {
+            family.push(a.observed, p);
+        }
+        family.correct(0.05);
+        for (i, &want) in expected.iter().enumerate() {
+            assert_eq!(family.pass(i), want, "family member {i}");
         }
     }
 

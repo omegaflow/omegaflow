@@ -739,6 +739,7 @@ impl SourceBlock {
 pub struct SourceConfig {
     pub ttl: u64,
     pub url: String,
+    pub definition_id: Option<String>,
     pub origin: Option<String>,
     pub compiler: Option<String>,
     pub terms: Option<String>,
@@ -874,5 +875,69 @@ mod model_kind_tests {
     #[test]
     fn an_unknown_format_carries_no_guessed_kind() {
         assert_eq!(source_model_kind("ephemeris_binary"), None);
+    }
+}
+
+#[cfg(test)]
+mod station_thread_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn icrs_at_reproduces_the_erfa_c2t06a_reference() {
+        let props = BodyProperties {
+            α0_deg: 0.0,
+            dα0_dt_deg_per_century: -0.641,
+            δ0_deg: 90.0,
+            dδ0_dt_deg_per_century: -0.557,
+            w0_deg: 190.147,
+            dw_dt_deg_per_day: 360.9856235,
+            radius_m: 6_378_136.6,
+            flattening: Some(1.0 / 298.25642),
+            gm: None,
+            j2: None,
+            j4: None,
+            radii_b: None,
+            radii_c: None,
+            nutation: None,
+            omega_g: None,
+        };
+        let eph = BodyEphemeris {
+            granules: vec![ChebyshevGranule {
+                t0_jd: 2_451_544.0,
+                dt_jd: 32.0,
+                cx: [0.0; CHEBYSHEV_N],
+                cy: [0.0; CHEBYSHEV_N],
+                cz: [0.0; CHEBYSHEV_N],
+            }],
+            rotation_matrices: Vec::new(),
+            props: Some(props),
+            medium: None,
+            orbit: None,
+            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+        };
+        let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
+        map.insert("earth".to_string(), eph);
+        let tdb = -43_135.816_113_747_838;
+        let thread = StationThread {
+            body_name: "earth".to_string(),
+            lat: 52.0,
+            lon: 13.0,
+            alt: 100.0,
+        };
+        let got = thread.icrs_at(tdb, &map).expect("earth station resolves");
+        let want = [
+            -1_535_738.644_557_682_6,
+            3_622_887.555_624_068_7,
+            5_002_940.656_464_58,
+        ];
+        for k in 0..3 {
+            assert!(
+                (got[k] - want[k]).abs() < 0.1,
+                "ERFA eraC2t06a icrs_at[{k}]: got {}, want {}",
+                got[k],
+                want[k]
+            );
+        }
     }
 }

@@ -1,8 +1,8 @@
 # aia_three_year.te — TE-Probes-Wanderung: the aia_three_year_probe pair over registered fields.
-# driver: cool AIA coronal band 304 A, aia_304_dn (phi/sources.φ:1835 ff., format `aia`,
+# driver: cool AIA coronal band 304 A, aia_304_dn (phi/sources.tsv, format `aia`,
 #   AIA1 contract, aia_compiler.rs:13). aia_three_year_probe.rs:12-20 LADDER index 5 (304 A);
 #   :299-327 reads the cool band; :386-402 sweeps the adjacent rungs p -> p+1.
-# target: hot AIA band 131 A, aia_131_dn (phi/sources.φ:1831 ff.). aia_three_year_probe.rs:12-20
+# target: hot AIA band 131 A, aia_131_dn (phi/sources.tsv). aia_three_year_probe.rs:12-20
 #   LADDER index 1 (131 A); the first ladder rung stack_pair(&events, 0, 1, lag) :388.
 # The probe merges the three yearly AIA bins into one ladder stack (:283-360) and prints
 #   D = TE(cool->hot) - TE(hot->cool) per rung (:362-365); field_te_query carries one

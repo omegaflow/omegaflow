@@ -30,6 +30,10 @@ pub struct TdmMeta {
     pub transmit_delay_s: Option<f64>,
     pub receive_delay_s: Option<f64>,
     pub transponder_delay_s: Option<f64>,
+    pub turnaround_numerator: Option<f64>,
+    pub turnaround_denominator: Option<f64>,
+    pub integration_interval_s: Option<f64>,
+    pub integration_ref: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -198,6 +202,10 @@ pub fn parse_tdm(text: &str) -> Option<Tdm> {
                     }
                 }
                 "TRANSPONDER_DELAY" => meta.transponder_delay_s = value.parse().ok(),
+                "TURNAROUND_NUMERATOR" => meta.turnaround_numerator = value.parse().ok(),
+                "TURNAROUND_DENOMINATOR" => meta.turnaround_denominator = value.parse().ok(),
+                "INTEGRATION_INTERVAL" => meta.integration_interval_s = value.parse().ok(),
+                "INTEGRATION_REF" => meta.integration_ref = Some(value.to_string()),
                 _ => {}
             }
             continue;

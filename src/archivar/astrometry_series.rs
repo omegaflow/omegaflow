@@ -185,6 +185,16 @@ mod tests {
     }
 
     #[test]
+    fn jd_utc_to_tdb_reproduces_the_erfa_dtdb_reference() {
+        let lsk = embedded_lsk().expect("the embedded leap-second kernel");
+        let tdb = jd_utc_to_tdb(&lsk, 2_458_849.5).expect("2020 resolves");
+        assert!(
+            (tdb - 631_108_869.183_898_7).abs() < 1e-5,
+            "ERFA eraDtdb TDB at JD 2458849.5 UTC: got {tdb:.9}"
+        );
+    }
+
+    #[test]
     fn an_empty_asset_is_a_valid_held_state() {
         let bytes = write_bin(&[]).unwrap();
         let parsed = parse_bin(&bytes).unwrap();

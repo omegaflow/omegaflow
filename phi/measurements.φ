@@ -1123,7 +1123,7 @@ wasQuotedFrom publisher https://archives.esac.esa.int/psa/ftp/GIOTTO/MAG/GIO-C-M
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
 mediaType application/octet-stream
 
-observedProperty ucd:phot.flux.density;em.IR.FIR herschel_pacs_070_flux_mjy mJy
+observedProperty ucd:phot.flux.density;em.IR.FIR herschel_pacs_070_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.IR.FIR herschel_pacs_070_flux_mjy mJy 2026-12-08 "http://archives.esac.esa.int/hsa/legacy/HPDP/PACS/PACS-P/PPSC/HPPSC_Explanatory_Supplement_v2.2.pdf — For all cases the raw flux density values were corrected for the aperture size, based on Lutz (2015). Colour corrections were not applied. The units are mJy, written as double precision."
 procedure PACS
 wasQuotedFrom procedure PACS 2026-12-19 "https://www.cosmos.esa.int/web/herschel/pacs — PACS consisted of two sub-instruments: an imaging photometer with three broad bands centred at 70, 100 and 160 µm, and a two-camera Integral Field Spectrometer covering 50–210 µm."
@@ -8053,7 +8053,7 @@ publisher https://archives.esac.esa.int/
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/esdc/terms-and-conditions
 mediaType application/octet-stream
 
-observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy mJy
+observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy mJy 2026-12-06 "https://arxiv.org/pdf/1101.2041 — The FLUX and FLUX ERR columns in the ERCSC FITS files give the flux densities measured in a circular aperture of radius given by the nominal sky-averaged FWHM."
 procedure HFI
 wasQuotedFrom procedure HFI 2026-12-19 "https://irsa.ipac.caltech.edu/Missions/planck.html — High Frequency Instrument (HFI): 100, 143, 217, 353, 545 and 857 GHz"
@@ -8075,7 +8075,7 @@ publisher http://archives.ia2.inaf.it:80/vo/tap/projects/sync?REQUEST=doQuery&LA
 wasQuotedFrom publisher http://archives.ia2.inaf.it:80/vo/tap/projects/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+5000+ra,dec,flux+FROM+planck.planck_ercsc_f857+WHERE+flux+IS+NOT+NULL - -
 license LicenseRef-ia2-acknowledgement https://archives.ia2.inaf.it/
 
-observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy mJy
+observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy mJy 2026-12-06 "https://arxiv.org/pdf/1101.2041 — The FLUX and FLUX ERR columns in the ERCSC FITS files give the flux densities measured in a circular aperture of radius given by the nominal sky-averaged FWHM."
 procedure HFI
 wasQuotedFrom procedure HFI 2026-12-19 "https://irsa.ipac.caltech.edu/Missions/planck.html — High Frequency Instrument (HFI): 100, 143, 217, 353, 545 and 857 GHz"
@@ -9013,7 +9013,7 @@ license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
 mediaType application/octet-stream
 accessURL https://cdaweb.gsfc.nasa.gov/pub/data/gps/roti15min_jpl/2012/gps_roti15min_jpl_20121201_v01.cdf
 
-observedProperty ucd:phys.columnDensity cdaweb_tec_tecu TECU
+observedProperty ucd:phys.columnDensity cdaweb_tec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity cdaweb_tec_tecu TECU 2026-12-08 "https://cdaweb.gsfc.nasa.gov/pub/data/gps/tec15min_igs/2024/gps_tec15min_igs_20240501_v01.cdf — UPC, Rapid-TEC Unmapped, Total Electron Content (TEC) in TECU (10^16 m-2) - (Rapid product, 15 min res., 24 hr latency), Unmapped Image"
 procedure gps_empfaenger_igs_netz
 wasQuotedFrom procedure gps_empfaenger_igs_netz 2026-12-19 "https://geodesy.noaa.gov/CORS/data.shtml — This work has been done together with and as a component of the International GNSS Service (IGS), which coordinates the collection of GNSS tracking data from a global network of reference stations."
@@ -9034,15 +9034,15 @@ license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
 mediaType application/octet-stream
 accessURL https://cdaweb.gsfc.nasa.gov/pub/data/gps/tec15min_igs/2020/gps_tec15min_igs_20201014_v01.cdf
 
-observedProperty ucd:phys.columnDensity cdaweb_tec_tecu TECU
+observedProperty ucd:phys.columnDensity cdaweb_tec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity cdaweb_tec_tecu TECU 2026-12-08 "https://cdaweb.gsfc.nasa.gov/pub/data/gps/tec15min_igs/2024/gps_tec15min_igs_20240501_v01.cdf — UPC, Rapid-TEC Unmapped, Total Electron Content (TEC) in TECU (10^16 m-2) - (Rapid product, 15 min res., 24 hr latency), Unmapped Image"
 observedProperty qudt:Radius swarm_radius_m m
 wasQuotedFrom observedProperty qudt:Radius swarm_radius_m m 2026-12-19 "https://vires.services/hapi/info?id=SW_FAST_TECATMS_2F — Geographic radius"
-observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu TECU 2026-12-19 "https://vires.services/hapi/info?id=SW_FAST_TECATMS_2F — Relative slant TEC"
-observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu TECU
+observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu TECU 2026-12-19 "https://vires.services/hapi/info?id=SW_FAST_TECATMS_2F — Root mean square error of relative slant TEC"
-observedProperty ucd:phys.columnDensity swarm_dcb_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_dcb_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_dcb_tecu TECU 2026-12-19 "https://vires.services/hapi/info?id=SW_FAST_TECATMS_2F — GPS receiver differential code bias"
 observedProperty qudt:Length swarm_l1_carrier_phase_m m
 wasQuotedFrom observedProperty qudt:Length swarm_l1_carrier_phase_m m 2026-12-19 "https://vires.services/hapi/info?id=SW_FAST_TECATMS_2F — GPS L1 carrier phase observation"
@@ -9774,9 +9774,9 @@ observedProperty iaga:aa saber_sol_ap_index 1
 wasQuotedFrom observedProperty iaga:aa saber_sol_ap_index 1 2026-12-19 "https://cdaweb.gsfc.nasa.gov/hapi/info?id=TIMED_L2A_SABER — Magnetic Ap index (daily)"
 observedProperty iaga:kp saber_sol_kp_index 1
 wasQuotedFrom observedProperty iaga:kp saber_sol_kp_index 1 2026-12-19 "https://cdaweb.gsfc.nasa.gov/hapi/info?id=TIMED_L2A_SABER — Magnetic Kp index (3-hour)"
-observedProperty ucd:phot.flux.density saber_sol_f107_daily_sfu sfu
+observedProperty ucd:phot.flux.density saber_sol_f107_daily_sfu 10*-22.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density saber_sol_f107_daily_sfu sfu 2026-12-19 "https://cdaweb.gsfc.nasa.gov/hapi/info?id=TIMED_L2A_SABER — Solar F10.7 index (daily)"
-observedProperty ucd:phot.flux.density saber_sol_f107_81d_avg_sfu sfu
+observedProperty ucd:phot.flux.density saber_sol_f107_81d_avg_sfu 10*-22.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density saber_sol_f107_81d_avg_sfu sfu 2026-12-19 "https://cdaweb.gsfc.nasa.gov/hapi/info?id=TIMED_L2A_SABER — Solar F10.7 index (81-day)"
 observedProperty ucd:pos.earth.lat saber_sc_latitude_deg deg
 wasQuotedFrom observedProperty ucd:pos.earth.lat saber_sc_latitude_deg deg 2026-12-19 "https://cdaweb.gsfc.nasa.gov/hapi/info?id=TIMED_L2A_SABER — Spacecraft latitude (scan-average)"
@@ -11958,7 +11958,7 @@ observedProperty ucd:phys.temperature.effective teff K
 wasQuotedFrom observedProperty ucd:phys.temperature.effective teff K 2026-12-08 "https://datacentral.org.au:443/vo/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+5000+ra,dec,teff,rv_galah,parallax+FROM+galah_dr3.main_star+WHERE+parallax+IS+NOT+NULL — Spectroscopic effective temperature (used for fitting)"
 observedProperty ucd:spect.dopplerVeloc galah_dr3_rv_galah_kms km/s
 wasQuotedFrom observedProperty ucd:spect.dopplerVeloc galah_dr3_rv_galah_kms km/s 2026-12-19 "https://datacentral.org.au:443/vo/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+5000+ra,dec,teff,rv_galah,parallax+FROM+galah_dr3.main_star+WHERE+parallax+IS+NOT+NULL — SME fitted radial velocity from GALAH spectra"
-observedProperty ucd:pos.parallax galah_dr3_parallax_mas mas
+observedProperty ucd:pos.parallax galah_dr3_parallax_mas m''
 wasQuotedFrom observedProperty ucd:pos.parallax galah_dr3_parallax_mas mas 2026-12-19 "https://datacentral.org.au:443/vo/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+5000+ra,dec,teff,rv_galah,parallax+FROM+galah_dr3.main_star+WHERE+parallax+IS+NOT+NULL — propagated from Gaia DR2"
 procedure HERMES
 wasQuotedFrom procedure HERMES 2026-12-19 "https://www.galah-survey.org/details/facilities/ — HERMES spectra have a signal-to-noise ratio of 100 per resolution element in one hour of exposure time"
@@ -12061,9 +12061,9 @@ quantity decaps_dr2_extinction_mag source-parameter
 wasQuotedFrom quantity decaps_dr2_extinction_mag source-parameter 2026-12-19 "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/K88GFI — extinction (x5): 2.5th, 16th, 50th, 84th, 97.5th percentiles of the samples in A V in mag"
 observedProperty ucd:spect.dopplerVeloc decaps_dr2_rv_km_s km/s
 wasQuotedFrom observedProperty ucd:spect.dopplerVeloc decaps_dr2_rv_km_s km/s 2026-12-19 "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/K88GFI — rv (x5): 2.5th, 16th, 50th, 84th, 97.5th percentiles of the samples in R V"
-observedProperty ucd:pos.parallax decaps_parallax_mas mas
+observedProperty ucd:pos.parallax decaps_parallax_mas m''
 wasQuotedFrom observedProperty ucd:pos.parallax decaps_parallax_mas mas 2026-12-19 "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/K88GFI — parallax: Gaia DR3 parallax in mas"
-observedProperty ucd:stat.stdev decaps_parallax_error_mas mas
+observedProperty ucd:stat.stdev decaps_parallax_error_mas m''
 wasQuotedFrom observedProperty ucd:stat.stdev decaps_parallax_error_mas mas 2026-12-19 "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/K88GFI — parallax_error: Gaia DR3 parallax error in mas"
 observedProperty ucd:phot.flux;arith.ratio decaps_fracflux 1
 wasQuotedFrom observedProperty ucd:phot.flux;arith.ratio decaps_fracflux 1 2026-12-19 "https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/K88GFI — Fraction of flux in this object's PSF"
@@ -12312,7 +12312,7 @@ observedProperty ucd:pos.eq.dec;meta.main icrf3_dec deg
 wasQuotedFrom observedProperty ucd:pos.eq.dec;meta.main icrf3_dec deg 2026-12-19 "https://datacenter.iers.org/products/reference-systems/celestial/icrf3/icrf3sx.txt — Right Ascension       Declination"
 observedProperty ucd:stat.stdev icrf3_uncertainty_ra_s s
 wasQuotedFrom observedProperty ucd:stat.stdev icrf3_uncertainty_ra_s s 2026-12-19 "https://datacenter.iers.org/products/reference-systems/celestial/icrf3/icrf3sx.txt — Uncertainty"
-observedProperty ucd:stat.stdev icrf3_uncertainty_dec_arcsec arcsec
+observedProperty ucd:stat.stdev icrf3_uncertainty_dec_arcsec ''
 wasQuotedFrom observedProperty ucd:stat.stdev icrf3_uncertainty_dec_arcsec arcsec 2026-12-19 "https://datacenter.iers.org/products/reference-systems/celestial/icrf3/icrf3sx.txt — Uncertainty"
 observedProperty qudt:DimensionlessRatio icrf3_corr_ra_dec 1
 wasQuotedFrom observedProperty qudt:DimensionlessRatio icrf3_corr_ra_dec 1 2026-12-19 "https://datacenter.iers.org/products/reference-systems/celestial/icrf3/icrf3sx.txt — Corr."
@@ -12975,7 +12975,7 @@ license CC-BY-4.0 https://erddap.hfrnode.eu/erddap/legal.html
 mediaType application/json
 checksum ba64e618b18a685887757113571fc61967edd4833c8811c1263d25a8e2b5b3f8
 
-observedProperty cf:sea_water_temperature smartbay_ctd_water_temp_c degC
+observedProperty cf:sea_water_temperature smartbay_ctd_water_temp_c Cel
 wasQuotedFrom observedProperty cf:sea_water_temperature smartbay_ctd_water_temp_c degC 2026-12-08 "https://erddap.marine.ie/erddap/tabledap/smartbay_obs_ctd_sbe16.das — String units "degC";"
 observedProperty cf:sea_water_electrical_conductivity smartbay_ctd_conductivity_s_m S/m
 wasQuotedFrom observedProperty cf:sea_water_electrical_conductivity smartbay_ctd_conductivity_s_m S/m 2026-12-08 "https://erddap.marine.ie/erddap/tabledap/smartbay_obs_ctd_sbe16.das — String units "S/m";"
@@ -13558,21 +13558,21 @@ publisher https://firms.modaps.eosdis.nasa.gov/api/area/csv/{FIRMS_MAP_KEY}/VIIR
 wasQuotedFrom publisher https://firms.modaps.eosdis.nasa.gov/api/area/csv/{FIRMS_MAP_KEY}/VIIRS_SNPP_NRT/world/1 - -
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
 
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first14_peak_flux_density_mjy mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first14_peak_flux_density_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first14_peak_flux_density_mjy mJy 2026-12-14 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Peak flux density at 1.4GHz (4)"
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first14_integrated_flux_density_mjy mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first14_integrated_flux_density_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz first14_integrated_flux_density_mjy mJy 2026-12-14 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Integrated flux density at 1.4GHz (4)"
-observedProperty ucd:stat.rms first_rms_mjy mJy
+observedProperty ucd:stat.rms first_rms_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:stat.rms first_rms_mjy mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Local noise estimate (5)"
-observedProperty ucd:phys.angSize first_maj_arcsec arcsec
+observedProperty ucd:phys.angSize first_maj_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize first_maj_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Major axis (FWHM) (6)"
-observedProperty ucd:phys.angSize first_min_arcsec arcsec
+observedProperty ucd:phys.angSize first_min_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize first_min_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Minor axis (FWHM) (6)"
 observedProperty ucd:pos.posAng first_pa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng first_pa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — [0/180] Position angle (6)"
-observedProperty ucd:phys.angSize first_fmaj_arcsec arcsec
+observedProperty ucd:phys.angSize first_fmaj_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize first_fmaj_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Fitted major axis before deconvolution (7)"
-observedProperty ucd:phys.angSize first_fmin_arcsec arcsec
+observedProperty ucd:phys.angSize first_fmin_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize first_fmin_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Fitted minor axis before deconvolution (7)"
 observedProperty ucd:pos.posAng first_fpa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng first_fpa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — [0/180] Fitted PA before deconvolution (7)"
@@ -13582,15 +13582,15 @@ observedProperty qudt:Time first_ep_jd_d d
 wasQuotedFrom observedProperty qudt:Time first_ep_jd_d d 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Mean epoch in Julian Day (11)"
 observedProperty ucd:stat.stdev first_s_ep_jd_d d
 wasQuotedFrom observedProperty ucd:stat.stdev first_s_ep_jd_d d 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Epoch rms (11)"
-observedProperty ucd:meta.number first_sdss_counterparts_count count
+observedProperty ucd:meta.number first_sdss_counterparts_count {count}
 wasQuotedFrom observedProperty ucd:meta.number first_sdss_counterparts_count count 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — [0/10]? Number of SDSS-DR10 counterparts (9)"
-observedProperty ucd:pos.angDistance first_sdss_match_arcsec arcsec
+observedProperty ucd:pos.angDistance first_sdss_match_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.angDistance first_sdss_match_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — [0/8]? Closest SDSS match (9)"
 observedProperty ucd:phot.mag;em.opt.I first_sdss_i_mag mag
 wasQuotedFrom observedProperty ucd:phot.mag;em.opt.I first_sdss_i_mag mag 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — ? SDSS i magnitude of closest SDSS match (9)"
-observedProperty ucd:meta.number first_twomass_counterparts_count count
+observedProperty ucd:meta.number first_twomass_counterparts_count {count}
 wasQuotedFrom observedProperty ucd:meta.number first_twomass_counterparts_count count 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Number of 2MASS counterparts (10)"
-observedProperty ucd:pos.angDistance first_twomass_match_arcsec arcsec
+observedProperty ucd:pos.angDistance first_twomass_match_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.angDistance first_twomass_match_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — [0/8]? Closest 2MASS match (10)"
 observedProperty ucd:phot.mag;em.IR.K first_twomass_ks_mag mag
 wasQuotedFrom observedProperty ucd:phot.mag;em.IR.K first_twomass_ks_mag mag 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — ? 2MASS Ks mag. of closest 2MASS match (10)"
@@ -13813,7 +13813,7 @@ observedProperty ucd:pos.eq.dec gaiadr4_dec_deg deg
 wasQuotedFrom observedProperty ucd:pos.eq.dec gaiadr4_dec_deg deg 2026-12-20 "https://gea.esac.esa.int/tap-server/tap/sync — Declination"
 observedProperty ucd:phot.mag;em.opt gaiadr4_phot_g_mean_mag mag
 wasQuotedFrom observedProperty ucd:phot.mag;em.opt gaiadr4_phot_g_mean_mag mag 2026-12-20 "https://gea.esac.esa.int/tap-server/tap/sync — G-band mean magnitude"
-observedProperty ucd:pos.parallax.trig gaiadr4_parallax_mas mas
+observedProperty ucd:pos.parallax.trig gaiadr4_parallax_mas m''
 wasQuotedFrom observedProperty ucd:pos.parallax.trig gaiadr4_parallax_mas mas 2026-12-20 "https://gea.esac.esa.int/tap-server/tap/sync — Parallax"
 observedProperty ucd:pos.pm;pos.eq.ra gaiadr4_pmra_mas_yr mas/yr
 wasQuotedFrom observedProperty ucd:pos.pm;pos.eq.ra gaiadr4_pmra_mas_yr mas/yr 2026-12-20 "https://gea.esac.esa.int/tap-server/tap/sync — Proper motion in right ascension direction"
@@ -14105,7 +14105,7 @@ mediaType application/octet-stream
 
 observedProperty qudt:SpectralRadiance iss_lis_flash_radiance_uj_sr_m2_um uJ/sr/m2/um
 wasQuotedFrom observedProperty qudt:SpectralRadiance iss_lis_flash_radiance_uj_sr_m2_um uJ/sr/m2/um 2026-12-11 "https://d29dkgeibpazuv.cloudfront.net/pub/isslisg_v3_fin__3/docs/isslis_v3_fin_dataset.pdf — lightning_flash_radiance Flash calibrated radiance float"
-observedProperty ucd:phot.count iss_lis_event_amplitude_count count
+observedProperty ucd:phot.count iss_lis_event_amplitude_count {count}
 wasQuotedFrom observedProperty ucd:phot.count iss_lis_event_amplitude_count count 2026-12-19 "https://d29dkgeibpazuv.cloudfront.net/pub/isslisg_v3_fin__3/docs/isslis_v3_fin_dataset.pdf — Uncalibrated optical amplitude reported by instrument (a 7-bit digital count)"
 observedProperty qudt:Radiance iss_lis_event_bg_radiance_uj_sr_m2_um uJ/sr/m2/um
 wasQuotedFrom observedProperty qudt:Radiance iss_lis_event_bg_radiance_uj_sr_m2_um uJ/sr/m2/um 2026-12-19 "https://d29dkgeibpazuv.cloudfront.net/pub/isslisg_v3_fin__3/docs/isslis_v3_fin_dataset.pdf — Background radiance associated with the pixel at the time of the event"
@@ -14780,17 +14780,17 @@ ra ra
 dec dec
 observedProperty ucd:phot.flux.density;em.IR.MIR akari_mir_flux_jy 10*-26.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.IR.MIR akari_mir_flux_jy 10*-26.W/m2/Hz 2026-12-06 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — ? Flux density in AKARI/S9W filter (1)"
-observedProperty ucd:phys.angSize akari_errmaj_arcsec arcsec
+observedProperty ucd:phys.angSize akari_errmaj_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize akari_errmaj_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — Major axis of position error ellipse"
-observedProperty ucd:phys.angSize akari_errmin_arcsec arcsec
+observedProperty ucd:phys.angSize akari_errmin_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize akari_errmin_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — Minor axis of position error ellipse"
 observedProperty ucd:pos.posAng akari_errpa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng akari_errpa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — Position angle of Major axis"
 observedProperty ucd:phot.flux.density;em.IR akari_l18w_flux_jy Jy
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.IR akari_l18w_flux_jy Jy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — Flux density in AKARI/L18W filter (1)"
-observedProperty ucd:phys.angSize akari_s9w_extent_radius_arcsec arcsec
+observedProperty ucd:phys.angSize akari_s9w_extent_radius_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize akari_s9w_extent_radius_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — Radius of source extent in S9W (6)"
-observedProperty ucd:phys.angSize akari_l18w_extent_radius_arcsec arcsec
+observedProperty ucd:phys.angSize akari_l18w_extent_radius_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize akari_l18w_extent_radius_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/297?format=html&tex=true — Radius of source extent in L18W (6)"
 accessURL https://heasarc.gsfc.nasa.gov/xamin/vo/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=votable&QUERY=select+*+from+akaripsc
 checksum c9f7a0afceb727882b7e0ddf865ecc9ae9fab32ad658c5ef21ea8d7e44127603
@@ -14926,7 +14926,7 @@ observedProperty ucd:pos.eq.ra swift_grb_ra_deg deg
 wasQuotedFrom observedProperty ucd:pos.eq.ra swift_grb_ra_deg deg 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — This corresponds to the best right ascension available, obtained from one of the Swift instruments or from other space or ground measurements in equatorial coordinates."
 observedProperty ucd:pos.eq.dec swift_grb_dec_deg deg
 wasQuotedFrom observedProperty ucd:pos.eq.dec swift_grb_dec_deg deg 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — This corresponds to the best declination available, obtained from one of the Swift instruments or from other space or ground measurements in equatorial coordinates."
-observedProperty ucd:pos.angDistance swift_grb_pos_err_arcsec arcsec
+observedProperty ucd:pos.angDistance swift_grb_pos_err_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.angDistance swift_grb_pos_err_arcsec arcsec 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — The error in the best position is given in arcseconds."
 observedProperty ucd:time.duration swift_grb_duration_days day
 wasQuotedFrom observedProperty ucd:time.duration swift_grb_duration_days day 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — This field contains the duration of the observations between the start and stop times. The value is given in days."
@@ -26337,9 +26337,9 @@ observedProperty ucd:stat.snr allwise_w3_snr 1
 wasQuotedFrom observedProperty ucd:stat.snr allwise_w3_snr 1 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Signal to noise ratio"
 observedProperty ucd:stat.snr allwise_w4_snr 1
 wasQuotedFrom observedProperty ucd:stat.snr allwise_w4_snr 1 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Signal to noise ratio"
-observedProperty ucd:phys.angSize allwise_ee_maj_arcsec arcsec
+observedProperty ucd:phys.angSize allwise_ee_maj_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize allwise_ee_maj_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/328?format=html — Semi-major axis of the error ellipse"
-observedProperty ucd:phys.angSize allwise_ee_min_arcsec arcsec
+observedProperty ucd:phys.angSize allwise_ee_min_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize allwise_ee_min_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/328?format=html — Semi-minor axis of the error ellipse"
 observedProperty ucd:pos.posAng allwise_ee_pa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng allwise_ee_pa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/II/328?format=html — Position angle of the error ellipse"
@@ -27340,25 +27340,25 @@ observedProperty ucd:pos.angDistance pmy ''
 wasQuotedFrom observedProperty ucd:pos.angDistance pmy '' 2026-12-06 "https://maia.usno.navy.mil/ser7/readme.finals2000A — Bull. A PM-y (sec. of arc)"
 observedProperty ucd:time.duration eop_iers_lod_s s
 wasQuotedFrom observedProperty ucd:time.duration eop_iers_lod_s s 2026-12-06 "https://maia.usno.navy.mil/ser7/readme.finals2000A — Bull. A LOD (msec. of time)"
-observedProperty ucd:stat.stdev eop_pmx_error_arcsec arcsec
+observedProperty ucd:stat.stdev eop_pmx_error_arcsec ''
 wasQuotedFrom observedProperty ucd:stat.stdev eop_pmx_error_arcsec arcsec 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — error in PM-x (sec. of arc)"
-observedProperty ucd:stat.stdev eop_pmy_error_arcsec arcsec
+observedProperty ucd:stat.stdev eop_pmy_error_arcsec ''
 wasQuotedFrom observedProperty ucd:stat.stdev eop_pmy_error_arcsec arcsec 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — error in PM-y (sec. of arc)"
 observedProperty ucd:stat.stdev eop_ut1_utc_error_s s
 wasQuotedFrom observedProperty ucd:stat.stdev eop_ut1_utc_error_s s 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — error in UT1-UTC (sec. of time)"
 observedProperty ucd:stat.stdev eop_lod_error_ms ms
 wasQuotedFrom observedProperty ucd:stat.stdev eop_lod_error_ms ms 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — error in LOD (msec. of time) -- NOT ALWAYS FILLED"
-observedProperty ucd:pos.angDistance eop_dx_mas mas
+observedProperty ucd:pos.angDistance eop_dx_mas m''
 wasQuotedFrom observedProperty ucd:pos.angDistance eop_dx_mas mas 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — Bull. A dX wrt IAU2000A Nutation (msec. of arc), Free Core Nutation NOT Removed"
-observedProperty ucd:stat.stdev eop_dx_error_mas mas
+observedProperty ucd:stat.stdev eop_dx_error_mas m''
 wasQuotedFrom observedProperty ucd:stat.stdev eop_dx_error_mas mas 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — error in dX (msec. of arc)"
-observedProperty ucd:pos.angDistance eop_dy_mas mas
+observedProperty ucd:pos.angDistance eop_dy_mas m''
 wasQuotedFrom observedProperty ucd:pos.angDistance eop_dy_mas mas 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — Bull. A dY wrt IAU2000A Nutation (msec. of arc), Free Core Nutation NOT Removed"
-observedProperty ucd:stat.stdev eop_dy_error_mas mas
+observedProperty ucd:stat.stdev eop_dy_error_mas m''
 wasQuotedFrom observedProperty ucd:stat.stdev eop_dy_error_mas mas 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — error in dY (msec. of arc)"
-observedProperty ucd:pos.angDistance eop_bull_b_dx_mas mas
+observedProperty ucd:pos.angDistance eop_bull_b_dx_mas m''
 wasQuotedFrom observedProperty ucd:pos.angDistance eop_bull_b_dx_mas mas 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — Bull. B dX wrt IAU2000A Nutation (msec. of arc)"
-observedProperty ucd:pos.angDistance eop_bull_b_dy_mas mas
+observedProperty ucd:pos.angDistance eop_bull_b_dy_mas m''
 wasQuotedFrom observedProperty ucd:pos.angDistance eop_bull_b_dy_mas mas 2026-12-19 "https://maia.usno.navy.mil/ser7/readme.finals2000A — Bull. B dY wrt IAU2000A Nutation (msec. of arc)"
 procedure VLBI
 wasQuotedFrom procedure VLBI 2026-12-19 "https://www.earthdata.nasa.gov/data/space-geodesy-techniques/vlbi — Very Long Baseline Interferometry (VLBI) is a geometric technique: it measures the time difference between the arrival at two Earth-based antennas of a radio wavefront emitted by a distant quasar."
@@ -27891,7 +27891,7 @@ license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
 mediaType application/x-netcdf
 checksum e317e981a7bebbb9bc13a24d3270507a215af71296f2a6afc99061894239f007
 
-observedProperty cf:sea_water_temperature woa23_sea_water_temperature_degc degC
+observedProperty cf:sea_water_temperature woa23_sea_water_temperature_degc Cel
 wasQuotedFrom observedProperty cf:sea_water_temperature woa23_sea_water_temperature_degc degC 2026-12-08 "https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/temperature/netcdf/decav81B0/1.00/woa23_decav81B0_t00_01.nc — attr units = degrees_celsius"
 procedure CTD
 wasQuotedFrom procedure CTD 2026-12-19 "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0113652&type=printable — a pumped conductivity, temperature and depth (CTD) sampler (SBE MicroCAT, Seabird, Seattle, WA, USA)"
@@ -31445,7 +31445,7 @@ mediaType application/octet-stream
 
 observedProperty qudt:SpectralRadiance himawari_ahi_radiance W/m2/sr/um
 wasQuotedFrom observedProperty qudt:SpectralRadiance himawari_ahi_radiance W/m2/sr/um 2026-12-19 "https://www.data.jma.go.jp/mscweb/en/himawari89/space_segment/hsd_sample/HS_D_users_guide_en_v13.pdf — The term “radiance” refers to spectral radiance."
-observedProperty ucd:phot.count himawari_ahi_pixel_count count
+observedProperty ucd:phot.count himawari_ahi_pixel_count {count}
 wasQuotedFrom observedProperty ucd:phot.count himawari_ahi_pixel_count count 2026-12-19 "https://www.data.jma.go.jp/mscweb/en/himawari89/space_segment/hsd_sample/HS_D_users_guide_en_v13.pdf — Count value of each pixel"
 procedure AHI
 wasQuotedFrom procedure AHI 2026-12-19 "https://www.data.jma.go.jp/mscweb/en/himawari89/space_segment/spsg_ahi.html — Himawari-8 and Himawari-9 have a new payload called the Advanced Himawari Imager (AHI) for dedicated meteorological mission."
@@ -31711,7 +31711,7 @@ observedProperty qudt:Dimensionless omni_alfven_mach_number 1
 wasQuotedFrom observedProperty qudt:Dimensionless omni_alfven_mach_number 1 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — 1AU IP Alfven mach number (half-hour midpoint) [Mach_num1800]"
 observedProperty ucd:phot.flux omni_proton_flux_gt10mev_cm2_s_sr 1/(cm2 s sr)
 wasQuotedFrom observedProperty ucd:phot.flux omni_proton_flux_gt10mev_cm2_s_sr 1/(cm2 s sr) 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — 1AU Proton flux >10 MeV (1/(SQcm-ster-s)) (half-hour midpoint) [PR-FLX_101800]"
-observedProperty ucd:phot.flux.density omni_f107_solar_flux_sfu sfu
+observedProperty ucd:phot.flux.density omni_f107_solar_flux_sfu 10*-22.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density omni_f107_solar_flux_sfu sfu 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — F10.7 - Daily 10.7 cm solar radio flux, units: 10**(-22) Joules/second/square-meter/Hertz, from NGDC (1963/001-2026/319), (half-hour midpoint) [F10_INDEX1800]"
 observedProperty iaga:kp omni_kp_index 1
 wasQuotedFrom observedProperty iaga:kp omni_kp_index 1 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — Kp - 3-hour Kp*10 (Kp=1-,1,1+ corresponds to 7,10,13), fromNGDC (1963/001-2026/319) (half-hour midpoint) [KP1800]"
@@ -31723,7 +31723,7 @@ observedProperty ucd:phys.magField omni_ap_index nT
 wasQuotedFrom observedProperty ucd:phys.magField omni_ap_index nT 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — ap - 3-hour ap-index (1963/001-2026/319), from NGDC (half-hour midpoint) [AP_INDEX1800]"
 observedProperty qudt:ElectricField omni_electric_field_mvm mV/m
 wasQuotedFrom observedProperty qudt:ElectricField omni_electric_field_mvm mV/m 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — 1AU IP Electric Field (mV/m) (half-hour midpoint) [E1800]"
-observedProperty ucd:meta.number omni_sunspot_number count
+observedProperty ucd:meta.number omni_sunspot_number {count}
 wasQuotedFrom observedProperty ucd:meta.number omni_sunspot_number count 2026-12-19 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — Daily sunspot number V2, from http://sidc.oma.be/silso/datafiles/ (1963/001-2026/304) (half-hour midpoint) [R1800]"
 observedProperty qudt:MagneticFluxDensity omni_imf_abs_b1800_nt nT
 wasQuotedFrom observedProperty qudt:MagneticFluxDensity omni_imf_abs_b1800_nt nT 2026-12-21 "https://cdaweb.gsfc.nasa.gov/misc/NotesO.html#OMNI2_H0_MRG1HR — 1AU IP Average B Field Magnitude, nT, (last currently-available OMNI B-field data Oct 25, 2026) (half-hour midpoint) [ABS_B1800]"
@@ -58561,9 +58561,9 @@ observedProperty ucd:pos.cartesian.y bc_mpo_posy_km km
 wasQuotedFrom observedProperty ucd:pos.cartesian.y bc_mpo_posy_km km 2026-12-19 "https://psa.esa.int/psa-tap/data?retrieval_access=DIRECT&retrieval_type=PRODUCT&tapclient=EPN-TAP&id=urn:esa:psa:bc_mpo_mag:data_derived:mag_der_sc_ib_a001_e2k_00000_20181024 — S/C position Y component, ECLIPJ2000 coordinates. Value is given in KILOMETER."
 observedProperty ucd:pos.cartesian.z bc_mpo_posz_km km
 wasQuotedFrom observedProperty ucd:pos.cartesian.z bc_mpo_posz_km km 2026-12-19 "https://psa.esa.int/psa-tap/data?retrieval_access=DIRECT&retrieval_type=PRODUCT&tapclient=EPN-TAP&id=urn:esa:psa:bc_mpo_mag:data_derived:mag_der_sc_ib_a001_e2k_00000_20181024 — S/C position Z component, ECLIPJ2000 coordinates. Value is given in KILOMETER."
-observedProperty qudt:Temperature bc_mpo_mag_sens_temp1_c degC
+observedProperty qudt:Temperature bc_mpo_mag_sens_temp1_c Cel
 wasQuotedFrom observedProperty qudt:Temperature bc_mpo_mag_sens_temp1_c degC 2026-12-19 "https://psa.esa.int/psa-tap/data?retrieval_access=DIRECT&retrieval_type=PRODUCT&tapclient=EPN-TAP&id=urn:esa:psa:bc_mpo_mag:data_derived:mag_der_sc_ib_a001_e2k_00000_20181024 — Temperature of the magnetic field sensor measured by the temperature sensor T1, Value is given in DEGREES CELSIUS. Value is averaged to a 1-Second-MEAN Value."
-observedProperty qudt:Temperature bc_mpo_mag_elec_temp_c degC
+observedProperty qudt:Temperature bc_mpo_mag_elec_temp_c Cel
 wasQuotedFrom observedProperty qudt:Temperature bc_mpo_mag_elec_temp_c degC 2026-12-19 "https://psa.esa.int/psa-tap/data?retrieval_access=DIRECT&retrieval_type=PRODUCT&tapclient=EPN-TAP&id=urn:esa:psa:bc_mpo_mag:data_derived:mag_der_sc_ib_a001_e2k_00000_20181024 — Temperature of the MPO-MAG electronics measured by temperature sensor T_ELEC, Value is given in DEGREES CELSIUS and averaged to a 1-Second-MEAN Value."
 procedure MPO-MAG
 wasQuotedFrom procedure MPO-MAG 2026-12-19 "https://www.cosmos.esa.int/web/bepicolombo/mpo/mag — MPO-MAG is a dual digital fluxgate magnetometer, which shall be used to measure DC and low frequency perturbations of the magnetic field."
@@ -60663,7 +60663,7 @@ checksum 218861e44619f32b4c9c3aeace335f42b8e2e384194f89a176b4454c73838902
 
 first flux solar_f107_flux_sfu 10*-22.W/m2/Hz
 procedure DRAO
-observedProperty ucd:phot.flux.density;em.radio f107_cm_flux sfu
+observedProperty ucd:phot.flux.density;em.radio f107_cm_flux 10*-22.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio f107_cm_flux sfu 2026-12-13 "SWPC F10.7 cm solar radio flux https://services.swpc.noaa.gov/json/f107_cm_flux.json"
 wasQuotedFrom procedure DRAO 2026-12-19 "https://chime-experiment.ca/en — The CHIME Telescope is located at the Dominion Radio Astrophysical Observatory , a national facility for astronomy operated by the National Research Council of Canada ."
 frequency 86400
@@ -80371,7 +80371,7 @@ observedProperty ucd:time.period hipparcos_period_d d
 wasQuotedFrom observedProperty ucd:time.period hipparcos_period_d d 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe — ? Variability period (days) (H51)"
 observedProperty ucd:pos.posAng hipparcos_theta_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng hipparcos_theta_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe — ? Position angle between components (H63)"
-observedProperty ucd:pos.angDistance hipparcos_rho_arcsec arcsec
+observedProperty ucd:pos.angDistance hipparcos_rho_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.angDistance hipparcos_rho_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe — ? Angular separation between components (H64)"
 observedProperty ucd:phot.mag hipparcos_dhp_mag mag
 wasQuotedFrom observedProperty ucd:phot.mag hipparcos_dhp_mag mag 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe — ? Magnitude difference of components (H66)"
@@ -80422,21 +80422,21 @@ checksum c4db13b85cf172b90af91692f467eb35538f85a5e8f12859281de4d1d35332ee
 publisher https://dataverse.harvard.edu/
 license CC0-1.0 https://doi.org/10.7910/DVN/SCRUCD
 
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz nvss_1_4ghz_flux_mjy mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz nvss_1_4ghz_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz nvss_1_4ghz_flux_mjy mJy 2026-12-06 "https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=VIII/65/nvss — Integrated 1.4GHz flux density of radio source"
 observedProperty ucd:instr.pixel nvss_xpos_pix pix
 wasQuotedFrom observedProperty ucd:instr.pixel nvss_xpos_pix pix 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — X position (RA direction) of the radio source"
 observedProperty ucd:instr.pixel nvss_ypos_pix pix
 wasQuotedFrom observedProperty ucd:instr.pixel nvss_ypos_pix pix 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — Y position (Dec direction) of the radio source"
-observedProperty ucd:phys.angSize nvss_majaxis_arcsec arcsec
+observedProperty ucd:phys.angSize nvss_majaxis_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize nvss_majaxis_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — Fitted (deconvolved) major axis of radio source"
-observedProperty ucd:phys.angSize nvss_minaxis_arcsec arcsec
+observedProperty ucd:phys.angSize nvss_minaxis_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize nvss_minaxis_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — Fitted (deconvolved) minor axis of radio source"
 observedProperty ucd:pos.posAng nvss_pa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng nvss_pa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — [-90, 90]? Position angle of fitted major axis"
-observedProperty ucd:phot.flux.density nvss_residual_flux_mjy mJy
+observedProperty ucd:phot.flux.density nvss_residual_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density nvss_residual_flux_mjy mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — ? Peak residual flux, in mJy/beam (3)"
-observedProperty ucd:phot.flux.density nvss_polarized_flux_mjy mJy
+observedProperty ucd:phot.flux.density nvss_polarized_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density nvss_polarized_flux_mjy mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — ? Integrated linearly polarized flux density"
 observedProperty ucd:pos.posAng nvss_pol_pa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng nvss_pol_pa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — [-90,90]? The position angle of polFlux (4)"
@@ -80869,19 +80869,19 @@ license LicenseRef-PD-USGov https://ssd.jpl.nasa.gov/
 mediaType text/plain
 checksum c89851e4b43c51488a68d5462bb3381f842e0b0fdf11d0d452ccbb5cf729131a
 
-observedProperty ucd:pos.eq.ra npts3d_ra_arcsec arcsec
+observedProperty ucd:pos.eq.ra npts3d_ra_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.eq.ra npts3d_ra_arcsec arcsec 2026-12-06 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — "Observed right ascension, in arcseconds""
-observedProperty ucd:pos.eq.dec npts3d_dec_arcsec arcsec
+observedProperty ucd:pos.eq.dec npts3d_dec_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.eq.dec npts3d_dec_arcsec arcsec 2026-12-06 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — "Observed declination, in arcseconds""
 observedProperty qudt:Time npts3d_two_way_time_us us
 wasQuotedFrom observedProperty qudt:Time npts3d_two_way_time_us us 2026-12-08 "https://qudt.org/vocab/quantitykind/Time — rdfs:label "Time"@en"
-observedProperty ucd:pos.eq.ra;arith.diff npts3d_ra_diff_arcsec arcsec
+observedProperty ucd:pos.eq.ra;arith.diff npts3d_ra_diff_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.eq.ra;arith.diff npts3d_ra_diff_arcsec arcsec 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — Difference between observed right ascension and value on DE 405"
-observedProperty ucd:stat.stdev npts3d_ra_unc_arcsec arcsec
+observedProperty ucd:stat.stdev npts3d_ra_unc_arcsec ''
 wasQuotedFrom observedProperty ucd:stat.stdev npts3d_ra_unc_arcsec arcsec 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — Uncertainty in right ascension"
-observedProperty ucd:pos.eq.dec;arith.diff npts3d_dec_diff_arcsec arcsec
+observedProperty ucd:pos.eq.dec;arith.diff npts3d_dec_diff_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.eq.dec;arith.diff npts3d_dec_diff_arcsec arcsec 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — Difference between observed declination and value on DE 405"
-observedProperty ucd:stat.stdev npts3d_dec_unc_arcsec arcsec
+observedProperty ucd:stat.stdev npts3d_dec_unc_arcsec ''
 wasQuotedFrom observedProperty ucd:stat.stdev npts3d_dec_unc_arcsec arcsec 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — Uncertainty in declination"
 observedProperty ucd:stat.fit.residual npts3d_two_way_time_diff_us us
 wasQuotedFrom observedProperty ucd:stat.fit.residual npts3d_two_way_time_diff_us us 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/npts3d_format.txt — Difference between observed two-way range and value on DE 405"
@@ -81274,7 +81274,7 @@ observedProperty ucd:pos.eq.ra vlbaobs_ra_hms hh_mm_ss
 wasQuotedFrom observedProperty ucd:pos.eq.ra vlbaobs_ra_hms hh_mm_ss 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/vlbaobs.txt — Right Ascension"
 observedProperty ucd:stat.stdev vlbaobs_ra_sigma_s s
 wasQuotedFrom observedProperty ucd:stat.stdev vlbaobs_ra_sigma_s s 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/vlbaobs.txt — sig R.A."
-observedProperty ucd:stat.stdev vlbaobs_dec_sigma_arcsec arcsec
+observedProperty ucd:stat.stdev vlbaobs_dec_sigma_arcsec ''
 wasQuotedFrom observedProperty ucd:stat.stdev vlbaobs_dec_sigma_arcsec arcsec 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/vlbaobs.txt — sig Dec."
 procedure VLBA
 wasQuotedFrom procedure VLBA 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/vlbaobs.txt — VLBA Observations of Cassini spacecraft at Saturn"
@@ -81293,9 +81293,9 @@ license LicenseRef-PD-USGov https://ssd.jpl.nasa.gov/
 mediaType text/plain
 checksum 1dd130e59918d5db82aa83525869a3f1d66110e320524387fc0a41434a736d84
 
-observedProperty ucd:pos.eq.ra;arith.diff vlbi_angular_correction_mas mas
+observedProperty ucd:pos.eq.ra;arith.diff vlbi_angular_correction_mas m''
 wasQuotedFrom observedProperty ucd:pos.eq.ra;arith.diff vlbi_angular_correction_mas mas 2026-12-06 "https://ssd.jpl.nasa.gov/dat/planets/vlbiobs_jun2013.txt — Correction to DE405 (milli-arcseconds)"
-observedProperty ucd:stat.stdev vlbi_measurement_uncertainty_mas mas
+observedProperty ucd:stat.stdev vlbi_measurement_uncertainty_mas m''
 wasQuotedFrom observedProperty ucd:stat.stdev vlbi_measurement_uncertainty_mas mas 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/vlbiobs_jun2013.txt — Measurement uncertainty (milli-arcseconds)"
 observedProperty ucd:pos.posAng vlbi_baseline_angle_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng vlbi_baseline_angle_deg deg 2026-12-19 "https://ssd.jpl.nasa.gov/dat/planets/vlbiobs_jun2013.txt — Angle (degrees) of VLBI baseline"
@@ -81339,7 +81339,7 @@ checksum befceb1486f033e24b5b066e28e2f21db7970dcaf3088a0bae82b321301b857c
 license CC-BY-SA-4.0 https://opendata.auger.org/
 publisher https://opendata.auger.org/catalog/data.zip
 
-observedProperty ucd:phot.flux.density solar_f107_flux_sfu sfu
+observedProperty ucd:phot.flux.density solar_f107_flux_sfu 10*-22.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density solar_f107_flux_sfu sfu 2026-12-19 "https://www.swpc.noaa.gov/phenomena/f107-cm-radio-emissions — One s.f.u. is defined as 10 -22 W m -2 Hz -1 ."
 observedProperty ucd:pos.earth.lat mgd77_latitude_deg deg
 wasQuotedFrom observedProperty ucd:pos.earth.lat mgd77_latitude_deg deg 2026-12-19 "https://www.ngdc.noaa.gov/mgg/dat/geodas/docs/mgd77.txt — in decimal degrees"
@@ -81530,15 +81530,15 @@ observedProperty ucd:instr.pixel nvss_xpos_pix pix
 wasQuotedFrom observedProperty ucd:instr.pixel nvss_xpos_pix pix 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — X position (RA direction) of the radio source"
 observedProperty ucd:instr.pixel nvss_ypos_pix pix
 wasQuotedFrom observedProperty ucd:instr.pixel nvss_ypos_pix pix 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — Y position (Dec direction) of the radio source"
-observedProperty ucd:phys.angSize nvss_majaxis_arcsec arcsec
+observedProperty ucd:phys.angSize nvss_majaxis_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize nvss_majaxis_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — Fitted (deconvolved) major axis of radio source"
-observedProperty ucd:phys.angSize nvss_minaxis_arcsec arcsec
+observedProperty ucd:phys.angSize nvss_minaxis_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize nvss_minaxis_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — Fitted (deconvolved) minor axis of radio source"
 observedProperty ucd:pos.posAng nvss_pa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng nvss_pa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — [-90, 90]? Position angle of fitted major axis"
-observedProperty ucd:phot.flux.density nvss_residual_flux_mjy mJy
+observedProperty ucd:phot.flux.density nvss_residual_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density nvss_residual_flux_mjy mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — ? Peak residual flux, in mJy/beam (3)"
-observedProperty ucd:phot.flux.density nvss_polarized_flux_mjy mJy
+observedProperty ucd:phot.flux.density nvss_polarized_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density nvss_polarized_flux_mjy mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — ? Integrated linearly polarized flux density"
 observedProperty ucd:pos.posAng nvss_pol_pa_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng nvss_pol_pa_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/65?format=html — [-90,90]? The position angle of polFlux (4)"
@@ -81563,15 +81563,15 @@ wasQuotedFrom publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync tabl
 license LicenseRef-vizier-scientific-free https://ssd.jpl.nasa.gov/
 mediaType application/octet-stream
 
-observedProperty qudt:Velocity itslive_velocity_m_yr m/yr
+observedProperty qudt:Velocity itslive_velocity_m_yr m/a
 wasQuotedFrom observedProperty qudt:Velocity itslive_velocity_m_yr m/yr 2026-12-06 "https://stac.itslive.cloud/collections/itslive-granules — ITS_LIVE Landsat Image-Pair Glacier and Ice Sheet Surface Velocities, Version 1"
-observedProperty ucd:stat.stdev itslive_velocity_error_m_yr m/yr
+observedProperty ucd:stat.stdev itslive_velocity_error_m_yr m/a
 wasQuotedFrom observedProperty ucd:stat.stdev itslive_velocity_error_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Ice velocity magnitude error"
-observedProperty ucd:phys.veloc itslive_velocity_x_m_yr m/yr
+observedProperty ucd:phys.veloc itslive_velocity_x_m_yr m/a
 wasQuotedFrom observedProperty ucd:phys.veloc itslive_velocity_x_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Ice velocity component in x direction"
-observedProperty ucd:phys.veloc itslive_velocity_y_m_yr m/yr
+observedProperty ucd:phys.veloc itslive_velocity_y_m_yr m/a
 wasQuotedFrom observedProperty ucd:phys.veloc itslive_velocity_y_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Ice velocity component in y direction"
-observedProperty ucd:phys.veloc itslive_seasonal_amplitude_m_yr m/yr
+observedProperty ucd:phys.veloc itslive_seasonal_amplitude_m_yr m/a
 wasQuotedFrom observedProperty ucd:phys.veloc itslive_seasonal_amplitude_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Climatological mean seasonal amplitude in the direction of mean flow (m/yr)."
 observedProperty ucd:phys.acceleration itslive_velocity_trend_m_yr2 m/yr2
 wasQuotedFrom observedProperty ucd:phys.acceleration itslive_velocity_trend_m_yr2 m/yr2 2026-12-19 "https://stac.itslive.cloud/collections — Trend in vx (m/y²)"
@@ -81593,11 +81593,11 @@ license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
 
 observedProperty qudt:Velocity its_live_velocity m/a
 wasQuotedFrom observedProperty qudt:Velocity its_live_velocity m/a 2026-12-06 "https://stac.itslive.cloud/collections/itslive-granules — ITS_LIVE Landsat Image-Pair Glacier and Ice Sheet Surface Velocities, Version 1"
-observedProperty ucd:stat.stdev itslive_velocity_error_m_yr m/yr
+observedProperty ucd:stat.stdev itslive_velocity_error_m_yr m/a
 wasQuotedFrom observedProperty ucd:stat.stdev itslive_velocity_error_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Ice velocity magnitude error"
-observedProperty ucd:phys.veloc itslive_velocity_x_m_yr m/yr
+observedProperty ucd:phys.veloc itslive_velocity_x_m_yr m/a
 wasQuotedFrom observedProperty ucd:phys.veloc itslive_velocity_x_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Ice velocity component in x direction"
-observedProperty ucd:phys.veloc itslive_velocity_y_m_yr m/yr
+observedProperty ucd:phys.veloc itslive_velocity_y_m_yr m/a
 wasQuotedFrom observedProperty ucd:phys.veloc itslive_velocity_y_m_yr m/yr 2026-12-19 "https://stac.itslive.cloud/collections — Ice velocity component in y direction"
 procedure Landsat
 wasQuotedFrom procedure Landsat 2026-12-19 "https://stac.itslive.cloud/collections — provides global measurements of glacier and ice sheet surface velocities at 240 m resolution, generated from Landsat 4, 5, 7, and 8 optical image pairs"
@@ -81628,7 +81628,7 @@ observedProperty ucd:phot.count stereo_euvi_304_mean 1
 wasQuotedFrom observedProperty ucd:phot.count stereo_euvi_304_mean 1 2026-12-09 "https://hesperia.gsfc.nasa.gov/ssw/stereo/secchi/doc/euvi_prep.html — The photometric correction for EUVI converts the images values from digital number (DN) to the physical units of normalized detected photons."
 observedProperty ucd:time.duration stereo_euvi_exptime_s s
 wasQuotedFrom observedProperty ucd:time.duration stereo_euvi_exptime_s s 2026-12-19 "https://hesperia.gsfc.nasa.gov/ssw/stereo/secchi/doc/euvi_prep.html — The exposure time (EXPTIME) will be in the 0.5 header."
-observedProperty ucd:phot.count stereo_euvi_biasmean_dn DN
+observedProperty ucd:phot.count stereo_euvi_biasmean_dn {DN}
 wasQuotedFrom observedProperty ucd:phot.count stereo_euvi_biasmean_dn DN 2026-12-19 "https://hesperia.gsfc.nasa.gov/ssw/stereo/secchi/doc/euvi_prep.html — The mean (BIASMEAN) and standard deviation (BIASSDEV) of the CCD bias will be in the 0.5 header."
 observedProperty ucd:instr.pixel stereo_euvi_crpix_pix Pixel
 wasQuotedFrom observedProperty ucd:instr.pixel stereo_euvi_crpix_pix Pixel 2026-12-19 "https://hesperia.gsfc.nasa.gov/ssw/stereo/secchi/doc/euvi_prep.html — In the header CRPIX1 and CRPIX2 are changed."
@@ -83279,7 +83279,7 @@ publisher https://supermag.jhuapl.edu/lib/services/
 wasQuotedFrom publisher https://supermag.jhuapl.edu/lib/services/ - -
 license LicenseRef-no-redistribution https://supermag.jhuapl.edu/lib/services/
 
-observedProperty ucd:phys.columnDensity absolute_vertical_tec TECU
+observedProperty ucd:phys.columnDensity absolute_vertical_tec 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity absolute_vertical_tec TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Absolute vertical TEC"
 observedProperty ucd:pos.earth.lat swarm_tec_latitude_deg degree
 wasQuotedFrom observedProperty ucd:pos.earth.lat swarm_tec_latitude_deg degree 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Geographic latitude"
@@ -83291,17 +83291,17 @@ observedProperty ucd:pos.cartesian swarm_gps_position_km km
 wasQuotedFrom observedProperty ucd:pos.cartesian swarm_gps_position_km km 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — X-,Y-,Z-coordinates (WGS84) of the GPS satellite"
 observedProperty ucd:pos.cartesian swarm_leo_position_m m
 wasQuotedFrom observedProperty ucd:pos.cartesian swarm_leo_position_m m 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — X-,Y-,Z-coordinates (WGS84) of the LEO satellite"
-observedProperty ucd:phys.columnDensity swarm_absolute_stec_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_absolute_stec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_absolute_stec_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Absolute slant TEC"
 observedProperty ucd:pos.el.el swarm_elevation_angle_deg degree
 wasQuotedFrom observedProperty ucd:pos.el.el swarm_elevation_angle_deg degree 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Elevation Angle"
-observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Relative slant TEC"
-observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu TECU
+observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Root mean square error of relative slant TEC"
-observedProperty ucd:phys.columnDensity swarm_dcb_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_dcb_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_dcb_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — GPS receiver differential code bias"
-observedProperty ucd:stat.error;phys.dispMeasure swarm_dcb_error_tecu TECU
+observedProperty ucd:stat.error;phys.dispMeasure swarm_dcb_error_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:stat.error;phys.dispMeasure swarm_dcb_error_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Error of the GPS receiver differential code bias"
 observedProperty qudt:Length swarm_l1_carrier_phase_m m
 wasQuotedFrom observedProperty qudt:Length swarm_l1_carrier_phase_m m 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — GPS L1 carrier phase observation"
@@ -83374,7 +83374,7 @@ publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync?REQUEST=doQuery&LA
 wasQuotedFrom publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+RAJ2000,DEJ2000,UD,LD,Plx+FROM+%22J/A%2BA/431/773/charm2%22+WHERE+Method=%27LO%27 - -
 license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/licences_vizier.html
 
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz S1400 mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz S1400 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz S1400 mJy 2026-12-06 "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=J/ApJS/208/17/psrcat — 1400MHz radio flux density"
 procedure LAT
 wasQuotedFrom procedure LAT 2026-12-19 "https://www-glast.stanford.edu/ — The LAT is an imaging high-energy gamma-ray telescope covering the energy range from about 20 MeV to more than 300 GeV."
@@ -83400,7 +83400,7 @@ license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/lice
 
 observedProperty ucd:phot.flux.density;em.radio.3-6GHz Speak mJy/beam
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.3-6GHz Speak mJy/beam 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/ApJS/205/1?format=html — 5GHz peak of Gaussian fit or peak pixel (in units of mJy/beam)"
-observedProperty ucd:phot.flux.density;em.radio.3-6GHz Sint mJy
+observedProperty ucd:phot.flux.density;em.radio.3-6GHz Sint 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.3-6GHz Sint mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/ApJS/205/1?format=html — 5GHz integrated flux density"
 procedure VLA
 wasQuotedFrom procedure VLA 2026-12-19 "https://www.cadc-ccda.hia-iha.nrc-cnrc.gc.ca/en/vlass/ — VLASS uses approximately 5500 hours of time on the Karl G. Jansky Very Large Array"
@@ -83422,9 +83422,9 @@ publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync?REQUEST=doQuery&LA
 wasQuotedFrom publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+2000+Name,RAJ2000,DEJ2000,Speak,Sint+FROM+"J/ApJS/205/1/catalog"+WHERE+RAJ2000+IS+NOT+NULL+AND+Speak>1+ORDER+BY+Speak+DESC - -
 license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/licences_vizier.html
 
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz Fpeak mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz Fpeak 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz Fpeak mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Peak flux density at 1.4GHz (4)"
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz Fint mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz Fint 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz Fint mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — Integrated flux density at 1.4GHz (4)"
 procedure VLA
 wasQuotedFrom procedure VLA 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/VIII/92?format=html — It uses the VLA (Very Large Array, a facility of the National Radio Observatory (NRAO)) at a frequency of 1.4GHz"
@@ -83648,7 +83648,7 @@ wasQuotedFrom publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync tabl
 license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/licences_vizier.html
 mediaType application/json
 
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz bzcat5_radio_flux_mjy mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz bzcat5_radio_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz bzcat5_radio_flux_mjy mJy 2026-12-06 "https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=VII/274/bzcat5 — ? Flux density at 1.4/0.843GHz"
 featureOfInterest at sun
 wasQuotedFrom at sun - -
@@ -83851,9 +83851,9 @@ observedProperty ucd:em.freq frb_scintillation_bandwidth_mhz MHz
 wasQuotedFrom observedProperty ucd:em.freq frb_scintillation_bandwidth_mhz MHz 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/693/A279?format=html — Scintillation bandwidth"
 observedProperty ucd:em.freq frb_bandwidth_mhz MHz
 wasQuotedFrom observedProperty ucd:em.freq frb_bandwidth_mhz MHz 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/693/A279?format=html — Burst bandwidth (2)"
-observedProperty ucd:phys.angSize frb_loc_a_arcsec arcsec
+observedProperty ucd:phys.angSize frb_loc_a_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize frb_loc_a_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/693/A279?format=html — Localisation ellipse semi-major axis (3)"
-observedProperty ucd:phys.angSize frb_loc_b_arcsec arcsec
+observedProperty ucd:phys.angSize frb_loc_b_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize frb_loc_b_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/693/A279?format=html — Localisation ellipse semi-minor axis (3)"
 observedProperty ucd:pos.posAng frb_loc_theta_deg deg
 wasQuotedFrom observedProperty ucd:pos.posAng frb_loc_theta_deg deg 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/693/A279?format=html — Burst localisation ellipse angle (3)"
@@ -84180,7 +84180,7 @@ observedProperty ucd:phys.dispMeasure pulsar_dm_pc_cm3 pc/cm3
 wasQuotedFrom observedProperty ucd:phys.dispMeasure pulsar_dm_pc_cm3 pc/cm3 2026-12-19 "https://vizier.cfa.harvard.edu/viz-bin/asu-xml?-source=B/psr/psr&out.max=1 — Dispersion measure"
 observedProperty ucd:stat.error;phys.dispMeasure pulsar_dm_unc_pc_cm3 pc/cm3
 wasQuotedFrom observedProperty ucd:stat.error;phys.dispMeasure pulsar_dm_unc_pc_cm3 pc/cm3 2026-12-19 "https://vizier.cfa.harvard.edu/viz-bin/asu-xml?-source=B/psr/psr&out.max=1 — Mean error on e_DM"
-observedProperty ucd:phot.flux.density;em.radio.750-1500MHz S1400 mJy
+observedProperty ucd:phot.flux.density;em.radio.750-1500MHz S1400 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.750-1500MHz S1400 mJy 2026-12-08 "https://cdsarc.cds.unistra.fr/ftp/B/psr/ReadMe — S1400 ? Mean flux density at 1400MHz"
 procedure radio_telescope
 wasQuotedFrom procedure radio_telescope 2026-12-19 "https://www.spaceweather.gc.ca/solarflux/sx-1-en.php — The 10.7cm Solar Flux, i.e., the solar flux density at 10.7cm wavelength is measured using two fully automated radio telescopes (called Flux Monitors )"
@@ -84309,7 +84309,7 @@ observedProperty ucd:pos.eq.ra swift_grb_ra_deg deg
 wasQuotedFrom observedProperty ucd:pos.eq.ra swift_grb_ra_deg deg 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — This corresponds to the best right ascension available, obtained from one of the Swift instruments or from other space or ground measurements in equatorial coordinates."
 observedProperty ucd:pos.eq.dec swift_grb_dec_deg deg
 wasQuotedFrom observedProperty ucd:pos.eq.dec swift_grb_dec_deg deg 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — This corresponds to the best declination available, obtained from one of the Swift instruments or from other space or ground measurements in equatorial coordinates."
-observedProperty ucd:pos.angDistance swift_grb_pos_err_arcsec arcsec
+observedProperty ucd:pos.angDistance swift_grb_pos_err_arcsec ''
 wasQuotedFrom observedProperty ucd:pos.angDistance swift_grb_pos_err_arcsec arcsec 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — The error in the best position is given in arcseconds."
 observedProperty ucd:time.duration swift_grb_duration_days day
 wasQuotedFrom observedProperty ucd:time.duration swift_grb_duration_days day 2026-12-19 "https://heasarc.gsfc.nasa.gov/W3Browse/swift/swiftgrb.html — This field contains the duration of the observations between the start and stop times. The value is given in days."
@@ -85002,7 +85002,7 @@ hapi density=density
 license LicenseRef-vires-esa-data-terms https://vires.services/
 mediaType application/json
 
-observedProperty ucd:phys.columnDensity Absolute_VTEC TECU
+observedProperty ucd:phys.columnDensity Absolute_VTEC 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity Absolute_VTEC TECU 2026-12-06 "https://vires.services/hapi/info?id=CH_OPER_TEC_TMS_2F — "Absolute vertical TEC""
 procedure VFM
 wasQuotedFrom procedure VFM 2026-12-19 "https://vires.services/hapi/info?id=SW_FAST_MAGA_LR_1B — Swarm A vector (VFM) and scalar (ASM) magnetic field fast track measurements interpolated at 1Hz rate."
@@ -85239,7 +85239,7 @@ wasQuotedFrom publisher https://vires.services/hapi/data?id=SW_FAST_MAGA_LR_1B&s
 hapi F=magnetic_field_total
 license LicenseRef-vires-esa-data-terms https://vires.services/
 
-observedProperty ucd:phys.columnDensity swarm_absolute_vertical_tec_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_absolute_vertical_tec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_absolute_vertical_tec_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Absolute vertical TEC"
 observedProperty ucd:pos.earth.lat swarm_tec_latitude_deg degree
 wasQuotedFrom observedProperty ucd:pos.earth.lat swarm_tec_latitude_deg degree 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Geographic latitude"
@@ -85251,17 +85251,17 @@ observedProperty ucd:pos.cartesian swarm_gps_position_km km
 wasQuotedFrom observedProperty ucd:pos.cartesian swarm_gps_position_km km 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — X-,Y-,Z-coordinates (WGS84) of the GPS satellite"
 observedProperty ucd:pos.cartesian swarm_leo_position_m m
 wasQuotedFrom observedProperty ucd:pos.cartesian swarm_leo_position_m m 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — X-,Y-,Z-coordinates (WGS84) of the LEO satellite"
-observedProperty ucd:phys.columnDensity swarm_absolute_stec_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_absolute_stec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_absolute_stec_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Absolute slant TEC"
 observedProperty ucd:pos.el.el swarm_elevation_angle_deg degree
 wasQuotedFrom observedProperty ucd:pos.el.el swarm_elevation_angle_deg degree 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Elevation Angle"
-observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_relative_stec_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Relative slant TEC"
-observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu TECU
+observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:stat.rms swarm_relative_stec_rms_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Root mean square error of relative slant TEC"
-observedProperty ucd:phys.columnDensity swarm_dcb_tecu TECU
+observedProperty ucd:phys.columnDensity swarm_dcb_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:phys.columnDensity swarm_dcb_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — GPS receiver differential code bias"
-observedProperty ucd:stat.error;phys.dispMeasure swarm_dcb_error_tecu TECU
+observedProperty ucd:stat.error;phys.dispMeasure swarm_dcb_error_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:stat.error;phys.dispMeasure swarm_dcb_error_tecu TECU 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — Error of the GPS receiver differential code bias"
 observedProperty qudt:Length swarm_l1_carrier_phase_m m
 wasQuotedFrom observedProperty qudt:Length swarm_l1_carrier_phase_m m 2026-12-19 "https://swarmhandbook.earth.esa.int/catalogue/SW_TECxTMS_2F — GPS L1 carrier phase observation"
@@ -85343,7 +85343,7 @@ observedProperty ucd:stat.fit.param apj663_metallicity [Sun]
 wasQuotedFrom observedProperty ucd:stat.fit.param apj663_metallicity [Sun] 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/J/ApJ/663/320/ReadMe — Log of model metallicity (4)"
 observedProperty ucd:phys.veloc apj663_vturb_km_s km/s
 wasQuotedFrom observedProperty ucd:phys.veloc apj663_vturb_km_s km/s 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/J/ApJ/663/320/ReadMe — Model turbulent velocity (5)"
-observedProperty ucd:phys.angSize apj663_angular_radius_mas mas
+observedProperty ucd:phys.angSize apj663_angular_radius_mas m''
 wasQuotedFrom observedProperty ucd:phys.angSize apj663_angular_radius_mas mas 2026-12-19 "https://cdsarc.cds.unistra.fr/ftp/J/ApJ/663/320/ReadMe — Model angular radius"
 procedure spectrophotometer
 wasQuotedFrom procedure spectrophotometer 2026-12-19 "https://wmo.int/media/magazine-article/global-atmospheric-ozone-monitoring — The total ozone measurements operated under the umbrella of GAW are based on spectrophotometer measurements, using either the Sun or the zenith sky as the light source."
@@ -85501,7 +85501,7 @@ wasQuotedFrom publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync tabl
 license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/licences_vizier.html
 mediaType application/json
 
-observedProperty ucd:phys.angSize;src LDD mas
+observedProperty ucd:phys.angSize;src LDD m''
 wasQuotedFrom observedProperty ucd:phys.angSize;src LDD mas 2026-12-08 "https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=II/346/jsdc_v2&-out.max=1 — ? Limb-Darkened Disk diameter [ucd=phys.angSize]"
 procedure interferometers
 wasQuotedFrom procedure interferometers 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/431/773?format=html — Its main goal is to provide a reference list of sources which can be used for calibration and verification observations with long-baseline optical and near-IR interferometers."
@@ -85558,11 +85558,11 @@ publisher https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=III/283&-out.max
 wasQuotedFrom publisher https://vizier.cds.unistra.fr/viz-bin/asu-tsv?-source=III/283&-out.max=518387&-out.all - -
 license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/licences_vizier.html
 
-observedProperty ucd:phot.flux.density;em.radio.100-200MHz Stotal mJy
+observedProperty ucd:phot.flux.density;em.radio.100-200MHz Stotal 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.100-200MHz Stotal mJy 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/598/A78?format=html — Total (integrated) flux density at 150MHz"
 observedProperty ucd:phot.flux.density;em.radio.100-200MHz Speak mJy/beam
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio.100-200MHz Speak mJy/beam 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/598/A78?format=html — Peak flux at 150MHz"
-observedProperty ucd:phys.angSize tgss_maj_arcsec arcsec
+observedProperty ucd:phys.angSize tgss_maj_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize tgss_maj_arcsec arcsec 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/598/A78?format=html — Gaussian fit major axis"
 observedProperty ucd:stat.rms tgss_noise_mjy_beam mJy/beam
 wasQuotedFrom observedProperty ucd:stat.rms tgss_noise_mjy_beam mJy/beam 2026-12-19 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A+A/598/A78?format=html — Local image background RMS noise"
@@ -92370,7 +92370,7 @@ observedProperty qudt:SpectralRadiance ceers_nirspec_surface_brightness_mjy_sr M
 wasQuotedFrom observedProperty qudt:SpectralRadiance ceers_nirspec_surface_brightness_mjy_sr MJy/sr 2026-12-19 "https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/README_NIRSpec_DR0.7.txt — SURF_BRIGHT (MJy/sr)"
 observedProperty qudt:SpectralRadiance ceers_nirspec_background_mjy_sr MJy/sr
 wasQuotedFrom observedProperty qudt:SpectralRadiance ceers_nirspec_background_mjy_sr MJy/sr 2026-12-19 "https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/README_NIRSpec_DR0.7.txt — BACKGROUND (MJy/sr)"
-observedProperty ucd:meta.number ceers_nirspec_npixels pixel
+observedProperty ucd:meta.number ceers_nirspec_npixels {pixel}
 wasQuotedFrom observedProperty ucd:meta.number ceers_nirspec_npixels pixel 2026-12-19 "https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/README_NIRSpec_DR0.7.txt — NPIXELS - number of pixels included in source extraction region"
 procedure NIRSpec
 wasQuotedFrom procedure NIRSpec 2026-12-19 "https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/README_NIRSpec_DR0.7.txt — Here we provide the CEERS team's reductions of CEERS NIRSpec MSA observations."
@@ -92438,7 +92438,7 @@ publisher https://ws-uv.canfar.net/
 license LicenseRef-cadc-open https://www.cadc-ccda.hia-iha.nrc-cnrc.gc.ca/en/
 mediaType application/octet-stream
 
-observedProperty ucd:phot.flux.density vlass_total_flux_mjy mJy
+observedProperty ucd:phot.flux.density vlass_total_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density vlass_total_flux_mjy mJy 2026-12-06 "https://ws-uv.canfar.net/youcat/tables/cirada.VLASS_Source — Total radio flux of the source - sum of the Total_fluxes of constituent components [mJy]"
 observedProperty ucd:phot.flux.density;instr.beam peak_flux_density mJy/Beam
 wasQuotedFrom observedProperty ucd:phot.flux.density;instr.beam peak_flux_density mJy/Beam 2026-12-06 "https://ws-uv.canfar.net/youcat/tables/cirada.VLASS_Source — Maximum Peak_flux of constituent components [mJy/Beam]"
@@ -92464,7 +92464,7 @@ mediaType application/octet-stream
 
 observedProperty ucd:pos.eq.ra right_ascension deg
 wasQuotedFrom observedProperty ucd:pos.eq.ra right_ascension deg 2026-12-06 "https://ws-uv.canfar.net/youcat/tables/cirada.VLASS_Source — Right ascension of flux weighted centroid of the source [deg]"
-observedProperty ucd:phot.flux.density vlass_total_flux_mjy mJy
+observedProperty ucd:phot.flux.density vlass_total_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density vlass_total_flux_mjy mJy 2026-12-06 "https://ws-uv.canfar.net/youcat/tables/cirada.VLASS_Source — Total radio flux of the source - sum of the Total_fluxes of constituent components [mJy]"
 observedProperty ucd:phot.flux.density;instr.beam peak_flux_density mJy/Beam
 wasQuotedFrom observedProperty ucd:phot.flux.density;instr.beam peak_flux_density mJy/Beam 2026-12-06 "https://ws-uv.canfar.net/youcat/tables/cirada.VLASS_Source — Maximum Peak_flux of constituent components [mJy/Beam]"
@@ -93392,7 +93392,7 @@ observedProperty ucd:em.freq turboseti_freq_start_mhz MHz
 wasQuotedFrom observedProperty ucd:em.freq turboseti_freq_start_mhz MHz 2026-12-19 "https://raw.githubusercontent.com/UCBerkeleySETI/turbo_seti/master/README.md — Minimum freq (MHz) :                8418.457032646984"
 observedProperty ucd:em.freq turboseti_freq_end_mhz MHz
 wasQuotedFrom observedProperty ucd:em.freq turboseti_freq_end_mhz MHz 2026-12-19 "https://raw.githubusercontent.com/UCBerkeleySETI/turbo_seti/master/README.md — Maximum freq (MHz) :                8421.386717353016"
-observedProperty ucd:meta.number turboseti_full_number_of_hits count
+observedProperty ucd:meta.number turboseti_full_number_of_hits {count}
 wasQuotedFrom observedProperty ucd:meta.number turboseti_full_number_of_hits count 2026-12-19 "https://raw.githubusercontent.com/UCBerkeleySETI/turbo_seti/master/README.md — Top hit found! SNR 245.707984, Drift Rate -0.373093, index 747929"
 procedure GBT
 wasQuotedFrom procedure GBT 2026-12-19 "https://en.wikipedia.org/wiki/Green_Bank_Telescope — The Green Bank Telescope operates at meter to millimeter wavelengths."
@@ -97346,7 +97346,7 @@ mediaType application/octet-stream
 
 observedProperty ucd:phys.columnDensity tec_grbr_tecu 10*16/m2
 wasQuotedFrom observedProperty ucd:phys.columnDensity tec_grbr_tecu 10*16/m2 2026-12-19 "https://zenodo.org/api/records/21380428/files/GRBR%20input%20data.zip/content — TEC(TECu)"
-observedProperty ucd:stat.stdev grbr_std_tec_tecu TECu
+observedProperty ucd:stat.stdev grbr_std_tec_tecu 10*16.m-2
 wasQuotedFrom observedProperty ucd:stat.stdev grbr_std_tec_tecu TECu 2026-12-19 "https://zenodo.org/api/records/21380428/files/GRBR%20input%20data.zip/content — STD_TEC"
 observedProperty ucd:pos.az.azi grbr_az_deg Grad
 wasQuotedFrom observedProperty ucd:pos.az.azi grbr_az_deg Grad 2026-12-19 "https://zenodo.org/api/records/21380428/files/GRBR%20input%20data.zip/content — 285.2015"
@@ -97455,9 +97455,9 @@ publisher https://zenodo.org/
 
 observedProperty cf:brightness_temperature hi4pi_brightness_temperature K
 wasQuotedFrom observedProperty cf:brightness_temperature hi4pi_brightness_temperature K 2026-12-10 "https://zenodo.org/api/records/5500447/files/hi4pi_1.5deg.fits/content — BUNIT = 'K '"
-observedProperty ucd:pos.galactic.lon hi4pi_galactic_longitude_pix pixel
+observedProperty ucd:pos.galactic.lon hi4pi_galactic_longitude_pix {pixel}
 wasQuotedFrom observedProperty ucd:pos.galactic.lon hi4pi_galactic_longitude_pix pixel 2026-12-19 "https://zenodo.org/api/records/5500447 — This file is an abbreviated version, with 0.5 degree pixels, and only includes the LSR velocity range -200 to 200 km/sec"
-observedProperty ucd:pos.earth.lat hi4pi_galactic_latitude_pix pixel
+observedProperty ucd:pos.earth.lat hi4pi_galactic_latitude_pix {pixel}
 wasQuotedFrom observedProperty ucd:pos.earth.lat hi4pi_galactic_latitude_pix pixel 2026-12-19 "https://zenodo.org/api/records/5500447 — This file is an abbreviated version, with 0.5 degree pixels, and only includes the LSR velocity range -200 to 200 km/sec"
 observedProperty ucd:phys.veloc hi4pi_lsr_velocity_km_s km/s
 wasQuotedFrom observedProperty ucd:phys.veloc hi4pi_lsr_velocity_km_s km/s 2026-12-19 "https://zenodo.org/api/records/5500447 — This file is an abbreviated version, with 0.5 degree pixels, and only includes the LSR velocity range -200 to 200 km/sec"
@@ -97968,7 +97968,7 @@ observedProperty ucd:pos.eq.dec;meta.main uncover_dec_j2000 deg
 wasQuotedFrom observedProperty ucd:pos.eq.dec;meta.main uncover_dec_j2000 deg 2026-12-19 "https://zenodo.org/records/14281664/files/README_SPS_DR4.txt — dec :: Dec J2000 [degrees]"
 observedProperty ucd:src.redshift uncover_z_spec 1
 wasQuotedFrom observedProperty ucd:src.redshift uncover_z_spec 1 2026-12-19 "https://zenodo.org/records/14281664/files/README_SPS_DR4.txt — z_spec :: spectroscopic redshift"
-observedProperty ucd:phys.angSize uncover_use_aper_arcsec arcsec
+observedProperty ucd:phys.angSize uncover_use_aper_arcsec ''
 wasQuotedFrom observedProperty ucd:phys.angSize uncover_use_aper_arcsec arcsec 2026-12-19 "https://zenodo.org/records/14281664/files/README_SPS_DR4.txt — use_aper :: arcsec diameter adopted for color aperture"
 procedure NIRCam
 wasQuotedFrom procedure NIRCam 2026-12-19 "https://science.nasa.gov/mission/webb/nircam/ — NIRCam is Webb’s primary near-infrared imager, providing high-resolution imaging and spectroscopy"

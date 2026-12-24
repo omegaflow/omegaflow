@@ -1,6 +1,6 @@
 # vlies_matrix.te — Das Universelle Vlies, erster Lauf (Rats-Verdikt 2026-10-05
 #   Schritt 2; Rat 2026-10-06: Matrix-Knoten = FELDER, nicht Akteure).
-# Die 15 deklarierten Felder (je Feld eine `field`/`last`/`first`-Zeile in phi/sources.φ):
+# Die 15 deklarierten Felder (je Feld eine `field`/`last`/`first`-Zeile in phi/sources.tsv):
 #   goes_xrs_xrsa            GOES XRS-A          :933
 #   aia_304_dn               AIA 304 A           :1887
 #   ersstv5_nino34           ERSSTv5 NINO3.4     :19007
@@ -27,7 +27,7 @@
 #   (`from …`) sichtbar, kein quellenloses `field` (ein derived ist kein Akteur). Treiber gegen
 #   eine geosphärische Antwort, nicht Peer seiner Erzeuger. Die Wiring in den Matrix-Lauf ist offen.
 # Kp magnetosphere_kp_3h: NICHT als Peer-Feld/Treiber (Schwarm 2026-10-06 + Rat: ein globaler
-#   13-Stationen-Response ohne Worldline). Register-Riss, benannt, nicht geglättet: `sources.φ:1211`
+#   13-Stationen-Response ohne Worldline). Register-Riss, benannt, nicht geglättet: `sources.tsv:1211`
 #   admittiert den GFZ-JSON als `last` :1214, der frühere Dispositions-Eintrag (Register entfernt
 #   2026-10-11) verweigerte dasselbe Aggregat als positionsloses Feld. Träte Kp ein, dann nur als deklarierter Response-/Referenzknoten
 #   (Claude, GPT-5.6, Mistral, DeepSeek-Pro) oder als stationsauflösende lokale K-Indizes statt des

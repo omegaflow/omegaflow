@@ -1,13 +1,13 @@
 #!/bin/sh
 # instrumente — die Messklassen des Registers, nach Instrument geordnet.
 #
-# Ein Block im Register sagt, WAS gemessen wird (field ... <kraft> <einheit>
-# <kadenz>), aber nicht WOMIT. Diese Tabelle schließt die Lücke: je Klasse
-# (kraft, einheit) das Instrument, sein Band und der Beleg. Damit ist die Suche
-# nach der Messung lokal möglich (welche Blöcke liefern diese Klasse?) und
-# online (bin/spec mit demselben Band).
+# Ein Block im Register sagt, WAS gemessen wird (observedProperty <term> <key>
+# <unit>), und WOMIT (procedure <name>). Diese Tabelle schließt die Lücke: je
+# Klasse (Normbegriff, Einheit) das Instrument, sein Band und der Beleg. Damit
+# ist die Suche nach der Messung lokal möglich (welche Blöcke liefern diese
+# Klasse?) und online (bin/spec mit demselben Band).
 #
-# Die kuratierte Seite steht in src/archivar/werkzeuge.tsv:
+# Die kuratierte Seite steht in src/archivar/instrumente.tsv:
 #   klasse  instrument  band  beleg
 # Die Zahlen (Zeilen, Kadenz, Lizenzen) werden bei jedem Lauf frisch aus
 # phi/measurements.φ gezählt — sie stehen nicht in der Datei.
@@ -39,7 +39,7 @@ if (-f $kur) {
     close $h;
 }
 
-# Register zählen: Klasse (kraft, einheit) -> Zeilen, Kadenz, Lizenzen
+# Register zählen: Klasse (observedProperty, Einheit) -> Zeilen, Frequenz, Lizenzen
 my %verdict;
 if (-f $licences) {
     open my $lh, '<', $licences or die $!;
@@ -48,54 +48,49 @@ if (-f $licences) {
 }
 
 open my $p, '<:encoding(UTF-8)', $phi or die $!;
-my (%zeilen, %kadenz, %terms, %felder, %compiler, %quelle);
-my ($kraft, $einheit, $kad, $tok, $comp, $host, $ttl, $ort, $zeit);
-my $flush = sub { $tok = undef; $comp = undef; $host = undef; $ttl = undef; $ort = undef; $zeit = undef };
+my (%zeilen, %kadenz, %license, %felder, %compiler, %quelle, %proc);
+my ($kad, $tok, $comp, $host, $freq, $ort, $zeit, $procedure);
+my @obs;
+my $reset = sub {
+    @obs = ();
+    $tok = undef; $comp = undef; $host = undef; $kad = undef; $freq = undef; $ort = undef; $zeit = undef; $procedure = undef;
+};
+my $flush = sub {
+    for my $o (@obs) {
+        my ($term, $key, $u) = @$o;
+        my $kl = lc "$term\t$u";
+        $zeilen{$kl}++;
+        $kadenz{$kl}{$kad}++ if defined $kad;
+        $license{$kl}{$tok}++ if defined $tok;
+        $compiler{$kl}{$comp}++ if defined $comp;
+        $proc{$kl}{$procedure}++ if defined $procedure;
+        my $h = $host // '?';
+        $quelle{$kl}{$h}{license} = $tok;
+        $quelle{$kl}{$h}{n}++;
+        $quelle{$kl}{$h}{frequency} //= $freq;
+        $quelle{$kl}{$h}{ort}    //= $ort;
+        $quelle{$kl}{$h}{zeit}   //= $zeit;
+        push @{ $felder{$kl} }, $key if @{ $felder{$kl} // [] } < 3;
+    }
+    $reset->();
+};
+$reset->();
 while (<$p>) {
     chomp;
     if (/^\s*$/) { $flush->(); next }
-    if (/^terms (\S+)/) { $tok = $1; next }
-    if (/^compiler (\S+)/) { $comp = $1; next }
-    if (/^ttl (\S+)/) { $ttl = $1; next }
-    if (/^(?:at|on) (\S+)(?: (\S+) (\S+))?/) { $ort = $1 . (defined $2 ? " $2 $3" : ""); next }
+    if (/^observedProperty (\S+) (\S+) (\S+)/) { push @obs, [$1, $2, $3]; next }
+    if (/^procedure (\S+)/) { $procedure = $1; next }
+    if (/^frequency (\S+)/) { $kad = $1; next }
+    if (/^no-sampling\b/) { $freq = 'no-sampling'; next }
+    if (/^license (\S+)/) { $tok = $1; next }
+    if (/^wasGeneratedBy (\S+)/) { $comp //= $1; next }
+    if (/^featureOfInterest (.+)$/) { $ort = $1; next }
     if (/^(?:epoch|last) (\S+)/) { $zeit = $1; next }
-    if (/^range (\S+)/) { $zeit = $1; next }
-    if (/^origin [a-z]+:\/\/([^\/]+)/) { $host = $1; next }
-    if (/^url \S*\/download\/([^\/]+)\//) { $host //= $1; next }
-    if (/^url [a-z]+:\/\/([^\/]+)/) { $host //= $1; next }
-    next unless /^field /;
-    my @t = /"([^"]*)"|(\S+)/g;
-    my @tok; for (my $i = 0; $i < @t; $i += 2) {
-        push @tok, defined $t[$i] ? $t[$i] : $t[$i + 1];
-    }
-    next if @tok < 5;
-    # Grammatik: field <name> [<id>] <kernel> <kraft> <einheit> <kadenz> …
-    # Die Einheit kann selbst numerisch sein (dimensionslos = 1), also wird sie
-    # nicht an Zahlen erkannt, sondern am Kernel, der davor steht.
-    my %kernel = map { $_ => 1 } qw(
-        inverse-square gaussian-inverse-square point exponential-decay
-        patch-levy erfc primary inverse-linear
-    );
-    my $kix;
-    for my $i (1 .. $#tok - 3) {
-        next unless $kernel{ lc $tok[$i] };
-        $kix = $i;
-        last;
-    }
-    next unless defined $kix;
-    my ($u, $kr, $cad) = ($tok[$kix + 2], $tok[$kix + 1], $tok[$kix + 3]);
-    my $kl = lc "$kr\t$u";
-    $zeilen{$kl}++;
-    $kadenz{$kl}{$cad}++;
-    $terms{$kl}{$tok}++ if defined $tok;
-    $compiler{$kl}{$comp}++ if defined $comp;
-    $quelle{$kl}{$host // '?'}{terms} = $tok;
-    $quelle{$kl}{$host // '?'}{n}++;
-    $quelle{$kl}{$host // '?'}{ttl}    //= $ttl;
-    $quelle{$kl}{$host // '?'}{ort}    //= $ort;
-    $quelle{$kl}{$host // '?'}{zeit}   //= $zeit;
-    push @{ $felder{$kl} }, $tok[0] if @{ $felder{$kl} // [] } < 3;
+    if (/^temporal (\S+)/) { $zeit = $1; next }
+    if (/^publisher [a-z]+:\/\/([^\/:\s]+)/) { $host //= $1; next }
+    if (/^accessURL [a-z]+:\/\/([^\/:\s]+)/) { $host //= $1; next }
 }
+$flush->();
 close $p;
 
 sub mode {
@@ -106,7 +101,7 @@ sub mode {
 
 my @klassen = sort { $zeilen{$b} <=> $zeilen{$a} } keys %zeilen;
 printf "%-30s %-20s %-14s %6s %-8s %-18s %-24s %s\n",
-    "klasse", "instrument", "band", "zeilen", "kadenz", "lizenz", "compiler", "beleg";
+    "klasse", "instrument", "band", "zeilen", "frequency", "license", "wasGeneratedBy", "beleg";
 for my $kl (@klassen) {
     my ($kr, $u) = split /\t/, $kl;
     my $m = lc $muster; $m =~ s{/}{\t};
@@ -115,24 +110,24 @@ for my $kl (@klassen) {
     my $kur = $k{$kl} // ['', '', ''];
     printf "%-30s %-20s %-14s %6d %-8s %-18s %-24s %s\n",
         "$kr/$u",
-        ($kur->[0] || "—"),
+        ($kur->[0] || mode($proc{$kl} // {})),
         ($kur->[1] || "—"),
         $zeilen{$kl},
-        mode($kadenz{$kl}),
-        mode($terms{$kl} // {}),
+        mode($kadenz{$kl} // {}),
+        mode($license{$kl} // {}),
         mode($compiler{$kl} // {}),
         ($kur->[2] || "");
     # Tausch-Ansicht: dieselbe Messung, mehrere Quellen, je mit eigener Lizenz
     if (length $m) {
         printf "    %-38s %4s  %-22s %-12s %-5s %-14s %s\n",
-            "quelle", "n", "terms", "urteil", "ttl", "ort", "zeitraum";
+            "quelle", "n", "license", "urteil", "frequency", "ort", "zeitraum";
         for my $h (sort { $quelle{$kl}{$b}{n} <=> $quelle{$kl}{$a}{n} }
                    keys %{ $quelle{$kl} // {} }) {
-            my $t = $quelle{$kl}{$h}{terms};
+            my $t = $quelle{$kl}{$h}{license};
             my $v = defined $t ? ($verdict{lc $t} // 'unbeurteilt') : 'unbeurteilt';
             printf "    %-38s %4d  %-22s %-12s %-5s %-14s %s\n",
                 substr($h, 0, 38), $quelle{$kl}{$h}{n}, $t // '-', $v,
-                $quelle{$kl}{$h}{ttl} // '-',
+                $quelle{$kl}{$h}{frequency} // '-',
                 $quelle{$kl}{$h}{ort} // '-',
                 $quelle{$kl}{$h}{zeit} // '-';
         }

@@ -10,10 +10,10 @@
 #        bin/cdn-put --check <tag> <datei>...
 #
 # Geprüft wird der DATENSATZ, nicht der Tag: der Block in phi/measurements.φ, dessen
-# `url …/download/<tag>/<datei>` genau dieses Asset nennt, trägt die Lizenz.
+# `accessURL …/download/<tag>/<datei>` genau dieses Asset nennt, trägt die Lizenz.
 # Ein Tag ist nur der Ablageort (ein GitHub-Release je Host) — er sagt nichts
 # über die Lizenz. Deshalb gilt:
-#   - Block mit genau dieser Datei gefunden  -> sein `terms` entscheidet
+#   - Block mit genau dieser Datei gefunden  -> sein `license` entscheidet
 #   - kein solcher Block                     -> verweigert (nicht registriert)
 # `gh release upload` geht an dieser Prüfung vorbei; `bin/cdn-audit` nennt jede
 # solche Zeile.
@@ -68,8 +68,8 @@ my $flush = sub {
 while (<$ph>) {
     chomp;
     if (/^\s*$/) { $flush->(); next }
-    if (/^terms (\S+)/) { $terms = $1; next }
-    my ($t, $file) = m{^url\s+\S*/releases/download/([^/]+)/(\S+)$} or next;
+    if (/^license (\S+)/) { $terms = $1; next }
+    my ($t, $file) = m{^accessURL\s+\S*/releases/download/([^/]+)/(\S+)$} or next;
         (my $base = $file) =~ s{.*/}{};
         push @keys, "$t/$base";
 }
@@ -97,7 +97,7 @@ for my $path (@files) {
     }
     my $t = $asset{$key};
     if (!defined $t || !$admitted{lc $t}) {
-        push @bad, [$path, 'terms ' . ($t // '-') . ' ist nicht aufgenommen'];
+        push @bad, [$path, 'license ' . ($t // '-') . ' ist nicht aufgenommen'];
     }
 }
 for my $b (@bad) {

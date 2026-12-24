@@ -303,7 +303,7 @@ pub fn body_fixed_to_icrs(
     body_fixed_vector_to_icrs(name, [xb, yb, zb], tdb, eph)
 }
 
-pub fn body_fixed_vector_to_icrs(
+pub fn body_fixed_direction_to_icrs(
     name: &str,
     xyz_body_fixed: [f64; 3],
     tdb: f64,
@@ -311,19 +311,18 @@ pub fn body_fixed_vector_to_icrs(
 ) -> Option<[f64; 3]> {
     let e = eph.get(name)?;
     let bp = e.props.as_ref()?;
-    let [bx, by, bz] = body_barycenter_position(name, tdb, eph)?;
     let [xb, yb, zb] = xyz_body_fixed;
     let jd = tdb / 86400.0 + J2000_EPOCH;
-    if let Some([xi, yi, zi]) = iau_receiver_to_icrs(name, [xb, yb, zb], tdb) {
-        return Some([xi + bx, yi + by, zi + bz]);
+    if let Some(v) = iau_receiver_to_icrs(name, [xb, yb, zb], tdb) {
+        return Some(v);
     }
     if receiver_model(name).is_some() {
         return None;
     }
     if bp.nutation.is_some()
-        && let Some([xi, yi, zi]) = iau_rotate_to_icrs(bp, [xb, yb, zb], jd)
+        && let Some(v) = iau_rotate_to_icrs(bp, [xb, yb, zb], jd)
     {
-        return Some([xi + bx, yi + by, zi + bz]);
+        return Some(v);
     }
     if !e.rotation_matrices.is_empty() {
         let idx = e.rotation_matrices.partition_point(|(t, _)| *t < jd);
@@ -346,10 +345,25 @@ pub fn body_fixed_vector_to_icrs(
         let xi0 = rot_m[0] * xb + rot_m[1] * yb + rot_m[2] * zb;
         let yi0 = rot_m[3] * xb + rot_m[4] * yb + rot_m[5] * zb;
         let zi0 = rot_m[6] * xb + rot_m[7] * yb + rot_m[8] * zb;
-        let [xi, yi, zi] = rotate_about_pole(rot_m, mt, jd, bp.dw_dt_deg_per_day, [xi0, yi0, zi0]);
-        return Some([xi + bx, yi + by, zi + bz]);
+        return Some(rotate_about_pole(
+            rot_m,
+            mt,
+            jd,
+            bp.dw_dt_deg_per_day,
+            [xi0, yi0, zi0],
+        ));
     }
-    let [xi, yi, zi] = iau_rotate_to_icrs(bp, [xb, yb, zb], jd)?;
+    iau_rotate_to_icrs(bp, [xb, yb, zb], jd)
+}
+
+pub fn body_fixed_vector_to_icrs(
+    name: &str,
+    xyz_body_fixed: [f64; 3],
+    tdb: f64,
+    eph: &HashMap<String, BodyEphemeris>,
+) -> Option<[f64; 3]> {
+    let [xi, yi, zi] = body_fixed_direction_to_icrs(name, xyz_body_fixed, tdb, eph)?;
+    let [bx, by, bz] = body_barycenter_position(name, tdb, eph)?;
     Some([xi + bx, yi + by, zi + bz])
 }
 
@@ -930,5 +944,179 @@ mod tests {
             sep > 0.0,
             "IAU and the linear pole return the same vector (sep {sep} deg)"
         );
+    }
+
+    fn earth_at_j2000(props: BodyProperties) -> HashMap<String, BodyEphemeris> {
+        let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
+        map.insert(
+            "earth".to_string(),
+            BodyEphemeris {
+                granules: vec![ChebyshevGranule {
+                    t0_jd: 2_451_544.0,
+                    dt_jd: 32.0,
+                    cx: [0.0; CHEBYSHEV_N],
+                    cy: [0.0; CHEBYSHEV_N],
+                    cz: [0.0; CHEBYSHEV_N],
+                }],
+                rotation_matrices: Vec::new(),
+                props: Some(props),
+                medium: None,
+                orbit: None,
+                granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            },
+        );
+        map
+    }
+
+    #[test]
+    fn the_earth_transforms_reproduce_the_erfa_c2t06a_reference() {
+        let map = earth_at_j2000(earth_props());
+        let tdb = -43_135.816_113_747_838;
+        let want_xyz = [
+            3_834_167.454_123_646,
+            885_187.304_606_031_6,
+            5_002_881.770_209_362,
+        ];
+        let want_icrs = [
+            -1_535_738.644_557_682_6,
+            3_622_887.555_624_068_7,
+            5_002_940.656_464_58,
+        ];
+        let got = body_fixed_to_icrs("earth", 52.0, 13.0, 100.0, tdb, &map)
+            .expect("the earth body-fixed point resolves");
+        for k in 0..3 {
+            assert!(
+                (got[k] - want_icrs[k]).abs() < 0.1,
+                "ERFA eraC2t06a body_fixed_to_icrs[{k}]: got {}, want {}",
+                got[k],
+                want_icrs[k]
+            );
+        }
+        let got_vec = body_fixed_vector_to_icrs("earth", want_xyz, tdb, &map)
+            .expect("the earth body-fixed vector resolves");
+        for k in 0..3 {
+            assert!(
+                (got_vec[k] - want_icrs[k]).abs() < 0.1,
+                "ERFA eraC2t06a body_fixed_vector_to_icrs[{k}]: got {}, want {}",
+                got_vec[k],
+                want_icrs[k]
+            );
+        }
+        let smooth = body_fixed_to_icrs_smooth("earth", 52.0, 13.0, 100.0, tdb, &map)
+            .expect("the smooth earth path resolves");
+        for k in 0..3 {
+            assert!(
+                (smooth[k] - want_icrs[k]).abs() < 0.1,
+                "ERFA eraC2t06a body_fixed_to_icrs_smooth[{k}]: got {}, want {}",
+                smooth[k],
+                want_icrs[k]
+            );
+        }
+        let (xb, yb, zb) = icrs_to_body_fixed(
+            want_icrs[0],
+            want_icrs[1],
+            want_icrs[2],
+            tdb,
+            "earth",
+            &map,
+        )
+        .expect("the ICRS vector returns to the earth body frame");
+        for (k, got_b) in [xb, yb, zb].into_iter().enumerate() {
+            assert!(
+                (got_b - want_xyz[k]).abs() < 0.1,
+                "ERFA eraC2t06a icrs_to_body_fixed[{k}]: got {got_b}, want {}",
+                want_xyz[k]
+            );
+        }
+        let (lat, lon) = icrs_to_body_surface(
+            want_icrs[0],
+            want_icrs[1],
+            want_icrs[2],
+            tdb,
+            "earth",
+            &map,
+        )
+        .expect("the earth surface coordinates resolve");
+        assert!((lat - 52.0).abs() < 1e-6, "lat {lat}");
+        assert!((lon - 13.0).abs() < 1e-6, "lon {lon}");
+        let (lat, lon, depth) = icrs_to_body_geodetic(
+            want_icrs[0],
+            want_icrs[1],
+            want_icrs[2],
+            tdb,
+            "earth",
+            &map,
+        )
+        .expect("the earth geodetic coordinates resolve");
+        assert!((lat - 52.0).abs() < 1e-6, "lat {lat}");
+        assert!((lon - 13.0).abs() < 1e-6, "lon {lon}");
+        assert!((depth - (-0.1)).abs() < 1e-6, "depth {depth}");
+    }
+
+    #[test]
+    fn rotate_icrs_to_body_frame_reproduces_the_erfa_wgccre_reference() {
+        let jd = 2_461_041.5;
+        let props = BodyProperties {
+            α0_deg: 317.68143,
+            dα0_dt_deg_per_century: -0.1061,
+            δ0_deg: 52.88650,
+            dδ0_dt_deg_per_century: -0.0609,
+            w0_deg: 176.630,
+            dw_dt_deg_per_day: 350.89198226,
+            radius_m: 3_389_500.0,
+            flattening: Some(0.00589),
+            gm: None,
+            j2: None,
+            j4: None,
+            radii_b: None,
+            radii_c: None,
+            nutation: None,
+            omega_g: None,
+        };
+        let body_p = [2_000_000.0, -1_000_000.0, 1_500_000.0];
+        let want_icrs = [
+            911_452.050_802_48,
+            -2_532_364.180_858_850_5,
+            79_917.548_705_124_3,
+        ];
+        let got_body = rotate_icrs_to_body_frame(&props, want_icrs, jd)
+            .expect("the Mars body frame resolves");
+        for k in 0..3 {
+            assert!(
+                (got_body[k] - body_p[k]).abs() < 1e-2,
+                "ERFA eraRz/eraRx Mars body axis {k}: got {}, want {}",
+                got_body[k],
+                body_p[k]
+            );
+        }
+        let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
+        map.insert(
+            "mars".to_string(),
+            BodyEphemeris {
+                granules: vec![ChebyshevGranule {
+                    t0_jd: 2_461_041.0,
+                    dt_jd: 32.0,
+                    cx: [0.0; CHEBYSHEV_N],
+                    cy: [0.0; CHEBYSHEV_N],
+                    cz: [0.0; CHEBYSHEV_N],
+                }],
+                rotation_matrices: Vec::new(),
+                props: Some(props),
+                medium: None,
+                orbit: None,
+                granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            },
+        );
+        let tdb = (jd - J2000_EPOCH) * 86400.0;
+        let got_icrs = body_fixed_vector_to_icrs("mars", body_p, tdb, &map)
+            .expect("the Mars body-fixed vector resolves");
+        for k in 0..3 {
+            assert!(
+                (got_icrs[k] - want_icrs[k]).abs() < 1e-2,
+                "ERFA eraRz/eraRx Mars ICRS axis {k}: got {}, want {}",
+                got_icrs[k],
+                want_icrs[k]
+            );
+        }
     }
 }

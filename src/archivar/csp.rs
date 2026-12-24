@@ -35,11 +35,13 @@ fn window_seconds(stamp: &str) -> Option<f64> {
     let mut clock_parts = clock.split(':');
     let hour: u32 = clock_parts.next()?.parse().ok()?;
     let minute: u32 = clock_parts.next()?.parse().ok()?;
-    if clock_parts.next().is_some() {
+    let second: f64 = clock_parts.next()?.parse().ok()?;
+    if clock_parts.next().is_some() || !second.is_finite() || !(0.0..60.0).contains(&second) {
         return None;
     }
     let iso = format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:00");
-    crate::archivar::parse_iso_unix(&iso)
+    let base = crate::archivar::parse_iso_unix(&iso)?;
+    Some(base + second)
 }
 
 impl CspAdjust {

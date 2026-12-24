@@ -30,18 +30,22 @@ if cur:
 rows = set()
 for b in blocks:
     ttl = None
-    origin = ""
+    access = ""
+    publisher = ""
     fmt = ""
     for l in b:
-        if l.startswith("ttl "):
+        if l.startswith("frequency "):
             try:
                 ttl = int(l.split()[1])
             except ValueError:
                 ttl = None
-        elif l.startswith("origin "):
-            origin = l[7:].split(";")[0].strip()
+        elif l.startswith("accessURL "):
+            access = l[10:].split(";")[0].strip()
+        elif l.startswith("publisher "):
+            publisher = l[10:].split(";")[0].strip()
         elif l.startswith("format "):
             fmt = l[7:].strip()
+    origin = access or publisher
     if not origin or ttl is None or ttl > 86400:
         continue
     if "{" in origin or "}" in origin or not origin.startswith("http"):

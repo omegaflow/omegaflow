@@ -437,6 +437,111 @@ impl GfcModel {
             Functional::GeoidHeight => None,
         }
     }
+    pub fn acceleration_analytic(
+        &self,
+        radius_m: f64,
+        colat_deg: f64,
+        lon_deg: f64,
+    ) -> Option<[f64; 3]> {
+        if !colat_deg.is_finite()
+            || !(0.0..=180.0).contains(&colat_deg)
+            || !lon_deg.is_finite()
+            || !radius_m.is_finite()
+            || radius_m <= 0.0
+        {
+            return None;
+        }
+        let theta = colat_deg.to_radians();
+        let sin_theta = theta.sin();
+        let cos_theta = theta.cos();
+        if sin_theta.abs() < 1.0e-12 {
+            return None;
+        }
+        let nmax = self.nmax as usize;
+        let p = legendre(nmax, theta, self.head.norm);
+        let mut dp = vec![vec![0.0f64; nmax + 1]; nmax + 1];
+        for n in 1..=nmax {
+            let nf = n as f64;
+            for m in 0..=n {
+                let mf = m as f64;
+                let ratio = match self.head.norm {
+                    Norm::FullyNormalized => {
+                        let num = (2.0 * nf + 1.0) * (nf - mf);
+                        let den = (2.0 * nf - 1.0) * (nf + mf);
+                        (num / den).sqrt()
+                    }
+                    Norm::Unnormalized => 1.0,
+                };
+                let value = (nf * cos_theta * p[n][m]
+                    - (nf + mf) * ratio * p[n - 1][m])
+                    / sin_theta;
+                if !value.is_finite() {
+                    return None;
+                }
+                dp[n][m] = value;
+            }
+        }
+        let phi = lon_deg.to_radians();
+        let mut cos_m = vec![0.0f64; nmax + 1];
+        let mut sin_m = vec![0.0f64; nmax + 1];
+        for m in 0..=nmax {
+            let angle = m as f64 * phi;
+            cos_m[m] = angle.cos();
+            sin_m[m] = angle.sin();
+        }
+        let mut sr = 0.0;
+        let mut st = 0.0;
+        let mut sl = 0.0;
+        let mut arn = 1.0;
+        let ar = self.head.radius_m / radius_m;
+        for n in 0..=nmax {
+            let mut ring_r = 0.0;
+            let mut ring_t = 0.0;
+            let mut ring_l = 0.0;
+            for m in 0..=n {
+                let i = tri_index(n as u32, m as u32);
+                let (c, s) = (self.c[i], self.s[i]);
+                if c == 0.0 && s == 0.0 {
+                    continue;
+                }
+                let trig = c * cos_m[m] + s * sin_m[m];
+                let trig_l = m as f64 * (-c * sin_m[m] + s * cos_m[m]);
+                ring_r += p[n][m] * trig;
+                ring_t += dp[n][m] * trig;
+                ring_l += p[n][m] * trig_l;
+            }
+            sr += (n as f64 + 1.0) * arn * ring_r;
+            st += arn * ring_t;
+            sl += arn * ring_l;
+            arn *= ar;
+        }
+        let factor = self.head.gm_m3_s2 / (radius_m * radius_m);
+        let a_r = -factor * sr;
+        let a_theta = factor * st;
+        let a_lambda = factor * sl / sin_theta;
+        let lambda = phi;
+        let r_hat = [
+            sin_theta * lambda.cos(),
+            sin_theta * lambda.sin(),
+            cos_theta,
+        ];
+        let theta_hat = [
+            cos_theta * lambda.cos(),
+            cos_theta * lambda.sin(),
+            -sin_theta,
+        ];
+        let lambda_hat = [-lambda.sin(), lambda.cos(), 0.0];
+        let mut out = [0.0f64; 3];
+        for axis in 0..3 {
+            out[axis] = a_r * r_hat[axis] + a_theta * theta_hat[axis] + a_lambda * lambda_hat[axis];
+        }
+        if out.iter().all(|value| value.is_finite()) {
+            Some(out)
+        } else {
+            None
+        }
+    }
+
     pub fn acceleration(&self, radius_m: f64, colat_deg: f64, lon_deg: f64) -> Option<[f64; 3]> {
         let step_r = 1.0;
         let step_angle_deg = 1.0e-5;
@@ -484,6 +589,8 @@ impl GfcModel {
 }
 
 pub const GFC_ACCELERATION_CONVENTION: &str = "a = grad V with the positive geopotential V = GM/r * sigma used by the ICGEM files; the central term gives a = -GM/r^2 along r_hat; the gradient is a central difference of the potential (1 m in radius, 1e-5 degree in colatitude and longitude), not a second synthesis of the coefficients; a pole or a non-finite potential is absent, never zero";
+
+pub const GFC_ANALYTIC_ACCELERATION_CONVENTION: &str = "acceleration_analytic differentiates the same ICGEM potential in one Legendre pass: dP_nm/dtheta = (n cos(theta) P_nm - (n+m) (N_nm/N_{n-1,m}) P_{n-1,m}) / sin(theta), with N_nm/N_{n-1,m} = sqrt((2n+1)/(2n-1) * (n-m)/(n+m)) for fully_normalized coefficients and 1 for unnormalized coefficients; a pole or a non-finite term is absent, never zero";
 
 pub const GFC_DERIVED_CLASS: &str = "the spherical-harmonic derived class evaluates one named functional at a point: evaluate(r, colat, lon, funktional), the measured Rat signature (M4.1, 2026-10-15). Potential V = GM/r * sigma [m^2/s^2] and GravityAnomaly dg = GM/r^2 * weighted [m/s^2] (the (n-1)-weighted radial form; the normal-field reduction is the caller's, per GFC_SYNTHESIS_CONVENTION) stand on the coefficients; GeoidHeight N = T/gamma0 [m] is gated on the GRS80 normal field (a, f, GM, omega) and gamma0 and returns None (pending) until they are registered, never a fabricated value. The named functionals are never merged into one value (M4.4), and the class stays separate from the seven point kernels: the synthesis is a sum over global basis functions and has no source point (M4.1).";
 

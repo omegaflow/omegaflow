@@ -41,7 +41,10 @@ while [ $# -gt 0 ]; do
     esac
 done
 if [ "$list_open" -eq 1 ]; then
-    [ -n "$pending_path" ] || pending_path="${OMEGAFLOW_WORK:-$root/../omegaflow-work}/state/pending.φ"
+    if [ -z "$pending_path" ]; then
+        [ -n "${OMEGAFLOW_WORK:-}" ] || { echo "spec: OMEGAFLOW_WORK fehlt — das Wartend-Register liegt im Arbeitsbaum" >&2; exit 2; }
+        pending_path="$OMEGAFLOW_WORK/state/pending.φ"
+    fi
     [ -r "$pending_path" ] || { echo "spec: $pending_path fehlt oder ist unlesbar" >&2; exit 2; }
     awk '
         BEGIN { RS = ""; FS = "\n" }
@@ -138,8 +141,11 @@ done
 # Die vier Achsen werden als Daten festgehalten, nicht nur als Suchtext:
 # sonst lässt sich hinterher nicht fragen, welche Bänder wir schon gesucht
 # haben — und der Lizenzschlüssel bleibt die URL.
-log="${SPEC_LOG:-$root/../omegaflow-work/scratch/spec.φ}"
-if [ -d "$(dirname -- "$log")" ]; then
+log="${SPEC_LOG:-}"
+if [ -z "$log" ] && [ -n "${OMEGAFLOW_WORK:-}" ]; then
+    log="$OMEGAFLOW_WORK/scratch/spec.φ"
+fi
+if [ -n "$log" ] && [ -d "$(dirname -- "$log")" ]; then
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "$(date +%s)" "${quantity:-}" "${band:-}" "${unit:-}" \
         "${cadence:-}" "${instrument:-}" "$arms" "$total" >> "$log"

@@ -7,7 +7,8 @@
 # Usage: task_dispatch <line> "<the one task>" ["<place>" ...]
 set -eu
 root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-work="${OMEGAFLOW_WORK:-$HOME/projects/omegaflow-work}"
+work="${OMEGAFLOW_WORK:-}"
+[ -n "$work" ] || { echo "task_dispatch: OMEGAFLOW_WORK fehlt — der Post liegt im Arbeitsbaum" >&2; exit 2; }
 line="${1:?usage: task_dispatch <line> \"<task>\" [<place>]...}"
 task="${2:?usage: task_dispatch <line> \"<task>\" [<place>]...}"
 shift 2

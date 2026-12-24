@@ -1,7 +1,7 @@
 # corona_confound_matrix.te — TE-Probes-Wanderung: the corona_confound_matrix_probe as a
 # conditional TE matrix over the registered solar EUV/X-ray fields.
-# channels: the 7 AIA bands (aia_94_dn .. aia_335_dn, phi/sources.φ:1830-1836) + the two
-#   GOES XRS channels (goes_xrs_xrsa/goes_xrs_xrsb, phi/sources.φ:901-902) — the probe's
+# channels: the 7 AIA bands (aia_94_dn .. aia_335_dn, phi/sources.tsv) + the two
+#   GOES XRS channels (goes_xrs_xrsa/goes_xrs_xrsb, phi/sources.tsv) — the probe's
 #   nine actors (corona_confound_matrix_probe.rs:13-31: LADDER = 7 AIA, CHANNELS = 304/131,
 #   CONFOUNDERS = 171/193/211/335/94/goes).
 # cond rest: every ordered pair (d,t) is conditioned on the pool minus {d,t} — the probe's

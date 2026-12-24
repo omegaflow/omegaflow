@@ -20,7 +20,7 @@ set -u
 
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOTS="$(cd "$H/.." && pwd)"
-WF="${OMEGAFLOW_WORK:-$HOME/projects/omegaflow-work}"
+WF="${OMEGAFLOW_WORK:-}"
 PRIV="${OMEGAFLOW_PRIVATE:-$HOME/projects/omegaflow-private}"
 
 DEPTH=2; MODE=katalog; SMALL=2
@@ -63,9 +63,11 @@ katalog() {
 }
 
 alle() {
-  local h
+  local h r
   for h in $( [ -n "$ONLY" ] && echo "$ONLY" || echo omegaflow work personal ); do
-    katalog "$h" "$(root_of "$h")"
+    r="$(root_of "$h")"
+    [ -n "$r" ] || continue
+    katalog "$h" "$r"
   done
 }
 

@@ -4,7 +4,7 @@
 # Die Datei ist abgeleitet und gitignored; sie wird nie von Hand gepflegt.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-ROOT="${OMEGAFLOW_SOURCES:-${OMEGAFLOW_WORK:-$HOME/projects/omegaflow-work}/sources}"
+ROOT="${OMEGAFLOW_SOURCES:-${OMEGAFLOW_WORK:+$OMEGAFLOW_WORK/sources}}"
 OUT="${1:-$ROOT/INDEX.tsv}"
 [ -d "$ROOT" ] || { echo "sources_index: $ROOT absent — nothing to index" >&2; exit 2; }
 tmp="$(mktemp "$ROOT/.INDEX.XXXXXX")"

@@ -469,4 +469,58 @@ DELTET/DELTA_AT        = ( 10,   @1972-JAN-1,\n 37,   @2017-JAN-1 )\n";
     fn the_moyer_realisation_is_absent_for_a_void_epoch() {
         assert!(moyer_tdb_minus_tt_seconds(f64::NAN).is_none());
     }
+
+    #[test]
+    fn unix_to_tdb_and_tdb_to_unix_reproduce_the_erfa_dtdb_reference() {
+        let lsk = embedded_lsk().expect("the embedded leap-second kernel");
+        let unix = 1_577_836_800.0;
+        let want_tdb = 631_108_869.183_898_7;
+        let tdb = lsk.unix_to_tdb(unix).expect("2020 resolves");
+        assert!(
+            (tdb - want_tdb).abs() < 1e-5,
+            "ERFA eraDtdb TDB: got {tdb:.9}, want {want_tdb:.9}"
+        );
+        let back = lsk.tdb_to_unix(want_tdb).expect("the TDB inverts");
+        assert!(
+            (back - unix).abs() < 1e-5,
+            "ERFA eraDtdb unix: got {back:.9}, want {unix:.9}"
+        );
+        let j2000 = lsk.unix_to_tdb(946_728_000.0).expect("J2000 resolves");
+        assert!(
+            (j2000 - 64.183_900_729_553_4).abs() < 1e-5,
+            "ERFA eraDtdb J2000 TDB: got {j2000:.9}"
+        );
+    }
+
+    #[test]
+    fn moyer_tdb_minus_tt_seconds_reproduces_the_erfa_dtdb_reference() {
+        let unix = 1_700_000_000.0;
+        let got = moyer_tdb_minus_tt_seconds(unix).expect("the Moyer realisation");
+        let want = -1.285_016_859_498_897_3e-3;
+        assert!(
+            (got - want).abs() < 1e-4,
+            "ERFA eraDtdb: Moyer {got:.12e}, reference {want:.12e}"
+        );
+    }
+
+    #[test]
+    fn system_now_tdb_tracks_the_standard_tt_epoch() {
+        let lsk = embedded_lsk().expect("the embedded leap-second kernel");
+        let before = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("the clock is after 1970")
+            .as_secs_f64();
+        let tdb = lsk.system_now_tdb().expect("the clock resolves to TDB");
+        let after = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("the clock is after 1970")
+            .as_secs_f64();
+        let leap = lsk.leap_at(before).expect("the current leap second");
+        let want_lo = before + 32.184 + leap - J2000_UNIX_OFFSET - 2.0e-3;
+        let want_hi = after + 32.184 + leap - J2000_UNIX_OFFSET + 2.0e-3;
+        assert!(
+            tdb >= want_lo && tdb <= want_hi,
+            "system_now_tdb {tdb} outside TT + periodic bound [{want_lo}, {want_hi}]"
+        );
+    }
 }

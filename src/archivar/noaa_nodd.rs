@@ -524,3 +524,27 @@ pub fn parse_uscrn(text: &str, alt: f64, lsk: &LeapSeconds) -> Vec<GeoRec> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tdb_window_reproduces_the_erfa_dtdb_reference() {
+        let lsk = crate::archivar::embedded_lsk().expect("embedded leap-second kernel");
+        let (start, end) = tdb_window(2020, Some(1), &lsk).expect("January 2020");
+        assert!(
+            (start - 631_108_869.183_898_7).abs() < 1e-5,
+            "ERFA eraDtdb 2020-01-01T00:00Z: got {start:.9}"
+        );
+        assert!(
+            (end - 633_787_269.184_779_8).abs() < 1e-5,
+            "ERFA eraDtdb 2020-02-01T00:00Z: got {end:.9}"
+        );
+        let (_, year_end) = tdb_window(2020, None, &lsk).expect("year 2020");
+        assert!(
+            (year_end - 662_731_269.183_907_3).abs() < 1e-5,
+            "ERFA eraDtdb 2021-01-01T00:00Z: got {year_end:.9}"
+        );
+    }
+}

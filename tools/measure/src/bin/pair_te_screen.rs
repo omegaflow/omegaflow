@@ -618,6 +618,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omegaflow::te::required_surrogates;
 
     fn next_rng(rng: &mut u64) -> f64 {
         *rng = rng
@@ -687,7 +688,7 @@ mod tests {
     #[test]
     fn delayed_prediction_pair_is_echo_candidate() {
         let mut rng = 0x9E37_79B9_7F4A_7C15u64;
-        let n = 192usize;
+        let n = 64usize;
         let delay = 12usize;
         let a = white(n, &mut rng);
         let mut b = vec![0.0f32; n];
@@ -701,17 +702,25 @@ mod tests {
         let sep_s = delay as f64 * CADENCE_S;
         let a_src = src("driver", 0.0, a);
         let b_src = src("target", ra_offset_deg(sep_s, 1000.0), b);
+        let n_surr = 500usize;
         let report = screen_set(
             &[a_src, b_src],
             Some(CADENCE_S),
             42,
             DEFAULT_TOL_FRAC,
-            N_SURR,
+            n_surr,
             ALPHA,
         );
         assert_eq!(
             verdict_of(&report, "driver", "target"),
             Verdict::EchoCandidate
+        );
+        let required =
+            required_surrogates(ALPHA, report.family_len).expect("the family level is valid");
+        assert!(
+            report.n_surr >= required,
+            "the test family carries {} surrogates, below the floor {required}",
+            report.n_surr
         );
         let d = report
             .directed
@@ -730,7 +739,7 @@ mod tests {
     #[test]
     fn near_simultaneous_correlation_with_wide_separation_is_not_physical() {
         let mut rng = 0x2722_0A95_517C_C1B7u64;
-        let n = 192usize;
+        let n = 48usize;
         let s = ar1(n + 1, 0.6, &mut rng);
         let mut a = Vec::with_capacity(n);
         let mut b = Vec::with_capacity(n);
@@ -741,17 +750,25 @@ mod tests {
         let sep_s = 30.0 * CADENCE_S;
         let a_src = src("lead", 0.0, a);
         let b_src = src("follow", ra_offset_deg(sep_s, 1000.0), b);
+        let n_surr = 500usize;
         let report = screen_set(
             &[a_src, b_src],
             Some(CADENCE_S),
             7,
             DEFAULT_TOL_FRAC,
-            N_SURR,
+            n_surr,
             ALPHA,
         );
         assert_eq!(
             verdict_of(&report, "lead", "follow"),
             Verdict::SignificantNotPhysical
+        );
+        let required =
+            required_surrogates(ALPHA, report.family_len).expect("the family level is valid");
+        assert!(
+            report.n_surr >= required,
+            "the test family carries {} surrogates, below the floor {required}",
+            report.n_surr
         );
     }
 

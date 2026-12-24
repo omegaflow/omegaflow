@@ -180,6 +180,16 @@ mod tests {
     }
 
     #[test]
+    fn mjd_to_tdb_reproduces_the_erfa_dtdb_reference() {
+        let lsk = crate::archivar::embedded_lsk().expect("embedded leap-second kernel");
+        let tdb = mjd_to_tdb(58849.0, &lsk).expect("2020 resolves");
+        assert!(
+            (tdb - 631_108_869.183_898_7).abs() < 1e-5,
+            "ERFA eraDtdb TDB at MJD 58849: got {tdb:.9}"
+        );
+    }
+
+    #[test]
     fn detection_columns_map_to_register_fields() {
         assert_eq!(
             field_name_for_column("magpsf"),

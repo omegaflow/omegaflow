@@ -27,6 +27,111 @@ fn parse_arg<T: std::str::FromStr>(args: &[String], name: &str, default: T) -> T
         .unwrap_or(default)
 }
 
+fn parse_opt_f64(args: &[String], name: &str) -> Option<f64> {
+    let raw = arg_value(args, name)?;
+    match raw.parse::<f64>() {
+        Ok(v) if v.is_finite() => Some(v),
+        _ => {
+            eprintln!("de2_conditional_te: {name} is not a finite number");
+            std::process::exit(2);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Region {
+    lat_min: Option<f64>,
+    lat_max: Option<f64>,
+    abs_lat_min: Option<f64>,
+    abs_lat_max: Option<f64>,
+    mlt_min: Option<f64>,
+    mlt_max: Option<f64>,
+}
+
+impl Region {
+    fn active(&self) -> bool {
+        self.lat_min.is_some()
+            || self.lat_max.is_some()
+            || self.abs_lat_min.is_some()
+            || self.abs_lat_max.is_some()
+            || self.mlt_min.is_some()
+            || self.mlt_max.is_some()
+    }
+
+    fn contains(&self, lat: f64, mlt: f64) -> bool {
+        if !(lat.is_finite() && mlt.is_finite()) {
+            return false;
+        }
+        if let Some(lo) = self.lat_min
+            && lat < lo
+        {
+            return false;
+        }
+        if let Some(hi) = self.lat_max
+            && lat > hi
+        {
+            return false;
+        }
+        let abs_lat = lat.abs();
+        if let Some(lo) = self.abs_lat_min
+            && abs_lat < lo
+        {
+            return false;
+        }
+        if let Some(hi) = self.abs_lat_max
+            && abs_lat > hi
+        {
+            return false;
+        }
+        if self.mlt_min.is_some() || self.mlt_max.is_some() {
+            let m = mlt.rem_euclid(24.0);
+            match (self.mlt_min, self.mlt_max) {
+                (Some(lo), Some(hi)) if lo <= hi => {
+                    if m < lo || m > hi {
+                        return false;
+                    }
+                }
+                (Some(lo), Some(hi)) => {
+                    if m < lo && m > hi {
+                        return false;
+                    }
+                }
+                (Some(lo), None) => {
+                    if m < lo {
+                        return false;
+                    }
+                }
+                (None, Some(hi)) => {
+                    if m > hi {
+                        return false;
+                    }
+                }
+                (None, None) => {}
+            }
+        }
+        true
+    }
+
+    fn label(&self) -> String {
+        if !self.active() {
+            return "all".to_string();
+        }
+        let opt = |v: Option<f64>| match v {
+            Some(x) => format!("{x}"),
+            None => "*".to_string(),
+        };
+        format!(
+            "lat={}..{} abs_lat={}..{} mlt={}..{}",
+            opt(self.lat_min),
+            opt(self.lat_max),
+            opt(self.abs_lat_min),
+            opt(self.abs_lat_max),
+            opt(self.mlt_min),
+            opt(self.mlt_max)
+        )
+    }
+}
+
 fn usable(v: f64) -> bool {
     v.is_finite() && v.abs() < FILL_ABS
 }
@@ -431,6 +536,53 @@ fn main() {
     let bins: usize = parse_arg(&args, "--bins", 8);
     let n_surr: usize = parse_arg(&args, "--surr", 50);
 
+    let region = Region {
+        lat_min: parse_opt_f64(&args, "--lat-min"),
+        lat_max: parse_opt_f64(&args, "--lat-max"),
+        abs_lat_min: parse_opt_f64(&args, "--abs-lat-min"),
+        abs_lat_max: parse_opt_f64(&args, "--abs-lat-max"),
+        mlt_min: parse_opt_f64(&args, "--mlt-min"),
+        mlt_max: parse_opt_f64(&args, "--mlt-max"),
+    };
+    if let (Some(lo), Some(hi)) = (region.lat_min, region.lat_max)
+        && lo > hi
+    {
+        eprintln!("de2_conditional_te: --lat-min must not exceed --lat-max");
+        std::process::exit(2);
+    }
+    if region.lat_min.is_some_and(|v| !(-90.0..=90.0).contains(&v))
+        || region.lat_max.is_some_and(|v| !(-90.0..=90.0).contains(&v))
+    {
+        eprintln!("de2_conditional_te: --lat-min/--lat-max must lie in -90..=90");
+        std::process::exit(2);
+    }
+    if let (Some(lo), Some(hi)) = (region.abs_lat_min, region.abs_lat_max)
+        && lo > hi
+    {
+        eprintln!("de2_conditional_te: --abs-lat-min must not exceed --abs-lat-max");
+        std::process::exit(2);
+    }
+    if region
+        .abs_lat_min
+        .is_some_and(|v| !(0.0..=90.0).contains(&v))
+        || region
+            .abs_lat_max
+            .is_some_and(|v| !(0.0..=90.0).contains(&v))
+    {
+        eprintln!("de2_conditional_te: --abs-lat-min/--abs-lat-max must lie in 0..=90");
+        std::process::exit(2);
+    }
+    if region
+        .mlt_min
+        .is_some_and(|v| !(0.0..=24.0).contains(&v))
+        || region
+            .mlt_max
+            .is_some_and(|v| !(0.0..=24.0).contains(&v))
+    {
+        eprintln!("de2_conditional_te: --mlt-min/--mlt-max must lie in 0..=24");
+        std::process::exit(2);
+    }
+
     let (ion, neutral) = read_de2(&csv, bin_s);
     let mut index_bins: Vec<(String, BTreeMap<i64, f64>)> = Vec::new();
     for field in &cond_fields {
@@ -453,12 +605,13 @@ fn main() {
     let orbit = if cond_fields
         .iter()
         .any(|f| f == "lt" || f == "alt" || f == "lunar")
+        || region.active()
     {
         let path = match arg_value(&args, "--orbit-csv") {
             Some(v) => v,
             None => {
                 eprintln!(
-                    "de2_conditional_te: --cond lt|alt|moon needs --orbit-csv <time,radial_km,lt_hr,lat,lon>"
+                    "de2_conditional_te: --cond lt|alt|lunar or --lat/--mlt region needs --orbit-csv <time,radial_km,lt_hr,lat,lon>"
                 );
                 std::process::exit(2);
             }
@@ -526,10 +679,25 @@ fn main() {
     let mut keys: Vec<i64> = ion
         .keys()
         .filter(|k| {
-            neutral.contains_key(*k)
-                && cond_fields
+            if !neutral.contains_key(*k)
+                || !cond_fields
                     .iter()
                     .all(|f| value_at(f.as_str(), **k).is_some())
+            {
+                return false;
+            }
+            if region.active() {
+                let rows = orbit.as_ref().expect("region requires an orbit csv");
+                let Some((_radial, lt, lat, _lon)) =
+                    interp_orbit(rows, (**k as f64 + 0.5) * bin_s)
+                else {
+                    return false;
+                };
+                if !region.contains(lat, lt) {
+                    return false;
+                }
+            }
+            true
         })
         .copied()
         .collect();
@@ -574,11 +742,12 @@ fn main() {
     );
 
     println!(
-        "de2_conditional_te: n={} bin={}s cond={} cond_bin={}s span={} segments={} gap_median={}s gap_max={}s bins={} surr={} null=Arx est=Binned seed={:#x}",
+        "de2_conditional_te: n={} bin={}s cond={} cond_bin={}s region={} span={} segments={} gap_median={}s gap_max={}s bins={} surr={} null=Arx est=Binned seed={:#x}",
         keys.len(),
         bin_s,
         cond_label,
         cond_s,
+        region.label(),
         span,
         segments,
         gap_median as f64 * bin_s,
@@ -737,6 +906,51 @@ mod tests {
         let earth: HashMap<String, BodyEphemeris> = HashMap::new();
         assert!(moon_potential(0.0, 7000.0, f64::NAN, 0.0, "m", "e", &moon, &earth).is_none());
         assert!(moon_potential(0.0, -1.0, 0.0, 0.0, "m", "e", &moon, &earth).is_none());
+    }
+
+    #[test]
+    fn region_splits_by_signed_and_absolute_latitude() {
+        let high = Region {
+            abs_lat_min: Some(60.0),
+            ..Region::default()
+        };
+        assert!(high.contains(65.0, 12.0));
+        assert!(high.contains(-61.0, 23.0));
+        assert!(!high.contains(59.9, 12.0));
+        assert!(!high.contains(f64::NAN, 12.0));
+
+        let north_low = Region {
+            lat_min: Some(0.0),
+            lat_max: Some(30.0),
+            ..Region::default()
+        };
+        assert!(north_low.contains(15.0, 0.0));
+        assert!(!north_low.contains(-1.0, 0.0));
+        assert!(!north_low.contains(30.1, 0.0));
+    }
+
+    #[test]
+    fn region_mlt_window_wraps_midnight() {
+        let night = Region {
+            mlt_min: Some(22.0),
+            mlt_max: Some(2.0),
+            ..Region::default()
+        };
+        assert!(night.contains(0.0, 23.5));
+        assert!(night.contains(0.0, 0.0));
+        assert!(night.contains(0.0, 1.9));
+        assert!(!night.contains(0.0, 2.5));
+        assert!(!night.contains(0.0, 21.9));
+        assert!(!night.contains(0.0, f64::NAN));
+    }
+
+    #[test]
+    fn region_without_bounds_keeps_every_finite_observation() {
+        let all = Region::default();
+        assert!(!all.active());
+        assert_eq!(all.label(), "all");
+        assert!(all.contains(-89.0, 24.0));
+        assert!(!all.contains(f64::NAN, 0.0));
     }
 
     #[test]

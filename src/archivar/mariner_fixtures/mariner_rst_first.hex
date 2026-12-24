@@ -1,0 +1,14 @@
+# MRST rows from the first records of DD005408_F1.DAT (Mariner 6, 1969)
+# Quelle: https://spdf.gsfc.nasa.gov/pub/data/mariner/mariner6/celestial_mechanics/2_way_doppler_radio_tracking/PSCM-00017_DD005408_05-MAR-69.tar
+# tar sha256 5f91b6adfde95bd2053202ee1d5750407d6f995568daa3bed4d329b10d2b594c
+# member sha256 5044b523b239ed1a17872c7646fc537b5ce1fcefa6fad07205c7576e4004f0e9
+# bin sha256 d8489f58c7cd060846a22ee9c3701e487db71ef15fc12e82bc8fd7820b03bd83
+# 121 bytes: 4-byte magic MRST, version 1, 8-byte count 6, 6 x (f64 time, f64 value, u16 dtype)
+4d 52 53 54 01 06 00 00 00 00 00 00 00 00 00 00
+80 eb 33 79 c1 00 00 00 d0 62 1c e9 40 08 00 00
+00 00 80 cd 33 79 c1 00 00 00 18 5e 42 ba 41 08
+00 00 00 00 00 c6 33 79 c1 00 00 00 14 46 48 ba
+41 08 00 00 00 00 00 c6 33 79 c1 00 00 00 fc af
+35 e9 40 08 00 00 00 00 00 c2 33 79 c1 00 00 00
+78 3a 4b ba 41 08 00 00 00 00 80 be 33 79 c1 00
+00 00 38 2f 4e ba 41 08 00

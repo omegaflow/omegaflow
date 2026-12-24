@@ -1124,6 +1124,15 @@ impl Gate {
         if !matches!(tool, "edit" | "write" | "patch" | "multiedit") {
             return None;
         }
+        if let Some(refusal) = super::register_write::direct_tool_violation(tool, args_json) {
+            return Some(Verdict {
+                severity: Severity::Hard,
+                rule: refusal.rule.to_string(),
+                line: 0,
+                feedback: refusal.detail,
+                quote: clip(args_json, 90),
+            });
+        }
         let obj = parse_json(args_json)?;
         let path = jstr(&obj, "filePath")
             .or_else(|| jstr(&obj, "path"))
@@ -4815,7 +4824,7 @@ mod tests {
     #[test]
     fn fp_tool_unstable_pointer_only_in_docs_markdown() {
         let mut g = test_gate();
-        let args = tool_args("phi/measurements.φ", &fx("unstable_pointer_offsite"));
+        let args = tool_args("phi/x.φ", &fx("unstable_pointer_offsite"));
         assert!(g.check_tool_call("edit", &args).is_none());
     }
 
@@ -4831,7 +4840,7 @@ mod tests {
     #[test]
     fn fp_tool_kt_is_knots_not_kilotons() {
         let mut g = test_gate();
-        let args = r#"{"filePath":"phi/measurements.φ","newString":"field properties.SO2_Kilotons so2_emission_kt erfc diffusion kt 86400 0.0 0.0\n"}"#;
+        let args = r#"{"filePath":"phi/x.φ","newString":"field properties.SO2_Kilotons so2_emission_kt erfc diffusion kt 86400 0.0 0.0\n"}"#;
         let v = g.check_tool_call("write", args).unwrap();
         assert_eq!(v.rule, "force-unit-gate");
     }
@@ -4839,7 +4848,7 @@ mod tests {
     #[test]
     fn fp_tool_kt_mass_is_the_mass_unit() {
         let mut g = test_gate();
-        let args = r#"{"filePath":"phi/measurements.φ","newString":"field properties.SO2_Kilotons so2_emission_mass_kt erfc diffusion kt_mass 86400 0.0 0.0\n"}"#;
+        let args = r#"{"filePath":"phi/x.φ","newString":"field properties.SO2_Kilotons so2_emission_mass_kt erfc diffusion kt_mass 86400 0.0 0.0\n"}"#;
         assert!(g.check_tool_call("write", args).is_none());
     }
 
@@ -4959,6 +4968,17 @@ mod tests {
             g.check_text("the measured peak of the band sits at 19.7 s")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn fp_tool_register_direct_write_refused() {
+        let mut g = test_gate();
+        for path in ["phi/measurements.φ", "phi/sources.tsv", "phi/documents.φ"] {
+            let args = tool_args(path, "title clean\n");
+            let v = g.check_tool_call("write", &args).unwrap();
+            assert_eq!(v.rule, "register-write-direct");
+            assert_eq!(v.severity, Severity::Hard);
+        }
     }
 
     #[test]

@@ -335,11 +335,40 @@ fn main() {
     );
 }
 
+fn jsonld_context() -> String {
+    let path = work_root().join("bindend/context.jsonld");
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!("register_release: {}: {error}", path.display());
+            std::process::exit(2);
+        }
+    };
+    let document: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(document) => document,
+        Err(error) => {
+            eprintln!("register_release: {} invalid JSON: {error}", path.display());
+            std::process::exit(2);
+        }
+    };
+    let Some(context) = document.get("@context") else {
+        eprintln!("register_release: {} carries no @context", path.display());
+        std::process::exit(2);
+    };
+    match serde_json::to_string(context) {
+        Ok(context) => context,
+        Err(error) => {
+            eprintln!("register_release: context encode: {error}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn jsonld_series() {
     let full = sources_text();
-    let mut out = String::from(
-        "{\n  \"@context\": {\n    \"om\": \"http://www.opengis.net/om/2.0/\",\n    \"sf\": \"http://www.opengis.net/ont/sf#\",\n    \"dcat\": \"http://www.w3.org/ns/dcat#\",\n    \"dct\": \"http://purl.org/dc/terms/\",\n    \"prov\": \"http://www.w3.org/ns/prov#\",\n    \"spdx\": \"http://spdx.org/rdf/terms#\"\n  },\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n",
-    );
+    let mut out = String::from("{\n  \"@context\": ");
+    out.push_str(&jsonld_context());
+    out.push_str(",\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n");
     let mut n = 0usize;
     let mut first = true;
     for block in full.split("\n\n") {
@@ -418,7 +447,7 @@ fn jsonld_series() {
         }
         if let Some(interval) = line("temporalResolution ").or_else(|| line("interval ")) {
             obj.push_str(&format!(
-                ", \"dcat:frequency\": \"{}\"",
+                ", \"dcat:temporalResolution\": \"{}\"",
                 json_escape(&interval)
             ));
         }
@@ -498,9 +527,9 @@ fn jsonld_delivery() {
         entries.push((key, dist));
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut out = String::from(
-        "{\n  \"@context\": {\n    \"dcat\": \"http://www.w3.org/ns/dcat#\",\n    \"dct\": \"http://purl.org/dc/terms/\",\n    \"prov\": \"http://www.w3.org/ns/prov#\"\n  },\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n",
-    );
+    let mut out = String::from("{\n  \"@context\": ");
+    out.push_str(&jsonld_context());
+    out.push_str(",\n  \"@type\": \"dcat:Catalog\",\n  \"dcat:dataset\": [\n");
     for (i, (key, dist)) in entries.iter().enumerate() {
         out.push_str(&format!(
             "    {{\"@id\": \"{}\", \"dct:identifier\": \"{}\", \"dcat:distribution\": {{{}}}}}{}\n",

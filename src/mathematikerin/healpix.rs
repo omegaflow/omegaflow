@@ -320,6 +320,45 @@ mod tests {
     }
 
     #[test]
+    fn galactic_to_icrs_reproduces_the_erfa_g2icrs_reference() {
+        let cases = [
+            (PI / 2.0, 0.0, 266.404_994_801_046_1, -28.936_173_960_138_692),
+            (
+                PI / 2.0 - 0.7,
+                2.4,
+                153.633_259_472_758_88,
+                72.276_904_303_694_65,
+            ),
+        ];
+        for (theta, phi, want_ra, want_dec) in cases {
+            let (ra, dec) = galactic_to_icrs(theta, phi);
+            assert!(
+                near(ra, want_ra, 1e-9),
+                "eraG2icrs ra: got {ra}, want {want_ra}"
+            );
+            assert!(
+                near(dec, want_dec, 1e-9),
+                "eraG2icrs dec: got {dec}, want {want_dec}"
+            );
+        }
+    }
+
+    #[test]
+    fn icrs_to_galactic_reproduces_the_erfa_icrs2g_reference() {
+        let (theta, phi) = icrs_to_galactic(123.456, 45.678);
+        let want_theta = PI / 2.0 - 0.576_354_329_398_010_2;
+        let want_phi = 3.040_300_245_291_031_3;
+        assert!(
+            near(theta, want_theta, 1e-9),
+            "eraIcrs2g theta: got {theta}, want {want_theta}"
+        );
+        assert!(
+            near(phi, want_phi, 1e-9),
+            "eraIcrs2g phi: got {phi}, want {want_phi}"
+        );
+    }
+
+    #[test]
     fn galactic_icrs_roundtrip() {
         let (theta, phi) = (0.7, 2.4);
         let (ra, dec) = galactic_to_icrs(theta, phi);

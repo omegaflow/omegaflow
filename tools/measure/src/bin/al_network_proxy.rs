@@ -584,9 +584,17 @@ mod tests {
     #[test]
     fn auto_declination_rotates_the_mean_field_onto_north() {
         let samples = vec![(0.0, 1.0, 1.0, 0.0), (60.0, 3.0, 3.0, 0.0)];
+        let decl = derive_declination(&samples).expect("declination derives");
+        assert!((decl - 45.0).abs() < 1e-9);
+        let mean_h = rotate_h(2.0, 2.0, decl);
+        assert!((mean_h - 8.0f64.sqrt()).abs() < 1e-9);
         let dh = station_dh(&samples, None, 2).expect("declination derives");
-        assert!(dh[0].1.abs() < 1e-9);
-        assert!(dh[1].1.abs() < 1e-9);
+        let root2 = 2.0f64.sqrt();
+        assert!(
+            (dh[0].1 + root2).abs() < 1e-9 && (dh[1].1 - root2).abs() < 1e-9,
+            "the block-median baseline removes the mean rotated field: {:?}",
+            dh
+        );
     }
 
     #[test]

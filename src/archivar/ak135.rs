@@ -4,7 +4,32 @@ type NodeVec = Vec<(f64, f64)>;
 type NodePair = (NodeVec, NodeVec);
 type CurveGrid = Vec<(f64, NodeVec)>;
 
-const MODEL_RAW: &str = include_str!("kernels/ak135.dat");
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EarthModel {
+    Ak135,
+    Iasp91,
+    Prem,
+}
+
+impl EarthModel {
+    fn index(self) -> usize {
+        match self {
+            EarthModel::Ak135 => 0,
+            EarthModel::Iasp91 => 1,
+            EarthModel::Prem => 2,
+        }
+    }
+
+    fn raw(self) -> &'static str {
+        match self {
+            EarthModel::Ak135 => include_str!("kernels/ak135.dat"),
+            EarthModel::Iasp91 => include_str!("kernels/iasp91.dat"),
+            EarthModel::Prem => include_str!("kernels/prem.dat"),
+        }
+    }
+}
+
+const MODEL_COUNT: usize = 3;
 const R_EARTH_KM: f64 = 6371.0;
 const DR: f64 = 0.5;
 const MAX_DELTA_DEG: f64 = 98.0;
@@ -23,10 +48,10 @@ struct Model {
     sgrid: Vec<f64>,
 }
 
-fn parse_nodes() -> NodePair {
+fn parse_nodes(raw: &str) -> NodePair {
     let mut vp = Vec::new();
     let mut vs = Vec::new();
-    for line in MODEL_RAW.lines() {
+    for line in raw.lines() {
         if line.starts_with('#') {
             continue;
         }
@@ -79,10 +104,12 @@ fn build_grid(nodes: &[(f64, f64)]) -> Vec<f64> {
         .collect()
 }
 
-fn model() -> &'static Model {
-    static M: OnceLock<Model> = OnceLock::new();
-    M.get_or_init(|| {
-        let (vp, vs) = parse_nodes();
+static MODELS: [OnceLock<Model>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+
+fn model_for(which: EarthModel) -> &'static Model {
+    MODELS[which.index()].get_or_init(|| {
+        let (vp, vs) = parse_nodes(which.raw());
         let grid = build_grid(&vp);
         let sgrid = build_grid(&vs);
         Model {
@@ -92,6 +119,11 @@ fn model() -> &'static Model {
             sgrid,
         }
     })
+}
+
+#[cfg(test)]
+fn model() -> &'static Model {
+    model_for(EarthModel::Ak135)
 }
 
 fn eta_grid(grid: &[f64], r: f64) -> f64 {
@@ -208,10 +240,14 @@ fn surface_leg(nodes: &[(f64, f64)], grid: &[f64], p: f64) -> Option<(f64, f64)>
     ray(nodes, grid, p, R_EARTH_KM).into_iter().next()
 }
 
-fn table() -> &'static Vec<(f64, f64)> {
-    static T: OnceLock<Vec<(f64, f64)>> = OnceLock::new();
-    T.get_or_init(|| {
-        let m = model();
+static P_TABLES: [OnceLock<Vec<(f64, f64)>>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+static S_TABLES: [OnceLock<Vec<(f64, f64)>>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+
+fn table_for(which: EarthModel) -> &'static Vec<(f64, f64)> {
+    P_TABLES[which.index()].get_or_init(|| {
+        let m = model_for(which);
         let p_min = P_SLOWNESS_CORE_GRAZE;
         let p_max = R_EARTH_KM / vel_nodes(&m.vp, R_EARTH_KM);
         let n = 30000;
@@ -227,10 +263,9 @@ fn table() -> &'static Vec<(f64, f64)> {
     })
 }
 
-fn s_table() -> &'static Vec<(f64, f64)> {
-    static T: OnceLock<Vec<(f64, f64)>> = OnceLock::new();
-    T.get_or_init(|| {
-        let m = model();
+fn s_table_for(which: EarthModel) -> &'static Vec<(f64, f64)> {
+    S_TABLES[which.index()].get_or_init(|| {
+        let m = model_for(which);
         let p_min = S_SLOWNESS_CORE_GRAZE;
         let p_max = R_EARTH_KM / vel_nodes(&m.vs, R_EARTH_KM);
         let n = 30000;
@@ -246,8 +281,8 @@ fn s_table() -> &'static Vec<(f64, f64)> {
     })
 }
 
-fn build_depth_table(depth_km: f64) -> Vec<(f64, f64)> {
-    let m = model();
+fn build_depth_table(which: EarthModel, depth_km: f64) -> Vec<(f64, f64)> {
+    let m = model_for(which);
     let rs = R_EARTH_KM - depth_km;
     let p_min = P_SLOWNESS_CORE_GRAZE;
     let p_max = rs / vel_nodes(&m.vp, rs);
@@ -263,8 +298,25 @@ fn build_depth_table(depth_km: f64) -> Vec<(f64, f64)> {
     pts
 }
 
-fn build_p_p_table(depth_km: f64) -> Vec<(f64, f64)> {
-    let m = model();
+fn build_s_depth_table(which: EarthModel, depth_km: f64) -> Vec<(f64, f64)> {
+    let m = model_for(which);
+    let rs = R_EARTH_KM - depth_km;
+    let p_min = S_SLOWNESS_CORE_GRAZE;
+    let p_max = (rs / vel_nodes(&m.vs, rs)).min(R_EARTH_KM / vel_nodes(&m.vs, R_EARTH_KM));
+    let n = 6000;
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    for k in 0..=n {
+        let p = p_min + (p_max - p_min) * (k as f64 / n as f64);
+        for (d, t) in ray(&m.vs, &m.sgrid, p, rs) {
+            pts.push((d.to_degrees(), t));
+        }
+    }
+    pts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    pts
+}
+
+fn build_p_p_table(which: EarthModel, depth_km: f64) -> Vec<(f64, f64)> {
+    let m = model_for(which);
     let rs = R_EARTH_KM - depth_km;
     let p_min = P_SLOWNESS_CORE_GRAZE;
     let p_max = (rs / vel_nodes(&m.vp, rs)).min(R_EARTH_KM / vel_nodes(&m.vp, R_EARTH_KM));
@@ -284,8 +336,8 @@ fn build_p_p_table(depth_km: f64) -> Vec<(f64, f64)> {
     pts
 }
 
-fn build_s_p_table(depth_km: f64) -> Vec<(f64, f64)> {
-    let m = model();
+fn build_s_p_table(which: EarthModel, depth_km: f64) -> Vec<(f64, f64)> {
+    let m = model_for(which);
     let rs = R_EARTH_KM - depth_km;
     let p_min = P_SLOWNESS_CORE_GRAZE;
     let p_max = (rs / vel_nodes(&m.vs, rs)).min(R_EARTH_KM / vel_nodes(&m.vp, R_EARTH_KM));
@@ -305,37 +357,61 @@ fn build_s_p_table(depth_km: f64) -> Vec<(f64, f64)> {
     pts
 }
 
-fn depth_grid() -> &'static CurveGrid {
-    static G: OnceLock<CurveGrid> = OnceLock::new();
-    G.get_or_init(|| {
-        let mut v = vec![(0.0f64, table().clone())];
+static DEPTH_GRIDS: [OnceLock<CurveGrid>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+static S_DEPTH_GRIDS: [OnceLock<CurveGrid>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+static P_P_GRIDS: [OnceLock<CurveGrid>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+static S_P_GRIDS: [OnceLock<CurveGrid>; MODEL_COUNT] =
+    [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+
+fn depth_grid_for(which: EarthModel) -> &'static CurveGrid {
+    DEPTH_GRIDS[which.index()].get_or_init(|| {
+        let mut v = vec![(0.0f64, table_for(which).clone())];
         for &d in DEPTH_KM.iter() {
-            v.push((d, build_depth_table(d)));
+            v.push((d, build_depth_table(which, d)));
+        }
+        v
+    })
+}
+
+fn s_depth_grid_for(which: EarthModel) -> &'static CurveGrid {
+    S_DEPTH_GRIDS[which.index()].get_or_init(|| {
+        let mut v = vec![(0.0f64, s_table_for(which).clone())];
+        for &d in DEPTH_KM.iter() {
+            v.push((d, build_s_depth_table(which, d)));
+        }
+        v
+    })
+}
+
+fn p_p_grid_for(which: EarthModel) -> &'static CurveGrid {
+    P_P_GRIDS[which.index()].get_or_init(|| {
+        let mut v = vec![(0.0f64, table_for(which).clone())];
+        for &d in DEPTH_KM.iter() {
+            v.push((d, build_p_p_table(which, d)));
+        }
+        v
+    })
+}
+
+fn s_p_grid_for(which: EarthModel) -> &'static CurveGrid {
+    S_P_GRIDS[which.index()].get_or_init(|| {
+        let mut v = vec![(0.0f64, table_for(which).clone())];
+        for &d in DEPTH_KM.iter() {
+            v.push((d, build_s_p_table(which, d)));
         }
         v
     })
 }
 
 fn p_p_grid() -> &'static CurveGrid {
-    static G: OnceLock<CurveGrid> = OnceLock::new();
-    G.get_or_init(|| {
-        let mut v = vec![(0.0f64, table().clone())];
-        for &d in DEPTH_KM.iter() {
-            v.push((d, build_p_p_table(d)));
-        }
-        v
-    })
+    p_p_grid_for(EarthModel::Ak135)
 }
 
 fn s_p_grid() -> &'static CurveGrid {
-    static G: OnceLock<CurveGrid> = OnceLock::new();
-    G.get_or_init(|| {
-        let mut v = vec![(0.0f64, table().clone())];
-        for &d in DEPTH_KM.iter() {
-            v.push((d, build_s_p_table(d)));
-        }
-        v
-    })
+    s_p_grid_for(EarthModel::Ak135)
 }
 
 fn interp_delta(table: &[(f64, f64)], delta_deg: f64) -> Option<f64> {
@@ -389,27 +465,57 @@ fn interp_depth_grid(
 }
 
 pub fn p_travel(delta_deg: f64) -> Option<f64> {
+    p_travel_model(EarthModel::Ak135, delta_deg)
+}
+
+pub fn p_travel_model(which: EarthModel, delta_deg: f64) -> Option<f64> {
     if !delta_deg.is_finite() || !(0.0..=MAX_DELTA_DEG).contains(&delta_deg) {
         return None;
     }
-    interp_delta(table(), delta_deg)
+    interp_delta(table_for(which), delta_deg)
 }
 
 pub fn s_travel(delta_deg: f64) -> Option<f64> {
+    s_travel_model(EarthModel::Ak135, delta_deg)
+}
+
+pub fn s_travel_model(which: EarthModel, delta_deg: f64) -> Option<f64> {
     if !delta_deg.is_finite() || !(0.0..=MAX_DELTA_DEG).contains(&delta_deg) {
         return None;
     }
-    interp_delta(s_table(), delta_deg)
+    interp_delta(s_table_for(which), delta_deg)
 }
 
 pub fn p_travel_depth(delta_deg: f64, depth_km: f64) -> Option<f64> {
+    p_travel_depth_model(EarthModel::Ak135, delta_deg, depth_km)
+}
+
+pub fn p_travel_depth_model(
+    which: EarthModel,
+    delta_deg: f64,
+    depth_km: f64,
+) -> Option<f64> {
     if !delta_deg.is_finite() || !(0.0..=MAX_DELTA_DEG).contains(&delta_deg) {
         return None;
     }
     if !depth_km.is_finite() || !(0.0..=MAX_DEPTH_KM).contains(&depth_km) {
         return None;
     }
-    interp_depth_grid(depth_grid(), delta_deg, depth_km)
+    interp_depth_grid(depth_grid_for(which), delta_deg, depth_km)
+}
+
+pub fn s_travel_depth_model(
+    which: EarthModel,
+    delta_deg: f64,
+    depth_km: f64,
+) -> Option<f64> {
+    if !delta_deg.is_finite() || !(0.0..=MAX_DELTA_DEG).contains(&delta_deg) {
+        return None;
+    }
+    if !depth_km.is_finite() || !(0.0..=MAX_DEPTH_KM).contains(&depth_km) {
+        return None;
+    }
+    interp_depth_grid(s_depth_grid_for(which), delta_deg, depth_km)
 }
 
 pub fn p_p_travel(delta_deg: f64, depth_km: f64) -> Option<f64> {
@@ -433,11 +539,19 @@ pub fn s_p_travel(delta_deg: f64, depth_km: f64) -> Option<f64> {
 }
 
 pub fn surface_p_velocity() -> Option<f64> {
-    model().vp.first().map(|&(_, v)| v)
+    surface_p_velocity_model(EarthModel::Ak135)
+}
+
+pub fn surface_p_velocity_model(which: EarthModel) -> Option<f64> {
+    model_for(which).vp.first().map(|&(_, v)| v)
 }
 
 pub fn surface_s_velocity() -> Option<f64> {
-    model().vs.first().map(|&(_, v)| v)
+    surface_s_velocity_model(EarthModel::Ak135)
+}
+
+pub fn surface_s_velocity_model(which: EarthModel) -> Option<f64> {
+    model_for(which).vs.first().map(|&(_, v)| v)
 }
 
 const DEG_TO_KM: f64 = 111.1949;
@@ -636,6 +750,30 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn surface_p_times_match_published_iasp91() {
+        let t = p_travel_model(EarthModel::Iasp91, 12.0).unwrap();
+        assert!((t - 172.27).abs() < 0.5, "T_iasp91(12) = {t}");
+    }
+
+    #[test]
+    fn depth_times_match_published_iasp91() {
+        let p10 = p_travel_depth_model(EarthModel::Iasp91, 35.0, 10.0).unwrap();
+        let p100 = p_travel_depth_model(EarthModel::Iasp91, 35.0, 100.0).unwrap();
+        let s10 = s_travel_depth_model(EarthModel::Iasp91, 35.0, 10.0).unwrap();
+        assert!((p10 - 412.43).abs() < 0.5, "P_iasp91(35, 10) = {p10}");
+        assert!((p100 - 402.61).abs() < 0.5, "P_iasp91(35, 100) = {p100}");
+        assert!((s10 - 745.29).abs() < 0.5, "S_iasp91(35, 10) = {s10}");
+    }
+
+    #[test]
+    fn depth_times_match_published_prem() {
+        let p10 = p_travel_depth_model(EarthModel::Prem, 35.0, 10.0).unwrap();
+        let s10 = s_travel_depth_model(EarthModel::Prem, 35.0, 10.0).unwrap();
+        assert!((p10 - 411.69).abs() < 0.5, "P_prem(35, 10) = {p10}");
+        assert!((s10 - 745.36).abs() < 0.5, "S_prem(35, 10) = {s10}");
     }
 
     #[test]

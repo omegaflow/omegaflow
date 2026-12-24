@@ -1,6 +1,6 @@
 # dispersion_solar.te — TE-Probes-Wanderung: the dispersion_solar_probe as a conditional TE
 # matrix over one solar source's seven AIA bands + the soft GOES XRS-A channel.
-# channels: aia_94_dn .. aia_335_dn (phi/sources.φ:1830-1836) + goes_xrs_xrsa (:901) —
+# channels: aia_94_dn .. aia_335_dn (phi/sources.tsv) + goes_xrs_xrsa (:901) —
 #   dispersion_solar_probe.rs:23-42 AIA_BANDS (7) + MEASURED entry XRSA (0.225 nm).
 # cond rest: every ordered pair (d,t) conditioned on the pool minus {d,t} — the probe's
 #   conditional TE with permutation entropy (transfer_entropy_conditional_h, PE order 3,

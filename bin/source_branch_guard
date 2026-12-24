@@ -7,9 +7,9 @@
 # Hard failures (exit 2):
 #   REGRESSED   a block resolved on base became `pending` on head
 #   DELETED     a block on base is missing on head
-#   ANCHOR      head replaced an anchor with `at earth frame=barycenter`
-#               or `on earth 0 0 0` where base carried another anchor
-#   NO-WITNESS  a new/changed block carries field lines but no `witness`
+#   ANCHOR      head replaced an anchor with `featureOfInterest at earth frame=barycenter`
+#               or `featureOfInterest on earth 0 0 0` where base carried another anchor
+#   NO-WITNESS  a new/changed block carries observedProperty lines but no `witness`
 #
 # The history is git; the branch is a proposal, not the register.
 set -euo pipefail
@@ -30,19 +30,21 @@ git show "$head:$src" >"$tmp/head" 2>/dev/null || {
   exit 2
 }
 
-# url  fields  pending  witness  anchor
+# Dataset  observedProperty-lines  pending  witness  anchor
 emit() {
   awk '
     function flush() {
-      if (url != "") printf "%s\t%d\t%d\t%d\t%s\n", url, fields, pend, wit, anchor
+      if (id != "") printf "%s\t%d\t%d\t%d\t%s\n", id, fields, pend, wit, anchor
+      id=""; fields=0; pend=0; wit=0; anchor=""
     }
-    /^url / { flush(); url=$2; fields=0; pend=0; wit=0; anchor=""; next }
+    /^[[:space:]]*$/ { flush(); next }
+    /^Dataset / { if (id == "") id=$2; next }
     /^witness / { wit=1 }
-    /^(field|quantity|first|last|lastrow) / {
+    /^observedProperty / {
       fields++
       if ($0 ~ /[[:space:]]pending[[:space:]]/) pend++
     }
-    /^(at|query|track|global|coverage|orbit|sky|on|absent)([[:space:]]|$)/ {
+    /^featureOfInterest / {
       if (anchor == "") anchor=$0
     }
     END { flush() }
@@ -65,7 +67,7 @@ awk -F'\t' -v base="$base" -v head="$head" '
       printf "REGRESSED\t%s\tresolved -> %d pending line(s)\n", url, hp
     if ((hf != bf[url]) && hf > 0 && hw == 0)
       printf "NO-WITNESS\t%s\t%d -> %d field line(s), no witness\n", url, bf[url], hf
-    if (ha ~ /^(at earth frame=barycenter|on earth 0 0 0)$/ && ba[url] != "" && ha != ba[url])
+    if (ha ~ /^featureOfInterest (at earth frame=barycenter|on earth 0 0 0)$/ && ba[url] != "" && ha != ba[url])
       printf "ANCHOR\t%s\t\"%s\" -> \"%s\"\n", url, ba[url], ha
   }
   END {

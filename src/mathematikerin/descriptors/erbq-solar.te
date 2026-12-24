@@ -1,5 +1,5 @@
 # erbq-solar.te — first witness measurement over the witnesses arm of field_te_query.
-# driver: solar-wind IMF Bz, omni_hro_imf_bz_gsm_nt (phi/sources.φ:760, CDN omni_hro_1min.bin, 60 s)
+# driver: solar-wind IMF Bz, omni_hro_imf_bz_gsm_nt (phi/sources.tsv CDN omni_hro_1min.bin, 60 s)
 # target: point-event witness point-event#1 (Tohoku seismicity, phi/witnesses.φ:156-160)
 # the sparse point-event train is counted per declared bin; an empty bin stays pending, never 0.0
 # 2026-10-03 declined as evidence (2026-10-23): the sparse train drops empty bins, which

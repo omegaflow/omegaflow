@@ -897,4 +897,23 @@ mod tests {
             "psi is the prime meridian, was {w}"
         );
     }
+
+    #[test]
+    fn iau_angles_from_matrix_reproduces_the_erfa_wgccre_reference() {
+        let m = [
+            0.494_204_473_151_142_74,
+            -0.630_780_258_477_805_3,
+            -0.598_229_223_819_828_5,
+            0.746_145_815_710_766_4,
+            0.660_902_448_718_184,
+            -0.080_463_500_890_920_72,
+            0.446_125_946_807_307_27,
+            -0.406_600_810_123_370_6,
+            0.797_274_996_969_240_4,
+        ];
+        let (ra, dec, w) = iau_angles_from_matrix(m);
+        assert!((ra - (-42.318_57)).abs() < 1e-9, "ra {ra}");
+        assert!((dec - 52.886_5).abs() < 1e-9, "dec {dec}");
+        assert!((w - 176.63).abs() < 1e-9, "w {w}");
+    }
 }

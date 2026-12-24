@@ -20,7 +20,9 @@ arm=""
 qfix=""
 outfile=""
 engines="mwmbl searxng exa"
-outdir="${OMEGAFLOW_WORK:-$root/../omegaflow-work}/research/funde/rohausgaben/laeufe"
+work="${OMEGAFLOW_WORK:-}"
+[ -n "$work" ] || { echo "automode: OMEGAFLOW_WORK fehlt — der Belegordner liegt im Arbeitsbaum" >&2; exit 2; }
+outdir="$work/research/funde/rohausgaben/laeufe"
 UA="Mozilla/5.0 (X11; Linux x86_64) automode"
 
 while [ $# -gt 0 ]; do
@@ -51,24 +53,25 @@ open_term() {
 
 blocks() {
     awk 'BEGIN{RS="";FS="\n"}
-    /(^|\n)url /{
-        fmt="";terms="";orig="";at="";uname="";uunit="";
+    {
+        fmt="";lic="";pub="";access="";at="";n=0;
         for(i=1;i<=NF;i++){
             if($i ~ /^format /){fmt=$i; sub(/^format /,"",fmt)}
-            else if($i ~ /^terms /){terms=$i; sub(/^terms /,"",terms)}
-            else if($i ~ /^origin /){orig=$i; sub(/^origin /,"",orig)}
-            else if($i ~ /^at /){at=$i}
-            else if($i ~ /^(quantity|field) /){
+            else if($i ~ /^license /){lic=$i; sub(/^license /,"",lic)}
+            else if($i ~ /^publisher /){pub=$i; sub(/^publisher /,"",pub)}
+            else if($i ~ /^accessURL /){access=$i; sub(/^accessURL /,"",access)}
+            else if($i ~ /^featureOfInterest /){at=$i}
+            else if($i ~ /^observedProperty /){
                 split($i,t," ");
-                if(uname==""){
-                    if(t[1]=="field"){uname=t[3]; start=4} else {uname=t[2]; start=3}
-                    for(j=start;j<=length(t);j++){
-                        if(t[j] ~ /^[0-9]+([.][0-9]+)?$/){uunit=t[j-1]; break}
-                    }
-                }
+                n++;
+                ukey[n]=t[3]; uunit[n]=t[4];
             }
         }
-        if(fmt!="") print fmt "\t" terms "\t" orig "\t" uname "\t" uunit "\t" at
+        orig=(pub!=""?pub:access);
+        if(fmt!="" && n>0){
+            for(j=1;j<=n;j++)
+                print fmt "\t" lic "\t" orig "\t" ukey[j] "\t" uunit[j] "\t" at
+        }
     }' "$phi"
 }
 
@@ -122,32 +125,32 @@ record() {
 }
 
 : >"$tsv"
-printf 'arm\tachse\tbefund\turl\tunit\tterms\n' >>"$tsv"
+printf 'arm\tachse\tbefund\turl\tunit\tlicense\n' >>"$tsv"
 
 scanned=0; withkid=0
 
-while IFS="$(printf '\t')" read -r fmt terms orig uname uunit at; do
+while IFS="$(printf '\t')" read -r fmt lic orig uname uunit at; do
     [ -n "$fmt" ] || continue
     if [ -n "$arm" ] && [ "$arm" != "$fmt" ]; then continue; fi
     if [ -z "$arm" ]; then
-        open_term "$terms" && continue
+        open_term "$lic" && continue
     fi
     scanned=$((scanned + 1))
 
     echo "ARM $fmt"
-    echo "  terms=$terms"
-    echo "  origin=$orig"
+    echo "  license=$lic"
+    echo "  publisher=$orig"
 
     if [ -n "$orig" ]; then
         code="$(timeout 20 curl -s -o /dev/null -A "$UA" -w '%{http_code}' -L "$orig" 2>/dev/null || echo 000)"
         size="$(timeout 20 curl -s -o /dev/null -A "$UA" -w '%{size_download}' -L "$orig" 2>/dev/null || echo 0)"
         echo "  live: HTTP $code, $size B"
-        record "$fmt" live "$code" "$orig" "-" "$terms"
+        record "$fmt" live "$code" "$orig" "-" "$lic"
 
         hist="$(timeout 30 ./target/release/archive_search --wayback-timemap "$orig" 2>/dev/null | count_snapshots)"
         set -- $hist
         echo "  historie: $1 snapshots ${2:--}..${3:--}"
-        record "$fmt" historie "$1" "$orig" "${2:--}..${3:--}" "$terms"
+        record "$fmt" historie "$1" "$orig" "${2:--}..${3:--}" "$lic"
     fi
 
     ut="$(unit_token "$uunit")"
@@ -216,7 +219,7 @@ while IFS="$(printf '\t')" read -r fmt terms orig uname uunit at; do
         if [ -n "$lic" ] && [ "$unit_hit" = "ja" ] && [ "$data_signal" = "ja" ]; then verdict="KANDIDAT"
         elif [ -n "$lic" ] || [ "$unit_hit" = "ja" ]; then verdict="PRUEFEN"; fi
         echo "  $verdict $url  (unit=$unit_hit, daten=$data_signal)"
-        [ -n "$lic" ] && echo "    terms: $(printf '%s\n' "$lic" | cut -c1-140)"
+        [ -n "$lic" ] && echo "    license: $(printf '%s\n' "$lic" | cut -c1-140)"
         record "$fmt" offen "$verdict" "$url" "$unit_hit" "$(printf '%s' "$lic" | cut -c1-160)"
         [ "$verdict" = "KANDIDAT" ] && found=$((found + 1))
     done <"$tmp"

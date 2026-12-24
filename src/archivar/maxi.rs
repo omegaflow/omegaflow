@@ -202,6 +202,21 @@ mod tests {
     }
 
     #[test]
+    fn mjd_to_tdb_reproduces_the_erfa_dtdb_reference() {
+        let lsk = crate::archivar::embedded_lsk().expect("embedded leap-second kernel");
+        let tdb = mjd_to_tdb(58849.0, &lsk).expect("2020 resolves");
+        assert!(
+            (tdb - 631_108_869.183_898_7).abs() < 1e-5,
+            "ERFA eraDtdb TDB at MJD 58849: got {tdb:.9}"
+        );
+        let tdb_j2000 = mjd_to_tdb(51_544.5, &lsk).expect("J2000 resolves");
+        assert!(
+            (tdb_j2000 - 64.183_900_729_553_4).abs() < 1e-5,
+            "ERFA eraDtdb TDB at J2000: got {tdb_j2000:.9}"
+        );
+    }
+
+    #[test]
     fn parse_dat_reads_headerless_columns_and_skips_malformed() {
         let text = "55056.500000 0.040581 0.021283 0.005341 0.009955 0.010642 0.009569 0.018873 0.013515\n\
 55057.500000 -0.028320 0.017064 0.013319 0.006230 -0.007779 0.006996 -0.025332 0.011980\n\

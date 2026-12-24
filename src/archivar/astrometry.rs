@@ -603,4 +603,41 @@ mod tests {
             assert!(near(p76[k], aoki[k], 1e-3));
         }
     }
+
+    #[test]
+    fn frame_bias_fk5_to_icrs_reproduces_the_erfa_bp06_reference() {
+        let want_transposed = [
+            0.999_999_999_999_994_1,
+            7.078_368_694_637_676e-8,
+            -8.056_214_211_620_057e-8,
+            -7.078_368_960_971_556e-8,
+            0.999_999_999_999_996_9,
+            -3.305_943_169_218_395e-8,
+            8.056_213_977_613_186e-8,
+            3.305_943_735_432_137e-8,
+            0.999_999_999_999_996_2,
+        ];
+        let got = frame_bias_fk5_to_icrs();
+        for (k, (a, b)) in got.iter().zip(want_transposed.iter()).enumerate() {
+            assert!(
+                near(*a, *b, 1e-11),
+                "eraBp06 frame bias entry {k}: got {a:.18e}, want {b:.18e}"
+            );
+        }
+    }
+
+    #[test]
+    fn diurnal_velocity_icrs_reproduces_the_iers_earth_rotation_reference() {
+        let want = 465.101_084_897_55;
+        let v = diurnal_velocity_icrs([6_378_137.0, 0.0, 0.0]);
+        assert!(near(v[0], 0.0, 1e-12));
+        assert!(near(v[1], want, 1e-9), "equator east velocity {v:?}");
+        assert!(near(v[2], 0.0, 1e-12));
+        let v = diurnal_velocity_icrs([0.0, 6_378_137.0, 0.0]);
+        assert!(near(v[0], -want, 1e-9), "quadrature velocity {v:?}");
+        assert!(near(v[1], 0.0, 1e-12));
+        assert!(near(v[2], 0.0, 1e-12));
+        let zero = diurnal_velocity_icrs([0.0, 0.0, 0.0]);
+        assert_eq!(zero, [0.0, 0.0, 0.0]);
+    }
 }

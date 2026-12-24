@@ -383,6 +383,9 @@ fn percentile(sorted: &[f64], p: f64) -> Option<f64> {
 
 #[cfg(test)]
 fn family_max(series: &[Vec<f32>], dim: usize) -> Option<f64> {
+    if series.iter().any(|s| s.len() < MIN_N) {
+        return None;
+    }
     let mut best: Option<f64> = None;
     for i in 0..series.len() {
         for j in 0..series.len() {
@@ -424,22 +427,26 @@ fn observed_cells(
     for (t, (triad, series)) in triads.iter().enumerate() {
         let members = series.len();
         let channel = &channels[t];
-        for i in 0..members {
-            for j in 0..members {
-                if i == j {
-                    continue;
-                }
-                if let Some(est) = topological_te_estimate(&series[j].1, &series[i].1, dim) {
-                    out.push(Cell {
-                        triad: triad.clone(),
-                        channel: channel.clone(),
-                        driver: series[i].0.clone(),
-                        target: series[j].0.clone(),
-                        tau_x: est.tau_x,
-                        tau_y: est.tau_y,
-                        te: est.te,
-                        slot: cell_slot(offset, members, i, j),
-                    });
+        let carries_floor =
+            members >= 2 && series.iter().all(|(_, s)| s.len() >= MIN_N);
+        if carries_floor {
+            for i in 0..members {
+                for j in 0..members {
+                    if i == j {
+                        continue;
+                    }
+                    if let Some(est) = topological_te_estimate(&series[j].1, &series[i].1, dim) {
+                        out.push(Cell {
+                            triad: triad.clone(),
+                            channel: channel.clone(),
+                            driver: series[i].0.clone(),
+                            target: series[j].0.clone(),
+                            tau_x: est.tau_x,
+                            tau_y: est.tau_y,
+                            te: est.te,
+                            slot: cell_slot(offset, members, i, j),
+                        });
+                    }
                 }
             }
         }
@@ -531,6 +538,12 @@ fn surrogate_family_maxima_range(
     let s_end = s_end.min(n_surr);
     let mut offsets = Vec::with_capacity(triads.len());
     let mut total_cells = 0usize;
+    let measured: Vec<bool> = triads
+        .iter()
+        .map(|(_, series)| {
+            series.len() >= 2 && series.iter().all(|(_, s)| s.len() >= MIN_N)
+        })
+        .collect();
     for (_, series) in triads {
         offsets.push(total_cells);
         total_cells += series.len() * series.len().saturating_sub(1);
@@ -541,6 +554,9 @@ fn surrogate_family_maxima_range(
     for s in s_start..s_end {
         let mut family: Option<f64> = None;
         for (t, (_, series)) in triads.iter().enumerate() {
+            if !measured[t] {
+                continue;
+            }
             let members = series.len();
             let randomized = randomized_triad(series, seed, s, t, coherent);
             for i in 0..members {
@@ -1264,6 +1280,12 @@ mod tests {
         assert!(
             family_max(&[a, b], DIM).is_none(),
             "a white pair carries no family maximum — the screen reports pending, never a green idle"
+        );
+        let family = surrogate_family_maxima(&triads, DIM, 10, SEED, false);
+        assert!(
+            family.maxima.is_empty()
+                && family.cell_distributions.iter().all(|d| d.is_empty()),
+            "a pair below the MIN_N floor carries no surrogate family — pending, never a fabricated null"
         );
     }
 

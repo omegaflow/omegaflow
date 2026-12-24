@@ -26,5 +26,7 @@ if [ -n "$secrets_file" ]; then
     export OMEGAFLOW_SECRETS_FILE="$secrets_file"
 fi
 . "$root/bin/_roots.sh"
-export OMEGAFLOW_SPILL_DIR="${OMEGAFLOW_SPILL_DIR:-$OMEGAFLOW_WORK/research/tmp/archive_search/search}"
+if [ -z "${OMEGAFLOW_SPILL_DIR:-}" ] && [ -n "${OMEGAFLOW_WORK:-}" ]; then
+    export OMEGAFLOW_SPILL_DIR="$OMEGAFLOW_WORK/research/tmp/archive_search/search"
+fi
 exec "$bin" "$@"

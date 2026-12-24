@@ -12,9 +12,14 @@ use omegaflow::archivar::{
 use omegaflow::lsk::days_from_civil;
 use omegaflow::mathematikerin::mci::{MciParams, mci_window_graph};
 use omegaflow::mathematikerin::newell::newell_dphi_dt;
+use omegaflow::mathematikerin::ozzy::{
+    NegativeIndexState, directed_transitivity, negative_index_nodes,
+    network_null_required_surrogates,
+};
 use omegaflow::mathematikerin::wy_max_t::{
-    Member, ResampleMode, null_matrix, null_means_per_statistic, observed_family, phase_data,
-    quantile, sigma_per_statistic, studentized_maxima,
+    Member, ResampleMode, ResampleScheme, null_matrix, null_matrix_scheme,
+    null_means_per_statistic, observed_family, phase_data, quantile, sigma_per_statistic,
+    studentized_maxima,
 };
 use omegaflow::te::{
     BiasArm, LaggedCond, TE_NEFF_THRESHOLD, TeEstimator, TeNull, TeSurrogateParams,
@@ -1280,6 +1285,14 @@ fn load_field_across_sources(
     if candidates.is_empty() {
         return load_dbdt_across_sources(sources, name, anchor);
     }
+    load_candidates_across_sources(candidates, name, anchor)
+}
+
+fn load_candidates_across_sources(
+    candidates: Vec<(SourceConfig, FieldConfig)>,
+    name: &str,
+    anchor: &QueryAnchor,
+) -> Result<Option<Vec<(f64, f64)>>, String> {
     let mut reason = String::new();
     let mut loaded: Vec<(String, Option<String>, Vec<(f64, f64)>)> = Vec::new();
     for (source, field) in candidates {
@@ -1377,6 +1390,57 @@ fn align_xyz(xs: &[(f64, f64)], ys: &[(f64, f64)], zs: &[(f64, f64)]) -> Vec<(f6
     out
 }
 
+fn station_axis_candidates(
+    sources: &[SourceConfig],
+    station: &str,
+    axis: &str,
+) -> Vec<(SourceConfig, FieldConfig)> {
+    let mut out = Vec::new();
+    for source in sources {
+        if source.format != "hapi_csv" {
+            continue;
+        }
+        let Some(code) = source.station_code.as_deref() else {
+            continue;
+        };
+        if !code.eq_ignore_ascii_case(station) {
+            continue;
+        }
+        for field in source_fields(source) {
+            let key = field.key.to_ascii_lowercase();
+            let name = field.name.to_ascii_lowercase();
+            let hit = match axis {
+                "x" => {
+                    name == "x"
+                        || key == "iaga:x"
+                        || key == "magnetic_field_x"
+                        || key == "bfield_x"
+                        || key == "intermagnet_xyz_x_nt"
+                }
+                "y" => {
+                    name == "y"
+                        || key == "iaga:y"
+                        || key == "magnetic_field_y"
+                        || key == "bfield_y"
+                        || key == "intermagnet_xyz_y_nt"
+                }
+                "z" => {
+                    name == "z"
+                        || key == "iaga:z"
+                        || key == "magnetic_field_z"
+                        || key == "bfield_z"
+                        || key == "intermagnet_xyz_z_nt"
+                }
+                _ => false,
+            };
+            if hit {
+                out.push((source.clone(), field));
+            }
+        }
+    }
+    out
+}
+
 fn load_dbdt_across_sources(
     sources: &[SourceConfig],
     name: &str,
@@ -1385,10 +1449,17 @@ fn load_dbdt_across_sources(
     let Some(station) = name.strip_prefix("intermagnet_dbdt_") else {
         return Ok(None);
     };
-    let axis = |a: &str| format!("bfield_{a}_{station}");
-    let xs = load_field_across_sources(sources, &axis("x"), anchor)?;
-    let ys = load_field_across_sources(sources, &axis("y"), anchor)?;
-    let zs = load_field_across_sources(sources, &axis("z"), anchor)?;
+    let load_axis = |axis: &str| -> Result<Option<Vec<(f64, f64)>>, String> {
+        let candidates = station_axis_candidates(sources, station, axis);
+        if candidates.is_empty() {
+            return Ok(None);
+        }
+        let label = format!("{name}:{axis}");
+        load_candidates_across_sources(candidates, &label, anchor)
+    };
+    let xs = load_axis("x")?;
+    let ys = load_axis("y")?;
+    let zs = load_axis("z")?;
     let (Some(xs), Some(ys), Some(zs)) = (xs, ys, zs) else {
         return Ok(None);
     };
@@ -4966,19 +5037,122 @@ fn matrix_cell_bias(
     bias_column(Some(te), n, n_eff, BiasArm::BinnedHistogram)
 }
 
-fn stage2_from_args(args: &[String]) -> Result<Descriptor, String> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Stage2Resample {
+    Block(usize),
+    Stationary(usize),
+    Iaaft(usize),
+}
+
+impl Stage2Resample {
+    fn scheme(self) -> ResampleScheme {
+        match self {
+            Stage2Resample::Block(_) => ResampleScheme::Block,
+            Stage2Resample::Stationary(_) => ResampleScheme::Stationary,
+            Stage2Resample::Iaaft(_) => ResampleScheme::Iaaft,
+        }
+    }
+
+    fn block(self) -> usize {
+        match self {
+            Stage2Resample::Block(n) | Stage2Resample::Stationary(n) => n,
+            Stage2Resample::Iaaft(_) => 0,
+        }
+    }
+
+    fn iaaft_iterations(self) -> usize {
+        match self {
+            Stage2Resample::Iaaft(n) => n,
+            Stage2Resample::Block(_) | Stage2Resample::Stationary(_) => 0,
+        }
+    }
+
+    fn name(self) -> String {
+        match self {
+            Stage2Resample::Block(n) => format!("block (mean block {n})"),
+            Stage2Resample::Stationary(n) => format!("stationary (mean block {n})"),
+            Stage2Resample::Iaaft(n) => format!("iaaft (iterations {n})"),
+        }
+    }
+}
+
+struct Stage2Config {
+    driver: String,
+    lags: Vec<usize>,
+    surrogate: usize,
+    bin: Option<f64>,
+    seasonal: Seasonal,
+    alpha: f64,
+    resample: Stage2Resample,
+}
+
+fn parse_positive_count(flag: &str, raw: &str) -> Result<usize, String> {
+    let value: usize = raw
+        .parse()
+        .map_err(|_| format!("{flag} '{raw}' carries no count"))?;
+    if value == 0 {
+        return Err(format!("{flag} '{raw}' is not positive"));
+    }
+    Ok(value)
+}
+
+fn stage2_from_args(args: &[String]) -> Result<Stage2Config, String> {
     let driver = arg_after(args, "--driver").ok_or(
         "--stage2 family carries no --driver <field>; the global driver is declared, never defaulted",
     )?;
-    let lags = match arg_after(args, "--lags") {
-        Some(t) => parse_lags(t)?,
-        None => default_lags(),
-    };
-    let surrogate = match arg_after(args, "--surrogate") {
-        Some(t) => t
-            .parse()
-            .map_err(|_| format!("--surrogate '{t}' carries no count"))?,
-        None => 100,
+    let lags_raw = arg_after(args, "--lags").ok_or(
+        "--stage2 family carries no --lags <list>; the lag set is declared, never defaulted",
+    )?;
+    let lags = parse_lags(lags_raw)?;
+    let surrogate_raw = arg_after(args, "--surrogate").ok_or(
+        "--stage2 family carries no --surrogate <n>; the ensemble size is declared, never defaulted",
+    )?;
+    let surrogate: usize = surrogate_raw
+        .parse()
+        .map_err(|_| format!("--surrogate '{surrogate_raw}' carries no count"))?;
+    if surrogate < 2 {
+        return Err(format!(
+            "--surrogate '{surrogate_raw}' is below the two-replicate floor"
+        ));
+    }
+    let alpha_raw = arg_after(args, "--alpha").ok_or(
+        "--stage2 family carries no --alpha <q>; the stage-2 level is declared, never defaulted",
+    )?;
+    let alpha: f64 = alpha_raw
+        .parse()
+        .map_err(|_| format!("--alpha '{alpha_raw}' carries no number"))?;
+    if !(alpha.is_finite() && alpha > 0.0 && alpha < 1.0) {
+        return Err(format!(
+            "--alpha '{alpha_raw}' is outside the open unit interval (0, 1)"
+        ));
+    }
+    let resample_raw = arg_after(args, "--resample").ok_or(
+        "--stage2 family carries no --resample block|stationary|iaaft; the scheme is declared, never defaulted",
+    )?;
+    let resample = match resample_raw {
+        "block" => {
+            let block_raw = arg_after(args, "--block").ok_or(
+                "--resample block carries no --block <n>; the block length is declared, never defaulted",
+            )?;
+            Stage2Resample::Block(parse_positive_count("--block", block_raw)?)
+        }
+        "stationary" => {
+            let block_raw = arg_after(args, "--block").ok_or(
+                "--resample stationary carries no --block <n>; the mean block is declared, never defaulted",
+            )?;
+            Stage2Resample::Stationary(parse_positive_count("--block", block_raw)?)
+        }
+        "iaaft" => {
+            let iter_raw = arg_after(args, "--iaaft-iterations").ok_or(
+                "--resample iaaft carries no --iaaft-iterations <n>; the iteration cap is declared, never defaulted",
+            )?;
+            Stage2Resample::Iaaft(parse_positive_count("--iaaft-iterations", iter_raw)?)
+        }
+        other => {
+            return Err(format!(
+                "--resample '{other}' names no block|stationary|iaaft"
+            ));
+        }
     };
     let bin = match arg_after(args, "--bin") {
         Some(t) => {
@@ -5001,36 +5175,141 @@ fn stage2_from_args(args: &[String]) -> Result<Descriptor, String> {
             ));
         }
     };
-    Ok(Descriptor {
-        pair: None,
-        driver: Some(Arm {
-            name: driver.to_string(),
-            state: State::Built,
-        }),
-        target: None,
-        conds: Vec::new(),
-        events: Vec::new(),
-        gates: Vec::new(),
-        seasonal,
+    Ok(Stage2Config {
+        driver: driver.to_string(),
         lags,
         surrogate,
-        register: Register::Sources,
         bin,
-        event_conditional: false,
-        count_quantiles: None,
-        matrix: None,
-        panel: None,
-        derived: Vec::new(),
+        seasonal,
+        alpha,
+        resample,
     })
 }
 
-fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor) -> i32 {
-    let Some(driver_arm) = &desc.driver else {
-        println!("stage2 family: the descriptor carries no driver arm");
-        return 0;
-    };
-    let driver_name = driver_arm.name.as_str();
+struct Stage2MaxT {
+    replicas: usize,
+    finite: usize,
+    alpha: f64,
+    quantile: f64,
+    outer_quantile: Option<f64>,
+    observed_max: Option<f64>,
+    clears: bool,
+    outer_clears: Option<bool>,
+    observed_stud: Vec<Option<f64>>,
+    p_adj: Vec<Option<f64>>,
+    mde: Vec<Option<f64>>,
+    n_eff: Vec<Option<f64>>,
+}
+
+fn compute_stage2_max_t(
+    members: &[Member],
+    observed: &[Option<f64>],
+    times_s: &[f64],
+    scheme: ResampleScheme,
+    block: usize,
+    iaaft_iterations: usize,
+    surrogates: usize,
+    alpha: f64,
+) -> Option<Stage2MaxT> {
+    let n = times_s.len();
+    if n == 0
+        || n > MAXT_N_CAP
+        || surrogates < 2
+        || !(alpha.is_finite() && alpha > 0.0 && alpha < 1.0)
+    {
+        return None;
+    }
+    let phase = phase_data(times_s);
+    let threads = std::thread::available_parallelism().map_or(1, |p| p.get());
+    let nulls = null_matrix_scheme(
+        members,
+        0..surrogates,
+        block,
+        scheme,
+        SURROGATE_SEED,
+        threads,
+        &phase,
+        iaaft_iterations,
+    );
+    let sigma = sigma_per_statistic(&nulls);
+    let means = null_means_per_statistic(&nulls);
+    let stud = studentized_maxima(&nulls, &means, &sigma);
+    let mut finite: Vec<f64> = stud.iter().copied().filter(|v| v.is_finite()).collect();
+    finite.sort_by(|a, b| a.total_cmp(b));
+    let quantile_v = quantile(&finite, alpha)?;
+    let outer_alpha = alpha / GIC_FAMILY_NAMES.len() as f64;
+    let outer_quantile = quantile(&finite, outer_alpha);
+    let obs_stud: Vec<Option<f64>> = observed
+        .iter()
+        .enumerate()
+        .map(|(mi, o)| {
+            let mu = means.get(mi).copied().flatten()?;
+            let s = sigma.get(mi).copied().flatten()?;
+            Some(((*o)? - mu) / s)
+        })
+        .collect();
+    let raw_max = obs_stud
+        .iter()
+        .flatten()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let observed_max = raw_max.is_finite().then_some(raw_max);
+    let clears = observed_max.is_some_and(|v| v > quantile_v);
+    let outer_clears =
+        observed_max.map(|v| outer_quantile.is_some_and(|q| v > q));
+    let p_adj: Vec<Option<f64>> = obs_stud
+        .iter()
+        .map(|s| {
+            s.map(|v| {
+                let ge = finite.iter().filter(|&&x| x >= v).count();
+                (ge as f64 + 1.0) / (finite.len() as f64 + 1.0)
+            })
+        })
+        .collect();
+    let mde: Vec<Option<f64>> = sigma
+        .iter()
+        .map(|s| s.map(|sig| quantile_v * sig))
+        .collect();
+    let n_eff: Vec<Option<f64>> = members
+        .iter()
+        .map(|m| kde_n_eff(&m.target, &m.driver, m.lag))
+        .collect();
+    Some(Stage2MaxT {
+        replicas: surrogates,
+        finite: finite.len(),
+        alpha,
+        quantile: quantile_v,
+        outer_quantile,
+        observed_max,
+        clears,
+        outer_clears,
+        observed_stud: obs_stud,
+        p_adj,
+        mde,
+        n_eff,
+    })
+}
+
+struct Stage2FamilyResult {
+    family: &'static str,
+    measured: bool,
+    observed_max: Option<f64>,
+    outer_quantile: Option<f64>,
+    outer_clears: Option<bool>,
+    pending_stations: usize,
+}
+
+fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor) -> i32 {
+    let driver_name = cfg.driver.as_str();
     println!("=== stage2 family — driver {driver_name} -> station dBdt (WY-max-t per band) ===");
+    println!(
+        "stage2 method: per-family alpha {} (no split) | outer across-band Bonferroni alpha/3 = {:.4e} (conservative; exact joint max pending) | resample {} | surrogate B {} | seed {} | stage 1 is neither read nor written",
+        cfg.alpha,
+        cfg.alpha / GIC_FAMILY_NAMES.len() as f64,
+        cfg.resample.name(),
+        cfg.surrogate,
+        SURROGATE_SEED
+    );
     let mut stations: Vec<(String, f64)> = Vec::new();
     for s in sources {
         let (Some(code), Some(cgm)) = (s.station_code.as_deref(), s.cgm_lat) else {
@@ -5039,7 +5318,10 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
         if !cgm.is_finite() {
             continue;
         }
-        if !stations.iter().any(|(c, _)| c == code) {
+        if !stations
+            .iter()
+            .any(|(c, _)| c.eq_ignore_ascii_case(code))
+        {
             stations.push((code.to_owned(), cgm));
         }
     }
@@ -5059,6 +5341,7 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
             return 0;
         }
     };
+    let mut family_results: Vec<Stage2FamilyResult> = Vec::new();
     for family in GIC_FAMILY_NAMES {
         let band: Vec<&(String, f64)> = stations
             .iter()
@@ -5068,35 +5351,77 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
             println!(
                 "family {family}: 0 stations — the empty band is a full finding, never a smoothed 0"
             );
+            family_results.push(Stage2FamilyResult {
+                family,
+                measured: false,
+                observed_max: None,
+                outer_quantile: None,
+                outer_clears: None,
+                pending_stations: 0,
+            });
             continue;
         }
         let mut loaded: Vec<(String, Vec<(f64, f64)>)> = Vec::new();
+        let mut pending_codes: Vec<String> = Vec::new();
         for entry in &band {
             let code = &entry.0;
             let field = format!("intermagnet_dbdt_{}", code.to_ascii_lowercase());
             match load_field_across_sources(sources, &field, anchor) {
                 Ok(Some(series)) if !series.is_empty() => loaded.push((code.clone(), series)),
-                Ok(_) => println!(
-                    "family {family}: station {code} stays pending — '{field}' carries no measured series"
-                ),
+                Ok(_) => {
+                    println!(
+                        "family {family}: station {code} stays pending — '{field}' carries no measured series"
+                    );
+                    pending_codes.push(code.clone());
+                }
                 Err(reason) => {
-                    println!("family {family}: station {code} stays pending — {reason}")
+                    println!("family {family}: station {code} stays pending — {reason}");
+                    pending_codes.push(code.clone());
                 }
             }
         }
         if loaded.is_empty() {
             println!("family {family}: every target stays pending — the band is unmeasured");
+            family_results.push(Stage2FamilyResult {
+                family,
+                measured: false,
+                observed_max: None,
+                outer_quantile: None,
+                outer_clears: None,
+                pending_stations: pending_codes.len(),
+            });
             continue;
         }
+        let included_codes: Vec<String> = loaded.iter().map(|(c, _)| c.clone()).collect();
+        println!(
+            "family {family} pool: declared {} | included [{}] | pending {} [{}] | conditional on {}",
+            band.len(),
+            included_codes.join(","),
+            pending_codes.len(),
+            pending_codes.join(","),
+            if pending_codes.is_empty() {
+                "complete pool"
+            } else {
+                "incomplete pool"
+            }
+        );
         let mut arms: Vec<&[(f64, f64)]> = Vec::with_capacity(loaded.len() + 1);
         arms.push(driver.as_slice());
         for (_, series) in &loaded {
             arms.push(series.as_slice());
         }
-        let (cells, grid, grid_dt) = match align_many(&arms, desc.seasonal, desc.bin) {
+        let (cells, grid, grid_dt) = match align_many(&arms, cfg.seasonal, cfg.bin) {
             Ok(a) => a,
             Err(reason) => {
                 println!("family {family}: alignment stays pending — {reason}");
+                family_results.push(Stage2FamilyResult {
+                    family,
+                    measured: false,
+                    observed_max: None,
+                    outer_quantile: None,
+                    outer_clears: None,
+                    pending_stations: pending_codes.len(),
+                });
                 continue;
             }
         };
@@ -5106,12 +5431,28 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
             println!(
                 "family {family}: the joint grid carries no column — the band stays unmeasured"
             );
+            family_results.push(Stage2FamilyResult {
+                family,
+                measured: false,
+                observed_max: None,
+                outer_quantile: None,
+                outer_clears: None,
+                pending_stations: pending_codes.len(),
+            });
             continue;
         };
         if n < TE_FLOOR {
             println!(
                 "family {family}: {n} complete rows < floor {TE_FLOOR} — the band stays unmeasured"
             );
+            family_results.push(Stage2FamilyResult {
+                family,
+                measured: false,
+                observed_max: None,
+                outer_quantile: None,
+                outer_clears: None,
+                pending_stations: pending_codes.len(),
+            });
             continue;
         }
         let mut times_s: Vec<f64> = Vec::with_capacity(n);
@@ -5128,13 +5469,21 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
                 "family {family}: {} complete timestamps against {n} joint rows — the band stays unmeasured",
                 times_s.len()
             );
+            family_results.push(Stage2FamilyResult {
+                family,
+                measured: false,
+                observed_max: None,
+                outer_quantile: None,
+                outer_clears: None,
+                pending_stations: pending_codes.len(),
+            });
             continue;
         }
         let driver_col = &joint[0];
         let mut members: Vec<Member> = Vec::new();
         for (si, entry) in loaded.iter().enumerate() {
             let target_col = &joint[si + 1];
-            for &lag in &desc.lags {
+            for &lag in &cfg.lags {
                 members.push(Member::new(
                     format!("{driver_name}->intermagnet_dbdt_{}", entry.0),
                     si,
@@ -5145,16 +5494,27 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
             }
         }
         let observed = observed_family(&members);
-        let block = if grid_dt <= 3600.0 { 24usize } else { 1usize };
-        match compute_max_t(&members, &observed, &times_s, block, desc.surrogate) {
+        match compute_stage2_max_t(
+            &members,
+            &observed,
+            &times_s,
+            cfg.resample.scheme(),
+            cfg.resample.block(),
+            cfg.resample.iaaft_iterations(),
+            cfg.surrogate,
+            cfg.alpha,
+        ) {
             Some(maxt) => {
                 println!(
-                    "family {family}: stations {} | members {} | n {} | grid_dt {grid_dt:.0} s | block {block} | surrogates {} | finite nulls {}",
+                    "family {family}: stations {} | members {} | n {} | grid_dt {grid_dt:.0} s | alpha {} | resample {} | surrogates {} | finite nulls {} | seed {}",
                     loaded.len(),
                     members.len(),
                     n,
+                    maxt.alpha,
+                    cfg.resample.name(),
                     maxt.replicas,
-                    maxt.finite
+                    maxt.finite,
+                    SURROGATE_SEED
                 );
                 let observed_word = match maxt.observed_max {
                     Some(v) => format!("{v:.4e}"),
@@ -5165,11 +5525,111 @@ fn run_family(desc: &Descriptor, sources: &[SourceConfig], anchor: &QueryAnchor)
                     "family {family}: observed max-T {observed_word} | threshold {:.4e} | {verdict}",
                     maxt.quantile
                 );
+                let outer_word = match maxt.outer_quantile {
+                    Some(q) => format!("{q:.4e}"),
+                    None => "absent".to_string(),
+                };
+                let outer_verdict = match maxt.outer_clears {
+                    Some(true) => "clears",
+                    Some(false) => "silent",
+                    None => "absent",
+                };
+                println!(
+                    "family {family}: outer Bonferroni alpha/3 threshold {outer_word} | observed max-T {observed_word} | {outer_verdict}"
+                );
+                for (mi, member) in members.iter().enumerate() {
+                    let te = observed.get(mi).copied().flatten();
+                    let t = maxt.observed_stud.get(mi).copied().flatten();
+                    let p = maxt.p_adj.get(mi).copied().flatten();
+                    let mde = maxt.mde.get(mi).copied().flatten();
+                    let n_eff = maxt.n_eff.get(mi).copied().flatten();
+                    let member_verdict = match t {
+                        Some(v) if v > maxt.quantile => "family-clearing",
+                        Some(_) => "family bound",
+                        None => "pending",
+                    };
+                    println!(
+                        "member {family} | {} | lag {} | TE {} | T {} | p_adj {} | n_eff {} | MDE {} | {}",
+                        member.label,
+                        member.lag,
+                        fmt_opt(te),
+                        fmt_opt(t),
+                        fmt_opt(p),
+                        fmt_opt(n_eff),
+                        fmt_opt(mde),
+                        member_verdict
+                    );
+                }
+                family_results.push(Stage2FamilyResult {
+                    family,
+                    measured: true,
+                    observed_max: maxt.observed_max,
+                    outer_quantile: maxt.outer_quantile,
+                    outer_clears: maxt.outer_clears,
+                    pending_stations: pending_codes.len(),
+                });
             }
-            None => println!(
-                "family {family}: compute_max_t carries no null (n {n}, surrogates {}) — the band stays unmeasured",
-                desc.surrogate
-            ),
+            None => {
+                println!(
+                    "family {family}: compute_max_t carries no null (n {n}, surrogates {}) — the band stays unmeasured",
+                    cfg.surrogate
+                );
+                family_results.push(Stage2FamilyResult {
+                    family,
+                    measured: false,
+                    observed_max: None,
+                    outer_quantile: None,
+                    outer_clears: None,
+                    pending_stations: pending_codes.len(),
+                });
+            }
+        }
+    }
+    let missing: Vec<&str> = family_results
+        .iter()
+        .filter(|r| !r.measured)
+        .map(|r| r.family)
+        .collect();
+    let incomplete: Vec<&str> = family_results
+        .iter()
+        .filter(|r| r.measured && r.pending_stations > 0)
+        .map(|r| r.family)
+        .collect();
+    let outer_word = if missing.is_empty() {
+        let clears = family_results
+            .iter()
+            .any(|r| r.outer_clears == Some(true));
+        if clears { "clears" } else { "silent" }
+    } else {
+        "pending"
+    };
+    println!(
+        "outer across-band (Bonferroni alpha/3 = {:.4e}; exact joint max pending): {outer_word}{}",
+        cfg.alpha / GIC_FAMILY_NAMES.len() as f64,
+        if !missing.is_empty() {
+            format!(" — family null absent for [{}]", missing.join(","))
+        } else if !incomplete.is_empty() {
+            format!(
+                " (conditional on incomplete pools [{}])",
+                incomplete.join(",")
+            )
+        } else {
+            String::new()
+        }
+    );
+    for r in &family_results {
+        if r.measured {
+            println!(
+                "outer family {}: observed max-T {} | Bonferroni alpha/3 threshold {} | {}",
+                r.family,
+                fmt_opt(r.observed_max),
+                fmt_opt(r.outer_quantile),
+                match r.outer_clears {
+                    Some(true) => "clears",
+                    Some(false) => "silent",
+                    None => "absent",
+                }
+            );
         }
     }
     0
@@ -5180,6 +5640,7 @@ fn run_pair_matrix(
     sources: &[SourceConfig],
     witnesses: &[WitnessRecord],
     anchor: &QueryAnchor,
+    matrix_out: Option<&str>,
 ) -> i32 {
     let Some(spec) = &desc.matrix else {
         println!("matrix form: the descriptor carries no matrix spec");
@@ -5657,8 +6118,63 @@ fn run_pair_matrix(
         passed,
         outcomes.len()
     );
+    if let Some(required) = network_null_required_surrogates(spec.fdr.1, outcomes.len()) {
+        if desc.surrogate < required {
+            println!(
+                "network null pending — B = {} < required {} (family {} at q {}) (0 honored)",
+                desc.surrogate,
+                required,
+                outcomes.len(),
+                spec.fdr.1
+            );
+        } else {
+            println!(
+                "network null surrogate count B = {} meets the floor {} (family {} at q {})",
+                desc.surrogate,
+                required,
+                outcomes.len(),
+                spec.fdr.1
+            );
+        }
+    }
     summary_graph_from_rungs(&outcomes);
+    if let Some(path) = matrix_out {
+        let text = matrix_tsv(&outcomes);
+        match std::fs::write(path, text) {
+            Ok(()) => println!(
+                "matrix artifact (ozzy-matrix v1) written: {path} — {} cell(s)",
+                outcomes.len()
+            ),
+            Err(e) => {
+                eprintln!("field_te_query: matrix artifact {path} write void: {e}");
+                return 2;
+            }
+        }
+    }
     0
+}
+
+fn matrix_tsv(outcomes: &[MatrixCellOutcome]) -> String {
+    let mut out = String::from("# ozzy-matrix v1\ndriver\ttarget\tstate\tpass\tte\tp\n");
+    for o in outcomes {
+        let (driver, target) = o.id.split_once("->").unwrap_or((o.id.as_str(), ""));
+        let (state, pass, te, p) = match summary_edge(&o.ladder) {
+            Some(m) => ("measured", m.pass, m.te, m.p),
+            None if o.res_pair.is_some() => ("resolution_pending", false, None, o.p),
+            None if o.alignment_absent => ("alignment_pending", false, None, o.p),
+            None if o.floor => ("floor_pending", false, None, o.p),
+            None => ("pending", false, None, o.p),
+        };
+        let te_s = match te {
+            Some(v) => format!("{v:.9e}"),
+            None => "absent".to_string(),
+        };
+        out.push_str(&format!(
+            "{driver}\t{target}\t{state}\t{pass}\t{te_s}\t{:.9e}\n",
+            p
+        ));
+    }
+    out
 }
 
 fn summary_edge(ladder: &[RungMeasurement]) -> Option<&RungMeasurement> {
@@ -5802,6 +6318,71 @@ fn summary_graph_from_rungs(outcomes: &[MatrixCellOutcome]) {
         }
     }
     println!("summary graph: {edges} edge(s) pass at their native rung");
+
+    let mut nodes: Vec<String> = Vec::new();
+    let mut cells: Vec<(String, String, bool, bool)> = Vec::new();
+    for o in outcomes {
+        let Some((driver, target)) = o.id.split_once("->") else {
+            continue;
+        };
+        if !nodes.iter().any(|n| n == driver) {
+            nodes.push(driver.to_string());
+        }
+        if !nodes.iter().any(|n| n == target) {
+            nodes.push(target.to_string());
+        }
+        let summary = summary_edge(&o.ladder);
+        cells.push((
+            driver.to_string(),
+            target.to_string(),
+            summary.is_some(),
+            summary.is_some_and(|m| m.pass),
+        ));
+    }
+    let index_of = |name: &str| nodes.iter().position(|n| n == name);
+    let pass_edges: Vec<(usize, usize)> = outcomes
+        .iter()
+        .filter_map(|o| {
+            let (driver, target) = o.id.split_once("->")?;
+            summary_edge(&o.ladder).filter(|m| m.pass)?;
+            Some((index_of(driver)?, index_of(target)?))
+        })
+        .collect();
+    let trans = directed_transitivity(&pass_edges);
+    match trans.value {
+        Some(v) => println!(
+            "transitivity (descriptive network metric, not a causal rule) | closed {} / connected {} | {:.6}",
+            trans.closed_triples, trans.connected_triples, v
+        ),
+        None => println!(
+            "transitivity (descriptive network metric, not a causal rule) | pending — no connected triple (0 honored)"
+        ),
+    }
+    let verdicts = negative_index_nodes(&nodes, &cells);
+    let candidates: Vec<&str> = verdicts
+        .iter()
+        .filter(|v| v.state == NegativeIndexState::Candidate)
+        .map(|v| v.node.as_str())
+        .collect();
+    let coupled = verdicts
+        .iter()
+        .filter(|v| v.state == NegativeIndexState::Coupled)
+        .count();
+    let pending = verdicts
+        .iter()
+        .filter(|v| v.state == NegativeIndexState::Pending)
+        .count();
+    println!(
+        "negative index (candidate, not proof) | candidates {}: {} | coupled {} | pending {}",
+        candidates.len(),
+        if candidates.is_empty() {
+            "none".to_string()
+        } else {
+            candidates.join(", ")
+        },
+        coupled,
+        pending
+    );
 
     let classes = pairwise_orientation(outcomes);
     if classes.is_empty() {
@@ -6259,7 +6840,7 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
 
     println!(
-        "grammar: pair <label> | form event-conditional | count quantile <q> | driver|target <field> [built|pending|probe] | cond <field> [built|pending|probe] (repeatable: a confounder list) | witness <name> [built|pending|probe] | register sources|witnesses | event|gate <ref> pending|probe | cadence live | seasonal none|climatology+standardize | lags <list> | surrogate <n> | bin <seconds> | anchor --lat <deg> --lon <deg> | --station <name> [--station-lat <deg> --station-lon <deg>] | modes --direction <witness> | --spectral <witness>[,<witness>...] | --parity-witness <witness> [--driver <field>] | from <derived> <carrier,carrier,...> | matrix <label> rect|full|upper | drivers|targets|channels <a,b,...> | cond rest|none | fdr bh|by <q> over matrix|row|col | expect cells <n> | modes --stage2 family --driver <field> [--lags <list>] [--surrogate <n>] [--bin <seconds>] [--seasonal none|climatology+standardize] | modes --panel <a,b,...> [--scale <seconds>] [--stage2 mci]"
+        "grammar: pair <label> | form event-conditional | count quantile <q> | driver|target <field> [built|pending|probe] | cond <field> [built|pending|probe] (repeatable: a confounder list) | witness <name> [built|pending|probe] | register sources|witnesses | event|gate <ref> pending|probe | cadence live | seasonal none|climatology+standardize | lags <list> | surrogate <n> | bin <seconds> | anchor --lat <deg> --lon <deg> | --station <name> [--station-lat <deg> --station-lon <deg>] | modes --direction <witness> | --spectral <witness>[,<witness>...] | --parity-witness <witness> [--driver <field>] | from <derived> <carrier,carrier,...> | matrix <label> rect|full|upper | drivers|targets|channels <a,b,...> | cond rest|none | fdr bh|by <q> over matrix|row|col | expect cells <n> | modes --stage2 family --driver <field> --lags <list> --surrogate <n> --alpha <q> --resample block|stationary|iaaft --block <n>|--iaaft-iterations <n> [--bin <seconds>] [--seasonal none|climatology+standardize] | modes --panel <a,b,...> [--scale <seconds>] [--stage2 mci]"
     );
     let sources = load_sources();
     let witnesses = load_witnesses();
@@ -6333,14 +6914,14 @@ fn main() {
             eprintln!("--stage2 '{mode}' names no family");
             exit(2);
         }
-        let desc = match stage2_from_args(&args) {
-            Ok(d) => d,
+        let cfg = match stage2_from_args(&args) {
+            Ok(c) => c,
             Err(reason) => {
                 eprintln!("{reason}");
                 exit(2);
             }
         };
-        exit(run_family(&desc, &sources, &anchor));
+        exit(run_family(&cfg, &sources, &anchor));
     }
 
     let desc = if let Some(path) = arg_after(&args, "--descriptor") {
@@ -6386,7 +6967,14 @@ fn main() {
     }
 
     if desc.matrix.is_some() {
-        exit(run_pair_matrix(&desc, &sources, &witnesses, &anchor));
+        let matrix_out = arg_after(&args, "--matrix-out");
+        exit(run_pair_matrix(
+            &desc,
+            &sources,
+            &witnesses,
+            &anchor,
+            matrix_out,
+        ));
     }
 
     if desc.event_conditional {
@@ -6508,6 +7096,7 @@ mod tests {
         SourceConfig {
             ttl: 3600,
             url: "https://example.com/x".into(),
+            definition_id: None,
             origin: None,
             compiler: None,
             terms: None,
@@ -6827,6 +7416,67 @@ mod tests {
         assert!(
             fwd.n_eff.is_some(),
             "the winning window carries its KDE n_eff"
+        );
+    }
+
+    #[test]
+    fn stage2_family_requires_its_declared_method_parameters() {
+        let only_driver = vec!["--driver".to_string(), "magnetic_field_z_gsm".to_string()];
+        let err = stage2_from_args(&only_driver)
+            .err()
+            .expect("no default lag set");
+        assert!(err.contains("--lags"), "the refusal names --lags: {err}");
+
+        let mut args = vec![
+            "--driver".to_string(),
+            "magnetic_field_z_gsm".to_string(),
+            "--lags".to_string(),
+            "0,1".to_string(),
+            "--surrogate".to_string(),
+            "10".to_string(),
+            "--alpha".to_string(),
+            "0.05".to_string(),
+            "--resample".to_string(),
+            "block".to_string(),
+        ];
+        let err = stage2_from_args(&args)
+            .err()
+            .expect("no default block length");
+        assert!(err.contains("--block"), "the refusal names --block: {err}");
+        args.push("--block".to_string());
+        args.push("24".to_string());
+        let cfg = stage2_from_args(&args).expect("the fully declared stage-2 method parses");
+        assert_eq!(cfg.alpha, 0.05);
+        assert_eq!(cfg.lags, vec![0, 1]);
+        assert_eq!(cfg.resample, Stage2Resample::Block(24));
+    }
+
+    #[test]
+    fn stationary_resample_keeps_length_and_seed() {
+        let n = 48usize;
+        let times: Vec<f64> = (0..n).map(|i| 1_000_000_000.0 + i as f64 * 3_600.0).collect();
+        let phase = phase_data(&times);
+        let mut a = SURROGATE_SEED;
+        let mut b = SURROGATE_SEED;
+        let first = omegaflow::mathematikerin::wy_max_t::stationary_indices_seasonal(
+            n,
+            6,
+            &mut a,
+            &phase.buckets,
+            &phase.pos_bucket,
+        );
+        let second = omegaflow::mathematikerin::wy_max_t::stationary_indices_seasonal(
+            n,
+            6,
+            &mut b,
+            &phase.buckets,
+            &phase.pos_bucket,
+        );
+        assert_eq!(first.len(), n, "the stationary draw returns one index per row");
+        assert_eq!(first, second, "the seed fixes the shared stationary draw");
+        assert!(
+            first.iter().all(|&i| i < n),
+            "every stationary index addresses the series"
         );
     }
 

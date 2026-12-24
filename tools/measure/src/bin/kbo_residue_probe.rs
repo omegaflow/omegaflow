@@ -1,13 +1,16 @@
+use omegaflow::archivar::ephemeris::body_table;
+use omegaflow::archivar::ephemeris_slice::{Slice, chain_position, slice_kernel};
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, J2000_EPOCH, SourceConfig, body_barycenter_position,
-    body_barycenter_velocity, download_ephemeris_batch, fetch_asset_bytes, fetch_raw, load_sources,
-    parse_ephemeris_binary,
+    body_barycenter_velocity, download_ephemeris_batch, fetch_asset_bytes, fetch_raw,
+    fetch_raw_bytes, load_sources, parse_ephemeris_binary,
 };
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::kbo::{FAM_CLASSICAL, KboRec, family_name, rec_from_row, state_at};
 use omegaflow::te::{surrogate_stats_phase, transfer_entropy_lag};
 use omegaflow::weberin::planetary_bodies;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 const PROBES: [&str; 3] = ["voyager1", "voyager2", "new_horizons"];
 const GM_SUN: f64 = omegaflow::kepler::GM_SUN_M3_S2;
@@ -31,11 +34,228 @@ fn coverage(eph: &BodyEphemeris) -> (f64, f64) {
     (lo, hi)
 }
 
+struct EphStore {
+    bins: HashMap<String, BodyEphemeris>,
+    slice_origins: Vec<(String, Arc<Vec<Slice>>, (f64, f64))>,
+    slice_pos: HashMap<String, (usize, i32, (f64, f64))>,
+    gms: HashMap<String, f64>,
+}
+
+impl EphStore {
+    fn coverage(&self, name: &str) -> Option<(f64, f64)> {
+        if let Some(eph) = self.bins.get(name) {
+            let (lo, hi) = coverage(eph);
+            return Some((lo, hi));
+        }
+        self.slice_pos.get(name).map(|(_, _, span)| *span)
+    }
+
+    fn position(&self, name: &str, tdb: f64) -> Option<[f64; 3]> {
+        if self.bins.contains_key(name) {
+            return body_barycenter_position(name, tdb, &self.bins);
+        }
+        let (origin, target, _) = self.slice_pos.get(name)?;
+        let (_, slices, _) = self.slice_origins.get(*origin)?;
+        chain_position(slices, *target, tdb).map(|p| [p[0] * 1000.0, p[1] * 1000.0, p[2] * 1000.0])
+    }
+
+    fn velocity(&self, name: &str, tdb: f64) -> Option<[f64; 3]> {
+        if self.bins.contains_key(name) {
+            return body_barycenter_velocity(name, tdb, &self.bins);
+        }
+        let before = self.position(name, tdb - 1.0)?;
+        let after = self.position(name, tdb + 1.0)?;
+        Some([
+            (after[0] - before[0]) / 2.0,
+            (after[1] - before[1]) / 2.0,
+            (after[2] - before[2]) / 2.0,
+        ])
+    }
+}
+
+fn ephemerides_text() -> Option<String> {
+    for path in ["phi/ephemerides.tsv", "phi/ephemerides.\u{03c6}"] {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            return Some(text);
+        }
+    }
+    None
+}
+
+fn block_field<'a>(block: &'a str, key: &str) -> Option<&'a str> {
+    block
+        .lines()
+        .find_map(|l| l.strip_prefix(key).and_then(|r| r.split_whitespace().next()))
+}
+
+fn parse_span(text: &str) -> Option<(f64, f64)> {
+    let (a, b) = text.split_once("..")?;
+    let lo: f64 = a.trim().parse().ok()?;
+    let hi: f64 = b.trim().parse().ok()?;
+    (lo <= hi).then_some((lo, hi))
+}
+
+fn temp_kernel_path(url: &str) -> std::path::PathBuf {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    url.hash(&mut h);
+    std::env::temp_dir().join(format!(
+        "omegaflow-kbo-{}-{:016x}.bsp",
+        std::process::id(),
+        h.finish()
+    ))
+}
+
+fn load_gms(store: &mut EphStore, blocks: &[&str]) {
+    let table = body_table();
+    for block in blocks {
+        if block_field(block, "body") != Some("gm_de440") {
+            continue;
+        }
+        let url = block_field(block, "distribution").or_else(|| block_field(block, "origin"));
+        let Some(url) = url else {
+            eprintln!("gm kernel: body gm_de440 carries no origin or distribution URL");
+            continue;
+        };
+        let Some(bytes) = fetch_raw_bytes(url) else {
+            eprintln!("gm kernel: {url} fetch void");
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        let parsed = omegaflow::pck::parse(Some(&text), None);
+        for (id, body) in parsed {
+            let Some(gm) = body.gm_m3_s2 else {
+                continue;
+            };
+            let Some(info) = table.get(&id) else {
+                continue;
+            };
+            store.gms.insert(info.name.clone(), gm);
+        }
+    }
+}
+
+fn load_ephemeris_slices(store: &mut EphStore, planets: &[String], probes: &[&str]) {
+    let Some(text) = ephemerides_text() else {
+        return;
+    };
+    let all_blocks: Vec<&str> = text
+        .split("\n\n")
+        .filter(|b| !b.trim().is_empty())
+        .collect();
+    let blocks: Vec<&str> = all_blocks
+        .iter()
+        .copied()
+        .filter(|b| b.contains("format ephemeris_slice"))
+        .collect();
+    if blocks.is_empty() {
+        return;
+    }
+    load_gms(store, &all_blocks);
+    let table = body_table();
+    let mut origins: Vec<String> = Vec::new();
+    let mut spans: HashMap<String, (f64, f64)> = HashMap::new();
+    for block in &blocks {
+        let Some(origin) = block_field(block, "origin") else {
+            continue;
+        };
+        let Some(span) = block_field(block, "coverage").and_then(parse_span) else {
+            continue;
+        };
+        if !origins.iter().any(|o| o == origin) {
+            origins.push(origin.to_string());
+        }
+        let e = spans.entry(origin.to_string()).or_insert(span);
+        e.0 = e.0.min(span.0);
+        e.1 = e.1.max(span.1);
+    }
+
+    for origin in &origins {
+        if !origin.ends_with(".bsp") {
+            eprintln!("ephemeris_slice: {origin}: origin is not a SPK kernel; slice not cut");
+            continue;
+        }
+        let Some(bytes) = fetch_raw_bytes(origin) else {
+            eprintln!("ephemeris_slice: {origin} fetch void");
+            continue;
+        };
+        let path = temp_kernel_path(origin);
+        if let Err(e) = std::fs::write(&path, &bytes) {
+            eprintln!("ephemeris_slice: {} write void: {e}", path.display());
+            continue;
+        }
+        let cut = slice_kernel(&path.to_string_lossy());
+        let _ = std::fs::remove_file(&path);
+        let (slices, unsupported) = match cut {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("ephemeris_slice: {origin} slice failed: {e}");
+                continue;
+            }
+        };
+        if slices.is_empty() {
+            eprintln!("ephemeris_slice: {origin} carries no type 2/3 segment");
+            continue;
+        }
+        let span = spans.get(origin).copied().unwrap_or((J2000_EPOCH, J2000_EPOCH + 1.0));
+        let idx = store.slice_origins.len();
+        store.slice_origins.push((origin.clone(), Arc::new(slices), span));
+        eprintln!(
+            "ephemeris_slice: {origin}: {} segments ({unsupported} types not copied)",
+            store.slice_origins[idx].1.len()
+        );
+
+        for block in blocks.iter().filter(|b| block_field(b, "origin") == Some(origin.as_str())) {
+            let Some(body_line) = block.lines().find_map(|l| l.strip_prefix("body ")) else {
+                continue;
+            };
+            let Some(target) = body_line
+                .split_whitespace()
+                .nth(1)
+                .and_then(|v| v.parse::<i32>().ok())
+            else {
+                continue;
+            };
+            let Some(canonical) = table.get(&target).map(|b| b.name.clone()) else {
+                continue;
+            };
+            let wanted = planets.iter().any(|p| p == &canonical)
+                || probes.iter().any(|p| p == &canonical)
+                || body_line.split_whitespace().next() == Some(canonical.as_str());
+            if wanted {
+                store.slice_pos.entry(canonical).or_insert((idx, target, span));
+            }
+        }
+    }
+
+    for planet in planets {
+        if store.slice_pos.contains_key(planet) || store.bins.contains_key(planet) {
+            continue;
+        }
+        let ids: Vec<i32> = table
+            .iter()
+            .filter(|(_, b)| &b.name == planet)
+            .map(|(id, _)| *id)
+            .collect();
+        'origins: for (idx, (_, slices, span)) in store.slice_origins.iter().enumerate() {
+            let et0 = (span.0 - J2000_EPOCH) * 86400.0;
+            let et1 = (span.1 - J2000_EPOCH) * 86400.0;
+            let e = (et0 + et1) / 2.0;
+            for target in &ids {
+                if chain_position(slices, *target, e).is_some() {
+                    store.slice_pos.insert(planet.clone(), (idx, *target, *span));
+                    break 'origins;
+                }
+            }
+        }
+    }
+}
+
 fn acc(
     r: [f64; 3],
     tdb: f64,
     planets: &[Planet],
-    eph: &HashMap<String, BodyEphemeris>,
+    eph: &EphStore,
 ) -> Option<[f64; 3]> {
     let r2 = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
     let r3 = r2 * r2.sqrt();
@@ -45,7 +265,7 @@ fn acc(
         -GM_SUN * r[2] / r3,
     ];
     for p in planets {
-        let q = body_barycenter_position(&p.name, tdb, eph)?;
+        let q = eph.position(&p.name, tdb)?;
         let dx = q[0] - r[0];
         let dy = q[1] - r[1];
         let dz = q[2] - r[2];
@@ -106,14 +326,14 @@ fn elements_from_state(r: [f64; 3], v: [f64; 3]) -> (f64, f64, f64) {
 fn series_of(
     rec: &KboRec,
     planets: &[Planet],
-    eph: &HashMap<String, BodyEphemeris>,
+    eph: &EphStore,
     dt_d: f64,
     samples: usize,
 ) -> Option<(Vec<f32>, Vec<f32>, f64)> {
     let t_lo = rec.epoch_jd - W_YR * 365.25;
     let t_hi = rec.epoch_jd + W_YR * 365.25;
     for p in planets {
-        let (lo, hi) = coverage(eph.get(&p.name)?);
+        let (lo, hi) = eph.coverage(&p.name)?;
         if t_lo < lo || t_hi > hi {
             return None;
         }
@@ -206,22 +426,21 @@ fn load_kbo_asset(bin: &str) -> Vec<KboRec> {
 fn probe_series(
     name: &str,
     planets: &[Planet],
-    eph: &HashMap<String, BodyEphemeris>,
+    eph: &EphStore,
     dt_d: f64,
     samples: usize,
 ) -> Option<(Vec<f32>, Vec<f32>, f64, f64)> {
-    let probe_eph = eph.get(name)?;
-    let (lo, hi) = coverage(probe_eph);
+    let (lo, hi) = eph.coverage(name)?;
     let window_days = hi - lo;
     for p in planets {
-        let (plo, phi) = coverage(eph.get(&p.name)?);
+        let (plo, phi) = eph.coverage(&p.name)?;
         if lo < plo || hi > phi {
             return None;
         }
     }
     let tdb_lo = (lo - J2000_EPOCH) * 86400.0;
-    let r0 = body_barycenter_position(name, tdb_lo, eph)?;
-    let v0 = body_barycenter_velocity(name, tdb_lo, eph)?;
+    let r0 = eph.position(name, tdb_lo)?;
+    let v0 = eph.velocity(name, tdb_lo)?;
     let steps = (window_days / dt_d) as usize;
     if steps < 64 {
         return None;
@@ -248,7 +467,7 @@ fn probe_series(
         if k % stride == 0 && rs.len() < s_eff {
             let t_jd = lo + k as f64 * dt_d;
             let tdb = (t_jd - J2000_EPOCH) * 86400.0;
-            let geerntet = body_barycenter_position(name, tdb, eph)?;
+            let geerntet = eph.position(name, tdb)?;
             let dx = (r[0] - geerntet[0]) / AU_M;
             let dy = (r[1] - geerntet[1]) / AU_M;
             let dz = (r[2] - geerntet[2]) / AU_M;
@@ -473,7 +692,12 @@ fn main() {
     } else {
         download_ephemeris_batch(&items);
     }
-    let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
+    let mut eph = EphStore {
+        bins: HashMap::new(),
+        slice_origins: Vec::new(),
+        slice_pos: HashMap::new(),
+        gms: HashMap::new(),
+    };
     let mut planets: Vec<Planet> = Vec::new();
     for (_, s, path) in &items {
         let Some(name) = s.body.clone() else {
@@ -488,7 +712,7 @@ fn main() {
                 let gm = e.props.as_ref().and_then(|p| p.gm);
                 let (lo, hi) = coverage(&e);
                 eprintln!("{name:<9} gm {gm:?} span {lo:.2}..{hi:.2}");
-                eph.insert(name.clone(), e);
+                eph.bins.insert(name.clone(), e);
                 if planet_bodies.iter().any(|p| p == &name) {
                     match gm {
                         Some(gm) if gm.is_finite() && gm > 0.0 => {
@@ -499,6 +723,30 @@ fn main() {
                 }
             }
             None => eprintln!("{name}: bin parse void"),
+        }
+    }
+    load_ephemeris_slices(&mut eph, &planet_bodies, &PROBES);
+    for name in &planet_bodies {
+        if planets.iter().any(|p| &p.name == name) {
+            continue;
+        }
+        let gm = eph.gms.get(name).copied();
+        let span = eph.coverage(name);
+        match (gm, span) {
+            (Some(gm), Some((lo, hi))) if gm.is_finite() && gm > 0.0 => {
+                eprintln!("{name:<9} gm {gm:.6e} span {lo:.2}..{hi:.2}");
+                planets.push(Planet {
+                    name: name.clone(),
+                    gm,
+                });
+            }
+            (_, None) => {}
+            (None, Some(_)) => {
+                eprintln!("{name}: gm absent from gm_de440 — the body does not carry the mass")
+            }
+            (Some(_), Some(_)) => {
+                eprintln!("{name}: gm is not a finite positive mass — body skipped")
+            }
         }
     }
     if check_only {
@@ -571,8 +819,8 @@ fn main() {
         let mut planet_vars: Vec<f64> = Vec::new();
         for p in &planets {
             if let (Some(pos), Some(vel)) = (
-                body_barycenter_position(&p.name, tdb_now, &eph),
-                body_barycenter_velocity(&p.name, tdb_now, &eph),
+                eph.position(&p.name, tdb_now),
+                eph.velocity(&p.name, tdb_now),
             ) {
                 let (_, _, w) = elements_from_state(pos, vel);
                 planet_vars.push(w);
@@ -665,7 +913,7 @@ fn main() {
             Some(e) => {
                 let (lo, hi) = coverage(&e);
                 eprintln!("{long:<18} span {lo:.2}..{hi:.2}");
-                eph.insert(long.clone(), e);
+                eph.bins.insert(long.clone(), e);
                 match probe_series(&long, &planets, &eph, dt_d, samples) {
                     Some((rs, ws, max_r, window_days)) => {
                         probes_out.push((name.to_string(), rs, ws, max_r, window_days))

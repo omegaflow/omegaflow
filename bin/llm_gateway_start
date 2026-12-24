@@ -53,7 +53,11 @@ cmd_status() {
   say "PID $pid · seit $(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/^ *//') · Laufzeit $(ps -o etime= -p "$pid" 2>/dev/null | tr -d ' ')"
   say "Binary: $exe · Profil: $(profile_of "$exe")"
   [ -f "$CATALOG" ] && say "Katalog: $(basename "$CATALOG") · $(stat -c %y "$CATALOG" | cut -d. -f1) · $(( ( $(date +%s) - $(stat -c %Y "$CATALOG") ) / 3600 ))h alt"
-  say "Alive: $(tail -n +2 "${OMEGAFLOW_WORK:-$HOME/projects/omegaflow-work}/state/gateway/alive.tsv" 2>/dev/null | wc -l) Sitze"
+  if [ -n "${OMEGAFLOW_WORK:-}" ]; then
+    say "Alive: $(tail -n +2 "${OMEGAFLOW_WORK}/state/gateway/alive.tsv" 2>/dev/null | wc -l) Sitze"
+  else
+    say "Alive: — (OMEGAFLOW_WORK fehlt)"
+  fi
   return 0
 }
 

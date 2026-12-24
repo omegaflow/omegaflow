@@ -1,6 +1,6 @@
 # gic_subauroral.te — GIC-Breitenband-Familie sub-auroral (50 <= |CGM| < 60 Grad): der
 #   Stufe-1-Screen ueber die 25 Stationen des Bandes. Die Bandzugehoerigkeit ist eine
-#   deklarierte Ableitung aus `cgm_lat` (phi/sources.φ, per Station) und den fixierten
+#   deklarierte Ableitung aus `cgm_lat` (phi/sources.tsv, per Station) und den fixierten
 #   Grenzen — kein `family`-Token. Partition gemessen 2026-10-07: 154 = 31 + 25 + 98
 #   (Artefakt state/river/gic-cgm-lat.tsv).
 #   Lauf: .github/workflows/field-te-query.yml Job `matrix-gic-subauroral` (CI), nie lokal.

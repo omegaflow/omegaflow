@@ -1,8 +1,8 @@
 # corona_ladder.te — TE-Probes-Wanderung: the corona_ladder_probe pair over registered fields.
-# driver: cool EVE line 584 A, eve_584_line_irradiance (phi/sources.φ:2384-2400, format `eve`,
+# driver: cool EVE line 584 A, eve_584_line_irradiance (phi/sources.tsv format `eve`,
 #   eve_lines_2011.bin, 10-s records). corona_ladder_probe.rs:9-21 LINES index 0 (584A);
 #   :165-193 reads the line records; the first ladder rung stack_pair(events, 0, 1, lag) :279-281.
-# target: hot EVE line 304 A, eve_304_line_irradiance (phi/sources.φ:2384-2400). LINES index 1
+# target: hot EVE line 304 A, eve_304_line_irradiance (phi/sources.tsv). LINES index 1
 #   (304A); the probe sweeps every adjacent rung p -> p+1 (:299-322) and prints
 #   D = TE(cool->hot) - TE(hot->cool) per rung; field_te_query carries one driver/target pair,
 #   so this descriptor names the first (coolest) rung, the remaining ten rungs stay the probe's

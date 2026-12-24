@@ -383,13 +383,6 @@ impl<'a> Hdf4<'a> {
         Some(*buf.get(1)? as i16)
     }
 
-    fn vs_attr_value(&self, ref_: u16, vh: &VHeader, idx: usize) -> Option<f64> {
-        let f = vh.fields.first()?;
-        let size = type_size(f.typ)?;
-        let data = self.element_bytes(DFTAG_VS, ref_)?;
-        read_num(&data, f.off as usize + idx * size, f.typ)
-    }
-
     fn chunked_data(&self, tag: u16, ref_: u16) -> Option<Vec<u8>> {
         let dd = self.dd(tag | SPECIAL, ref_)?;
         let end = dd.offset.checked_add(dd.length)?;
@@ -555,24 +548,55 @@ impl<'a> Hdf4<'a> {
             let Some(data) = self.element_bytes(DFTAG_SD, data_ref) else {
                 continue;
             };
+            let mut attr_nums: HashMap<String, Vec<f64>> = HashMap::new();
+            let mut attr_texts: HashMap<String, String> = HashMap::new();
             let mut scale = None;
             let mut offset = None;
             let mut fill = None;
             let mut range = None;
             if let Some(vhs) = attrs.get(&dd.ref_) {
                 for &vr in vhs {
-                    let Some(vh) = self.vheader(vr) else {
+                    let Some((vh, vdata)) = self.vdata(vr) else {
                         continue;
                     };
+                    let Some(f) = vh.fields.first() else {
+                        continue;
+                    };
+                    if f.typ == DFNT_CHAR8 || f.typ == DFNT_UCHAR8 {
+                        let start = f.off as usize;
+                        if let Some(slice) = vdata.get(start..) {
+                            let end = slice.iter().position(|&b| b == 0).unwrap_or(slice.len());
+                            let text = String::from_utf8_lossy(&slice[..end]).trim().to_string();
+                            attr_texts.insert(vh.vsname.clone(), text);
+                        }
+                    } else {
+                        let mut vals = Vec::new();
+                        let records = vh.nrecords as usize;
+                        for rec in 0..records {
+                            match field_values(&vh, &vdata, rec, &f.name) {
+                                Some(mut v) => vals.append(&mut v),
+                                None => break,
+                            }
+                        }
+                        if !vals.is_empty() {
+                            attr_nums.insert(vh.vsname.clone(), vals);
+                        }
+                    }
                     match vh.vsname.as_str() {
-                        "scale_factor" => scale = self.vs_attr_value(vr, &vh, 0),
-                        "add_offset" => offset = self.vs_attr_value(vr, &vh, 0),
-                        "_FillValue" => fill = self.vs_attr_value(vr, &vh, 0),
+                        "scale_factor" => {
+                            scale = attr_nums.get("scale_factor").and_then(|v| v.first()).copied()
+                        }
+                        "add_offset" => {
+                            offset = attr_nums.get("add_offset").and_then(|v| v.first()).copied()
+                        }
+                        "_FillValue" => {
+                            fill = attr_nums.get("_FillValue").and_then(|v| v.first()).copied()
+                        }
                         "valid_range" => {
-                            let lo = self.vs_attr_value(vr, &vh, 0);
-                            let hi = self.vs_attr_value(vr, &vh, 1);
-                            if let (Some(lo), Some(hi)) = (lo, hi) {
-                                range = Some((lo, hi));
+                            if let Some(v) = attr_nums.get("valid_range") {
+                                if let (Some(&lo), Some(&hi)) = (v.first(), v.get(1)) {
+                                    range = Some((lo, hi));
+                                }
                             }
                         }
                         _ => {}
@@ -588,6 +612,8 @@ impl<'a> Hdf4<'a> {
                 offset,
                 fill,
                 range,
+                attrs: attr_nums,
+                texts: attr_texts,
             });
         }
         out
@@ -603,6 +629,8 @@ pub struct Sds {
     pub offset: Option<f64>,
     pub fill: Option<f64>,
     pub range: Option<(f64, f64)>,
+    pub attrs: HashMap<String, Vec<f64>>,
+    pub texts: HashMap<String, String>,
 }
 
 fn decode_coded(header: &[u8], stream: &[u8], want: usize) -> Option<Vec<u8>> {

@@ -210,7 +210,11 @@ pub fn load_sources() -> Vec<SourceConfig> {
         content.push_str("\n\n");
         content.push_str(&extra);
     }
-    refuse_shard_overlaps(parse_sources_with_delivery(&content, ""))
+    let mut sources = parse_sources_with_delivery(&content, "");
+    for source in &mut sources {
+        super::membrane::resolve_field_configs(source);
+    }
+    refuse_shard_overlaps(sources)
 }
 
 pub(crate) fn field_model()
@@ -224,33 +228,6 @@ pub(crate) fn field_model()
             let p: Vec<&str> = line.split('\t').collect();
             if p.len() == 3 {
                 m.entry(p[0]).or_insert((p[1], p[2]));
-            }
-        }
-        m
-    })
-}
-
-type FieldModelEntry = (
-    &'static str,
-    &'static str,
-    Option<&'static str>,
-    Option<f64>,
-    Option<f64>,
-);
-type FieldModelMap = std::collections::HashMap<String, FieldModelEntry>;
-
-pub(crate) fn field_model_definition() -> &'static FieldModelMap {
-    static MODEL: std::sync::OnceLock<FieldModelMap> = std::sync::OnceLock::new();
-    MODEL.get_or_init(|| {
-        let mut m = std::collections::HashMap::new();
-        for line in include_str!("../../phi/field_model_definition.tsv").lines() {
-            let p: Vec<&str> = line.split('\t').collect();
-            if p.len() >= 4 {
-                let aperture = p.get(4).filter(|s| !s.is_empty()).copied();
-                let freq = p.get(5).and_then(|s| s.parse::<f64>().ok());
-                let tau = p.get(6).and_then(|s| s.parse::<f64>().ok());
-                m.entry(format!("{}\t{}", p[0], p[1]))
-                    .or_insert((p[2], p[3], aperture, freq, tau));
             }
         }
         m
@@ -747,34 +724,6 @@ fn parse_register_anchor(parts: &[&str]) -> Result<AnchorLine, String> {
     Ok(out)
 }
 
-fn field_config_from(field: &SourceField, definition: &str) -> Option<FieldConfig> {
-    let model_key = format!("{definition}\t{}", field.key);
-    let (aperture_class, model_freq, model_tau) = match field_model_definition().get(&model_key) {
-        Some((_, _, aperture, freq, tau)) => (*aperture, *freq, *tau),
-        None => (None, None, None),
-    };
-    let (tau, tau_src) = match model_tau {
-        Some(tau) if tau.is_finite() && tau >= 0.0 => (tau, TauSource::Measured),
-        _ => (0.0, TauSource::Pending),
-    };
-    let aperture = match aperture_class {
-        Some(class) => Aperture::of_class(class)?,
-        None => Aperture::None,
-    };
-    Some(FieldConfig {
-        key: field.key.clone(),
-        name: field.name.clone(),
-        band_id: None,
-        tau,
-        tau_src,
-        unit: field.unit.clone(),
-        freq: model_freq.unwrap_or(crate::spectral::SPECTRAL_NO_BAND),
-        bin_width: crate::spectral::SPECTRAL_NO_BAND,
-        fold: None,
-        aperture,
-    })
-}
-
 struct ModelFold {
     op: u8,
     op_name: &'static str,
@@ -934,7 +883,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
     let mut cur_window: Option<(f64, f64)> = None;
     let mut cur_live_only = false;
     let definition_ids = definition_ids(content);
-    let mut cur_definition_id = String::new();
+    let mut cur_definition_id: Option<String> = None;
     let mut active = false;
 
     macro_rules! flush {
@@ -966,6 +915,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                         sources.push(SourceConfig {
                             ttl: cur_ttl,
                             url: std::mem::take(&mut cur_url),
+                            definition_id: cur_definition_id.clone(),
                             anchor: cur_anchor.clone(),
                             model_kind: cur_model_kind.or_else(|| source_model_kind(&cur_format)),
                             format: std::mem::take(&mut cur_format),
@@ -1055,10 +1005,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
         match parts[0] {
             "accessURL" if parts.len() >= 2 => {
                 flush!();
-                cur_definition_id = match definition_ids.get(parts[1]) {
-                    Some(id) => id.clone(),
-                    None => String::new(),
-                };
+                cur_definition_id = definition_ids.get(parts[1]).cloned();
                 cur_url = parts[1].to_string();
                 cur_format.clear();
                 cur_model_kind = None;
@@ -1460,10 +1407,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                         continue;
                     }
                 };
-                let definition = cur_definition_id.clone();
-                let Some(fc) = field_config_from(&field, &definition) else {
-                    continue;
-                };
+                let fc = super::membrane::field_config_from(&field);
                 match head {
                     "first" => cur_extracts.push(Extract::First(fc, None)),
                     "last" => cur_extracts.push(Extract::Last(fc, None)),
@@ -1887,10 +1831,7 @@ pub fn parse_sources_with_delivery(content: &str, delivery: &str) -> Vec<SourceC
                         continue;
                     }
                 };
-                let definition = cur_definition_id.clone();
-                let Some(fc) = field_config_from(&field, &definition) else {
-                    continue;
-                };
+                let fc = super::membrane::field_config_from(&field);
                 push_field(&mut cur_extracts, fc);
             }
             "channel" if parts.len() >= 3 => {
@@ -3065,7 +3006,11 @@ pub fn parse_where(parts: &[&str]) -> Result<Option<(String, String)>, WhereRefu
 }
 
 pub fn load_sources_from(content: &str) -> Vec<SourceConfig> {
-    parse_sources(content)
+    let mut sources = parse_sources(content);
+    for source in &mut sources {
+        super::membrane::resolve_field_configs(source);
+    }
+    sources
 }
 
 pub fn load_all_sources(dir: &str) -> Vec<SourceConfig> {
@@ -3611,6 +3556,7 @@ mod tests {
         SourceConfig {
             ttl: 604800,
             url: url.into(),
+            definition_id: None,
             origin: None,
             compiler: None,
             terms: None,
@@ -4961,5 +4907,61 @@ field u u m/s source_column=1 alt_offset=0\n";
         assert!((unix + 315619200.0).abs() < 1.0, "1960-01-01: {unix}");
         let ancient = parse_iso_unix("-13200-01-01T00:00:00Z").expect("de441 start parses");
         assert!(ancient < 0.0);
+    }
+
+    #[test]
+    fn parse_iso_tdb_reproduces_the_erfa_dtdb_reference() {
+        let lsk = crate::archivar::embedded_lsk().expect("embedded leap-second kernel");
+        let tdb = parse_iso_tdb("2020-01-01T00:00:00Z", &lsk).expect("the epoch resolves");
+        assert!(
+            (tdb - 631_108_869.183_898_7).abs() < 1e-5,
+            "ERFA eraDtdb TDB at 2020-01-01: got {tdb:.9}"
+        );
+        let j2000 = parse_iso_tdb("2000-01-01T12:00:00Z", &lsk).expect("J2000 resolves");
+        assert!(
+            (j2000 - 64.183_900_729_553_4).abs() < 1e-5,
+            "ERFA eraDtdb TDB at J2000: got {j2000:.9}"
+        );
+    }
+
+    #[test]
+    fn parse_iso_tdb_label_reproduces_posix_utc_seconds() {
+        let cases = [
+            ("1970-01-01T00:00:00Z", -946_728_000.0),
+            ("2000-01-01T12:00:00Z", 0.0),
+            ("2020-01-01T00:00:00Z", 631_108_800.0),
+        ];
+        for (iso, want) in cases {
+            let got = parse_iso_tdb_label(iso).expect("the ISO label parses");
+            assert!(
+                (got - want).abs() < 1e-9,
+                "POSIX UTC label {iso}: got {got}, want {want}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_parser_carries_the_definition_id_and_leaves_the_model_pending() {
+        let content = "accessURL https://example.org/x\n\
+                       ttl 60\n\
+                       on earth 0 0 0 datum=WGS84\n\
+                       observedProperty cf:air_temperature air_temperature K\n";
+        let sources = parse_sources(content);
+        assert_eq!(sources.len(), 1);
+        assert!(
+            sources[0].definition_id.is_some(),
+            "the source carries the definition key the membrane needs"
+        );
+        let fc = sources[0]
+            .extracts
+            .iter()
+            .find_map(|e| match e {
+                Extract::Field(fc) => Some(fc),
+                _ => None,
+            })
+            .expect("the observed property is a field");
+        assert_eq!(fc.tau_src, crate::archivar::types::TauSource::Pending);
+        assert_eq!(fc.freq, crate::spectral::SPECTRAL_NO_BAND);
+        assert_eq!(fc.aperture, Aperture::None);
     }
 }

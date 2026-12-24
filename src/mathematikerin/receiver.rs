@@ -2713,4 +2713,45 @@ mod tests {
         assert!(icrs_to_itrf(itrf, f64::NAN, tdb_jd, &eop).is_none());
         assert!(icrs_to_itrf(itrf, ut1_jd, f64::NAN, &eop).is_none());
     }
+
+    #[test]
+    fn icrs_to_itrf_reproduces_the_erfa_c2t06a_inverse_reference() {
+        const ARCSEC_PER_RAD: f64 = 648000.0 / std::f64::consts::PI;
+        let eop = EopSample {
+            ut1_utc_s: 0.0,
+            pm_x_arcsec: 2.55060238e-7 * ARCSEC_PER_RAD,
+            pm_y_arcsec: 1.860359247e-6 * ARCSEC_PER_RAD,
+        };
+        let rc2t = [
+            [
+                -0.181_033_212_830_589_73,
+                0.983_476_980_693_859_2,
+                6.555_550_962_998_436e-5,
+            ],
+            [
+                -0.983_476_813_413_621_5,
+                -0.181_033_220_364_913_1,
+                5.749_800_844_905_594e-4,
+            ],
+            [
+                5.773_474_024_748_546e-4,
+                3.961_816_829_632_690_6e-5,
+                0.999_999_832_550_174_8,
+            ],
+        ];
+        let station = [6378.137, 1000.0, -2000.0];
+        let mut icrs = [0.0_f64; 3];
+        for (i, w) in icrs.iter_mut().enumerate() {
+            *w = (0..3).map(|k| rc2t[k][i] * station[k]).sum();
+        }
+        let got = icrs_to_itrf(icrs, 2453736.5, 2453736.5, &eop).expect("an itrf vector");
+        for k in 0..3 {
+            assert!(
+                (got[k] - station[k]).abs() < 1e-4,
+                "ERFA eraC2t06a inverse axis {k}: got {}, want {}",
+                got[k],
+                station[k]
+            );
+        }
+    }
 }

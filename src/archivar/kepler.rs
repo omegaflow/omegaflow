@@ -164,6 +164,54 @@ mod tests {
     }
 
     #[test]
+    fn elements_to_icrs_state_matches_the_jpl_horizons_ceres_vector() {
+        let e = KeplerElements {
+            a_au: 2.769_289_292_143_483,
+            e: 0.076_874_650_131_452_5,
+            incl_deg: 10.591_277_670_862_16,
+            node_deg: 80.301_190_191_749_1,
+            peri_deg: 73.808_968_087_464_82,
+            ma_deg: 130.315_968_819_879_8,
+            epoch_jd: 2_458_849.5,
+            t_jd: 2_458_849.5,
+        };
+        let (p, v) = elements_to_icrs_state(&e).expect("Ceres elements resolve");
+        let want_p = [
+            1.507_361_413_925_957e11,
+            -3.575_485_264_095_746_5e11,
+            -1.992_829_921_110_131_8e11,
+        ];
+        let want_v = [
+            15_932.388_739_181_371,
+            5_835.669_459_526_040_6,
+            -493.523_558_568_753_12,
+        ];
+        for k in 0..3 {
+            assert!(
+                (p[k] - want_p[k]).abs() < 100.0,
+                "Horizons Ceres position[{k}]: got {}, want {}",
+                p[k],
+                want_p[k]
+            );
+            assert!(
+                (v[k] - want_v[k]).abs() < 1e-3,
+                "Horizons Ceres velocity[{k}]: got {}, want {}",
+                v[k],
+                want_v[k]
+            );
+        }
+        let q = elements_to_icrs(&e).expect("Ceres position resolves");
+        for k in 0..3 {
+            assert!(
+                (q[k] - want_p[k]).abs() < 100.0,
+                "elements_to_icrs position[{k}]: got {}, want {}",
+                q[k],
+                want_p[k]
+            );
+        }
+    }
+
+    #[test]
     fn circular_orbit_constant_radius() {
         let r0 = elements_to_icrs(&el(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, J2000)).unwrap();
         let r1 = elements_to_icrs(&el(1.0, 0.0, 0.0, 0.0, 0.0, 120.0, J2000)).unwrap();

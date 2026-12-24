@@ -549,4 +549,148 @@ BODY399_NUT_PREC_RA = ( -0.177596746667 -0.0178254 0.\n 0. 0. 0. )\n";
             "functions claiming a model without a line in reference_coverage.tsv: {missing:?}"
         );
     }
+
+    fn wgccre_pole_ra_dec_pm(
+        ra: [f64; 3],
+        dec: [f64; 3],
+        pm: [f64; 3],
+        nut_ra: &[f64],
+        nut_dec: &[f64],
+        nut_pm: &[f64],
+        angles: &[(f64, f64)],
+        t: f64,
+    ) -> (f64, f64, f64) {
+        let days = 36525.0 * t;
+        let sum = |amps: &[f64], cosine: bool| -> f64 {
+            amps.iter()
+                .zip(angles.iter())
+                .map(|(amp, &(c, r))| {
+                    let angle = (c + r * t).to_radians();
+                    if cosine { amp * angle.cos() } else { amp * angle.sin() }
+                })
+                .sum()
+        };
+        (
+            ra[0] + ra[1] * t + sum(nut_ra, false),
+            dec[0] + dec[1] * t + sum(nut_dec, true),
+            pm[0] + pm[1] * days + sum(nut_pm, false),
+        )
+    }
+
+    #[test]
+    fn mars_and_jupiter_text_pck_match_iau_wgccre_2015_archinal_2018() {
+        let bodies = parse(None, Some(include_str!("kernels/pck00011.tpc")));
+        let mars_angles = [
+            (190.72646643, 15917.10818695),
+            (21.46892470, 31834.27934054),
+            (332.86082793, 19139.89694742),
+            (394.93256437, 38280.79631835),
+            (189.63271560, 41215158.18420050),
+            (121.46893664, 660.22803474),
+            (231.05028581, 660.99123540),
+            (251.37314025, 1320.50145245),
+            (217.98635955, 38279.96125550),
+            (196.19729402, 19139.83628608),
+            (198.991226, 19139.4819985),
+            (226.292679, 38280.8511281),
+            (249.663391, 57420.7251593),
+            (266.183510, 76560.6367950),
+            (79.398797, 0.5042615),
+            (122.433576, 19139.9407476),
+            (43.058401, 38280.8753272),
+            (57.663379, 57420.7517205),
+            (79.476401, 76560.6495004),
+            (166.325722, 0.5042615),
+            (129.071773, 19140.0328244),
+            (36.352167, 38281.0473591),
+            (56.668646, 57420.9295360),
+            (67.364003, 76560.2552215),
+            (104.792680, 95700.4387578),
+            (95.391654, 0.5042615),
+        ];
+        let mars_ra = [
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.000068, 0.000238,
+            0.000052, 0.000009, 0.419057,
+        ];
+        let mars_dec = [
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            0.000051, 0.000141, 0.000031, 0.000005, 1.591274,
+        ];
+        let mars_pm = [
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.000145, 0.000157, 0.000040, 0.000001, 0.000001,
+            0.584542,
+        ];
+        let jupiter_angles = [
+            (73.32, 91472.9),
+            (24.62, 45137.2),
+            (283.90, 4850.7),
+            (355.80, 1191.3),
+            (119.90, 262.1),
+            (229.80, 64.3),
+            (352.25, 2382.6),
+            (113.35, 6070.0),
+            (146.64, 182945.8),
+            (49.24, 90274.4),
+            (99.360714, 4850.4046),
+            (175.895369, 1191.9605),
+            (300.323162, 262.5475),
+            (114.012305, 6070.2476),
+            (49.511251, 64.3000),
+        ];
+        let jupiter_ra = [
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.000117, 0.000938,
+            0.001432, 0.000030, 0.002150,
+        ];
+        let jupiter_dec = [
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.000050, 0.000404,
+            0.000617, -0.000013, 0.000926,
+        ];
+        let jupiter_pm = [0.0; 15];
+        for t in [0.0, 0.1, 0.2, 0.26] {
+            let mars = &bodies[&499];
+            let (mra, mdec, mpm) = wgccre_pole_ra_dec_pm(
+                [317.269202, -0.10927547, 0.0],
+                [54.432516, -0.05827105, 0.0],
+                [176.049863, 350.891982443297, 0.0],
+                &mars_ra,
+                &mars_dec,
+                &mars_pm,
+                &mars_angles,
+                t,
+            );
+            assert!((mars.pole_ra_at(t).unwrap() - mra).abs() < 1e-6);
+            assert!((mars.pole_dec_at(t).unwrap() - mdec).abs() < 1e-6);
+            assert!((mars.pm_at(36525.0 * t).unwrap() - mpm).abs() < 1e-6);
+            let jupiter = &bodies[&599];
+            let (jra, jdec, jpm) = wgccre_pole_ra_dec_pm(
+                [268.056595, -0.006499, 0.0],
+                [64.495303, 0.002413, 0.0],
+                [284.95, 870.5360000, 0.0],
+                &jupiter_ra,
+                &jupiter_dec,
+                &jupiter_pm,
+                &jupiter_angles,
+                t,
+            );
+            assert!((jupiter.pole_ra_at(t).unwrap() - jra).abs() < 1e-6);
+            assert!((jupiter.pole_dec_at(t).unwrap() - jdec).abs() < 1e-6);
+            assert!((jupiter.pm_at(36525.0 * t).unwrap() - jpm).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn mars_and_jupiter_are_declared_as_iau_text_pck_not_bpc() {
+        let table = include_str!("kernels/body_models.tsv");
+        for body in ["mars", "jupiter"] {
+            let row = table
+                .lines()
+                .find(|l| l.starts_with(&format!("{body}\t")))
+                .expect("body models row");
+            let cols: Vec<&str> = row.split('\t').collect();
+            assert_eq!(cols[2], "iau-tpc");
+            assert_eq!(cols[4], "pck00011.tpc");
+            assert_eq!(cols[5], "-");
+        }
+    }
 }
