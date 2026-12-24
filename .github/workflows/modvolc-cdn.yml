@@ -43,6 +43,14 @@ jobs:
           printf '%s\n' "$granule_name" > build/granule_name
           printf '%s\n' "$mod03_name" > build/mod03_name
           sha256sum "build/$granule_name" "build/$mod03_name"
+      - name: Real-granule decode witness (ignored unit test)
+        run: |
+          granule_name=$(cat build/granule_name)
+          mod03_name=$(cat build/mod03_name)
+          MODVOLC_TEST_GRANULE="build/$granule_name" \
+          MODVOLC_TEST_MOD03="build/$mod03_name" \
+            cargo test --release -p omegaflow-harvest --bin modvolc_compiler \
+              real_reykjanes_granule_carries_the_measured_hotspot -- --ignored --nocapture
       - name: Compile the MOD021KM 25-column MODVOLC table
         run: |
           granule_name=$(cat build/granule_name)

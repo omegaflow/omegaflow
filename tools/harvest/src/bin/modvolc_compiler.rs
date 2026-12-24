@@ -300,7 +300,10 @@ fn geometry_value(
                 return None;
             }
         }
-        let value = raw * scale? + offset?;
+        let value = match offset {
+            Some(offset) => raw * scale? + offset,
+            None => raw * scale?,
+        };
         return value.is_finite().then_some(value);
     }
     if let Some(fill) = sds.fill {
@@ -690,5 +693,54 @@ mod tests {
     fn glint_angle_rejects_impossible_cosine_by_clamp() {
         let g = sun_glint_deg(0.0, 0.0, 0.0, 0.0).expect("glint");
         assert!(g.abs() < 1e-9, "glint {g}");
+    }
+
+    #[test]
+    fn geometry_scale_without_add_offset_uses_zero_offset() {
+        let sds = Sds {
+            name: Some("SensorZenith".to_string()),
+            typ: omegaflow::hdf4::DFNT_INT16,
+            dims: vec![1, 1],
+            data: 6535i16.to_be_bytes().to_vec(),
+            scale: Some(0.01),
+            offset: None,
+            fill: None,
+            range: None,
+            attrs: std::collections::HashMap::new(),
+            texts: std::collections::HashMap::new(),
+        };
+        let v = geometry_value(&sds, 1, 1, 0, 0, sds.scale, sds.offset).expect("scaled geometry");
+        assert!((v - 65.35).abs() < 1e-9, "value {v}");
+    }
+
+    #[test]
+    #[ignore]
+    fn real_reykjanes_granule_carries_the_measured_hotspot() {
+        let granule = std::env::var("MODVOLC_TEST_GRANULE").expect("MODVOLC_TEST_GRANULE absent");
+        let mod03 = std::env::var("MODVOLC_TEST_MOD03").expect("MODVOLC_TEST_MOD03 absent");
+        let out = std::env::temp_dir().join(format!("modvolc_real_{}.dat", std::process::id()));
+        let out_path = out.to_string_lossy().to_string();
+        let n = compile(&granule, &mod03, &out_path).expect("real granule compiles");
+        let body = std::fs::read_to_string(&out).expect("output readable");
+        let _ = std::fs::remove_file(&out);
+        assert!(n > 0);
+        let rows: Vec<&str> = body.lines().collect();
+        assert_eq!(rows.len(), n);
+        assert!(rows.iter().all(|l| l.split_whitespace().count() == COLUMNS));
+        let hit = rows
+            .iter()
+            .find(|l| {
+                let p: Vec<&str> = l.split_whitespace().collect();
+                p.get(18).copied() == Some("1256") && p.get(19).copied() == Some("1")
+            })
+            .expect("the OPeNDAP-verified pixel scan 1256 frame 1 lies in the table");
+        let p: Vec<&str> = hit.split_whitespace().collect();
+        assert_eq!(p[10], "-10.000", "band 22 saturation sentinel");
+        let lat: f64 = p[8].parse().expect("latitude");
+        let lon: f64 = p[7].parse().expect("longitude");
+        assert!((lat - 63.8794).abs() < 1e-3, "lat {lat}");
+        assert!((lon + 22.4509).abs() < 1e-3, "lon {lon}");
+        let nti: f64 = p[20].parse().expect("nti");
+        assert!(nti >= NTI_DAY, "NTI {nti} below day threshold");
     }
 }
