@@ -1,8 +1,7 @@
 name: anderson-probe
 
 # Manual re-run of the Anderson flyby-class probe against the three Earth
-# house ephemeris lines. The binaries are fetched from omegaflow/sources
-# releases; the probe runs only in CI.
+# house ephemeris lines, compiled in CI from their public origins.
 on:
   workflow_dispatch:
 permissions:
@@ -16,24 +15,35 @@ env:
 jobs:
   anderson:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Fetch the three Earth house lines
+      - name: Fetch and compile the three Earth house lines
         run: |
-          mkdir -p sources/ssd.jpl.nasa.gov-de sources/ftp.imcce.fr sources/ftp.iaaras.ru
-          gh release download ssd.jpl.nasa.gov-de --repo omegaflow/sources \
-            --pattern ephemeris_de441_earth.bin --clobber -D sources/ssd.jpl.nasa.gov-de
-          gh release download ftp.imcce.fr --repo omegaflow/sources \
-            --pattern ephemeris_inpop_earth.bin --clobber -D sources/ftp.imcce.fr
-          gh release download ftp.iaaras.ru --repo omegaflow/sources \
-            --pattern ephemeris_epm_earth.bin --clobber -D sources/ftp.iaaras.ru
+          mkdir -p origins
+          curl -fsSL --retry 5 --retry-all-errors \
+            -o origins/de441_part-1.bsp https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+          curl -fsSL --retry 5 --retry-all-errors \
+            -o origins/de441_part-2.bsp https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+          curl -fsSL --retry 5 --retry-all-errors \
+            -o origins/inpop19a_spice.tar.gz https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
+          curl -fsSL --retry 5 --retry-all-errors \
+            -o origins/epm2021.bsp https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
+          cargo run --release -p omegaflow-harvest --bin de_compiler -- \
+            origins/de441_part-1.bsp origins/de441_part-2.bsp --label de441 --netloc ssd.jpl.nasa.gov-de --bodies earth
+          cargo run --release -p omegaflow-harvest --bin inpop_compiler -- origins/inpop19a_spice.tar.gz
+          cargo run --release -p omegaflow-harvest --bin epm_compiler -- origins/epm2021.bsp
       - name: Run the Anderson probe at the perigee TDB epoch
         run: |
           {
             echo "SHA $(git rev-parse HEAD)"
-            cargo run --release -p omegaflow-measure --bin flyby_anderson_probe -- --epoch tdb
+            cargo run --release -p omegaflow-measure --bin flyby_anderson_probe -- \
+              --de data/ssd.jpl.nasa.gov-de/ephemeris_de441_earth.bin \
+              --inpop data/ftp.imcce.fr/ephemeris_inpop_earth.bin \
+              --epm data/ftp.iaaras.ru/ephemeris_epm_earth.bin \
+              --register data/flyby2/anderson-probe-2026-09-28.json \
+              --epoch tdb
           } > anderson-probe.txt 2>&1
           cat anderson-probe.txt
       - uses: actions/upload-artifact@v4
@@ -42,4 +52,4 @@ jobs:
           name: anderson-probe
           path: |
             anderson-probe.txt
-            sources/flyby2/anderson-probe-2026-09-28.json
+            data/flyby2/anderson-probe-2026-09-28.json
