@@ -357,6 +357,53 @@ impl GfcModel {
         GfcModel::from_coeffs(head, &coeffs)
     }
 
+    pub fn from_bytes_truncated(bytes: &[u8], degree: u32) -> Option<GfcModel> {
+        let (head, end_line) = parse_head(bytes)?;
+        let nmax = degree.min(head.max_degree);
+        if nmax < 2 {
+            return None;
+        }
+        let mut c = vec![0.0f64; tri_len(nmax)];
+        let mut s = vec![0.0f64; tri_len(nmax)];
+        let mut seen = false;
+        for (i, raw) in bytes.split(|&b| b == b'\n').enumerate() {
+            if i <= end_line {
+                continue;
+            }
+            let Ok(line) = std::str::from_utf8(raw) else {
+                continue;
+            };
+            let t: Vec<&str> = line.split_whitespace().collect();
+            if t.len() < 5 || (t[0] != "gfc" && t[0] != "gfct") {
+                continue;
+            }
+            let (Ok(n), Ok(m), Some(cv), Some(sv)) = (
+                t[1].parse::<u32>(),
+                t[2].parse::<u32>(),
+                parse_fortran_float(t[3]),
+                parse_fortran_float(t[4]),
+            ) else {
+                continue;
+            };
+            if n > nmax || m > n {
+                continue;
+            }
+            let index = tri_index(n, m);
+            c[index] = cv;
+            s[index] = sv;
+            seen = true;
+        }
+        if !seen {
+            return None;
+        }
+        Some(GfcModel {
+            head,
+            nmax,
+            c,
+            s,
+        })
+    }
+
     pub fn truncated(&self, degree: u32) -> Option<GfcModel> {
         let nmax = degree.min(self.nmax);
         if nmax < 2 {
