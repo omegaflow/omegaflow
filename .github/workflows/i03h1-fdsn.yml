@@ -1,0 +1,40 @@
+name: i03h1-fdsn
+
+# Manual harvest of the I03H1 BDF infrasound channel (IM network) as a
+# fdsn_waveform binary; the artifact carries the hash for the register block.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: i03h1-fdsn
+  cancel-in-progress: false
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch and compile the I03H1 BDF window
+        run: |
+          cargo run --release -p omegaflow-harvest --bin fdsn_waveform_compiler -- \
+            --stations "https://service.earthscope.org/fdsnws/station/1/query?network=IM&station=I03H1&level=channel&format=text" \
+            --network IM --station I03H1 --channel BDF \
+            --start 2018-12-01T00:00:00 --end 2018-12-01T00:10:00 \
+            --out i03h1_bdf.txt \
+            --emit-bin i03h1_bdf_pressure_pa.bin \
+            --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls \
+            > i03h1-fdsn.txt 2>&1
+          sha256sum i03h1_bdf_pressure_pa.bin >> i03h1-fdsn.txt
+          cat i03h1-fdsn.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: i03h1-fdsn
+          path: |
+            i03h1-fdsn.txt
+            i03h1_bdf.txt
+            i03h1_bdf_pressure_pa.bin
