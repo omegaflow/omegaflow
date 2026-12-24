@@ -35,7 +35,11 @@ fn window_seconds(stamp: &str) -> Option<f64> {
     let mut clock_parts = clock.split(':');
     let hour: u32 = clock_parts.next()?.parse().ok()?;
     let minute: u32 = clock_parts.next()?.parse().ok()?;
-    let second: f64 = clock_parts.next()?.parse().ok()?;
+    let second_text = match clock_parts.next() {
+        Some(value) => value,
+        None => "0",
+    };
+    let second: f64 = second_text.parse().ok()?;
     if clock_parts.next().is_some() || !second.is_finite() || !(0.0..60.0).contains(&second) {
         return None;
     }

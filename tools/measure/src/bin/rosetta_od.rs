@@ -2388,7 +2388,7 @@ fn median(sorted: &[f64]) -> f64 {
     }
 }
 
-fn robust_scale(values: &mut [f64]) -> Option<f64> {
+fn residual_statistics(values: &mut [f64]) -> Option<(usize, f64, f64, f64, f64)> {
     if values.is_empty() {
         return None;
     }
@@ -2397,11 +2397,21 @@ fn robust_scale(values: &mut [f64]) -> Option<f64> {
     if !centre.is_finite() {
         return None;
     }
+    let min = values[0];
+    let max = values[values.len() - 1];
     let mut deviations: Vec<f64> = values.iter().map(|v| (v - centre).abs()).collect();
     deviations.sort_by(|a, b| a.total_cmp(b));
     let mad = median(&deviations);
+    if !min.is_finite() || !max.is_finite() || !mad.is_finite() {
+        return None;
+    }
+    Some((values.len(), min, centre, max, mad))
+}
+
+fn robust_scale(values: &mut [f64]) -> Option<f64> {
+    let (_, _, centre, _, mad) = residual_statistics(values)?;
     let scale = 1.4826 * mad;
-    if scale.is_finite() && scale > 0.0 {
+    if scale.is_finite() && scale > 0.0 && centre.is_finite() {
         Some(scale)
     } else {
         None
@@ -2801,11 +2811,19 @@ fn fit_rosetta(
     );
     let mut range_residuals: Vec<f64> = Vec::new();
     let mut doppler_residuals: Vec<f64> = Vec::new();
+    let mut initial_absent = 0usize;
+    let mut initial_range_absent = 0usize;
+    let mut initial_doppler_absent = 0usize;
     for obs in &observations {
         if obs.time_tdb < t0 {
             continue;
         }
         let Some(eval) = evaluate_fit_obs(&initial_grid, obs, &ctx) else {
+            initial_absent += 1;
+            match obs.kind {
+                FitKind::Range { .. } => initial_range_absent += 1,
+                FitKind::Doppler { .. } => initial_doppler_absent += 1,
+            }
             continue;
         };
         match eval {
@@ -2813,6 +2831,21 @@ fn fit_rosetta(
             FitEval::Doppler { residual_hz, .. } => doppler_residuals.push(residual_hz),
         }
     }
+    match residual_statistics(&mut range_residuals) {
+        Some((count, min, med, max, mad)) => println!(
+            "rosetta_od: fit initial range residuals: count {count} min {min:.6} m median {med:.6} m max {max:.6} m MAD {mad:.6} m"
+        ),
+        None => println!("rosetta_od: fit initial range residuals: count 0"),
+    }
+    match residual_statistics(&mut doppler_residuals) {
+        Some((count, min, med, max, mad)) => println!(
+            "rosetta_od: fit initial Doppler residuals: count {count} min {min:.6} Hz median {med:.6} Hz max {max:.6} Hz MAD {mad:.6} Hz"
+        ),
+        None => println!("rosetta_od: fit initial Doppler residuals: count 0"),
+    }
+    println!(
+        "rosetta_od: fit initial model-absent {initial_absent} (range {initial_range_absent}, Doppler {initial_doppler_absent})"
+    );
     let Some(sigma_range_m) = robust_scale(&mut range_residuals) else {
         println!("rosetta_od: fit pending — the range residuals carry no robust scale");
         return None;
