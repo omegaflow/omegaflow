@@ -1247,6 +1247,17 @@ impl AntennaModel {
             }
         }
         attitude_nodes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut unique_nodes: Vec<(f64, [f64; 4])> = Vec::new();
+        for (time, quaternion) in attitude_nodes {
+            if let Some(last) = unique_nodes.last_mut()
+                && (last.0 - time).abs() <= 1.0e-9
+            {
+                last.1 = quaternion;
+            } else {
+                unique_nodes.push((time, quaternion));
+            }
+        }
+        let mut attitude_nodes = unique_nodes;
         for index in 1..attitude_nodes.len() {
             let previous = attitude_nodes[index - 1].1;
             let current = attitude_nodes[index].1;
@@ -1829,37 +1840,49 @@ struct FitDynamics<'a> {
     attitude: &'a AntennaModel,
     sun_name: &'a str,
     albedo_outside: std::sync::atomic::AtomicUsize,
+    absence: std::cell::Cell<u8>,
 }
 
 impl FitDynamics<'_> {
     fn acceleration(&self, t: f64, r_m: [f64; 3]) -> Option<[f64; 3]> {
-        let (bx, by, bz) = icrs_to_body_fixed(
+        let Some((bx, by, bz)) = icrs_to_body_fixed(
             r_m[0],
             r_m[1],
             r_m[2],
             t,
             self.center_body,
             self.ephemerides,
-        )?;
+        ) else {
+            self.absence.set(1);
+            return None;
+        };
         let radius = (bx * bx + by * by + bz * bz).sqrt();
         if !radius.is_finite() || radius <= 0.0 {
+            self.absence.set(2);
             return None;
         }
         let colat = (bz / radius).clamp(-1.0, 1.0).acos().to_degrees();
         let lon = by.atan2(bx).to_degrees();
-        let a_body = self.gravity.acceleration_analytic(radius, colat, lon)?;
-        let a_rot = rotate_body_vector_to_icrs(
+        let Some(a_body) = self.gravity.acceleration_analytic(radius, colat, lon) else {
+            self.absence.set(3);
+            return None;
+        };
+        let Some(a_rot) = rotate_body_vector_to_icrs(
             self.center_body,
             a_body,
             t,
             self.ephemerides,
-        )?;
+        ) else {
+            self.absence.set(4);
+            return None;
+        };
         let mut a = [a_rot[0], a_rot[1], a_rot[2]];
         for (name, gm) in self.bodies {
             if name == self.center_body {
                 continue;
             }
             let Some(body_pos) = body_barycenter_position(name, t, self.ephemerides) else {
+                self.absence.set(5);
                 return None;
             };
             let dx = body_pos[0] - r_m[0];
@@ -1867,6 +1890,7 @@ impl FitDynamics<'_> {
             let dz = body_pos[2] - r_m[2];
             let d2 = dx * dx + dy * dy + dz * dz;
             if !d2.is_finite() || d2 <= 0.0 {
+                self.absence.set(6);
                 return None;
             }
             let d3 = d2 * d2.sqrt();
@@ -1875,8 +1899,12 @@ impl FitDynamics<'_> {
             a[2] += gm * dz / d3;
         }
         let mjd2000 = t / 86_400.0 + 0.5;
-        let srp = self.srp.at::<3>(mjd2000)?;
+        let Some(srp) = self.srp.at::<3>(mjd2000) else {
+            self.absence.set(7);
+            return None;
+        };
         let Some(sun_pos) = body_barycenter_position(self.sun_name, t, self.ephemerides) else {
+            self.absence.set(8);
             return None;
         };
         let mut to_sun = [
@@ -1886,10 +1914,14 @@ impl FitDynamics<'_> {
         ];
         let sun_dist = (to_sun[0] * to_sun[0] + to_sun[1] * to_sun[1] + to_sun[2] * to_sun[2]).sqrt();
         if !sun_dist.is_finite() || sun_dist <= 0.0 {
+            self.absence.set(9);
             return None;
         }
         to_sun = [to_sun[0] / sun_dist, to_sun[1] / sun_dist, to_sun[2] / sun_dist];
-        let q = self.attitude.quaternion_at(t)?;
+        let Some(q) = self.attitude.quaternion_at(t) else {
+            self.absence.set(10);
+            return None;
+        };
         let matrix = aem::body_to_reference(q);
         let body_y = [matrix[0][1], matrix[1][1], matrix[2][1]];
         let dot_y = body_y[0] * to_sun[0] + body_y[1] * to_sun[1] + body_y[2] * to_sun[2];
@@ -1900,6 +1932,7 @@ impl FitDynamics<'_> {
         ];
         let e2_norm = (e2[0] * e2[0] + e2[1] * e2[1] + e2[2] * e2[2]).sqrt();
         if !e2_norm.is_finite() || e2_norm <= 0.0 {
+            self.absence.set(11);
             return None;
         }
         e2 = [e2[0] / e2_norm, e2[1] / e2_norm, e2[2] / e2_norm];
@@ -1925,6 +1958,7 @@ impl FitDynamics<'_> {
         if a.iter().all(|value| value.is_finite()) {
             Some(a)
         } else {
+            self.absence.set(12);
             None
         }
     }
@@ -2526,17 +2560,68 @@ fn fit_rosetta(
         println!("rosetta_od: fit pending — --gravity and --planets name the field and the third-body set");
         return None;
     }
-    let lsk = embedded_lsk()?;
-    let stations = load_stations(stations_path)?;
+    let Some(lsk) = embedded_lsk() else {
+        println!("rosetta_od: fit pending — the embedded leap-second table is absent");
+        return None;
+    };
+    let Some(stations) = load_stations(stations_path) else {
+        println!("rosetta_od: fit pending — the station table is absent or malformed: {}", stations_path.display());
+        return None;
+    };
+    println!("rosetta_od: fit stations loaded: {}", stations.len());
     let mut ephemerides = HashMap::new();
-    let (center_body, sun_name, bodies) =
-        load_fit_dynamics_inputs(earth_path, planets_dir, &mut ephemerides)?;
-    let gravity_bytes = std::fs::read(gravity_path).ok()?;
-    let gravity_full = gfc::GfcModel::from_bytes(&gravity_bytes)?;
-    let gravity = gravity_full.truncated(GRAVITY_FIT_DEGREE)?;
-    let srp = AuxRows::load(&package.join("AUXILIARY_data/srp.ascii"))?;
-    let albedo = AuxRows::load(&package.join("AUXILIARY_data/alb.ascii"))?;
-    let antenna = AntennaModel::load(package, &lsk, lga_f, lga_r, hga_override)?;
+    let Some((center_body, sun_name, bodies)) =
+        load_fit_dynamics_inputs(earth_path, planets_dir, &mut ephemerides)
+    else {
+        println!("rosetta_od: fit pending — the body ephemerides do not carry the central body, the sun and the third bodies");
+        return None;
+    };
+    println!(
+        "rosetta_od: fit ephemerides loaded: center {center_body}, sun {sun_name}, bodies {}",
+        bodies.len()
+    );
+    let gravity_bytes = match std::fs::read(gravity_path) {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            println!("rosetta_od: fit pending — the gravity file is not readable: {}", gravity_path.display());
+            return None;
+        }
+    };
+    let gravity_full = match gfc::GfcModel::from_bytes(&gravity_bytes) {
+        Some(model) => model,
+        None => {
+            println!("rosetta_od: fit pending — the gravity file does not parse: {}", gravity_path.display());
+            return None;
+        }
+    };
+    let gravity = match gravity_full.truncated(GRAVITY_FIT_DEGREE) {
+        Some(model) => model,
+        None => {
+            println!("rosetta_od: fit pending — the gravity file cannot be truncated to degree {GRAVITY_FIT_DEGREE}");
+            return None;
+        }
+    };
+    let srp = match AuxRows::load(&package.join("AUXILIARY_data/srp.ascii")) {
+        Some(rows) => rows,
+        None => {
+            println!("rosetta_od: fit pending — srp.ascii is absent or malformed");
+            return None;
+        }
+    };
+    let albedo = match AuxRows::load(&package.join("AUXILIARY_data/alb.ascii")) {
+        Some(rows) => rows,
+        None => {
+            println!("rosetta_od: fit pending — alb.ascii is absent or malformed");
+            return None;
+        }
+    };
+    let antenna = match AntennaModel::load(package, &lsk, lga_f, lga_r, hga_override) {
+        Some(model) => model,
+        None => {
+            println!("rosetta_od: fit pending — ros.aem, hga.ascii, com.ascii or the antenna schedule is absent");
+            return None;
+        }
+    };
     let dynamics = FitDynamics {
         center_body: &center_body,
         ephemerides: &ephemerides,
@@ -2547,6 +2632,7 @@ fn fit_rosetta(
         attitude: &antenna,
         sun_name: &sun_name,
         albedo_outside: std::sync::atomic::AtomicUsize::new(0),
+        absence: std::cell::Cell::new(0),
     };
     let files = load_parsed_tdms(package, &lsk);
     let segments = collect_carrier_segments(&files, &lsk);
@@ -2565,28 +2651,74 @@ fn fit_rosetta(
         println!("rosetta_od: fit pending — no observation carries time, station, media and phase centre");
         return None;
     }
-    let oem_text = std::fs::read_to_string(package.join("ros.oem")).ok()?;
-    let oem_segments = oem::parse_oem(&oem_text)?;
-    let center_name = oem_segments.first()?.center_name.clone();
+    let oem_text = match std::fs::read_to_string(package.join("ros.oem")) {
+        Ok(text) => text,
+        Err(_) => {
+            println!("rosetta_od: fit pending — ros.oem is not readable");
+            return None;
+        }
+    };
+    let oem_segments = match oem::parse_oem(&oem_text) {
+        Some(segments) => segments,
+        None => {
+            println!("rosetta_od: fit pending — ros.oem does not parse");
+            return None;
+        }
+    };
+    let center_name = match oem_segments.first() {
+        Some(segment) => segment.center_name.clone(),
+        None => {
+            println!("rosetta_od: fit pending — ros.oem carries no segment");
+            return None;
+        }
+    };
+    let barycentric = center_name.to_ascii_uppercase().contains("BARYCENTER");
     let points = oem::positions_in_center(&oem_segments, &center_name);
-    let first = points.first()?;
+    let first = match points.first() {
+        Some(point) => point,
+        None => {
+            println!("rosetta_od: fit pending — ros.oem carries no point in center {center_name}");
+            return None;
+        }
+    };
     let t0 = first.seconds;
-    let earth_pos = body_barycenter_position(&center_body, t0, &ephemerides)?;
-    let earth_vel = body_barycenter_velocity(&center_body, t0, &ephemerides)?;
-    let state0 = [
-        first.position_km[0] * 1000.0 + earth_pos[0],
-        first.position_km[1] * 1000.0 + earth_pos[1],
-        first.position_km[2] * 1000.0 + earth_pos[2],
-        first.velocity_km_s[0] * 1000.0 + earth_vel[0],
-        first.velocity_km_s[1] * 1000.0 + earth_vel[1],
-        first.velocity_km_s[2] * 1000.0 + earth_vel[2],
-    ];
-    let perigee_point = points
+    let state0 = if barycentric {
+        [
+            first.position_km[0] * 1000.0,
+            first.position_km[1] * 1000.0,
+            first.position_km[2] * 1000.0,
+            first.velocity_km_s[0] * 1000.0,
+            first.velocity_km_s[1] * 1000.0,
+            first.velocity_km_s[2] * 1000.0,
+        ]
+    } else {
+        let earth_pos = body_barycenter_position(&center_body, t0, &ephemerides)?;
+        let earth_vel = body_barycenter_velocity(&center_body, t0, &ephemerides)?;
+        [
+            first.position_km[0] * 1000.0 + earth_pos[0],
+            first.position_km[1] * 1000.0 + earth_pos[1],
+            first.position_km[2] * 1000.0 + earth_pos[2],
+            first.velocity_km_s[0] * 1000.0 + earth_vel[0],
+            first.velocity_km_s[1] * 1000.0 + earth_vel[1],
+            first.velocity_km_s[2] * 1000.0 + earth_vel[2],
+        ]
+    };
+    let earth_center = center_body.to_ascii_uppercase();
+    let earth_points = oem::positions_in_center(&oem_segments, &earth_center);
+    let perigee_point = match earth_points
         .iter()
-        .min_by(|a, b| norm3(a.position_km).total_cmp(&norm3(b.position_km)))?;
+        .min_by(|a, b| norm3(a.position_km).total_cmp(&norm3(b.position_km)))
+    {
+        Some(point) => point,
+        None => {
+            println!("rosetta_od: fit pending — ros.oem carries no Earth-centred perigee segment");
+            return None;
+        }
+    };
     let t_perigee = perigee_point.seconds;
     let v_norm = norm3(perigee_point.velocity_km_s);
     if !v_norm.is_finite() || v_norm <= 0.0 {
+        println!("rosetta_od: fit pending — the perigee velocity is absent");
         return None;
     }
     let impulse_dir = [
@@ -2614,19 +2746,36 @@ fn fit_rosetta(
         iono: &iono,
         tx: &tx_series,
     };
-    let mut bias_stations: Vec<String> = stations.keys().cloned().collect();
+    let range_stations: HashSet<String> = observations
+        .iter()
+        .filter(|obs| matches!(obs.kind, FitKind::Range { .. }))
+        .map(|obs| obs.station.clone())
+        .collect();
+    let mut bias_stations: Vec<String> = stations
+        .keys()
+        .filter(|name| range_stations.contains(*name))
+        .cloned()
+        .collect();
     bias_stations.sort();
     let bias_index: HashMap<String, usize> = bias_stations
         .iter()
         .enumerate()
         .map(|(index, name)| (name.clone(), index))
         .collect();
+    println!(
+        "rosetta_od: fit bias stations: {}",
+        bias_stations.join(", ")
+    );
     let nparams = 7 + bias_stations.len();
     let mut params = vec![0.0f64; nparams];
     for (index, value) in state0.iter().enumerate() {
         params[index] = *value;
     }
-    let initial_grid = propagate_fit(
+    println!(
+        "rosetta_od: fit oem epoch {t0:.3} s, perigee {t_perigee:.3} s, span {t0:.3}..{t_end:.3} s, step {step_s} s, observations {}",
+        observations.len()
+    );
+    let initial_grid = match propagate_fit(
         state0,
         t0,
         t_end,
@@ -2635,7 +2784,21 @@ fn fit_rosetta(
         impulse_dir,
         step_s,
         &dynamics,
-    )?;
+    ) {
+        Some(grid) => grid,
+        None => {
+            println!(
+                "rosetta_od: fit pending — the initial propagation returned no finite state (acceleration absence code {})",
+                dynamics.absence.get()
+            );
+            return None;
+        }
+    };
+    println!(
+        "rosetta_od: fit initial propagation points {} over {:.3} h",
+        initial_grid.times.len(),
+        (t_end - t0) / 3600.0
+    );
     let mut range_residuals: Vec<f64> = Vec::new();
     let mut doppler_residuals: Vec<f64> = Vec::new();
     for obs in &observations {
@@ -2682,7 +2845,7 @@ fn fit_rosetta(
         tally.absent_correction,
         tally.absent_station_delay
     );
-    let mut last_inverse: Option<Vec<Vec<f64>>> = None;
+    let mut last_dv_variance_unit = 0.0f64;
     let mut last_chi2 = 0.0f64;
     let mut last_used = 0usize;
     let mut last_rms_range = 0.0f64;
@@ -2690,7 +2853,7 @@ fn fit_rosetta(
     let epsilons = [10.0, 10.0, 10.0, 1.0e-3, 1.0e-3, 1.0e-3, 1.0e-6];
     for iteration in 0..4 {
         let iterations = iteration + 1;
-        let grid = propagate_fit(
+        let Some(grid) = propagate_fit(
             [params[0], params[1], params[2], params[3], params[4], params[5]],
             t0,
             t_end,
@@ -2699,12 +2862,18 @@ fn fit_rosetta(
             impulse_dir,
             step_s,
             &dynamics,
-        )?;
+        ) else {
+            println!(
+                "rosetta_od: fit pending — propagation returned no finite state in iteration {iterations} (acceleration absence code {})",
+                dynamics.absence.get()
+            );
+            return None;
+        };
         let mut partials: Vec<TrajGrid> = Vec::new();
         for index in 0..7 {
             let mut perturbed = params.clone();
             perturbed[index] += epsilons[index];
-            let grid_p = propagate_fit(
+            let Some(grid_p) = propagate_fit(
                 [
                     perturbed[0],
                     perturbed[1],
@@ -2720,8 +2889,15 @@ fn fit_rosetta(
                 impulse_dir,
                 step_s,
                 &dynamics,
-            )?;
+            ) else {
+                println!(
+                    "rosetta_od: fit pending — the partial propagation for parameter {index} returned no finite state in iteration {iterations} (acceleration absence code {})",
+                    dynamics.absence.get()
+                );
+                return None;
+            };
             if grid_p.times.len() != grid.times.len() {
+                println!("rosetta_od: fit pending — the partial propagation for parameter {index} has a different step count in iteration {iterations}");
                 return None;
             }
             let mut diff_states: Vec<[f64; 6]> = Vec::with_capacity(grid.states.len());
@@ -2761,7 +2937,11 @@ fn fit_rosetta(
                         bounce_tdb,
                         grad_r,
                     } => {
-                        let bias = params[7 + *bias_index.get(&obs.station)?];
+                        let Some(index) = bias_index.get(&obs.station) else {
+                            absent_eval += 1;
+                            continue;
+                        };
+                        let bias = params[7 + *index];
                         (
                             residual_m - bias,
                             1.0 / (sigma_range_m * sigma_range_m),
@@ -2798,11 +2978,21 @@ fn fit_rosetta(
             }
             let mut jac = vec![0.0f64; nparams];
             if is_range {
-                let bounce = bounce_range?;
-                let grad = grad_r?;
+                let (Some(bounce), Some(grad)) = (bounce_range, grad_r) else {
+                    absent_eval += 1;
+                    continue;
+                };
+                let mut partial_absent = false;
                 for index in 0..7 {
-                    let (dpos, _dvel) = partials[index].state_at(bounce)?;
+                    let Some((dpos, _dvel)) = partials[index].state_at(bounce) else {
+                        partial_absent = true;
+                        break;
+                    };
                     jac[index] = grad[0] * dpos[0] + grad[1] * dpos[1] + grad[2] * dpos[2];
+                }
+                if partial_absent {
+                    absent_eval += 1;
+                    continue;
                 }
                 if let Some(index) = bias_index.get(&obs.station) {
                     jac[7 + index] = 1.0;
@@ -2810,19 +3000,31 @@ fn fit_rosetta(
                 sum_range_sq += residual * residual;
                 count_range += 1;
             } else {
-                let bounce_a = bounce_a?;
-                let bounce_b = bounce_b?;
-                let grad_a = grad_a?;
-                let grad_b = grad_b?;
+                let (Some(bounce_a), Some(bounce_b), Some(grad_a), Some(grad_b)) =
+                    (bounce_a, bounce_b, grad_a, grad_b)
+                else {
+                    absent_eval += 1;
+                    continue;
+                };
+                let mut partial_absent = false;
                 for index in 0..7 {
-                    let (da, _) = partials[index].state_at(bounce_a)?;
-                    let (db, _) = partials[index].state_at(bounce_b)?;
+                    let (Some((da, _)), Some((db, _))) = (
+                        partials[index].state_at(bounce_a),
+                        partials[index].state_at(bounce_b),
+                    ) else {
+                        partial_absent = true;
+                        break;
+                    };
                     jac[index] = grad_a[0] * da[0]
                         + grad_a[1] * da[1]
                         + grad_a[2] * da[2]
                         + grad_b[0] * db[0]
                         + grad_b[1] * db[1]
                         + grad_b[2] * db[2];
+                }
+                if partial_absent {
+                    absent_eval += 1;
+                    continue;
                 }
                 sum_doppler_sq += residual * residual;
                 count_doppler += 1;
@@ -2851,22 +3053,48 @@ fn fit_rosetta(
             );
             return None;
         }
-        let inverse = invert_matrix(&ata)?;
+        let mut column_scales = vec![0.0f64; nparams];
+        for index in 0..nparams {
+            let diagonal = ata[index][index];
+            if !diagonal.is_finite() || diagonal <= 0.0 {
+                println!(
+                    "rosetta_od: fit pending — normal-matrix diagonal {index} is {diagonal} in iteration {iterations}"
+                );
+                return None;
+            }
+            column_scales[index] = 1.0 / diagonal.sqrt();
+        }
+        let mut scaled_ata = vec![vec![0.0f64; nparams]; nparams];
+        for i in 0..nparams {
+            for j in 0..nparams {
+                scaled_ata[i][j] = ata[i][j] * column_scales[i] * column_scales[j];
+            }
+        }
+        let scaled_rhs: Vec<f64> = (0..nparams)
+            .map(|i| atb[i] * column_scales[i])
+            .collect();
+        let Some(scaled_inverse) = invert_matrix(&scaled_ata) else {
+            println!("rosetta_od: fit pending — the scaled normal matrix is singular in iteration {iterations}");
+            return None;
+        };
         let dx: Vec<f64> = (0..nparams)
             .map(|i| {
-                (0..nparams)
-                    .map(|j| inverse[i][j] * atb[j])
-                    .sum::<f64>()
+                let step = (0..nparams)
+                    .map(|j| scaled_inverse[i][j] * scaled_rhs[j])
+                    .sum::<f64>();
+                column_scales[i] * step
             })
             .collect();
         if dx.iter().any(|value| !value.is_finite()) {
             println!("rosetta_od: fit pending — the normal-equation step is not finite");
             return None;
         }
+        let dv_variance_unit =
+            column_scales[6] * column_scales[6] * scaled_inverse[6][6];
         for i in 0..nparams {
             params[i] += dx[i];
         }
-        last_inverse = Some(inverse);
+        last_dv_variance_unit = dv_variance_unit;
         last_chi2 = chi2;
         last_used = used;
         last_rms_range = if count_range > 0 {
@@ -2883,21 +3111,20 @@ fn fit_rosetta(
         let max_vel = dx[3].abs().max(dx[4].abs()).max(dx[5].abs());
         let max_dv = dx[6].abs();
         println!(
-            "rosetta_od: fit iteration {iterations} — used {used}, model-absent {absent_eval}, steps |dr| {max_pos:.3} m · |dv0| {max_vel:.6e} m/s · |ddV| {max_dv:.6e} m/s · dV {:.6} mm/s",
+            "rosetta_od: fit iteration {iterations} — used {used} (range {count_range}, Doppler {count_doppler}), model-absent {absent_eval}, steps |dr| {max_pos:.3} m · |dv0| {max_vel:.6e} m/s · |ddV| {max_dv:.6e} m/s · dV {:.6} mm/s",
             params[6] * 1000.0
         );
         if max_pos < 0.05 && max_vel < 1.0e-5 && max_dv < 1.0e-8 {
             break;
         }
     }
-    let inverse = last_inverse?;
     let dof = last_used as f64 - nparams as f64;
     if dof <= 0.0 {
         println!("rosetta_od: fit pending — no degree of freedom in the normal equations");
         return None;
     }
     let scale = last_chi2 / dof;
-    let cov_dv = inverse[6][6] * scale;
+    let cov_dv = last_dv_variance_unit * scale;
     if !cov_dv.is_finite() || cov_dv < 0.0 {
         println!("rosetta_od: fit pending — the dV variance is not finite");
         return None;
