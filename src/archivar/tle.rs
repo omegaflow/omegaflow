@@ -579,6 +579,21 @@ mod tests {
         let r = [7000.0, -1200.0, 300.0];
         let v = [1.2, 6.3, 4.1];
         let (ri, vi) = teme_to_icrs(r, v, 2461000.5).unwrap();
-        panic!("TEME_DEBUG ri={ri:?} vi={vi:?}");
+        let want_r = [6993.669694555996, -1240.4958394615483, 282.4079951552725];
+        let want_v = [1.2467870110250852, 6.293084778323096, 4.096657921034813];
+        for k in 0..3 {
+            assert!(
+                near(ri[k], want_r[k], 1e-6),
+                "TEME->ICRS r[{k}]: got {}, want {}",
+                ri[k],
+                want_r[k]
+            );
+            assert!(
+                near(vi[k], want_v[k], 1e-6),
+                "TEME->ICRS v[{k}]: got {}, want {}",
+                vi[k],
+                want_v[k]
+            );
+        }
     }
 }

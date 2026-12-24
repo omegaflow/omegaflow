@@ -427,8 +427,7 @@ fn observed_cells(
     for (t, (triad, series)) in triads.iter().enumerate() {
         let members = series.len();
         let channel = &channels[t];
-        let carries_floor =
-            members >= 2 && series.iter().all(|(_, s)| s.len() >= MIN_N);
+        let carries_floor = members >= 2 && series.iter().all(|(_, s)| s.len() >= MIN_N);
         if carries_floor {
             for i in 0..members {
                 for j in 0..members {
@@ -540,9 +539,7 @@ fn surrogate_family_maxima_range(
     let mut total_cells = 0usize;
     let measured: Vec<bool> = triads
         .iter()
-        .map(|(_, series)| {
-            series.len() >= 2 && series.iter().all(|(_, s)| s.len() >= MIN_N)
-        })
+        .map(|(_, series)| series.len() >= 2 && series.iter().all(|(_, s)| s.len() >= MIN_N))
         .collect();
     for (_, series) in triads {
         offsets.push(total_cells);
@@ -1283,8 +1280,7 @@ mod tests {
         );
         let family = surrogate_family_maxima(&triads, DIM, 10, SEED, false);
         assert!(
-            family.maxima.is_empty()
-                && family.cell_distributions.iter().all(|d| d.is_empty()),
+            family.maxima.is_empty() && family.cell_distributions.iter().all(|d| d.is_empty()),
             "a pair below the MIN_N floor carries no surrogate family — pending, never a fabricated null"
         );
     }

@@ -572,12 +572,8 @@ fn main() {
         eprintln!("de2_conditional_te: --abs-lat-min/--abs-lat-max must lie in 0..=90");
         std::process::exit(2);
     }
-    if region
-        .mlt_min
-        .is_some_and(|v| !(0.0..=24.0).contains(&v))
-        || region
-            .mlt_max
-            .is_some_and(|v| !(0.0..=24.0).contains(&v))
+    if region.mlt_min.is_some_and(|v| !(0.0..=24.0).contains(&v))
+        || region.mlt_max.is_some_and(|v| !(0.0..=24.0).contains(&v))
     {
         eprintln!("de2_conditional_te: --mlt-min/--mlt-max must lie in 0..=24");
         std::process::exit(2);
@@ -688,8 +684,7 @@ fn main() {
             }
             if region.active() {
                 let rows = orbit.as_ref().expect("region requires an orbit csv");
-                let Some((_radial, lt, lat, _lon)) =
-                    interp_orbit(rows, (**k as f64 + 0.5) * bin_s)
+                let Some((_radial, lt, lat, _lon)) = interp_orbit(rows, (**k as f64 + 0.5) * bin_s)
                 else {
                     return false;
                 };

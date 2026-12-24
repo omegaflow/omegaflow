@@ -255,11 +255,7 @@ fn temporary_target(parent: &Path, name: &str) -> Result<(PathBuf, File), String
     ))
 }
 
-fn write_atomic(
-    path: &Path,
-    permissions: &fs::Permissions,
-    data: &[u8],
-) -> Result<(), String> {
+fn write_atomic(path: &Path, permissions: &fs::Permissions, data: &[u8]) -> Result<(), String> {
     let parent = match path.parent() {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
@@ -378,12 +374,13 @@ impl<V: RegisterValidator> RegisterWriteGate<V> {
             ));
         }
         let bytes = proposal.proposed.len();
-        write_atomic(&target, &metadata.permissions(), proposal.proposed.as_bytes())
-            .map_err(|detail| refusal("register-write-atomic", detail))?;
-        Ok(CommitReceipt {
-            path: key,
-            bytes,
-        })
+        write_atomic(
+            &target,
+            &metadata.permissions(),
+            proposal.proposed.as_bytes(),
+        )
+        .map_err(|detail| refusal("register-write-atomic", detail))?;
+        Ok(CommitReceipt { path: key, bytes })
     }
 }
 
@@ -455,9 +452,7 @@ mod tests {
         }
         let args = r#"{"path":"phi/sources.tsv","content":"title new\n"}"#;
         assert_eq!(
-            direct_tool_violation_with(&p, "write", args)
-                .unwrap()
-                .rule,
+            direct_tool_violation_with(&p, "write", args).unwrap().rule,
             "register-write-direct"
         );
     }
@@ -499,7 +494,8 @@ mod tests {
         let p = policy();
         let args = r#"{"filePath":"docs/notes.md","newString":"text"}"#;
         assert!(direct_tool_violation_with(&p, "write", args).is_none());
-        let args = r#"{"filePath":"phi/x.φ","newString":"field a a inverse-square em nT 4 0.0 0.0\n"}"#;
+        let args =
+            r#"{"filePath":"phi/x.φ","newString":"field a a inverse-square em nT 4 0.0 0.0\n"}"#;
         assert!(direct_tool_violation_with(&p, "write", args).is_none());
     }
 
@@ -507,7 +503,9 @@ mod tests {
     fn invalid_block_changes_nothing() {
         let root = fixture("invalid");
         let gate = RegisterWriteGate::new(policy(), &root, accepts_title);
-        let err = gate.propose("phi/sources.tsv", "title broken\n").unwrap_err();
+        let err = gate
+            .propose("phi/sources.tsv", "title broken\n")
+            .unwrap_err();
         assert_eq!(err.rule, "register-write-invalid-block");
         let unchanged = fs::read_to_string(root.join("phi/sources.tsv")).unwrap();
         assert_eq!(unchanged, "title old\n");
@@ -559,7 +557,10 @@ mod tests {
         let gate = RegisterWriteGate::new(policy(), &root, accepts_title);
         let err = gate.propose("docs/notes.md", "title new\n").unwrap_err();
         assert_eq!(err.rule, "register-write-unscoped");
-        assert_eq!(fs::read_to_string(root.join("docs/notes.md")).unwrap(), "text\n");
+        assert_eq!(
+            fs::read_to_string(root.join("docs/notes.md")).unwrap(),
+            "text\n"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 

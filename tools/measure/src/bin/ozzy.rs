@@ -46,7 +46,11 @@ fn read_matrix(path: &str) -> Result<(Vec<String>, Vec<(String, String, bool, bo
         let measured = match fields[2] {
             "measured" => true,
             "pending" | "floor_pending" | "alignment_pending" | "resolution_pending" => false,
-            other => return Err(format!("matrix state '{other}' names no measured|pending state")),
+            other => {
+                return Err(format!(
+                    "matrix state '{other}' names no measured|pending state"
+                ));
+            }
         };
         let pass = match fields[3] {
             "true" => true,

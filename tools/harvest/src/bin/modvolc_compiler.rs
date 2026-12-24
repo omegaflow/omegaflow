@@ -100,7 +100,9 @@ fn month_day_of_doy(year: i64, doy: i64) -> Option<(i64, i64)> {
 fn parse_start_time(name: &str) -> Result<StartTime, String> {
     let base = name.rsplit('/').next().unwrap_or(name);
     let mut parts = base.split('.');
-    let product = parts.next().ok_or_else(|| format!("{name}: product token absent"))?;
+    let product = parts
+        .next()
+        .ok_or_else(|| format!("{name}: product token absent"))?;
     let sensor = if product.starts_with("MOD") {
         'T'
     } else if product.starts_with("MYD") {
@@ -115,7 +117,9 @@ fn parse_start_time(name: &str) -> Result<StartTime, String> {
         .strip_prefix('A')
         .ok_or_else(|| format!("{name}: acquisition token {acq} carries no A prefix"))?;
     if year_doy.len() != 7 {
-        return Err(format!("{name}: acquisition token {year_doy} carries no YYYYDDD"));
+        return Err(format!(
+            "{name}: acquisition token {year_doy} carries no YYYYDDD"
+        ));
     }
     let year: i64 = year_doy[0..4]
         .parse()
@@ -161,7 +165,8 @@ fn find_sds<'a>(sds: &'a [Sds], name: &str) -> Result<&'a Sds, String> {
 }
 
 fn expected_bytes(sds: &Sds, dims: &[usize], name: &str) -> Result<usize, String> {
-    let size = type_size(sds.typ).ok_or_else(|| format!("{name}: type {} carries no size", sds.typ))?;
+    let size =
+        type_size(sds.typ).ok_or_else(|| format!("{name}: type {} carries no size", sds.typ))?;
     let mut cells = 1usize;
     for &d in dims {
         cells = cells
@@ -208,7 +213,14 @@ fn check_3d(sds: &Sds, bands: usize, rows: usize, cols: usize) -> Result<(), Str
     Ok(())
 }
 
-fn raw_at(sds: &Sds, rows: usize, cols: usize, band: Option<usize>, row: usize, col: usize) -> Option<f64> {
+fn raw_at(
+    sds: &Sds,
+    rows: usize,
+    cols: usize,
+    band: Option<usize>,
+    row: usize,
+    col: usize,
+) -> Option<f64> {
     let idx = match band {
         Some(b) => (b * rows + row) * cols + col,
         None => row * cols + col,
@@ -321,7 +333,12 @@ fn format_radiance(value: Option<f64>) -> String {
     }
 }
 
-fn sun_glint_deg(solar_zenith: f64, solar_azimuth: f64, view_zenith: f64, view_azimuth: f64) -> Option<f64> {
+fn sun_glint_deg(
+    solar_zenith: f64,
+    solar_azimuth: f64,
+    view_zenith: f64,
+    view_azimuth: f64,
+) -> Option<f64> {
     let sz = solar_zenith.to_radians();
     let sa = solar_azimuth.to_radians();
     let vz = view_zenith.to_radians();
@@ -345,7 +362,10 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
 
     let lat_sds = find_sds(&geo_sds, "Latitude")?;
     if lat_sds.dims.len() != 2 || lat_sds.dims[0] <= 0 || lat_sds.dims[1] <= 0 {
-        return Err(format!("{mod03_path}: Latitude dims {:?} are no grid", lat_sds.dims));
+        return Err(format!(
+            "{mod03_path}: Latitude dims {:?} are no grid",
+            lat_sds.dims
+        ));
     }
     let rows = lat_sds.dims[0] as usize;
     let cols = lat_sds.dims[1] as usize;
@@ -527,8 +547,7 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 false,
             )
             .flatten()
-            .filter(|v| v.is_finite() && *v != SATURATION && *v > 0.0)
-            else {
+            .filter(|v| v.is_finite() && *v != SATURATION && *v > 0.0) else {
                 continue;
             };
             let r6 = band_value(
@@ -598,7 +617,10 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
             f.push("NaN".to_string());
             f.push("NaN".to_string());
             if f.len() != COLUMNS {
-                return Err(format!("row carries {} columns, expected {COLUMNS}", f.len()));
+                return Err(format!(
+                    "row carries {} columns, expected {COLUMNS}",
+                    f.len()
+                ));
             }
             lines.push(f.join(" "));
         }
@@ -614,12 +636,15 @@ fn compile(granule_path: &str, mod03_path: &str, out_path: &str) -> Result<usize
                 .map_err(|e| format!("create {} returned void: {e}", parent.display()))?;
         }
     }
-    let file = fs::File::create(out_path).map_err(|e| format!("create {out_path} returned void: {e}"))?;
+    let file =
+        fs::File::create(out_path).map_err(|e| format!("create {out_path} returned void: {e}"))?;
     let mut writer = BufWriter::new(file);
     for line in &lines {
         writeln!(writer, "{line}").map_err(|e| format!("write {out_path} returned void: {e}"))?;
     }
-    writer.flush().map_err(|e| format!("flush {out_path} returned void: {e}"))?;
+    writer
+        .flush()
+        .map_err(|e| format!("flush {out_path} returned void: {e}"))?;
     eprintln!(
         "{out_path}: {} hot-spot rows, {COLUMNS} columns, sun-glint<12 deg rows retained in field 22: {glint_audit}",
         lines.len()
@@ -649,7 +674,9 @@ fn main() {
     let mod03 = match arg_value(&args, "--mod03") {
         Some(v) => v,
         None => {
-            eprintln!("modvolc_compiler: --mod03 <MOD03> absent — geolocation has no source, refused");
+            eprintln!(
+                "modvolc_compiler: --mod03 <MOD03> absent — geolocation has no source, refused"
+            );
             eprintln!("{}", usage());
             std::process::exit(2);
         }
@@ -676,10 +703,16 @@ mod tests {
     fn granule_start_time_reads_terra_and_aqua_names() {
         let t = parse_start_time("MOD021KM.A2024197.0950.061.2024197194230.hdf").expect("terra");
         assert_eq!(t.sensor, 'T');
-        assert_eq!((t.year, t.month, t.day, t.hour, t.minute), (2024, 7, 15, 9, 50));
+        assert_eq!(
+            (t.year, t.month, t.day, t.hour, t.minute),
+            (2024, 7, 15, 9, 50)
+        );
         let a = parse_start_time("MYD021KM.A2024001.0000.061.2024001.hdf").expect("aqua");
         assert_eq!(a.sensor, 'A');
-        assert_eq!((a.year, a.month, a.day, a.hour, a.minute), (2024, 1, 1, 0, 0));
+        assert_eq!(
+            (a.year, a.month, a.day, a.hour, a.minute),
+            (2024, 1, 1, 0, 0)
+        );
     }
 
     #[test]

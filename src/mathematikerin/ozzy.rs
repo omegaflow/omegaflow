@@ -745,10 +745,7 @@ mod tests {
 
     #[test]
     fn negative_index_keeps_candidates_pending_and_coupled_distinct() {
-        let nodes: Vec<String> = ["a", "b", "c", "d"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
+        let nodes: Vec<String> = ["a", "b", "c", "d"].iter().map(|s| s.to_string()).collect();
         let cells = vec![
             ("a".to_string(), "b".to_string(), true, true),
             ("b".to_string(), "c".to_string(), true, false),

@@ -1,4 +1,3 @@
-
 use omegaflow::json::{JsonVal, parse_json};
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -28,14 +27,22 @@ fn load_licences(path: Option<&str>) -> Result<HashMap<String, String>, String> 
         let (Some(term), Some(verdict)) = (parts.next(), parts.next()) else {
             continue;
         };
-        map.insert(term.trim().to_ascii_lowercase(), verdict.trim().to_ascii_lowercase());
+        map.insert(
+            term.trim().to_ascii_lowercase(),
+            verdict.trim().to_ascii_lowercase(),
+        );
     }
     Ok(map)
 }
 
 fn register_urls() -> HashMap<String, String> {
     let mut known = HashMap::new();
-    for path in ["phi/sources.tsv", "phi/measurements.\u{03c6}", "phi/ephemerides.tsv", "phi/ephemerides.\u{03c6}"] {
+    for path in [
+        "phi/sources.tsv",
+        "phi/measurements.\u{03c6}",
+        "phi/ephemerides.tsv",
+        "phi/ephemerides.\u{03c6}",
+    ] {
         let Ok(text) = std::fs::read_to_string(path) else {
             continue;
         };
@@ -81,7 +88,12 @@ fn licence_token(fields: &JsonVal) -> Option<String> {
     let keys = ["license", "licence", "licence_token", "terms"];
     for key in keys {
         if let Some(v) = field(fields, key).and_then(|v| text_of(Some(v))) {
-            return Some(v.split_whitespace().next().unwrap_or(&v).to_ascii_lowercase());
+            return Some(
+                v.split_whitespace()
+                    .next()
+                    .unwrap_or(&v)
+                    .to_ascii_lowercase(),
+            );
         }
     }
     None
@@ -239,7 +251,10 @@ fn main() {
             }
             match std::fs::write(&path, &body) {
                 Ok(()) => {
-                    eprintln!("discovery_harvest: {} candidate row(s) → {path}", rows.len());
+                    eprintln!(
+                        "discovery_harvest: {} candidate row(s) → {path}",
+                        rows.len()
+                    );
                     true
                 }
                 Err(e) => {

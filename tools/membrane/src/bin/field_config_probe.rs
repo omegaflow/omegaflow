@@ -1,5 +1,5 @@
 use omegaflow::archivar::{
-    Aperture, Extract, SourceField, SourceExtract, TauSource, field_config_from, parse_sources,
+    Aperture, Extract, SourceExtract, SourceField, TauSource, field_config_from, parse_sources,
     resolve_field_configs,
 };
 

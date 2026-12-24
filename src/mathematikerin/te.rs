@@ -4902,10 +4902,7 @@ mod tests {
         for lag in 1..=5 {
             let a = autocorr(&x, lag);
             let b = autocorr(&s, lag);
-            assert!(
-                (a - b).abs() < 0.35,
-                "IAAFT lag {lag}: autocorr {a} vs {b}"
-            );
+            assert!((a - b).abs() < 0.35, "IAAFT lag {lag}: autocorr {a} vs {b}");
         }
         let mut rng_a = 23u64;
         let mut rng_b = 23u64;

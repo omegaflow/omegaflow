@@ -83,9 +83,10 @@ fn ephemerides_text() -> Option<String> {
 }
 
 fn block_field<'a>(block: &'a str, key: &str) -> Option<&'a str> {
-    block
-        .lines()
-        .find_map(|l| l.strip_prefix(key).and_then(|r| r.split_whitespace().next()))
+    block.lines().find_map(|l| {
+        l.strip_prefix(key)
+            .and_then(|r| r.split_whitespace().next())
+    })
 }
 
 fn parse_span(text: &str) -> Option<(f64, f64)> {
@@ -197,15 +198,23 @@ fn load_ephemeris_slices(store: &mut EphStore, planets: &[String], probes: &[&st
             eprintln!("ephemeris_slice: {origin} carries no type 2/3 segment");
             continue;
         }
-        let span = spans.get(origin).copied().unwrap_or((J2000_EPOCH, J2000_EPOCH + 1.0));
+        let span = spans
+            .get(origin)
+            .copied()
+            .unwrap_or((J2000_EPOCH, J2000_EPOCH + 1.0));
         let idx = store.slice_origins.len();
-        store.slice_origins.push((origin.clone(), Arc::new(slices), span));
+        store
+            .slice_origins
+            .push((origin.clone(), Arc::new(slices), span));
         eprintln!(
             "ephemeris_slice: {origin}: {} segments ({unsupported} types not copied)",
             store.slice_origins[idx].1.len()
         );
 
-        for block in blocks.iter().filter(|b| block_field(b, "origin") == Some(origin.as_str())) {
+        for block in blocks
+            .iter()
+            .filter(|b| block_field(b, "origin") == Some(origin.as_str()))
+        {
             let Some(body_line) = block.lines().find_map(|l| l.strip_prefix("body ")) else {
                 continue;
             };
@@ -223,7 +232,10 @@ fn load_ephemeris_slices(store: &mut EphStore, planets: &[String], probes: &[&st
                 || probes.iter().any(|p| p == &canonical)
                 || body_line.split_whitespace().next() == Some(canonical.as_str());
             if wanted {
-                store.slice_pos.entry(canonical).or_insert((idx, target, span));
+                store
+                    .slice_pos
+                    .entry(canonical)
+                    .or_insert((idx, target, span));
             }
         }
     }
@@ -243,7 +255,9 @@ fn load_ephemeris_slices(store: &mut EphStore, planets: &[String], probes: &[&st
             let e = (et0 + et1) / 2.0;
             for target in &ids {
                 if chain_position(slices, *target, e).is_some() {
-                    store.slice_pos.insert(planet.clone(), (idx, *target, *span));
+                    store
+                        .slice_pos
+                        .insert(planet.clone(), (idx, *target, *span));
                     break 'origins;
                 }
             }
@@ -251,12 +265,7 @@ fn load_ephemeris_slices(store: &mut EphStore, planets: &[String], probes: &[&st
     }
 }
 
-fn acc(
-    r: [f64; 3],
-    tdb: f64,
-    planets: &[Planet],
-    eph: &EphStore,
-) -> Option<[f64; 3]> {
+fn acc(r: [f64; 3], tdb: f64, planets: &[Planet], eph: &EphStore) -> Option<[f64; 3]> {
     let r2 = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
     let r3 = r2 * r2.sqrt();
     let mut a = [

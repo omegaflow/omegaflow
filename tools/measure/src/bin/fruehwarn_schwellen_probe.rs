@@ -1,4 +1,3 @@
-
 use omegaflow::archivar::{JsonVal, fetch_raw, parse_json, scalar_of};
 
 const NOAA_G_SCALE_URL: &str = "https://www.swpc.noaa.gov/noaa-scales-explanation";

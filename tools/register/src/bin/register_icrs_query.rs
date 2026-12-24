@@ -1175,21 +1175,20 @@ fn field_source(id: &str, label: &str, attribution: &str) -> Value {
     json!({"id": id, "label": label, "attribution": attribution, "license": license})
 }
 
-#[allow(clippy::too_many_arguments)]
 fn live_series(
-    key: &str,
-    label: &str,
-    unit: &str,
-    t_tdb: &str,
-    t_utc: &str,
-    value: Option<f64>,
-    raw: Option<String>,
-    quality: &str,
-    method: &str,
-    transforms: Vec<Value>,
-    station: &Value,
-    source: &Value,
-    extra: Option<Value>,
+    (key, label, unit, t_tdb, t_utc, value, raw, quality, method, transforms): (
+        &str,
+        &str,
+        &str,
+        &str,
+        &str,
+        Option<f64>,
+        Option<String>,
+        &str,
+        &str,
+        Vec<Value>,
+    ),
+    (station, source, extra): (&Value, &Value, Option<Value>),
 ) -> Value {
     let measured = value.is_some_and(|v| v.is_finite());
     let sample_value = if let Some(v) = value
@@ -1244,18 +1243,10 @@ fn field_row(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
 fn assemble_field_satz(
-    q: &Query,
-    id_suffix: &str,
-    title: &str,
-    now: &str,
-    mut series: Vec<Value>,
-    mut rows: Vec<Value>,
-    sources: &BTreeMap<String, Value>,
-    raw: &[u8],
-    access_url: &str,
-    extra_provenance: Value,
+    (q, id_suffix, title, now): (&Query, &str, &str, &str),
+    (mut series, mut rows): (Vec<Value>, Vec<Value>),
+    (sources, raw, access_url, extra_provenance): (&BTreeMap<String, Value>, &[u8], &str, Value),
 ) -> Value {
     let mut truncated_reason = None;
     if let Some(max) = q.max_series {
@@ -1452,19 +1443,19 @@ fn magnetic_satz_from_hapi(
         let measured = value.is_some();
         let idx = series.len();
         series.push(live_series(
-            key,
-            label,
-            unit,
-            &t_tdb,
-            &t_utc,
-            value,
-            raw_value,
-            "ok",
-            "copied",
-            Vec::new(),
-            &station,
-            &source,
-            None,
+            (
+                key,
+                label,
+                unit,
+                &t_tdb,
+                &t_utc,
+                value,
+                raw_value,
+                "ok",
+                "copied",
+                Vec::new(),
+            ),
+            (&station, &source, None),
         ));
         rows.push(field_row(
             idx,
@@ -1482,16 +1473,14 @@ fn magnetic_satz_from_hapi(
     }
     let _ = t_unix;
     assemble_field_satz(
-        q,
-        "ground_magnetic_field",
-        &format!("ICRS/TDB query ground_magnetic_field at {now}"),
-        now,
-        series,
-        rows,
-        &sources,
-        raw,
-        access_url,
-        json!({}),
+        (
+            q,
+            "ground_magnetic_field",
+            &format!("ICRS/TDB query ground_magnetic_field at {now}"),
+            now,
+        ),
+        (series, rows),
+        (&sources, raw, access_url, json!({})),
     )
 }
 
@@ -1626,19 +1615,19 @@ fn pegel_satz_from_readings(
             "unit_source": unit,
         });
         series.push(live_series(
-            "water_level",
-            "Water level",
-            "m",
-            &t_tdb,
-            &t_utc,
-            value_out,
-            raw_out,
-            "ok",
-            method,
-            transforms,
-            &station,
-            &source,
-            None,
+            (
+                "water_level",
+                "Water level",
+                "m",
+                &t_tdb,
+                &t_utc,
+                value_out,
+                raw_out,
+                "ok",
+                method,
+                transforms,
+            ),
+            (&station, &source, None),
         ));
         rows.push(field_row(
             idx,
@@ -1649,16 +1638,14 @@ fn pegel_satz_from_readings(
         ));
     }
     assemble_field_satz(
-        q,
-        "water_level",
-        &format!("ICRS/TDB query water_level at {now}"),
-        now,
-        series,
-        rows,
-        &sources,
-        raw,
-        access_url,
-        json!({}),
+        (
+            q,
+            "water_level",
+            &format!("ICRS/TDB query water_level at {now}"),
+            now,
+        ),
+        (series, rows),
+        (&sources, raw, access_url, json!({})),
     )
 }
 
@@ -1733,19 +1720,19 @@ fn append_solar_wind_rows(
             .map(|v| format!("{v}"));
         let idx = series.len();
         series.push(live_series(
-            key,
-            label,
-            unit,
-            &t_tdb,
-            &t_utc,
-            value,
-            raw,
-            "ok",
-            "copied",
-            Vec::new(),
-            station,
-            source,
-            None,
+            (
+                key,
+                label,
+                unit,
+                &t_tdb,
+                &t_utc,
+                value,
+                raw,
+                "ok",
+                "copied",
+                Vec::new(),
+            ),
+            (station, source, None),
         ));
         rows.push(field_row(
             idx,
@@ -1772,19 +1759,19 @@ fn append_solar_wind_rows(
             let raw = mag.get(key).and_then(Value::as_f64).map(|v| format!("{v}"));
             let idx = series.len();
             series.push(live_series(
-                key,
-                label,
-                "nT",
-                &mag_t_tdb,
-                &mag_t_utc,
-                value,
-                raw,
-                "ok",
-                "copied",
-                Vec::new(),
-                station,
-                source,
-                None,
+                (
+                    key,
+                    label,
+                    "nT",
+                    &mag_t_tdb,
+                    &mag_t_utc,
+                    value,
+                    raw,
+                    "ok",
+                    "copied",
+                    Vec::new(),
+                ),
+                (station, source, None),
             ));
             rows.push(field_row(
                 idx,
@@ -1894,16 +1881,14 @@ fn solar_wind_satz_from_payloads(
         }
     }
     assemble_field_satz(
-        q,
-        "solar_wind",
-        &format!("ICRS/TDB query solar_wind at {now}"),
-        now,
-        series,
-        rows,
-        &sources,
-        raw,
-        access_url,
-        json!({}),
+        (
+            q,
+            "solar_wind",
+            &format!("ICRS/TDB query solar_wind at {now}"),
+            now,
+        ),
+        (series, rows),
+        (&sources, raw, access_url, json!({})),
     )
 }
 
@@ -1936,19 +1921,23 @@ fn append_kp_rows(
         .unwrap_or("noaa_swpc:kp");
     let idx = series.len();
     series.push(live_series(
-        "kp_index",
-        "Planetary K-index",
-        "1",
-        &t_tdb,
-        &t_utc,
-        value,
-        raw,
-        "ok",
-        "copied",
-        Vec::new(),
-        station,
-        source,
-        Some(json!({"referenceModel": "Kp (NOAA SWPC 3-hour planetary index)"})),
+        (
+            "kp_index",
+            "Planetary K-index",
+            "1",
+            &t_tdb,
+            &t_utc,
+            value,
+            raw,
+            "ok",
+            "copied",
+            Vec::new(),
+        ),
+        (
+            station,
+            source,
+            Some(json!({"referenceModel": "Kp (NOAA SWPC 3-hour planetary index)"})),
+        ),
     ));
     rows.push(field_row(
         idx,
@@ -2059,16 +2048,14 @@ fn kp_satz_from_payload(
         }
     }
     assemble_field_satz(
-        q,
-        "kp_index",
-        &format!("ICRS/TDB query kp_index at {now}"),
-        now,
-        series,
-        rows,
-        &sources,
-        raw,
-        access_url,
-        json!({}),
+        (
+            q,
+            "kp_index",
+            &format!("ICRS/TDB query kp_index at {now}"),
+            now,
+        ),
+        (series, rows),
+        (&sources, raw, access_url, json!({})),
     )
 }
 
@@ -2145,24 +2132,28 @@ fn planetary_satz_from_megdr(q: &Query, raw: &[u8], now: &str, access_url: &str)
         "coverage": {"start": "1997-09-15T19:10:00.000", "stop": "2001-06-30T11:10:40.000"},
     });
     let series = vec![live_series(
-        "planetary_surface",
-        "Mars surface topography (MOLA MEGDR)",
-        "m",
-        &t_tdb,
-        now,
-        value,
-        Some(raw_i16.to_string()),
-        "published_grid",
-        "copied",
-        Vec::new(),
-        &station,
-        &source,
-        Some(json!({
-            "body": planetary_surface_body_or_absent(),
-            "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
-            "referenceSurface": "Mars areoid (IAU2000)",
-            "coordinateSystem": "IAU2000 planetocentric body-fixed",
-        })),
+        (
+            "planetary_surface",
+            "Mars surface topography (MOLA MEGDR)",
+            "m",
+            &t_tdb,
+            now,
+            value,
+            Some(raw_i16.to_string()),
+            "published_grid",
+            "copied",
+            Vec::new(),
+        ),
+        (
+            &station,
+            &source,
+            Some(json!({
+                "body": planetary_surface_body_or_absent(),
+                "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+                "referenceSurface": "Mars areoid (IAU2000)",
+                "coordinateSystem": "IAU2000 planetocentric body-fixed",
+            })),
+        ),
     )];
     let measured = value.is_some();
     let rows = vec![field_row(
@@ -2179,16 +2170,19 @@ fn planetary_satz_from_megdr(q: &Query, raw: &[u8], now: &str, access_url: &str)
     let mut sources = BTreeMap::new();
     sources.insert("nasa_pds".to_string(), source);
     assemble_field_satz(
-        q,
-        "planetary_surface",
-        &format!("ICRS/TDB query planetary_surface at {now}"),
-        now,
-        series,
-        rows,
-        &sources,
-        raw,
-        access_url,
-        json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+        (
+            q,
+            "planetary_surface",
+            &format!("ICRS/TDB query planetary_surface at {now}"),
+            now,
+        ),
+        (series, rows),
+        (
+            &sources,
+            raw,
+            access_url,
+            json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+        ),
     )
 }
 
@@ -2267,19 +2261,23 @@ fn gravity_geoid_satz_from_egm96(
         "model": model_meta.clone(),
     });
     let series = vec![live_series(
-        key,
-        label,
-        unit,
-        &t_tdb,
-        now,
-        value,
-        value.map(|v| format!("{v}")),
-        "model_evaluated",
-        "evaluated",
-        Vec::new(),
-        &station,
-        &source,
-        Some(json!({"referenceModel": "EGM96", "model": model_meta.clone()})),
+        (
+            key,
+            label,
+            unit,
+            &t_tdb,
+            now,
+            value,
+            value.map(|v| format!("{v}")),
+            "model_evaluated",
+            "evaluated",
+            Vec::new(),
+        ),
+        (
+            &station,
+            &source,
+            Some(json!({"referenceModel": "EGM96", "model": model_meta.clone()})),
+        ),
     )];
     let measured = value.is_some();
     let rows = vec![field_row(
@@ -2296,16 +2294,9 @@ fn gravity_geoid_satz_from_egm96(
     let mut sources = BTreeMap::new();
     sources.insert("gfz_icgem".to_string(), source);
     Ok(assemble_field_satz(
-        q,
-        field,
-        &format!("ICRS/TDB query {field} at {now}"),
-        now,
-        series,
-        rows,
-        &sources,
-        raw,
-        access_url,
-        json!({"model": model_meta}),
+        (q, field, &format!("ICRS/TDB query {field} at {now}"), now),
+        (series, rows),
+        (&sources, raw, access_url, json!({"model": model_meta})),
     ))
 }
 
@@ -2638,24 +2629,28 @@ fn field_fixture_satz(field: &str) -> Value {
                 "coverage": {"start": "1997-09-15T19:10:00.000", "stop": "2001-06-30T11:10:40.000"},
             });
             let series = vec![live_series(
-                "planetary_surface",
-                "Mars surface topography (MOLA MEGDR)",
-                "m",
-                &q.t_string(),
-                now,
-                Some(10746.0),
-                Some("10746".to_string()),
-                "published_grid",
-                "copied",
-                Vec::new(),
-                &station,
-                &source,
-                Some(json!({
-                    "body": planetary_surface_body_or_absent(),
-                    "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
-                    "referenceSurface": "Mars areoid (IAU2000)",
-                    "coordinateSystem": "IAU2000 planetocentric body-fixed",
-                })),
+                (
+                    "planetary_surface",
+                    "Mars surface topography (MOLA MEGDR)",
+                    "m",
+                    &q.t_string(),
+                    now,
+                    Some(10746.0),
+                    Some("10746".to_string()),
+                    "published_grid",
+                    "copied",
+                    Vec::new(),
+                ),
+                (
+                    &station,
+                    &source,
+                    Some(json!({
+                        "body": planetary_surface_body_or_absent(),
+                        "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+                        "referenceSurface": "Mars areoid (IAU2000)",
+                        "coordinateSystem": "IAU2000 planetocentric body-fixed",
+                    })),
+                ),
             )];
             let rows = vec![field_row(
                 0,
@@ -2672,16 +2667,19 @@ fn field_fixture_satz(field: &str) -> Value {
                 "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img"
             );
             assemble_field_satz(
-                &q,
-                "planetary_surface",
-                "ICRS/TDB query planetary_surface fixture",
-                now,
-                series,
-                rows,
-                &sources,
-                raw.as_bytes(),
-                "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
-                json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+                (
+                    &q,
+                    "planetary_surface",
+                    "ICRS/TDB query planetary_surface fixture",
+                    now,
+                ),
+                (series, rows),
+                (
+                    &sources,
+                    raw.as_bytes(),
+                    "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
+                    json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+                ),
             )
         }
         "gravity_field" | "geoid" => {
@@ -2726,19 +2724,23 @@ fn field_fixture_satz(field: &str) -> Value {
                 "model": model_meta.clone(),
             });
             let series = vec![live_series(
-                key,
-                label,
-                unit,
-                &q.t_string(),
-                now,
-                Some(value),
-                Some(format!("{value}")),
-                "model_evaluated",
-                "evaluated",
-                Vec::new(),
-                &station,
-                &source,
-                Some(json!({"referenceModel": "EGM96", "model": model_meta.clone()})),
+                (
+                    key,
+                    label,
+                    unit,
+                    &q.t_string(),
+                    now,
+                    Some(value),
+                    Some(format!("{value}")),
+                    "model_evaluated",
+                    "evaluated",
+                    Vec::new(),
+                ),
+                (
+                    &station,
+                    &source,
+                    Some(json!({"referenceModel": "EGM96", "model": model_meta.clone()})),
+                ),
             )];
             let rows = vec![field_row(
                 0,
@@ -2751,16 +2753,14 @@ fn field_fixture_satz(field: &str) -> Value {
             sources.insert("gfz_icgem".to_string(), source);
             let raw = format!("{}\nEGM96 degree 360", EGM96_URL);
             assemble_field_satz(
-                &q,
-                field,
-                &format!("ICRS/TDB query {field} fixture"),
-                now,
-                series,
-                rows,
-                &sources,
-                raw.as_bytes(),
-                EGM96_URL,
-                json!({"model": model_meta}),
+                (&q, field, &format!("ICRS/TDB query {field} fixture"), now),
+                (series, rows),
+                (
+                    &sources,
+                    raw.as_bytes(),
+                    EGM96_URL,
+                    json!({"model": model_meta}),
+                ),
             )
         }
         _ => status_satz(
@@ -3140,16 +3140,19 @@ fn merge_field_parts(q: &Query, parts: &[Value], now: &str) -> Value {
     }
     let _ = any_truncated;
     assemble_field_satz(
-        q,
-        "multi",
-        &format!("ICRS/TDB query {} at {now}", q.select.join(",")),
-        now,
-        series,
-        rows,
-        &sources,
-        checksum_input.as_bytes(),
-        "multi-source",
-        json!({"components": components}),
+        (
+            q,
+            "multi",
+            &format!("ICRS/TDB query {} at {now}", q.select.join(",")),
+            now,
+        ),
+        (series, rows),
+        (
+            &sources,
+            checksum_input.as_bytes(),
+            "multi-source",
+            json!({"components": components}),
+        ),
     )
 }
 

@@ -352,6 +352,10 @@ mod tests {
             invalid += 1;
         }
         assert_eq!(invalid, 46, "46 invalid UCUM verdicts are mapped");
-        assert_eq!(map.len(), 46, "the map carries exactly the 46 invalid codes");
+        assert_eq!(
+            map.len(),
+            46,
+            "the map carries exactly the 46 invalid codes"
+        );
     }
 }
