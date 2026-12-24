@@ -100,7 +100,7 @@ jobs:
           "Pages health check failed. https://omegaflow.space/ may be down." \
           health
 
-# probe-full is descoped (2026-09-25). Finding: phi/pipeline/stage/*_converted.φ
+# probe-full does not run in CI (2026-09-25 finding): phi/pipeline/stage/*_converted.φ
 # is gitignored (.gitignore:67) and carries no tracked file — `git ls-files
 # phi/pipeline/stage` is empty, so a CI checkout has no stage/ and the glob
 # matched 0 files, while upload-artifact found no probe-results/ and still

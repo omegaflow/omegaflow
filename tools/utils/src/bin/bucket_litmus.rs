@@ -37,7 +37,7 @@ fn main() {
                 }
                 if let Some((word, id)) = t.split_once(' ') {
                     match word {
-                        "compiler-lease" | "descoped" | "pending" | "konsument" => {
+                        "compiler-lease" | "declined" | "pending" | "konsument" => {
                             verdicts.insert(id.trim().to_string(), word.to_string());
                         }
                         _ => {}
@@ -59,14 +59,14 @@ fn main() {
         "#   question 3 manifestation — url-line/CDN vs compiler asset/FORM (C1 doctrine)"
             .to_string(),
     );
-    lines.push("#   question 4 overflow — named consumer vs pending/descoped".to_string());
+    lines.push("#   question 4 overflow — named consumer vs pending/declined".to_string());
     lines.push(format!("# lens: {}", args[1]));
 
     let mut seen: BTreeMap<String, ()> = BTreeMap::new();
     let mut fp: Vec<(String, String)> = Vec::new();
     let mut fn_: Vec<(String, String)> = Vec::new();
     let mut n_lease = 0usize;
-    let mut n_descoped = 0usize;
+    let mut n_declined = 0usize;
     let mut n_pending = 0usize;
 
     for line in inventory.lines() {
@@ -85,8 +85,8 @@ fn main() {
         let family = family_of(&title_lc, &lens.families);
 
         match verdicts.get(&id).map(|s| s.as_str()) {
-            Some("descoped") => {
-                n_descoped += 1;
+            Some("declined") => {
+                n_declined += 1;
                 if !is_flagged(&class, &family) {
                     fn_.push((id.clone(), title.clone()));
                 }
@@ -121,8 +121,8 @@ fn main() {
                 .to_string(),
         );
         lines.push(format!(
-            "#   compiler-lease: {}  descoped: {}  pending: {}",
-            n_lease, n_descoped, n_pending
+            "#   compiler-lease: {}  declined: {}  pending: {}",
+            n_lease, n_declined, n_pending
         ));
         lines.push(format!(
             "#   FP (lease flagged as lens-match): {}",
@@ -132,7 +132,7 @@ fn main() {
             lines.push(format!("#   FP  {}  —  {}", id, title));
         }
         lines.push(format!(
-            "#   FN (descoped without lens-match): {}",
+            "#   FN (declined without lens-match): {}",
             fn_.len()
         ));
         for (id, title) in &fn_ {

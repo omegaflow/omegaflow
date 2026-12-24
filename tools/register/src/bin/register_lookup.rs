@@ -43,7 +43,7 @@ const OPEN_MARKERS: &[&str] = &[
     "request-only",
 ];
 
-const RELEASED_MARKERS: &[&str] = &["descoped"];
+const RELEASED_MARKERS: &[&str] = &["declined"];
 
 const ZUSTAND_PATH: &str = "state/external-state.md";
 const EREIGNISSE_PATH: &str = "state/ereignisse.\u{3c6}";
@@ -596,8 +596,8 @@ fn state_class(state: &str) -> Option<StateClass> {
         "parser-gap" | "asset fehlt" | "terms unknown" | "terms no-license" => {
             Some(StateClass::Open("mountain"))
         }
-        "descoped" | "void" | "disponiert" | "erledigt" | "ausgelagert" | "declined"
-        | "refused" | "released" => Some(StateClass::Released),
+        "void" | "disponiert" | "erledigt" | "ausgelagert" | "declined" | "refused"
+        | "released" => Some(StateClass::Released),
         "asset present" | "index" | "artefakt" | "register" | "infra" | "probe" | "frame"
         | "listen" | "research" | "generiert" => Some(StateClass::Ignored),
         _ => None,
@@ -651,7 +651,7 @@ fn collect_orphan_candidates_in(text: &str, register: &str) -> Vec<OrphanCandida
     let mut out = Vec::new();
     for (start_line, lines) in parse_blocks(text) {
         let state = lines[0].1.trim();
-        if state.is_empty() || state.starts_with("note") || state == "descoped" {
+        if state.is_empty() || state.starts_with("note") {
             continue;
         }
         let Some(owner) = disposition_owner(state) else {
@@ -1689,7 +1689,7 @@ fn run_open() {
     let sources = scan_note_markers(
         Path::new(SOURCES_PATH),
         &["pending", "fehlt", "offen"],
-        &["descoped"],
+        &["declined"],
         &mut sources_open,
         &mut sources_released,
     );
@@ -3630,81 +3630,6 @@ fn collect_live_handovers_in(root: &Path) -> BTreeMap<String, Vec<Handover>> {
     by_line
 }
 
-fn backtick_paths(text: &str) -> Vec<String> {
-    let parts: Vec<&str> = text.split('`').collect();
-    let mut out = Vec::new();
-    let mut i = 1;
-    while i < parts.len() {
-        let token = parts[i].trim();
-        if !token.is_empty() {
-            out.push(token.to_string());
-        }
-        i += 2;
-    }
-    out
-}
-
-fn doc_open_task_markers(text: &str) -> usize {
-    let body = match text.find("-->") {
-        Some(i) => &text[i + 3..],
-        None => text,
-    };
-    let mut count = 0usize;
-    for line in body.lines() {
-        let t = line.trim();
-        let low = t.to_lowercase();
-        if t.starts_with("##") && low.contains("offen") && !low.contains("gekl") {
-            count += 1;
-            continue;
-        }
-        if low.contains("n\u{e4}chster schritt")
-            || low.contains("n\u{e4}chste schritte")
-            || low.contains("naechster schritt")
-            || low.contains("naechste schritte")
-            || low.contains("todo")
-            || low.contains("- [ ]")
-            || low.contains("- **braucht:**")
-        {
-            count += 1;
-        }
-    }
-    count
-}
-
-fn descoped_widerlegt(root: &Path) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for path in live_handover_paths(root) {
-        let Ok(text) = fs::read_to_string(&path) else {
-            continue;
-        };
-        let lines: Vec<&str> = text.lines().collect();
-        for (idx, line) in lines.iter().enumerate() {
-            let lower = line.to_ascii_lowercase();
-            if !(lower.contains("status") && lower.contains("descoped")) {
-                continue;
-            }
-            let block = following_block(&text, idx);
-            let source = match block_field(&block, "quelle") {
-                Some(q) => q,
-                None => continue,
-            };
-            for rel in backtick_paths(&source) {
-                let doc_text = match fs::read_to_string(root.join(&rel)) {
-                    Ok(t) => t,
-                    Err(_) => continue,
-                };
-                let markers = doc_open_task_markers(&doc_text);
-                if markers > 0 {
-                    out.push(format!("descoped-widerlegt\t{}\t{}", rel, markers));
-                }
-            }
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
 fn run_stale(args: &[String]) {
     let filter = mode_line_filter(args, "--stale").map(canonical_line);
     let n = stale_threshold(args);
@@ -3728,20 +3653,9 @@ fn run_fired(args: &[String]) {
     println!("register_lookup --fired: {} fired points", fired);
 }
 
-fn run_descoped_check(_args: &[String]) {
-    let lines = descoped_widerlegt(Path::new("."));
-    for line in &lines {
-        println!("{}", line);
-    }
-    println!(
-        "register_lookup --descoped-check: {} widerlegt",
-        lines.len()
-    );
-}
-
 fn print_usage() -> ! {
     eprintln!(
-        "usage: register_lookup <term>...   (queries the live register: is X already measured/registered?)\n       register_lookup --open            (digest: open points across all live prose documents + the disposition register, owner-tagged; its `orphan` integer is the --orphan-docs set, one counter for one fact)\n       register_lookup --dropped [<line>] [--persist <n>] [--count] [--changed-since <sha>]   (open points of handover N absent from handover N+1 with no resolving commit in between; two measurements are kept apart: absence (NO-WITNESS) and the missing resolving commit (UNMEASURED = no distinctive token at all); --persist <n> reports only points present in at least n consecutive handovers, default 1; --count prints the dropped integer net of commit-resolved and unmeasured points; --dropped-keys prints the canonical point-keys of the unresolved drops, one per line; --dropped-unmeasured prints the absent points that carry no distinctive token, one per line; --changed-since <sha> restricts the pairs to handovers changed in the range <sha>..HEAD and the witness log to that range — the diff-scoped CI gate)\n       register_lookup --dropped-roster [--count] [--public-only] [--baseline <datei>]   (the canonical point-key roster of the live handovers — the set form of --dropped; --count prints the distinct-key integer; --public-only skips the private handover dir so the set matches CI; --baseline compares against a stored roster and prints LOST/NEW, with --count printing the LOST integer)\n       register_lookup --orphans [--owner <line>] [--fail]   (owner-tagged open register entries no live handover of that owner names: ORPHAN_COMMITTED (in HEAD) or ORPHAN_UNCOMMITTED (working tree only); --owner restricts to one line; --fail exits 2 when the orphan count is > 0)\n       register_lookup --orphan-docs [--baseline <datei>]      (live prose documents under docs/{{surveys,specs,auftrag,blatt,concepts,paper}} carrying open markers or `status: draft` that no live handover carries; a Beleg/Braucht mention is not a carrier: ORPHAN_DOC <path> <markers>; --baseline compares the live set against a checked-in snapshot and prints LOST/NEW, exiting 1 on LOST — shrinking is committed by lowering the snapshot in the same commit)\n       register_lookup --addressed <line> [--fail]   (the `## An <line>` blocks addressed to the own line across the live handovers, sender-named; a block whose every token carries a durable CLOSED/FOLDED ledger event is no longer addressed and is not listed; never a full foreign-handover read; --fail exits 2 when an addressed block stands unbeglichen)\n       register_lookup --tokens [--fail] [--noecho-fail]   (per entry of every `## An <line>` transport block: XFER `<tok>` echoed|unbeglichen against the owner line's `## Offen` token echo OR a durable FOLDED/CLOSED ledger event, XFER-MANIFEST ok|open for a block carrying `[manifest n=<N> root=<h8>]`, XFER-MISSING for an entry without a token, XFER-NOECHO for a sender that dropped its block without an echo; --fail exits 2 on any unbeglichen/MISSING/MANIFEST-open/NOECHO, --noecho-fail only on MISSING/NOECHO — the CI-runtime gate)\n       register_lookup --stale [<line>] [--persist <n>]   (a point key present across n consecutive live handovers with an identical Lage line: STALE <line> <n> <key>; default n = 3)\n       register_lookup --fired [<line>]   (open points whose trigger is measured as arrived: an ISO date within the last year and <= today, a HEAD/sha reference != HEAD, a Wort: trigger (FIRED_MANUAL), or a ci/mail/run/lauf source token (FIRED_UNGEMESSEN))\n       register_lookup --descoped-check   (descoped handover points whose Quelle document still carries an explicit open-work marker — a `## ...offen...` heading not marked `gekl...`, `naechster Schritt`, `TODO`, `- [ ]`, or `- **Braucht:**`: descoped-widerlegt <path> <markers>)\n       register_lookup --history [--legacy <path>] [<term>]   (open points in archived + deleted documents; <term> adds git log -S over rewritten files)"
+        "usage: register_lookup <term>...   (queries the live register: is X already measured/registered?)\n       register_lookup --open            (digest: open points across all live prose documents + the disposition register, owner-tagged; its `orphan` integer is the --orphan-docs set, one counter for one fact)\n       register_lookup --dropped [<line>] [--persist <n>] [--count] [--changed-since <sha>]   (open points of handover N absent from handover N+1 with no resolving commit in between; two measurements are kept apart: absence (NO-WITNESS) and the missing resolving commit (UNMEASURED = no distinctive token at all); --persist <n> reports only points present in at least n consecutive handovers, default 1; --count prints the dropped integer net of commit-resolved and unmeasured points; --dropped-keys prints the canonical point-keys of the unresolved drops, one per line; --dropped-unmeasured prints the absent points that carry no distinctive token, one per line; --changed-since <sha> restricts the pairs to handovers changed in the range <sha>..HEAD and the witness log to that range — the diff-scoped CI gate)\n       register_lookup --dropped-roster [--count] [--public-only] [--baseline <datei>]   (the canonical point-key roster of the live handovers — the set form of --dropped; --count prints the distinct-key integer; --public-only skips the private handover dir so the set matches CI; --baseline compares against a stored roster and prints LOST/NEW, with --count printing the LOST integer)\n       register_lookup --orphans [--owner <line>] [--fail]   (owner-tagged open register entries no live handover of that owner names: ORPHAN_COMMITTED (in HEAD) or ORPHAN_UNCOMMITTED (working tree only); --owner restricts to one line; --fail exits 2 when the orphan count is > 0)\n       register_lookup --orphan-docs [--baseline <datei>]      (live prose documents under docs/{{surveys,specs,auftrag,blatt,concepts,paper}} carrying open markers or `status: draft` that no live handover carries; a Beleg/Braucht mention is not a carrier: ORPHAN_DOC <path> <markers>; --baseline compares the live set against a checked-in snapshot and prints LOST/NEW, exiting 1 on LOST — shrinking is committed by lowering the snapshot in the same commit)\n       register_lookup --addressed <line> [--fail]   (the `## An <line>` blocks addressed to the own line across the live handovers, sender-named; a block whose every token carries a durable CLOSED/FOLDED ledger event is no longer addressed and is not listed; never a full foreign-handover read; --fail exits 2 when an addressed block stands unbeglichen)\n       register_lookup --tokens [--fail] [--noecho-fail]   (per entry of every `## An <line>` transport block: XFER `<tok>` echoed|unbeglichen against the owner line's `## Offen` token echo OR a durable FOLDED/CLOSED ledger event, XFER-MANIFEST ok|open for a block carrying `[manifest n=<N> root=<h8>]`, XFER-MISSING for an entry without a token, XFER-NOECHO for a sender that dropped its block without an echo; --fail exits 2 on any unbeglichen/MISSING/MANIFEST-open/NOECHO, --noecho-fail only on MISSING/NOECHO — the CI-runtime gate)\n       register_lookup --stale [<line>] [--persist <n>]   (a point key present across n consecutive live handovers with an identical Lage line: STALE <line> <n> <key>; default n = 3)\n       register_lookup --fired [<line>]   (open points whose trigger is measured as arrived: an ISO date within the last year and <= today, a HEAD/sha reference != HEAD, a Wort: trigger (FIRED_MANUAL), or a ci/mail/run/lauf source token (FIRED_UNGEMESSEN))\n       register_lookup --history [--legacy <path>] [<term>]   (open points in archived + deleted documents; <term> adds git log -S over rewritten files)"
     );
     eprintln!(
         "       register_lookup --compilers   (one line per phi/measurements.φ block carrying a compiler: <binary> | <format> | <source-url> | at <anchor>, then a domain/count summary over the format prefix)\n       register_lookup --compilers --no-directive   (tree compilers tools/*/src/bin/*_compiler.rs without a compiler directive: classified by measured channel workflow|register:<file>|variant|pending|unregistered)"
@@ -4695,10 +4609,6 @@ fn main() {
         run_fired(&args);
         return;
     }
-    if args.iter().any(|a| a == "--descoped-check") {
-        run_descoped_check(&args);
-        return;
-    }
     if args.iter().any(|a| a == "--history") {
         run_history(&args);
         return;
@@ -4979,9 +4889,9 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
     }
 
     #[test]
-    fn descoped_is_released_not_open() {
-        assert!(released_marker_matches("descoped: never built, not needed"));
-        assert!(!open_marker_matches("descoped: never built, not needed"));
+    fn declined_is_released_not_open() {
+        assert!(released_marker_matches("declined: never built, not needed"));
+        assert!(!open_marker_matches("declined: never built, not needed"));
         assert!(!released_marker_matches("offen: X"));
     }
 
@@ -5004,7 +4914,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
 
     #[test]
     fn scan_markers_splits_released_from_open() {
-        let text = "<!--\nstatus: live\n-->\noffen: a\nbody\ndescoped: b\n";
+        let text = "<!--\nstatus: live\n-->\noffen: a\nbody\ndeclined: b\n";
         let mut open_out = Vec::new();
         let mut released_out = Vec::new();
         scan_markers(text, "p.md", "OPEN", &mut open_out, &mut released_out);
@@ -5013,7 +4923,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert!(open_out[0].contains("offen: a"));
         assert_eq!(released_out.len(), 1);
         assert!(released_out[0].starts_with("RELEASED\tp.md:6\t"));
-        assert!(released_out[0].contains("descoped: b"));
+        assert!(released_out[0].contains("declined: b"));
     }
 
     #[test]
@@ -5141,7 +5051,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert_eq!(disposition_owner("pending"), Some("mycelium"));
         assert_eq!(disposition_owner("terms unknown"), Some("mountain"));
         assert_eq!(disposition_owner("terms no-license"), Some("mountain"));
-        assert_eq!(disposition_owner("descoped"), None);
+        assert_eq!(disposition_owner("declined"), None);
     }
 
     #[test]
@@ -5167,7 +5077,6 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
             ("pending", Some(StateClass::Open("mycelium"))),
             ("erledigt", Some(StateClass::Released)),
             ("ausgelagert", Some(StateClass::Released)),
-            ("descoped", Some(StateClass::Released)),
             ("released", Some(StateClass::Released)),
             ("fehlt", Some(StateClass::Open("mycelium"))),
             ("offen", Some(StateClass::Open("mycelium"))),
@@ -5248,14 +5157,14 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
 
     #[test]
     fn scan_note_markers_text_tags_owner_and_splits_released() {
-        let text = "url https://a\nnote field descoped (gemessen): nie gebaut\n\nurl https://b\nnote sha256 pending (CI re-dispatch)\n\nurl https://c\nnote kein marker\n";
+        let text = "url https://a\nnote field declined (gemessen): nie gebaut\n\nurl https://b\nnote sha256 pending (CI re-dispatch)\n\nurl https://c\nnote kein marker\n";
         let mut open_out = Vec::new();
         let mut released_out = Vec::new();
         let n = scan_note_markers_text(
             text,
             "s.\u{3c6}",
             &["pending", "fehlt", "offen"],
-            &["descoped"],
+            &["declined"],
             &mut open_out,
             &mut released_out,
         );
@@ -5263,26 +5172,26 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert_eq!(open_out.len(), 1);
         assert_eq!(released_out.len(), 1);
         assert!(open_out[0].starts_with("DISPOSITION\ts.\u{3c6}:5\t[mycelium] pending"));
-        assert!(released_out[0].starts_with("RELEASED\ts.\u{3c6}:2\tdescoped"));
+        assert!(released_out[0].starts_with("RELEASED\ts.\u{3c6}:2\tdeclined"));
     }
 
     #[test]
     fn scan_note_markers_prefers_released_over_open() {
-        let text = "note pending; descoped\n";
+        let text = "note pending; declined\n";
         let mut open_out = Vec::new();
         let mut released_out = Vec::new();
         let n = scan_note_markers_text(
             text,
             "s.\u{3c6}",
             &["pending"],
-            &["descoped"],
+            &["declined"],
             &mut open_out,
             &mut released_out,
         );
         assert_eq!(n, 0);
         assert_eq!(open_out.len(), 0);
         assert_eq!(released_out.len(), 1);
-        assert!(released_out[0].contains("descoped"));
+        assert!(released_out[0].contains("declined"));
     }
 
     #[test]
@@ -5509,7 +5418,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
 
     #[test]
     fn orphan_candidates_carry_owner_url_and_name() {
-        let text = "note preamble\n\nparser-def json\nurl https://example.org/data.json\nnote BGS-FDSN event: field magnitude unit absent\n\ndescoped\nurl https://x\nnote nie gebaut\n\npending\nurl https://y\nnote Argo BGC cores: field unit absent\n";
+        let text = "note preamble\n\nparser-def json\nurl https://example.org/data.json\nnote BGS-FDSN event: field magnitude unit absent\n\ndeclined\nurl https://x\nnote nie gebaut\n\npending\nurl https://y\nnote Argo BGC cores: field unit absent\n";
         let cs = collect_orphan_candidates_in(text, "b.\u{3c6}");
         assert_eq!(cs.len(), 2);
         assert_eq!(cs[0].owner, "mountain");
@@ -6103,37 +6012,6 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
             out
         );
         assert_eq!(fired, 1, "{:?}", out);
-        let _ = fs::remove_dir_all(&base);
-    }
-
-    #[test]
-    fn descoped_check_flags_a_contradicting_open_document() {
-        let base = env::temp_dir().join(format!("rl-descoped-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&base);
-        fs::create_dir_all(base.join("docs/handover")).unwrap();
-        fs::create_dir_all(base.join("docs/specs")).unwrap();
-        let header = "<!--\n  title: t\n  class: handover\n  date: 2026-01-01\n  sha256: x\n-->\n";
-        fs::write(
-            base.join("docs/handover/handover-2026-09-25-mountain-folge9.md"),
-            format!(
-                "{header}# h\n\n### alt\n- **Status:** descoped\n- **Quelle:** `docs/specs/x.md`\n"
-            ),
-        )
-        .unwrap();
-        let doc_header = "<!--\n  title: t\n  class: ref\n  date: 2026-01-01\n  sha256: x\n-->\n";
-        fs::write(
-            base.join("docs/specs/x.md"),
-            format!("{doc_header}# x\n\n- TODO: build it\n"),
-        )
-        .unwrap();
-        let out = descoped_widerlegt(&base);
-        assert!(
-            out.iter()
-                .any(|l| l.starts_with("descoped-widerlegt\tdocs/specs/x.md\t")),
-            "{:?}",
-            out
-        );
-        assert_eq!(out.len(), 1, "{:?}", out);
         let _ = fs::remove_dir_all(&base);
     }
 

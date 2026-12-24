@@ -61,7 +61,7 @@ fn usage() {
     eprintln!("usage: register_sort [path] [--write]");
     eprintln!("  sources register (opener 'url', ttl mandatory): sorts (ttl asc, url asc)");
     eprintln!(
-        "  disposition register (opener 'decline'/'dead'/'key-needed'/'parser-def'/'pending'/'descoped',"
+        "  disposition register (opener 'decline'/'dead'/'key-needed'/'parser-def'/'pending'/'declined',"
     );
     eprintln!("  sort key url, ttl optional): sorts (ttl asc, url asc), dedupes exact blocks");
     eprintln!("  reports order violations; exit 0 only when canonical");
@@ -107,7 +107,7 @@ fn first_token(line: &str) -> &str {
 fn register_kind(first_line: &str) -> Result<RegisterKind, String> {
     match first_token(first_line) {
         "url" => Ok(RegisterKind::Sources),
-        "decline" | "dead" | "key-needed" | "parser-def" | "pending" | "descoped" => {
+        "decline" | "dead" | "key-needed" | "parser-def" | "pending" | "declined" => {
             Ok(RegisterKind::Disposition)
         }
         other => Err(format!(

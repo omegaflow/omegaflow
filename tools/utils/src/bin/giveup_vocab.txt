@@ -20,5 +20,4 @@ keine credential	no-access
 unzugänglich	no-access
 nicht erreichbar	no-access
 nicht zugänglich	no-access
-descoped	descoped
 decline	declined

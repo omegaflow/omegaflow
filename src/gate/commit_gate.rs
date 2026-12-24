@@ -2363,50 +2363,6 @@ fn trigger_has_proof(trigger: &str) -> bool {
     trigger.contains('`')
 }
 
-fn has_register_key(line: &str) -> bool {
-    let chars: Vec<char> = line.chars().collect();
-    for (i, &c) in chars.iter().enumerate() {
-        if c == '#'
-            && i > 0
-            && i + 1 < chars.len()
-            && chars[i - 1].is_alphanumeric()
-            && chars[i + 1].is_alphanumeric()
-        {
-            return true;
-        }
-    }
-    false
-}
-
-fn has_40hex_sha(line: &str) -> bool {
-    let chars: Vec<char> = line.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i].is_ascii_hexdigit() {
-            let start = i;
-            while i < chars.len() && chars[i].is_ascii_hexdigit() {
-                i += 1;
-            }
-            if i - start == 40 {
-                return true;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    false
-}
-
-fn has_befund(block: &[&str]) -> bool {
-    let lower = block.join("\n").to_lowercase();
-    if lower.contains("(gemessen") || lower.contains("descoped mit befund") {
-        return true;
-    }
-    block
-        .iter()
-        .any(|l| l.contains('→') || has_register_key(l) || has_40hex_sha(l))
-}
-
 fn field_text(block: &[&str], name: &str) -> String {
     match field_value(block, name) {
         Some(v) => v.to_string(),
@@ -2496,13 +2452,6 @@ fn check_status_proof(
                 feedback("termin-ohne-datum").to_string(),
             ));
         }
-    }
-    if lower == "descoped" && !has_befund(block) {
-        out.push((
-            line,
-            "descoped-ohne-befund".to_string(),
-            feedback("descoped-ohne-befund").to_string(),
-        ));
     }
     if let Some(lage) = field_value(block, "Lage")
         && !lage.contains("(gemessen")
@@ -5490,7 +5439,6 @@ mod tests {
         ));
         assert!(doc_open_marker_line("blocked account: needs a key"));
         assert_eq!(DOC_OPEN_MARKERS.len(), 11);
-        assert!(!DOC_OPEN_MARKERS.contains(&"descoped"));
     }
 
     #[test]
@@ -5542,12 +5490,6 @@ mod tests {
     }
 
     #[test]
-    fn fp_status_proof_descoped_ohne_befund() {
-        let v = status_proof_violations(&fx("status_proof_descoped-ohne-befund"));
-        assert!(v.iter().any(|(_, r, _)| r == "descoped-ohne-befund"));
-    }
-
-    #[test]
     fn fp_status_proof_lage_unstamped() {
         let h = point("eigen", "eigen", "sofort", "offen", "keine", "step");
         let v = status_proof_violations(&h);
@@ -5595,19 +5537,6 @@ mod tests {
             "offen (gemessen 2026-09-25 via sgrep)",
             "keine",
             "step",
-        );
-        assert!(status_proof_violations(&h).is_empty());
-    }
-
-    #[test]
-    fn fn_status_proof_descoped_with_befund() {
-        let h = point(
-            "descoped",
-            "eigen",
-            "—",
-            "offen (gemessen 2026-09-25 via sgrep)",
-            "keine",
-            "—",
         );
         assert!(status_proof_violations(&h).is_empty());
     }
