@@ -1,0 +1,95 @@
+name: funke-pair-candidates
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      ra:
+        description: 'Fink conesearch right ascension in degrees'
+        required: false
+        default: '148.84'
+      dec:
+        description: 'Fink conesearch declination in degrees'
+        required: false
+        default: '2.55'
+      radius_arcsec:
+        description: 'Fink conesearch radius in arcseconds'
+        required: false
+        default: '260'
+      band:
+        description: 'pair_te_fetch --bands (first band with shared visits wins)'
+        required: false
+        default: 'r'
+      min_shared:
+        description: 'pair_te_fetch --min-shared'
+        required: false
+        default: '30'
+      max_objects:
+        description: 'pair_te_fetch --max-objects (nDiaSources-ranked)'
+        required: false
+        default: '24'
+      surrogates:
+        description: 'pair_te_screen --surrogates per cell'
+        required: false
+        default: '100'
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  pair-candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch the Fink/LSST cone object list
+        run: |
+          mkdir -p tmp
+          curl -fsS -m 120 -A omegaflow-pair-te-fetch/1.0 \
+            "https://api.lsst.fink-portal.org/api/v1/conesearch?ra=${{ inputs.ra }}&dec=${{ inputs.dec }}&radius=${{ inputs.radius_arcsec }}" \
+            -o tmp/fink_cone_raw.json
+          test -s tmp/fink_cone_raw.json
+      - name: Pull Fink forced photometry and write the manifest
+        run: |
+          set -o pipefail
+          {
+            echo "SHA $(git rev-parse HEAD)"
+            cargo run --release -p omegaflow-measure --bin pair_te_fetch -- \
+              --cone tmp/fink_cone_raw.json \
+              --out tmp \
+              --min-shared "${{ inputs.min_shared }}" \
+              --max-objects "${{ inputs.max_objects }}" \
+              --bands "${{ inputs.band }}"
+          } 2>&1 | tee funken-pair-fetch.txt
+      - name: Screen the shared-visit pair set
+        run: |
+          set -o pipefail
+          MANIFEST=$(sed -n 's/^manifest //p' funken-pair-fetch.txt | tail -n 1)
+          if [ -z "$MANIFEST" ] || [ ! -f "$MANIFEST" ]; then
+            echo "no manifest was written by pair_te_fetch — the screen stays pending"
+            exit 1
+          fi
+          CADENCE=$(sed -n 's/^cadence_s=//p' funken-pair-fetch.txt | tail -n 1)
+          SCREEN_ARGS=(--set "$MANIFEST" --surrogates "${{ inputs.surrogates }}")
+          if [ -n "$CADENCE" ] && [ "$CADENCE" != "absent" ]; then
+            SCREEN_ARGS+=(--cadence-s "$CADENCE")
+          fi
+          {
+            echo "SHA $(git rev-parse HEAD)"
+            echo "manifest $MANIFEST"
+            echo "cadence_s ${CADENCE:-absent}"
+            cargo run --release -p omegaflow-measure --bin pair_te_screen -- "${SCREEN_ARGS[@]}"
+          } 2>&1 | tee funken-pair-screen.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funken-pair-candidates
+          path: |
+            funken-pair-fetch.txt
+            funken-pair-screen.txt
+            tmp/pair_te_manifest_*.manifest
+            tmp/fp_*.csv
