@@ -1110,6 +1110,7 @@ body sun 10
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_sun.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1121,6 +1122,7 @@ body moon 301
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_moon.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1132,6 +1134,7 @@ body mercury 199
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_mercury.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1143,6 +1146,7 @@ body venus 299
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_venus.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1154,6 +1158,7 @@ body earth 399
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_earth.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1165,6 +1170,7 @@ body mars_bary 4
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_mars_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1176,6 +1182,7 @@ body jupiter_bary 5
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_jupiter_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1187,6 +1194,7 @@ body saturn_bary 6
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_saturn_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1198,6 +1206,7 @@ body uranus_bary 7
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_uranus_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1209,6 +1218,7 @@ body neptune_bary 8
 generation de440s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_neptune_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1220,6 +1230,7 @@ body sun 10
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_sun.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1231,6 +1242,7 @@ body moon 301
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_moon.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1242,6 +1254,7 @@ body mercury 199
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_mercury.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1253,6 +1266,7 @@ body venus 299
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_venus.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1264,6 +1278,7 @@ body earth 399
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_earth.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1275,6 +1290,7 @@ body mars_bary 4
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_mars_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1286,6 +1302,7 @@ body jupiter_bary 5
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_jupiter_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1297,6 +1314,7 @@ body saturn_bary 6
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_saturn_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1308,6 +1326,7 @@ body uranus_bary 7
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_uranus_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1319,6 +1338,7 @@ body neptune_bary 8
 generation de442s
 coverage 2396752.5..2506352.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_neptune_bary.slice
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1330,6 +1350,7 @@ body sun 10
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_sun.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1341,6 +1362,7 @@ body moon 301
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_moon.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1352,6 +1374,7 @@ body mercury_bary 1
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_mercury_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1363,6 +1386,7 @@ body venus_bary 2
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_venus_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1374,6 +1398,7 @@ body earth 399
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_earth.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1385,6 +1410,7 @@ body mars_bary 4
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_mars_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1396,6 +1422,7 @@ body jupiter_bary 5
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_jupiter_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1407,6 +1434,7 @@ body saturn_bary 6
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_saturn_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1418,6 +1446,7 @@ body uranus_bary 7
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_uranus_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1429,6 +1458,7 @@ body neptune_bary 8
 generation inpop19a
 coverage 2414105.0..2488985.0
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_neptune_bary.slice
 origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1440,6 +1470,7 @@ body sun 10
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_sun.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1451,6 +1482,7 @@ body moon 301
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_moon.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1462,6 +1494,7 @@ body mercury_bary 1
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_mercury_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1473,6 +1506,7 @@ body venus_bary 2
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_venus_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1484,6 +1518,7 @@ body earth 399
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_earth.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1495,6 +1530,7 @@ body mars_bary 4
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_mars_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1506,6 +1542,7 @@ body jupiter_bary 5
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_jupiter_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1517,6 +1554,7 @@ body saturn_bary 6
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_saturn_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1528,6 +1566,7 @@ body uranus_bary 7
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_uranus_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1539,6 +1578,7 @@ body neptune_bary 8
 generation epm2021
 coverage 2374000.5..2530000.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_neptune_bary.slice
 origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1550,6 +1590,7 @@ body sun 10
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_sun.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1561,6 +1602,7 @@ body moon 301
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_moon.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1572,6 +1614,7 @@ body mercury 199
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_mercury.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1583,6 +1626,7 @@ body venus 299
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_venus.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1594,6 +1638,7 @@ body earth 399
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_earth.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1605,6 +1650,7 @@ body mars_bary 4
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_mars_bary.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1616,6 +1662,7 @@ body jupiter_bary 5
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_jupiter_bary.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1627,6 +1674,7 @@ body saturn_bary 6
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_saturn_bary.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1638,6 +1686,7 @@ body uranus_bary 7
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_uranus_bary.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml
@@ -1649,6 +1698,7 @@ body neptune_bary 8
 generation petrel19
 coverage 2378416.5..2490384.5
 format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_neptune_bary.slice
 origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
 compiler tools/harvest/src/bin/de_slice_compiler.rs
 harvest .github/workflows/de-ephemeris-slice.yml

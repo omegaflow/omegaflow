@@ -1,0 +1,209 @@
+name: gic-stage2
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  stage2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      # Documented measurement windows and stage-2 method parameters:
+      # - Paper §2.1/2.2: hourly grain covers the full years 2024 and 2025;
+      #   ABK/SOD dB/dt is the hourly maximum of the 1-minute |dB/dt|.
+      # - Paper §3.2/§6: studentized Westfall-Young max-T, B = 9999,
+      #   shared block resample with block = 24 h, alpha = 0.05 (and the
+      #   conservative across-band Bonferroni alpha/3 is printed by the tool).
+      # - bz_retro.te / paper §3.1: driver omni_imf_bz_gsm_nt, lags 0,1 (hourly
+      #   edge bins, both reported as edge bins), seasonal none, bin 3600 s.
+      # No parameter is defaulted inside field_te_query; every flag is passed here.
+      STATION_START: "2024"
+      STATION_END: "2025"
+      OMNI_START: "2024-01-01"
+      OMNI_END: "2025-12-31"
+      OMNI_DECIMATE_MIN: "60"
+      STAGE2_DRIVER: "omni_imf_bz_gsm_nt"
+      STAGE2_LAGS: "0,1"
+      STAGE2_SURROGATE: "9999"
+      STAGE2_ALPHA: "0.05"
+      STAGE2_RESAMPLE: "block"
+      STAGE2_BLOCK: "24"
+      STAGE2_BIN: "3600"
+      STAGE2_SEASONAL: "none"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build the two harvest compilers and field_te_query
+        run: |
+          cargo build --release -p omegaflow-harvest \
+            --bin intermagnet_dbdt_compiler --bin omni2_compiler
+          cargo build --release -p omegaflow-measure --bin field_te_query
+      - name: Compile the three registered series from their public sources
+        run: |
+          set -euo pipefail
+          RUN_DIR="${{ runner.temp }}/gic-stage2"
+          mkdir -p "$RUN_DIR/data" "$RUN_DIR/phi"
+          curl -sSfL --retry 3 --max-time 120 \
+            -o "$RUN_DIR/data/naif0012.tls" \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+          ./target/release/intermagnet_dbdt_compiler \
+            --station ABK --grain hourly \
+            --start "$STATION_START" --end "$STATION_END" \
+            --out "$RUN_DIR/data/abk_dbdt_1h.bin"
+          ./target/release/intermagnet_dbdt_compiler \
+            --station SOD --grain hourly \
+            --start "$STATION_START" --end "$STATION_END" \
+            --out "$RUN_DIR/data/sod_dbdt_1h.bin"
+          ./target/release/omni2_compiler \
+            --lsk "$RUN_DIR/data/naif0012.tls" \
+            --out "$RUN_DIR/data/omni2_serie_1h.bin" \
+            --window-start "$OMNI_START" --window-end "$OMNI_END" \
+            --decimate-min "$OMNI_DECIMATE_MIN" --jobs 4
+      - name: Hash the inputs and build the runtime register overlay
+        run: |
+          set -euo pipefail
+          RUN_DIR="${{ runner.temp }}/gic-stage2"
+          export RUN_DIR
+          ABK_SHA=$(sha256sum "$RUN_DIR/data/abk_dbdt_1h.bin" | cut -d' ' -f1)
+          SOD_SHA=$(sha256sum "$RUN_DIR/data/sod_dbdt_1h.bin" | cut -d' ' -f1)
+          OMNI_SHA=$(sha256sum "$RUN_DIR/data/omni2_serie_1h.bin" | cut -d' ' -f1)
+          {
+            echo "repo_sha $(git rev-parse HEAD)"
+            echo "compiler_intermagnet_dbdt_compiler_sha256 $(sha256sum target/release/intermagnet_dbdt_compiler | cut -d' ' -f1)"
+            echo "compiler_omni2_compiler_sha256 $(sha256sum target/release/omni2_compiler | cut -d' ' -f1)"
+            echo "binary_field_te_query_sha256 $(sha256sum target/release/field_te_query | cut -d' ' -f1)"
+            echo "series_abk_dbdt_1h_sha256 $ABK_SHA"
+            echo "series_sod_dbdt_1h_sha256 $SOD_SHA"
+            echo "series_omni2_serie_1h_sha256 $OMNI_SHA"
+            echo "window_abk_sod ${STATION_START}..${STATION_END}"
+            echo "window_omni ${OMNI_START}..${OMNI_END} decimate_min=${OMNI_DECIMATE_MIN}"
+            echo "stage2_driver ${STAGE2_DRIVER}"
+            echo "stage2_lags ${STAGE2_LAGS}"
+            echo "stage2_surrogate ${STAGE2_SURROGATE}"
+            echo "stage2_alpha ${STAGE2_ALPHA}"
+            echo "stage2_resample ${STAGE2_RESAMPLE}"
+            echo "stage2_block ${STAGE2_BLOCK}"
+            echo "stage2_bin ${STAGE2_BIN}"
+            echo "stage2_seasonal ${STAGE2_SEASONAL}"
+          } | tee "$RUN_DIR/input-hashes.txt"
+          ABK_SHA="$ABK_SHA" SOD_SHA="$SOD_SHA" OMNI_SHA="$OMNI_SHA" \
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          run = Path(os.environ["RUN_DIR"])
+          repo = Path(os.environ["GITHUB_WORKSPACE"])
+          text = (repo / "phi/measurements.φ").read_text()
+
+          # The public release carries the hourly OMNI2 block with the historical
+          # CSV URL. Replace that block in the runtime overlay with the compiled
+          # local bin.
+          blocks = [
+              b
+              for b in text.split("\n\n")
+              if "title cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin" not in b
+          ]
+          text = "\n\n".join(blocks) + "\n"
+
+          # Measured cgm_lat rows for ABK and AAE are in the work register
+          # (phi/sources.tsv, from 2026-10-07-gic-cgm-lat.tsv) but not yet in the
+          # release phi/measurements.φ. Insert the measured values only at the
+          # measured anchor; fail if the anchor is absent.
+          for code, value in (("abk", "65.83"), ("aae", "0.77")):
+              pat = re.compile(
+                  r"featureOfInterest station iaga:" + code + r"\b[^\n]*\n"
+              )
+              matches = list(pat.finditer(text))
+              if not matches:
+                  raise SystemExit(f"cgm_lat anchor for {code} absent")
+              out = []
+              last = 0
+              for m in matches:
+                  out.append(text[last:m.end()])
+                  tail = text[m.end():m.end() + 32]
+                  if not tail.startswith("cgm_lat "):
+                      out.append(f"cgm_lat {value}\n")
+                  last = m.end()
+              out.append(text[last:])
+              text = "".join(out)
+
+          # Stage 2 must use the compiled ABK/SOD series. Removing the hapi_csv
+          # format from the overlay keeps the 154 station identities and cgm_lat
+          # rows while preventing a live weekly X/Y/Z fetch for the 152 stations
+          # without a measured dB/dt series: those stations stay pending and are
+          # named.
+          text = re.sub(r"(?m)^format hapi_csv\n", "", text)
+
+          omni_block = f"""observedProperty istp:bz_gsm omni_imf_bz_gsm_nt nT
+          procedure OMNI
+          frequency 3600
+          featureOfInterest at sun
+          format omni2_serie
+          wasGeneratedBy tools/harvest/src/bin/omni2_compiler.rs
+          harvest tools/harvest/src/bin/omni2_compiler.rs --lsk naif0012.tls --out data/omni2_serie_1h.bin --window-start {os.environ['OMNI_START']} --window-end {os.environ['OMNI_END']} --decimate-min {os.environ['OMNI_DECIMATE_MIN']}
+          Dataset sha256:{os.environ['OMNI_SHA']}
+          title cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin
+          accessURL file://{run}/data/omni2_serie_1h.bin
+          temporalResolution 3600
+          license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html"""
+
+          def station_block(station, coord, cgm_lat, sha):
+              lower = station.lower()
+              return f"""observedProperty {lower}_dbdt_pt1h intermagnet_dbdt nT
+          procedure fluxgate
+          frequency 3600
+          featureOfInterest on earth {coord}
+          station {station}
+          cgm_lat {cgm_lat}
+          format intermagnet_dbdt
+          wasGeneratedBy tools/harvest/src/bin/intermagnet_dbdt_compiler.rs
+          harvest tools/harvest/src/bin/intermagnet_dbdt_compiler.rs --station {station} --grain hourly --start {os.environ['STATION_START']} --end {os.environ['STATION_END']} --out data/{lower}_dbdt_1h.bin
+          Dataset sha256:{sha}
+          title imag-data.bgs.ac.uk/{lower}_dbdt_1h.bin
+          accessURL file://{run}/data/{lower}_dbdt_1h.bin
+          temporalResolution 3600
+          license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html"""
+
+          abk = station_block("ABK", "68.358 18.823 380", "65.83", os.environ["ABK_SHA"])
+          sod = station_block("SOD", "67.37 26.63 178", "64.60", os.environ["SOD_SHA"])
+          text = text.rstrip("\n") + "\n\n" + "\n\n".join([omni_block, abk, sod]) + "\n"
+          (run / "phi/sources.tsv").write_text(text)
+          PY
+          sha256sum "$RUN_DIR/phi/sources.tsv" | tee -a "$RUN_DIR/input-hashes.txt"
+      - name: Run field_te_query --stage2 family
+        run: |
+          set -euo pipefail
+          RUN_DIR="${{ runner.temp }}/gic-stage2"
+          cd "$RUN_DIR"
+          "$GITHUB_WORKSPACE/target/release/field_te_query" \
+            --stage2 family \
+            --driver "$STAGE2_DRIVER" \
+            --lags "$STAGE2_LAGS" \
+            --surrogate "$STAGE2_SURROGATE" \
+            --alpha "$STAGE2_ALPHA" \
+            --resample "$STAGE2_RESAMPLE" \
+            --block "$STAGE2_BLOCK" \
+            --bin "$STAGE2_BIN" \
+            --seasonal "$STAGE2_SEASONAL" \
+            > "$RUN_DIR/stage2-result.txt" 2> "$RUN_DIR/stage2-stderr.txt"
+          cat "$RUN_DIR/stage2-result.txt"
+          grep -q "=== stage2 family" "$RUN_DIR/stage2-result.txt"
+          grep -q "stations with a declared cgm_lat: 154" "$RUN_DIR/stage2-result.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gic-stage2
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/gic-stage2/input-hashes.txt
+            ${{ runner.temp }}/gic-stage2/stage2-result.txt
+            ${{ runner.temp }}/gic-stage2/stage2-stderr.txt
+            ${{ runner.temp }}/gic-stage2/phi/sources.tsv

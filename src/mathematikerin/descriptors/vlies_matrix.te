@@ -47,7 +47,11 @@
 #   eine Zeile je Δ mit Herkunft/n/n_eff/te/p, kein Aggregat über Zeilen; nicht gemessene
 #   Stufen werden als Zahl benannt (kein stilles Cap). FDR je Leiterstufe (BH über die Zellen
 #   je Rung-Position) und τ je Arm in der Zeile sind gebaut (C2b). D (Summary-Graph) folgt.
-# Lauf: `.github/workflows/field-te-query.yml` Job `matrix-vlies` (CI), nie lokal.
+# Lauf (B >= 4200, 210 Zellen bei alpha 0.05): `.github/workflows/vlies-matrix-netz-null.yml`
+#   (CI, 15 Treiber-Chunks, volle 210-Zellen-BH im Merge). Der alte Job `matrix-vlies` in
+#   `field-te-query.yml` liest denselben Descriptor; er ist der ungechunkte Einzeljob-Pfad.
+# surrogate 4200 = ceil(210 / 0.05): Zell-p-Untergrenze 1/(4200+1) <= 0.05/210 und
+#   Netz-Null-Floor B >= ceil(family/alpha) fuer family 210. Kein Absenken, keine Erfindung.
 matrix ripple full
 register sources
 channels goes_xrs_xrsa,aia_304_dn,ersstv5_nino34,tao_wnd_zonal_m_s,omni_imf_bz_gsm_nt,intermagnet_dbdt,magnetosphere_imf_bz_nt,magnetosphere_imf_bt_nt,solar_wind_speed_km_s,solar_wind_density_cm3,qbo_30hpa_ms,d20_thermocline_depth_m,swarm_absolute_vertical_tec_tecu,eve_1032_line_irradiance,eve_131_line_irradiance
@@ -55,7 +59,7 @@ cond none
 fdr bh 0.05 over matrix
 expect cells 210
 lags 0,1
-surrogate 10
+surrogate 4200
 cadence live
 bin 86400
 seasonal none

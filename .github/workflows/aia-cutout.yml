@@ -11,10 +11,6 @@ on:
         description: 'AIA observation time (ISO-8601 UTC)'
         type: string
         default: '2024-05-10T12:00:14Z'
-      band:
-        description: 'AIA wavelength in angstrom (94, 131, 171, 193, 211, 304, 335)'
-        type: string
-        default: '335'
       x:
         description: 'JSOC im_patch box x in full-disk pixels'
         type: string
@@ -39,6 +35,11 @@ jobs:
   aia-cutout:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        band: ['94', '131', '171', '193', '211', '304', '335']
+    name: aia-cutout (${{ matrix.band }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -47,16 +48,16 @@ jobs:
           mkdir -p build
           cargo run --release -p omegaflow-harvest --bin aia_cutout_compiler -- \
             --time '${{ inputs.time }}' \
-            --band '${{ inputs.band }}' \
+            --band '${{ matrix.band }}' \
             --x '${{ inputs.x }}' \
             --y '${{ inputs.y }}' \
             --width '${{ inputs.width }}' \
             --height '${{ inputs.height }}' \
-            --out build/aia_cutout.bin
-          test -s build/aia_cutout.bin
-          sha256sum build/aia_cutout.bin
+            --out 'build/aia_cutout_${{ matrix.band }}.bin'
+          test -s 'build/aia_cutout_${{ matrix.band }}.bin'
+          sha256sum 'build/aia_cutout_${{ matrix.band }}.bin'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: aia-cutout
-          path: build/aia_cutout.bin
+          name: aia-cutout-${{ matrix.band }}
+          path: build/aia_cutout_${{ matrix.band }}.bin

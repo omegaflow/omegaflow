@@ -83,6 +83,24 @@ fn month_abbrev(month: i64) -> Result<&'static str, String> {
     }
 }
 
+fn month_name_upper(month: i64) -> Result<&'static str, String> {
+    match month {
+        1 => Ok("JANUARY"),
+        2 => Ok("FEBRUARY"),
+        3 => Ok("MARCH"),
+        4 => Ok("APRIL"),
+        5 => Ok("MAY"),
+        6 => Ok("JUNE"),
+        7 => Ok("JULY"),
+        8 => Ok("AUGUST"),
+        9 => Ok("SEPTEMBER"),
+        10 => Ok("OCTOBER"),
+        11 => Ok("NOVEMBER"),
+        12 => Ok("DECEMBER"),
+        _ => Err(format!("month {month} lies outside 1..=12")),
+    }
+}
+
 fn srs_site_prefix(site: &str) -> Result<&'static str, String> {
     match site {
         "san-vito" => Ok("sv"),
@@ -418,9 +436,6 @@ fn parse_apl_bin(bytes: &[u8]) -> Result<Vec<AplRecord>, String> {
         }
         let t_unix = r.f64()?;
         let mask = r.u8()?;
-        if mask & 0x80 != 0 {
-            return Err("APL asset carries an unknown channel mask bit".to_string());
-        }
         let mut values = [None; APL_CHANNELS];
         for (j, slot) in values.iter_mut().enumerate() {
             if mask & (1 << j) != 0 {
@@ -503,6 +518,16 @@ fn parse_suffix(byte: u8) -> Result<u8, String> {
         Ok(byte)
     } else {
         Err(format!("event time suffix byte {byte} is not printable"))
+    }
+}
+
+fn read_asset_suffix(byte: u8) -> Result<u8, String> {
+    if byte == 0 || byte.is_ascii_graphic() {
+        Ok(byte)
+    } else {
+        Err(format!(
+            "asset time suffix byte {byte} is not 0 or printable"
+        ))
     }
 }
 
@@ -808,8 +833,8 @@ fn parse_cul_bin(bytes: &[u8]) -> Result<Vec<CulRecord>, String> {
     for _ in 0..n {
         let t_start = r.f64()?;
         let t_end = r.f64()?;
-        let start_suffix = parse_suffix(r.u8()?)?;
-        let end_suffix = parse_suffix(r.u8()?)?;
+        let start_suffix = read_asset_suffix(r.u8()?)?;
+        let end_suffix = read_asset_suffix(r.u8()?)?;
         let win_flags = r.u8()?;
         if win_flags & !0x03 != 0 {
             return Err("CUL asset carries unknown window flag bits".to_string());
@@ -921,6 +946,8 @@ fn write_asset(out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), String> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
+    let month_batch = args.iter().any(|a| a == "--month-batch");
+    let absent_ok = args.iter().any(|a| a == "--absent-ok");
     let out = arg_value(args, "--out").ok_or("--out <swpc_radio.bin> absent — refused")?;
     let product =
         arg_value(args, "--product").ok_or("--product <srs|apl|culgoora> absent — refused")?;
@@ -928,8 +955,44 @@ fn run(args: &[String]) -> Result<(), String> {
 
     match product.as_str() {
         "srs" => {
-            let (raw, origin) = if let Some(path) = file {
-                (read_input(&path, true)?, path)
+            let (records, origin) = if let Some(path) = file {
+                if month_batch {
+                    return Err("--month-batch takes no --file".to_string());
+                }
+                let raw = read_input(&path, true)?;
+                (parse_srs(&raw)?, path)
+            } else if month_batch {
+                let site = arg_value(args, "--site").ok_or("--site absent — refused")?;
+                let year = opt_i64(args, "--year")?;
+                let month = opt_i64(args, "--month")?;
+                if !(1..=12).contains(&month) {
+                    return Err(format!("month {month} lies outside 1..=12"));
+                }
+                let mut all = Vec::new();
+                let mut absent_days = 0usize;
+                for day in 1..=days_in_month(year, month) {
+                    let url = srs_url(&site, year, month, day)?;
+                    let Some(gz) = fetch_raw_bytes(&url) else {
+                        eprintln!("absent {url}");
+                        absent_days += 1;
+                        continue;
+                    };
+                    if gz.len() < 2 || gz[0] != 0x1f || gz[1] != 0x8b {
+                        return Err(format!("{url}: response is not gzip"));
+                    }
+                    let raw = gunzip(&gz).ok_or_else(|| format!("{url}: gunzip returned void"))?;
+                    let recs = parse_srs(&raw)?;
+                    eprintln!("day {year}-{month:02}-{day:02}: {} records", recs.len());
+                    all.extend(recs);
+                }
+                if all.is_empty() {
+                    eprintln!(
+                        "{out}: no SRS records in {year}-{month:02} ({absent_days} absent days) — the asset stays unwritten"
+                    );
+                    return Ok(());
+                }
+                let origin = format!("{site} {year}-{month:02} ({absent_days} absent days)");
+                (all, origin)
             } else {
                 let site = arg_value(args, "--site").ok_or("--site absent — refused")?;
                 let year = opt_i64(args, "--year")?;
@@ -937,9 +1000,8 @@ fn run(args: &[String]) -> Result<(), String> {
                 let day = opt_i64(args, "--day")?;
                 let url = srs_url(&site, year, month, day)?;
                 let body = fetch_body(&url, true)?;
-                (body, url)
+                (parse_srs(&body)?, url)
             };
-            let records = parse_srs(&raw)?;
             if records.is_empty() {
                 return Err(format!(
                     "{origin}: no SRS records — the asset stays unwritten"
@@ -963,8 +1025,51 @@ fn run(args: &[String]) -> Result<(), String> {
             eprintln!("origin {origin}");
         }
         "apl" => {
-            let (raw, origin) = if let Some(path) = file {
-                (read_input(&path, true)?, path)
+            let (records, origin) = if let Some(path) = file {
+                if month_batch {
+                    return Err("--month-batch takes no --file".to_string());
+                }
+                let raw = read_input(&path, true)?;
+                let text = std::str::from_utf8(&raw)
+                    .map_err(|_| format!("{path}: APL body is not UTF-8"))?;
+                (parse_apl_text(text)?, path)
+            } else if month_batch {
+                let site = arg_value(args, "--site").ok_or("--site absent — refused")?;
+                let year = opt_i64(args, "--year")?;
+                let month = opt_i64(args, "--month")?;
+                if !(1..=12).contains(&month) {
+                    return Err(format!("month {month} lies outside 1..=12"));
+                }
+                let mut all = Vec::new();
+                let mut absent_days = 0usize;
+                for day in 1..=days_in_month(year, month) {
+                    let url = apl_url(&site, year, month, day)?;
+                    let Some(gz) = fetch_raw_bytes(&url) else {
+                        eprintln!("absent {url}");
+                        absent_days += 1;
+                        continue;
+                    };
+                    if gz.len() < 2 || gz[0] != 0x1f || gz[1] != 0x8b {
+                        return Err(format!("{url}: response is not gzip"));
+                    }
+                    let raw = gunzip(&gz).ok_or_else(|| format!("{url}: gunzip returned void"))?;
+                    let text = std::str::from_utf8(&raw)
+                        .map_err(|_| format!("{url}: APL body is not UTF-8"))?;
+                    let recs = parse_apl_text(text)?;
+                    if recs.is_empty() {
+                        return Err(format!("{url}: no APL records"));
+                    }
+                    eprintln!("day {year}-{month:02}-{day:02}: {} records", recs.len());
+                    all.extend(recs);
+                }
+                if all.is_empty() {
+                    eprintln!(
+                        "{out}: no APL records in {year}-{month:02} ({absent_days} absent days) — the asset stays unwritten"
+                    );
+                    return Ok(());
+                }
+                let origin = format!("{site} {year}-{month:02} ({absent_days} absent days)");
+                (all, origin)
             } else {
                 let site = arg_value(args, "--site").ok_or("--site absent — refused")?;
                 let year = opt_i64(args, "--year")?;
@@ -972,11 +1077,10 @@ fn run(args: &[String]) -> Result<(), String> {
                 let day = opt_i64(args, "--day")?;
                 let url = apl_url(&site, year, month, day)?;
                 let body = fetch_body(&url, true)?;
-                (body, url)
+                let text = std::str::from_utf8(&body)
+                    .map_err(|_| format!("{url}: APL body is not UTF-8"))?;
+                (parse_apl_text(text)?, url)
             };
-            let text = std::str::from_utf8(&raw)
-                .map_err(|_| format!("{origin}: APL body is not UTF-8"))?;
-            let records = parse_apl_text(text)?;
             if records.is_empty() {
                 return Err(format!(
                     "{origin}: no APL records — the asset stays unwritten"
@@ -1002,17 +1106,32 @@ fn run(args: &[String]) -> Result<(), String> {
             eprintln!("origin {origin}");
         }
         "culgoora" => {
-            let (raw, origin) = if let Some(path) = file {
-                (read_input(&path, false)?, path)
+            let (raw, origin, expected_header) = if let Some(path) = file {
+                (read_input(&path, false)?, path, None)
             } else {
                 let year = opt_i64(args, "--year")?;
                 let month = opt_i64(args, "--month")?;
                 let url = culgoora_url(year, month)?;
-                let body = fetch_body(&url, false)?;
-                (body, url)
+                let Some(body) = fetch_raw_bytes(&url) else {
+                    if absent_ok {
+                        eprintln!("absent {url}");
+                        return Ok(());
+                    }
+                    return Err(format!("{url}: fetch returned void"));
+                };
+                let expected = format!("{} {}", month_name_upper(month)?, year);
+                (body, url, Some(expected))
             };
             let text = std::str::from_utf8(&raw)
                 .map_err(|_| format!("{origin}: Culgoora body is not UTF-8"))?;
+            if let Some(expected) = expected_header {
+                let header = text.lines().next().unwrap_or("").trim_end_matches('\r');
+                if !header.contains(&expected) {
+                    return Err(format!(
+                        "{origin}: header {header:?} does not name {expected:?}"
+                    ));
+                }
+            }
             let (records, fragments) = parse_culgoora_text(text)?;
             if records.is_empty() {
                 return Err(format!(

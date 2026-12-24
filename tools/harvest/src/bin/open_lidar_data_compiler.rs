@@ -443,7 +443,7 @@ fn crs_text(crs: &LasCrs) -> String {
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let usage = "usage: open_lidar_data_compiler (--input <copc.laz> | --url <https-url>) --body <receiver> [--crs <epsg>] --out <path> [--ci-mode]";
+    let usage = "usage: open_lidar_data_compiler (--input <copc.laz> | --url <https-url>) --body <receiver> [--crs <epsg>] --out <path> [--ephemeris <path|url>] [--ci-mode]";
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out_path = match arg_value(&args, "--out") {
         Some(o) => o,
@@ -575,12 +575,32 @@ fn main() {
     };
     eprintln!("crs — {}", axis.name());
 
-    let eph_bytes = match fetch_raw_bytes(&body_url(&body)) {
-        Some(b) => b,
-        None => {
-            eprintln!("{body} ephemeris: fetch returned void — the ICRS frame stays unreached");
-            std::process::exit(1);
-        }
+    let eph_bytes = match arg_value(&args, "--ephemeris") {
+        Some(src) if src.starts_with("http") => match fetch_raw_bytes(&src) {
+            Some(b) => b,
+            None => {
+                eprintln!(
+                    "{body} ephemeris: fetch {src} returned void — the ICRS frame stays unreached"
+                );
+                std::process::exit(1);
+            }
+        },
+        Some(path) => match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!(
+                    "{body} ephemeris: read {path} returned void ({e}) — the ICRS frame stays unreached"
+                );
+                std::process::exit(1);
+            }
+        },
+        None => match fetch_raw_bytes(&body_url(&body)) {
+            Some(b) => b,
+            None => {
+                eprintln!("{body} ephemeris: fetch returned void — the ICRS frame stays unreached");
+                std::process::exit(1);
+            }
+        },
     };
     let body_eph = match parse_ephemeris_binary(&eph_bytes) {
         Some(e) => e,

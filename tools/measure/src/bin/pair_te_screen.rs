@@ -7,6 +7,7 @@ use omegaflow::te::{
 
 const PHI: f64 = 1.618033988749895;
 const LOW_BAND: usize = 3;
+const RAD_TO_ARCSEC: f64 = 180.0 / std::f64::consts::PI * 3600.0;
 const DEFAULT_TOL_FRAC: f64 = 0.25;
 const DEFAULT_ALPHA: f64 = 0.05;
 const DEFAULT_SURROGATES: usize = 100;
@@ -47,6 +48,7 @@ struct DirectedVerdict {
     driver: String,
     target: String,
     verdict: Verdict,
+    angular_sep_arcsec: f64,
     separation_lt_s: Option<f64>,
     window: Option<(usize, usize)>,
     best_lag: Option<usize>,
@@ -84,6 +86,18 @@ fn icrs_pos_m(ra_deg: f64, dec_deg: f64, dist_pc: f64) -> [f64; 3] {
         d * dec.cos() * ra.sin(),
         d * dec.sin(),
     ]
+}
+
+fn angular_separation_arcsec(a: &Source, b: &Source) -> f64 {
+    let ra1 = a.ra_deg.to_radians();
+    let dec1 = a.dec_deg.to_radians();
+    let ra2 = b.ra_deg.to_radians();
+    let dec2 = b.dec_deg.to_radians();
+    let d_ra = ra2 - ra1;
+    let d_dec = dec2 - dec1;
+    let h = (d_dec / 2.0).sin().powi(2) + dec1.cos() * dec2.cos() * (d_ra / 2.0).sin().powi(2);
+    let central = 2.0 * h.clamp(0.0, 1.0).sqrt().asin();
+    central * RAD_TO_ARCSEC
 }
 
 fn separation_light_seconds(a: &Source, b: &Source) -> Option<f64> {
@@ -270,6 +284,7 @@ fn screen_set(
             driver: sources[driver].name.clone(),
             target: sources[target].name.clone(),
             verdict,
+            angular_sep_arcsec: angular_separation_arcsec(&sources[driver], &sources[target]),
             separation_lt_s: sep,
             window,
             best_lag,
@@ -526,8 +541,15 @@ fn main() {
     );
     println!();
     println!(
-        "{:>20} {:>20} | {:>28} | {:>16} | {:>10} | {:>12} | {:>12}",
-        "driver", "target", "verdict", "sep lt s", "window", "best lag", "best TE"
+        "{:>20} {:>20} | {:>28} | {:>14} | {:>16} | {:>10} | {:>12} | {:>12}",
+        "driver",
+        "target",
+        "verdict",
+        "ang sep arcsec",
+        "sep lt s",
+        "window",
+        "best lag",
+        "best TE"
     );
     for d in &report.directed {
         let window_str = match d.window {
@@ -547,10 +569,11 @@ fn main() {
             None => "-".to_string(),
         };
         println!(
-            "{:>20} {:>20} | {:>28} | {:>16} | {:>10} | {:>12} | {:>12}",
+            "{:>20} {:>20} | {:>28} | {:>14.4} | {:>16} | {:>10} | {:>12} | {:>12}",
             d.driver,
             d.target,
             d.verdict.label(),
+            d.angular_sep_arcsec,
             sep_str,
             window_str,
             best_str,
@@ -592,8 +615,8 @@ fn main() {
                 None => "absent".to_string(),
             };
             println!(
-                "{} -> {}  lag {} in window {}..{}, TE {} > threshold {}; separation light time {} s",
-                d.driver, d.target, lag, win.0, win.1, te, thr, lt
+                "{} -> {}  lag {} in window {}..{}, TE {} > threshold {}; angular separation {:.4} arcsec; separation light time {} s",
+                d.driver, d.target, lag, win.0, win.1, te, thr, d.angular_sep_arcsec, lt
             );
         }
     }
@@ -668,6 +691,34 @@ mod tests {
             .find(|d| d.driver == driver && d.target == target)
             .map(|d| d.verdict)
             .expect("directed pair absent from the report")
+    }
+
+    #[test]
+    fn angular_separation_reads_the_real_source_coordinates() {
+        let a = Source {
+            name: "a".to_string(),
+            ra_deg: 148.84,
+            dec_deg: 2.55,
+            dist_pc: None,
+            flux: vec![0.0f32; 2],
+        };
+        let b = Source {
+            name: "b".to_string(),
+            ra_deg: 148.84 + 1.0 / 3600.0,
+            dec_deg: 2.55,
+            dist_pc: None,
+            flux: vec![0.0f32; 2],
+        };
+        let sep = angular_separation_arcsec(&a, &b);
+        let expect = (1.0 / 3600.0) * a.dec_deg.to_radians().cos() * 3600.0;
+        assert!(
+            (sep - expect).abs() < 1e-6,
+            "angular separation {} arcsec should match {} arcsec",
+            sep,
+            expect
+        );
+        assert!((angular_separation_arcsec(&b, &a) - sep).abs() < 1e-12);
+        assert!(separation_light_seconds(&a, &b).is_none());
     }
 
     #[test]

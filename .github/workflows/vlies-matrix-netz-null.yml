@@ -1,0 +1,472 @@
+name: vlies-matrix-netz-null
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      drivers: ${{ steps.descriptor.outputs.drivers }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate descriptor floor and build 15 driver chunk descriptors
+        id: descriptor
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const crypto = require('crypto');
+          const fs = require('fs');
+          const path = require('path');
+
+          const descriptorPath = 'src/mathematikerin/descriptors/vlies_matrix.te';
+          const text = fs.readFileSync(descriptorPath, 'utf8');
+          const lines = text.split('\n');
+          const body = lines
+            .map((line) => line.trim())
+            .filter((line) => line !== '' && !line.startsWith('#'));
+
+          const one = (prefix) => {
+            const hits = body.filter((line) => line.startsWith(prefix));
+            if (hits.length !== 1) throw new Error(`${descriptorPath}: expected one '${prefix}' line, got ${hits.length}`);
+            return hits[0];
+          };
+
+          const matrix = one('matrix ').split(/\s+/);
+          if (matrix.length !== 3 || matrix[2] !== 'full') {
+            throw new Error(`${descriptorPath}: matrix must be full, got '${one('matrix ')}'`);
+          }
+          const cond = one('cond ');
+          if (cond !== 'cond none') throw new Error(`${descriptorPath}: matrix cond must be none, got '${cond}'`);
+          const fdr = one('fdr ').split(/\s+/);
+          if (fdr.length !== 5 || fdr[1] !== 'bh' || fdr[3] !== 'over' || fdr[4] !== 'matrix') {
+            throw new Error(`${descriptorPath}: expected bh ... over matrix, got '${one('fdr ')}'`);
+          }
+          const alpha = Number(fdr[2]);
+          if (!Number.isFinite(alpha) || !(alpha > 0 && alpha <= 1)) {
+            throw new Error(`${descriptorPath}: fdr q '${fdr[2]}' is outside (0, 1]`);
+          }
+          const channels = one('channels ').split(/\s+/)[1].split(',');
+          if (new Set(channels).size !== channels.length) {
+            throw new Error(`${descriptorPath}: channel list carries a duplicate`);
+          }
+          const declared = Number(one('expect cells ').split(/\s+/)[2]);
+          const cells = channels.length * (channels.length - 1);
+          if (declared !== cells) {
+            throw new Error(`${descriptorPath}: expect cells ${declared} disagrees with ${channels.length} channels -> ${cells} cells`);
+          }
+          const b = Number(one('surrogate ').split(/\s+/)[1]);
+          if (!Number.isInteger(b) || b <= 0) throw new Error(`${descriptorPath}: surrogate '${b}' is not a positive count`);
+          const required = Math.ceil(cells / alpha);
+          if (b < required) {
+            throw new Error(`${descriptorPath}: surrogate B=${b} is below the floor ceil(${cells}/${alpha})=${required}`);
+          }
+          if (1 / (b + 1) <= 1e-4) {
+            throw new Error(
+              `${descriptorPath}: B=${b} needs rung p printed with more than four decimals; ` +
+              `four-decimals recover k/(B+1) uniquely only when 1/(B+1) > 1e-4 (B=4200: 1/4201)`,
+            );
+          }
+          if (b !== required) {
+            throw new Error(
+              `${descriptorPath}: B=${b} is above the floor ${required}; this workflow pins the exact floor ` +
+              `B=${required} so the four-decimal logs reconstruct k/(B+1) exactly`,
+            );
+          }
+
+          const outDir = 'chunk-descriptors/descriptors';
+          fs.mkdirSync(outDir, { recursive: true });
+          for (const driver of channels) {
+            const others = channels.filter((name) => name !== driver);
+            const chunkLines = [];
+            for (const raw of lines) {
+              const trimmed = raw.trim();
+              if (trimmed.startsWith('matrix ')) {
+                chunkLines.push('matrix ripple rect');
+              } else if (trimmed.startsWith('channels ')) {
+                chunkLines.push(`drivers ${driver}`);
+                chunkLines.push(`targets ${others.join(',')}`);
+              } else if (trimmed.startsWith('expect cells ')) {
+                chunkLines.push(`expect cells ${others.length}`);
+              } else {
+                chunkLines.push(raw);
+              }
+            }
+            fs.writeFileSync(path.join(outDir, `${driver}.te`), chunkLines.join('\n'));
+          }
+
+          const manifest = {
+            descriptor: descriptorPath,
+            descriptor_sha256: crypto.createHash('sha256').update(text).digest('hex'),
+            matrix: matrix[1],
+            alpha,
+            family: cells,
+            b,
+            required,
+            drivers: channels,
+          };
+          fs.writeFileSync(
+            'chunk-descriptors/vlies-manifest.json',
+            JSON.stringify(manifest, null, 2) + '\n',
+          );
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `drivers=${JSON.stringify(channels)}\n`);
+          console.log(
+            `descriptor validated: channels ${channels.length}, cells ${cells}, alpha ${alpha}, ` +
+            `B ${b}, floor ${required}, chunks ${channels.length}`,
+          );
+          NODE
+      - name: Archive chunk descriptors with one fixed path layout
+        run: tar -C chunk-descriptors -cf vlies-descriptors.tar .
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build field_te_query and ozzy (release)
+        run: cargo build --release -p omegaflow-measure --bin field_te_query --bin ozzy
+      - name: Archive binaries with one fixed path layout
+        run: tar -C target/release -cf vlies-bin.tar field_te_query ozzy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vlies-bin
+          path: vlies-bin.tar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vlies-descriptors
+          path: vlies-descriptors.tar
+          if-no-files-found: error
+
+  chunk:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        driver: ${{ fromJSON(needs.prepare.outputs.drivers) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: vlies-bin
+          path: artifacts-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: vlies-descriptors
+          path: artifacts-desc
+      - name: Run driver chunk at the descriptor B
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vlies-bin
+          tar -xf artifacts-bin/vlies-bin.tar -C vlies-bin
+          tar -xf artifacts-desc/vlies-descriptors.tar -C .
+          chmod +x vlies-bin/field_te_query
+          driver='${{ matrix.driver }}'
+          descriptor="descriptors/${driver}.te"
+          test -s "$descriptor"
+          status=0
+          /usr/bin/time -v -o "time-${driver}.txt" \
+            ./vlies-bin/field_te_query \
+              --descriptor "$descriptor" \
+              --matrix-out "matrix-${driver}.tsv" \
+            > "log-${driver}.txt" 2> "stderr-${driver}.txt" || status=$?
+          printf '%s\n' "$status" > "exit-${driver}.txt"
+          echo "chunk ${driver}: exit ${status}"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vlies-chunk-${{ matrix.driver }}
+          path: |
+            log-${{ matrix.driver }}.txt
+            matrix-${{ matrix.driver }}.tsv
+            time-${{ matrix.driver }}.txt
+            stderr-${{ matrix.driver }}.txt
+            exit-${{ matrix.driver }}.txt
+          if-no-files-found: warn
+
+  merge:
+    needs: [prepare, chunk]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: vlies-bin
+          path: artifacts-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: vlies-descriptors
+          path: artifacts-desc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vlies-chunk-*
+          merge-multiple: true
+          path: chunks
+      - name: Merge chunks and recompute full 210-cell BH FDR
+        id: merge
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vlies-bin
+          tar -xf artifacts-bin/vlies-bin.tar -C vlies-bin
+          tar -xf artifacts-desc/vlies-descriptors.tar -C .
+          node <<'NODE'
+          const crypto = require('crypto');
+          const fs = require('fs');
+          const path = require('path');
+
+          const manifestPath = 'vlies-manifest.json';
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+          const q = manifest.alpha;
+          const b = manifest.b;
+          const required = manifest.required;
+          if (manifest.family !== 210 || b !== required || b < 4200) {
+            throw new Error(`manifest family ${manifest.family}, B ${b}, required ${required} is not the 210-cell floor run`);
+          }
+          const denom = b + 1;
+          function recoverP(display) {
+            const k = Math.round(Number(display) * denom);
+            if (k < 1 || k > denom) throw new Error(`p ${display} lies outside [1/(B+1), 1]`);
+            const p = k / denom;
+            if (p.toFixed(4) !== display) {
+              throw new Error(`p ${display} is not a four-decimal k/${denom} value (nearest ${p.toFixed(4)})`);
+            }
+            return p;
+          }
+          function bhPass(pvals, level) {
+            const m = pvals.length;
+            const sorted = [...pvals].sort((a, c) => a - c);
+            let cutoff = 0;
+            for (let k = 0; k < sorted.length; k++) {
+              const p = sorted[k];
+              if (p <= ((k + 1) / m) * level) cutoff = p;
+            }
+            return pvals.map((p) => p <= cutoff);
+          }
+
+          const rungsByCell = new Map();
+          const rowsByCell = new Map();
+          for (const driver of manifest.drivers) {
+            const exitPath = path.join('chunks', `exit-${driver}.txt`);
+            if (!fs.existsSync(exitPath)) throw new Error(`${driver}: chunk exit marker is absent`);
+            const exit = fs.readFileSync(exitPath, 'utf8').trim();
+            if (exit !== '0') throw new Error(`${driver}: chunk exited ${exit}`);
+            const logPath = path.join('chunks', `log-${driver}.txt`);
+            const tsvPath = path.join('chunks', `matrix-${driver}.tsv`);
+            if (!fs.existsSync(logPath) || !fs.existsSync(tsvPath)) {
+              throw new Error(`${driver}: chunk log or matrix artifact is absent`);
+            }
+            const log = fs.readFileSync(logPath, 'utf8').split('\n');
+            let headerSeen = false;
+            for (const line of log) {
+              if (line.startsWith('cells ')) {
+                headerSeen = true;
+                const bm = line.match(/surrogate (\d+)/);
+                if (!bm || Number(bm[1]) !== b) {
+                  throw new Error(`${driver}: chunk log surrogate does not read B=${b}`);
+                }
+              }
+            }
+            if (!headerSeen) throw new Error(`${driver}: chunk log carries no cells header`);
+
+            let current = null;
+            for (const line of log) {
+              const cm = line.match(/^([A-Za-z0-9_]+->[A-Za-z0-9_]+)\s+\|/);
+              if (cm) {
+                current = cm[1];
+                if (!rungsByCell.has(current)) rungsByCell.set(current, []);
+                continue;
+              }
+              const rm = line.match(
+                /^\s+·\s+[\d.]+s\s+\|\s+n\s+(\d+)\s+\|\s+n_eff\s+(\S+)\s+\|\s+te\s+(\S+)\s+\|\s+p\s+([0-9.]+)\s+\|\s+(pass|silent)\s+\|/,
+              );
+              if (rm && current) {
+                const te = rm[3] === 'absent' ? null : Number(rm[3]);
+                rungsByCell.get(current).push({ n: Number(rm[1]), te, p: recoverP(rm[4]) });
+              }
+            }
+
+            const tsv = fs.readFileSync(tsvPath, 'utf8').split('\n');
+            for (const raw of tsv) {
+              const line = raw.trimEnd();
+              if (line === '' || line.startsWith('#') || line.startsWith('driver\t')) continue;
+              const f = line.split('\t');
+              if (f.length !== 6) throw new Error(`${driver}: tsv line carries ${f.length} fields`);
+              const id = `${f[0]}->${f[1]}`;
+              if (f[0] !== driver) throw new Error(`${id}: chunk tsv carries a foreign driver`);
+              if (rowsByCell.has(id)) throw new Error(`${id}: cell appears twice`);
+              rowsByCell.set(id, { driver: f[0], target: f[1], state: f[2], pass: f[3], te: f[4], p: f[5] });
+            }
+          }
+
+          const ids = [...rowsByCell.keys()].sort();
+          if (ids.length !== manifest.family) {
+            throw new Error(`merged matrix carries ${ids.length} cells, expected ${manifest.family}`);
+          }
+          for (const id of ids) {
+            if (!rungsByCell.has(id)) throw new Error(`${id}: chunk log carries no rung ladder`);
+          }
+
+          const maxRungs = Math.max(...ids.map((id) => rungsByCell.get(id).length));
+          const passByRung = new Map();
+          for (let r = 0; r < maxRungs; r++) {
+            const members = ids.filter((id) => rungsByCell.get(id).length > r);
+            const pvals = members.map((id) => rungsByCell.get(id)[r].p);
+            const passes = bhPass(pvals, q);
+            members.forEach((id, i) => passByRung.set(`${id}#${r}`, passes[i]));
+          }
+
+          const summaryPass = new Map();
+          for (const id of ids) {
+            const rungs = rungsByCell.get(id);
+            let best = -1;
+            for (let r = 0; r < rungs.length; r++) {
+              if (rungs[r].te === null) continue;
+              if (best === -1 || rungs[r].p < rungs[best].p) best = r;
+            }
+            const pass = best >= 0 ? passByRung.get(`${id}#${best}`) : false;
+            summaryPass.set(id, pass);
+            const row = rowsByCell.get(id);
+            if (best >= 0) {
+              const tp = Number(row.p);
+              if (!Number.isFinite(tp) || Math.abs(tp - rungs[best].p) > 1e-8) {
+                throw new Error(`${id}: summary rung p ${rungs[best].p} disagrees with matrix artifact p ${row.p}`);
+              }
+            }
+          }
+
+          let out = '# ozzy-matrix v1\ndriver\ttarget\tstate\tpass\tte\tp\n';
+          for (const id of ids) {
+            const row = rowsByCell.get(id);
+            const pass = summaryPass.get(id) && row.state === 'measured';
+            out += `${row.driver}\t${row.target}\t${row.state}\t${pass}\t${row.te}\t${row.p}\n`;
+          }
+          fs.writeFileSync('vlies-matrix.tsv', out);
+
+          const states = {};
+          for (const id of ids) {
+            const s = rowsByCell.get(id).state;
+            states[s] = (states[s] ?? 0) + 1;
+          }
+          const passed = ids.filter((id) => summaryPass.get(id)).length;
+          const report = [
+            `manifest descriptor_sha256 ${manifest.descriptor_sha256}`,
+            `merged cells ${ids.length}`,
+            `alpha ${manifest.alpha} family ${manifest.family} b ${b} required ${required}`,
+            `network null floor: B=${b} >= ceil(${manifest.family}/${manifest.alpha})=${required} (met)`,
+            `states ${JSON.stringify(states)}`,
+            `fdr bh q ${q} over 210 cells: ${passed} summary edge(s) pass`,
+            `pending states are not measurements; only state=measured and pass=true enters the ozzy edges`,
+            `rungs per cell max ${maxRungs}`,
+            '',
+          ].join('\n');
+          fs.writeFileSync('merged-report.txt', report);
+          console.log(report);
+          NODE
+      - name: Summarize measured chunk resources
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const manifest = JSON.parse(fs.readFileSync('vlies-manifest.json', 'utf8'));
+          const lines = ['driver\telapsed\tuser_s\tsys_s\tmax_rss_kb'];
+          let totalCpu = 0;
+          let maxRss = 0;
+          let found = 0;
+          for (const driver of manifest.drivers) {
+            const p = path.join('chunks', `time-${driver}.txt`);
+            if (!fs.existsSync(p)) continue;
+            const text = fs.readFileSync(p, 'utf8');
+            const take = (re) => (text.match(re) || [])[1] ?? 'absent';
+            const elapsed = take(/Elapsed \(wall clock\) time \(h:mm:ss or m:ss\):\s*(.+)/);
+            const user = take(/User time \(seconds\):\s*([0-9.]+)/);
+            const sys = take(/System time \(seconds\):\s*([0-9.]+)/);
+            const rss = take(/Maximum resident set size \(kbytes\):\s*([0-9]+)/);
+            lines.push([driver, elapsed.trim(), user, sys, rss].join('\t'));
+            if (Number.isFinite(Number(user)) && Number.isFinite(Number(sys))) {
+              totalCpu += Number(user) + Number(sys);
+            }
+            if (Number.isFinite(Number(rss))) maxRss = Math.max(maxRss, Number(rss));
+            found++;
+          }
+          lines.push(`chunks_timed ${found} of ${manifest.drivers.length}`);
+          lines.push(`sum_chunk_user_plus_sys_s ${totalCpu.toFixed(2)}`);
+          lines.push(`max_chunk_rss_kb ${maxRss}`);
+          fs.writeFileSync('resources.txt', lines.join('\n') + '\n');
+          console.log(lines.join('\n'));
+          NODE
+      - name: Run ozzy matrix after the 210-cell merge
+        id: ozzy
+        if: steps.merge.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x vlies-bin/ozzy
+          ./vlies-bin/ozzy --matrix vlies-matrix.tsv | tee ozzy-matrix.txt
+      - name: Hash merged artifacts and chunk evidence
+        if: steps.merge.outcome == 'success' && steps.ozzy.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            sha256sum vlies-matrix.tsv ozzy-matrix.txt merged-report.txt resources.txt vlies-manifest.json
+            find descriptors -type f -name '*.te' -print0 | sort -z | xargs -0 sha256sum
+            find chunks -type f -print0 | sort -z | xargs -0 sha256sum
+          } > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Write result summary without promoting pending to measurement
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "vlies-matrix-netz-null"
+            echo "run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "descriptor: src/mathematikerin/descriptors/vlies_matrix.te"
+            echo "floor: B = ceil(family/alpha) = ceil(210/0.05) = 4200; descriptor surrogate = 4200"
+            echo "chunking: 15 driver chunks of 14 cells; full 210-cell BH q=0.05 and network-null floor recomputed in merge"
+            echo
+            if [ -f merged-report.txt ]; then cat merged-report.txt; else echo "merged report absent — no measurement"; fi
+            echo
+            if [ -f resources.txt ]; then cat resources.txt; else echo "resources absent"; fi
+            echo
+            if [ -f ozzy-matrix.txt ]; then cat ozzy-matrix.txt; else echo "ozzy matrix output absent — no measurement"; fi
+            echo
+            if [ -f SHA256SUMS.txt ]; then cat SHA256SUMS.txt; else echo "hashes absent"; fi
+            echo
+            echo "network null status: the cell-level surrogate floor B=4200 is met over 210 cells."
+            echo "The network-statistic null ensemble (ozzy --observed/--null) has no producer in this matrix run; no network-null p-value is claimed."
+            echo "Pending state rows are not measurements; ozzy counts only state=measured and pass=true edges."
+          } > result.txt
+          cat result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vlies-matrix-netz-null
+          path: |
+            result.txt
+            vlies-matrix.tsv
+            ozzy-matrix.txt
+            merged-report.txt
+            resources.txt
+            SHA256SUMS.txt
+            vlies-manifest.json
+          if-no-files-found: warn

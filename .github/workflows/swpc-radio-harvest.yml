@@ -31,6 +31,13 @@ on:
         description: 'day (01-31; ignored by culgoora monthly reports)'
         type: string
         default: '01'
+      scope:
+        description: 'one input (day for srs/apl, month for culgoora) or one bounded month batch (max 31 days)'
+        type: choice
+        options:
+          - one
+          - month
+        default: one
 permissions:
   contents: read
 env:
@@ -50,21 +57,33 @@ jobs:
           month='${{ inputs.month }}'
           day='${{ inputs.day }}'
           site='${{ inputs.site }}'
+          scope='${{ inputs.scope }}'
           case "$product" in
             srs|apl)
-              cargo run --release -p omegaflow-harvest --bin swpc_radio_compiler -- \
-                --product "$product" \
-                --site "$site" \
-                --year "$year" \
-                --month "$month" \
-                --day "$day" \
-                --out "build/${product}.bin"
+              if [ "$scope" = month ]; then
+                cargo run --release -p omegaflow-harvest --bin swpc_radio_compiler -- \
+                  --product "$product" \
+                  --site "$site" \
+                  --year "$year" \
+                  --month "$month" \
+                  --month-batch \
+                  --out "build/${product}.bin"
+              else
+                cargo run --release -p omegaflow-harvest --bin swpc_radio_compiler -- \
+                  --product "$product" \
+                  --site "$site" \
+                  --year "$year" \
+                  --month "$month" \
+                  --day "$day" \
+                  --out "build/${product}.bin"
+              fi
               ;;
             culgoora)
               cargo run --release -p omegaflow-harvest --bin swpc_radio_compiler -- \
                 --product culgoora \
                 --year "$year" \
                 --month "$month" \
+                --absent-ok \
                 --out "build/${product}.bin"
               ;;
             *)
@@ -72,8 +91,14 @@ jobs:
               exit 1
               ;;
           esac
-          test -s "build/${product}.bin"
-          sha256sum "build/${product}.bin"
+          if [ -s "build/${product}.bin" ]; then
+            sha256sum "build/${product}.bin"
+          elif [ "$product" = culgoora ] || [ "$scope" = month ]; then
+            echo "absent product=$product year=$year month=$month (no asset)"
+          else
+            echo "no asset for product=$product year=$year month=$month day=$day" >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
