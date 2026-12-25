@@ -84,12 +84,16 @@ fn iso_to_unix(s: &str) -> Option<i64> {
     let mut tp = t.split(':');
     let hh: i64 = tp.next()?.parse().ok()?;
     let mm: i64 = tp.next()?.parse().ok()?;
-    let ss: i64 = tp.next()?.parse().ok()?;
     let a = (14 - m) / 12;
     let yy = y + 4800 - a;
     let jdn =
         d + (153 * (m + 12 * a - 3) + 2) / 5 + 365 * yy + yy / 4 - yy / 100 + yy / 400 - 32045;
-    Some((jdn - 2440588) * 86_400 + hh * 3600 + mm * 60 + ss)
+    let base = (jdn - 2440588) * 86_400 + hh * 3600 + mm * 60;
+    let Some(sec) = tp.next() else {
+        return Some(base);
+    };
+    let ss: i64 = sec.parse().ok()?;
+    Some(base + ss)
 }
 
 fn sealed_sheet_hash(path: &str) -> Result<String, String> {
