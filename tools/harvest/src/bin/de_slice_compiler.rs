@@ -35,46 +35,73 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") || args.is_empty() {
         println!(
-            "usage: de_slice_compiler --kernel <file.bsp> --target <id> --out <file.slice>\n\
-             \x20 --window-start <jd> --window-years <n> [--all-segments]\n\
-             \x20 [--kernel-sha256 <hex>] [--expect-sha256 <hex>]\n\
+            "usage: de_slice_compiler --kernel <file.bsp> [--kernel <file.bsp> ...]\n\
+             \x20 --target <id> --out <file.slice> --window-start <jd> --window-years <n>\n\
+             \x20 [--all-segments] [--kernel-sha256 <hex> ...] [--expect-sha256 <hex>]\n\
              \n\
              Copies the type 2/3 records of the target's chain into an EPHS container.\n\
              Without --all-segments only the segments the chain needs are kept.\n\
-             --kernel-sha256 checks the input kernel; --expect-sha256 checks the written container."
+             Each --kernel-sha256 checks the matching --kernel in order; --expect-sha256\n\
+             checks the written container."
         );
         return;
     }
 
-    let kernel = required(&args, "--kernel");
+    let kernels: Vec<String> = args
+        .windows(2)
+        .filter(|w| w[0] == "--kernel")
+        .map(|w| w[1].clone())
+        .collect();
+    if kernels.is_empty() {
+        required(&args, "--kernel");
+    }
     let target: i32 = number(&args, "--target");
     let out = required(&args, "--out");
     let start_jd: f64 = number(&args, "--window-start");
     let years: f64 = number(&args, "--window-years");
     let all = args.iter().any(|a| a == "--all-segments");
+    let kernel_shas: Vec<String> = args
+        .windows(2)
+        .filter(|w| w[0] == "--kernel-sha256")
+        .map(|w| w[1].clone())
+        .collect();
+    if !kernel_shas.is_empty() && kernel_shas.len() != kernels.len() {
+        eprintln!(
+            "de_slice: {} --kernel-sha256 for {} --kernel — the check stays void",
+            kernel_shas.len(),
+            kernels.len()
+        );
+        std::process::exit(2);
+    }
 
-    if let Some(expected) = arg(&args, "--kernel-sha256") {
-        let bytes = match std::fs::read(&kernel) {
-            Ok(v) => v,
+    let mut slices = Vec::new();
+    let mut unsupported = 0usize;
+    for (index, kernel) in kernels.iter().enumerate() {
+        if let Some(expected) = kernel_shas.get(index) {
+            let bytes = match std::fs::read(kernel) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("de_slice: {kernel} liest nicht: {e}");
+                    std::process::exit(2);
+                }
+            };
+            let actual = sha256_hex(&bytes);
+            if &actual != expected {
+                eprintln!("de_slice: {kernel} sha256 {actual} weicht ab von {expected}");
+                std::process::exit(2);
+            }
+        }
+        match slice_kernel(kernel) {
+            Ok((mut part, bad)) => {
+                slices.append(&mut part);
+                unsupported += bad;
+            }
             Err(e) => {
                 eprintln!("de_slice: {kernel} liest nicht: {e}");
                 std::process::exit(2);
             }
-        };
-        let actual = sha256_hex(&bytes);
-        if actual != expected {
-            eprintln!("de_slice: {kernel} sha256 {actual} weicht ab von {expected}");
-            std::process::exit(2);
         }
     }
-
-    let (mut slices, unsupported) = match slice_kernel(&kernel) {
-        Ok(v) => v,
-        Err(e) => {
-            eprintln!("de_slice: {kernel} liest nicht: {e}");
-            std::process::exit(2);
-        }
-    };
     if slices.is_empty() {
         eprintln!("de_slice: no type 2/3 segment copied");
         std::process::exit(2);
