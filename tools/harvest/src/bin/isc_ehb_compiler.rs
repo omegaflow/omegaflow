@@ -294,7 +294,9 @@ fn fetch_body(args: &[String]) -> Result<Vec<u8>, String> {
         Some(u) => u,
         None => {
             let Some(year) = arg_value(args, "--year") else {
-                return Err("--year <YYYY> absent — the bulletin year is named, never defaulted".into());
+                return Err(
+                    "--year <YYYY> absent — the bulletin year is named, never defaulted".into(),
+                );
             };
             format!("{ROUTE}/{year}.res.gz")
         }

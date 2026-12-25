@@ -95,7 +95,9 @@ fn main() {
         return;
     };
     let Some(indices_bin) = arg_value(&args, "--indices-bin") else {
-        eprintln!("--indices-bin <raw-compiled OMNI2 indices bin> absent — the indices stay pending");
+        eprintln!(
+            "--indices-bin <raw-compiled OMNI2 indices bin> absent — the indices stay pending"
+        );
         return;
     };
     if start_year >= end_year {

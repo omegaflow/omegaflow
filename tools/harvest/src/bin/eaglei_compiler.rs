@@ -121,8 +121,9 @@ fn gazetteer_text(url: &str) -> Result<String, String> {
 fn run(args: &[String]) -> Result<(), String> {
     let lsk = embedded_lsk().ok_or("the embedded naif0012 table stays unread")?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let year = arg_value(args, "--year")
-        .ok_or_else(|| "--year <YYYY> absent — the dataset year is named, never defaulted".to_string())?;
+    let year = arg_value(args, "--year").ok_or_else(|| {
+        "--year <YYYY> absent — the dataset year is named, never defaulted".to_string()
+    })?;
     let out = match arg_value(args, "--out") {
         Some(v) => v,
         None => format!("eaglei_{year}.bin"),

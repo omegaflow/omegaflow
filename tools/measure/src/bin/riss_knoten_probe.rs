@@ -114,7 +114,9 @@ fn borrowed_ledger(
             Some(WiseRead::NoSource) => {
                 format!("allwise no source within {WISE_RADIUS_ARCSEC:.0} arcsec (0 honored)")
             }
-            Some(WiseRead::Pending) | None => "independent window pending (nicht_gemessen)".to_string(),
+            Some(WiseRead::Pending) | None => {
+                "independent window pending (nicht_gemessen)".to_string()
+            }
         },
     };
     let tail = match gate {
@@ -482,7 +484,9 @@ fn usage() {
 }
 
 fn grammar() {
-    println!("=== the riss-knoten ledger grammar (one line per pair, zwirn / riss / pending (nicht_gemessen)) ===");
+    println!(
+        "=== the riss-knoten ledger grammar (one line per pair, zwirn / riss / pending (nicht_gemessen)) ==="
+    );
     println!(
         "{}",
         body_ledger(
@@ -580,7 +584,9 @@ fn main() {
     let jd = epoch_from_args(&args);
 
     let Some(origin) = frame_origin_name() else {
-        println!("riss-knoten: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
+        println!(
+            "riss-knoten: the frame origin is pending (nicht_gemessen) from the body table — no sun line"
+        );
         return;
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
@@ -940,7 +946,9 @@ mod tests {
     fn borrowed_sense_with_a_missing_broker_is_absent() {
         let line = borrowed_ledger("unregistered", None, None, None);
         assert!(line.contains("state pending (nicht_gemessen)"));
-        assert!(line.contains("broker class pending (nicht_gemessen); independent window pending (nicht_gemessen)"));
+        assert!(line.contains(
+            "broker class pending (nicht_gemessen); independent window pending (nicht_gemessen)"
+        ));
     }
 
     #[test]

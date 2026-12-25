@@ -10,7 +10,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-
 #[derive(Clone)]
 struct IndexEntry {
     url: String,
@@ -785,9 +784,7 @@ fn main() {
         i += 1;
     }
     let Some(jd) = probe_jd else {
-        eprintln!(
-            "ephemeris_compiler: raw reader modes are --index, --summarize and --probe"
-        );
+        eprintln!("ephemeris_compiler: raw reader modes are --index, --summarize and --probe");
         std::process::exit(2);
     };
     let mut fk = FkFile::parse("");
@@ -852,4 +849,3 @@ fn main() {
         }
     }
 }
-

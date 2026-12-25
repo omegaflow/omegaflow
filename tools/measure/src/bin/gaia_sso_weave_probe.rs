@@ -177,7 +177,10 @@ fn main() {
             }
             GaiaFold::Absent { line } => {
                 absent += 1;
-                println!("weberin-gaia {} pending (nicht_gemessen) sep pending (nicht_gemessen) missing {line}", v.name);
+                println!(
+                    "weberin-gaia {} pending (nicht_gemessen) sep pending (nicht_gemessen) missing {line}",
+                    v.name
+                );
             }
             GaiaFold::Unjudgeable { transits } => {
                 unjudgeable += 1;

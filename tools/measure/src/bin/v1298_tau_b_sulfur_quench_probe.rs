@@ -320,7 +320,9 @@ fn run_report() -> Result<String, String> {
     out.push('\n');
 
     out.push_str("== Findings ==\n");
-    out.push_str("  the computed sweep and verdict lines above are the measured thermodynamic envelope;\n");
+    out.push_str(
+        "  the computed sweep and verdict lines above are the measured thermodynamic envelope;\n",
+    );
     out.push_str("  the layer equilibrium at 450 K, the freeze-in source and the retrieved-band distance are printed per logZ from the solver output (no fixed result numbers are carried here).\n");
     out.push('\n');
 

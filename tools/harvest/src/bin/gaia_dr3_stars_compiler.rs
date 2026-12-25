@@ -287,9 +287,7 @@ fn cell_i32(v: &JsonVal) -> Option<i32> {
 fn tap_count(sync_root: &str, adql: &str, poll_timeout_s: u64) -> Option<usize> {
     let body = tap_query(sync_root, adql, poll_timeout_s)?;
     let (names, rows) = tap_json_rows(&body)?;
-    let idx = names
-        .iter()
-        .position(|n| n.eq_ignore_ascii_case("n"))?;
+    let idx = names.iter().position(|n| n.eq_ignore_ascii_case("n"))?;
     let v = rows.first()?.get(idx).and_then(cell_f64)?;
     if !v.is_finite() || v < 0.0 || (v - v.round()).abs() > 1e-6 {
         return None;
@@ -577,11 +575,7 @@ fn load_hip_bright(bytes: &[u8]) -> Vec<BrightRow> {
     rows
 }
 
-fn crossmatch_rv(
-    sync_root: &str,
-    hips: &[i32],
-    poll_timeout_s: u64,
-) -> Option<HashMap<i32, f64>> {
+fn crossmatch_rv(sync_root: &str, hips: &[i32], poll_timeout_s: u64) -> Option<HashMap<i32, f64>> {
     let mut out = HashMap::new();
     for chunk in hips.chunks(HIP_RV_BATCH) {
         let ids = chunk
@@ -658,7 +652,9 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => {
-            eprintln!("--out <star bin> absent — usage: gaia_dr3_stars_compiler --tap URL --hip-main URL_OR_PATH --out inputs/dr3_stars.bin [--manifest PATH] [--max-rows N]");
+            eprintln!(
+                "--out <star bin> absent — usage: gaia_dr3_stars_compiler --tap URL --hip-main URL_OR_PATH --out inputs/dr3_stars.bin [--manifest PATH] [--max-rows N]"
+            );
             std::process::exit(2);
         }
     };
@@ -672,7 +668,9 @@ fn main() {
     let hip_spec = match arg_value(&args, "--hip-main") {
         Some(v) => v,
         None => {
-            eprintln!("--hip-main <hip_main.dat URL or path> absent — the bright-star union V < 1.94 stays uncovered");
+            eprintln!(
+                "--hip-main <hip_main.dat URL or path> absent — the bright-star union V < 1.94 stays uncovered"
+            );
             std::process::exit(2);
         }
     };
@@ -688,17 +686,18 @@ fn main() {
             DEFAULT_MAX_ROWS
         }
     };
-    let poll_timeout_s = match arg_value(&args, "--poll-timeout").and_then(|v| v.parse::<u64>().ok()) {
-        Some(v) if v > 0 => v,
-        Some(_) => {
-            eprintln!("--poll-timeout 0 carries no poll window");
-            std::process::exit(2);
-        }
-        None => {
-            eprintln!("--poll-timeout absent — {DEFAULT_POLL_TIMEOUT_S} s stands");
-            DEFAULT_POLL_TIMEOUT_S
-        }
-    };
+    let poll_timeout_s =
+        match arg_value(&args, "--poll-timeout").and_then(|v| v.parse::<u64>().ok()) {
+            Some(v) if v > 0 => v,
+            Some(_) => {
+                eprintln!("--poll-timeout 0 carries no poll window");
+                std::process::exit(2);
+            }
+            None => {
+                eprintln!("--poll-timeout absent — {DEFAULT_POLL_TIMEOUT_S} s stands");
+                DEFAULT_POLL_TIMEOUT_S
+            }
+        };
 
     let bands = match plan_bands(&tap, MAG_LO, MAG_HI, max_rows, poll_timeout_s) {
         Some(v) => v,
@@ -793,9 +792,7 @@ fn main() {
             "rhi",
         ] {
             if !columns.iter().any(|(k, _)| k.as_str() == key) {
-                eprintln!(
-                    "band [{lo:.6}, {hi:.6}) carries no column {key}; available: {names:?}"
-                );
+                eprintln!("band [{lo:.6}, {hi:.6}) carries no column {key}; available: {names:?}");
                 std::process::exit(1);
             }
         }

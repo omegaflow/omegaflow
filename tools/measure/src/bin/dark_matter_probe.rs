@@ -809,7 +809,9 @@ fn main() {
                             radius_m: 0.0,
                         });
                     }
-                    _ => eprintln!("{name}: gm pending (nicht_gemessen) — the body does not carry the mass"),
+                    _ => eprintln!(
+                        "{name}: gm pending (nicht_gemessen) — the body does not carry the mass"
+                    ),
                 }
             }
             None => eprintln!("{name}: bin parse void"),
@@ -823,7 +825,9 @@ fn main() {
         );
     }
     let Some(host) = omegaflow::odp::dsn_host() else {
-        eprintln!("host declaration void — the reference body of the residue is pending (nicht_gemessen)");
+        eprintln!(
+            "host declaration void — the reference body of the residue is pending (nicht_gemessen)"
+        );
         return;
     };
     let earth_j2 = planets.iter().find(|p| p.name == host).map(|p| p.j2);

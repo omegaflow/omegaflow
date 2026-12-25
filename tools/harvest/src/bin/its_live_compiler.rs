@@ -587,11 +587,7 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let lsk: LeapSeconds = embedded_lsk()
         .ok_or_else(|| "the embedded naif0012.tls stays unread — no TDB clock".to_string())?;
-    let earth = omegaflow_harvest::load_exact_body_ephemeris(
-        "its_live_compiler",
-        args,
-        &receiver,
-    )?;
+    let earth = omegaflow_harvest::load_exact_body_ephemeris("its_live_compiler", args, &receiver)?;
     let eph = HashMap::from([(receiver.clone(), earth)]);
 
     if probe_mode {

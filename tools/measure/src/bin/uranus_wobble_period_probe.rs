@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes,
-    parse_exact_ephemeris,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, parse_exact_ephemeris,
 };
 
 const UNIX_JD_OFFSET: f64 = 2440587.5;
@@ -284,7 +283,9 @@ fn main() {
             (x, y, z, m)
         }
         _ => {
-            eprintln!("uranus-wobble: ephemeris_uranus_c.slice or ephemeris_uranus.slice pending (nicht_gemessen)");
+            eprintln!(
+                "uranus-wobble: ephemeris_uranus_c.slice or ephemeris_uranus.slice pending (nicht_gemessen)"
+            );
             return;
         }
     };

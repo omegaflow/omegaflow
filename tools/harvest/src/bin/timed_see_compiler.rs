@@ -124,7 +124,9 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         None => {
             let Some(year) = arg_value(args, "--year").and_then(|v| v.parse::<i64>().ok()) else {
-                return Err("--year <YYYY> absent — the source year is named, never defaulted".into());
+                return Err(
+                    "--year <YYYY> absent — the source year is named, never defaulted".into(),
+                );
             };
             (format!("{BASE}/{year}_TIMED_SEE_obs.dat"), Some(year))
         }

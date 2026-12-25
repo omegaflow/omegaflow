@@ -37,7 +37,8 @@ fn load_ephemeris(name: &str, args: &[String]) -> Option<BodyEphemeris> {
         Some(p) => std::fs::read(&p).ok(),
         None => {
             let url = format!("{}/ephemeris_{}.slice", CDN_BASE, name);
-            fetch_raw_bytes(&url).or_else(|| std::fs::read(format!("ephemeris_{}.slice", name)).ok())
+            fetch_raw_bytes(&url)
+                .or_else(|| std::fs::read(format!("ephemeris_{}.slice", name)).ok())
         }
     };
     bytes.and_then(|b| parse_exact_ephemeris_named(&b, name))

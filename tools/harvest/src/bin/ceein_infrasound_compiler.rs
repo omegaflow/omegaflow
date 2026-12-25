@@ -14,7 +14,6 @@ const NETLOC: &str = "ceein.infp.ro";
 const NETWORK: &str = "C9";
 const CHANNEL: &str = "BDF";
 
-
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
         .position(|a| a == name)

@@ -230,7 +230,9 @@ fn main() {
         return;
     };
     let Some(origin) = omegaflow::weberin::frame_origin_name() else {
-        println!("weberin-verdicts: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
+        println!(
+            "weberin-verdicts: the frame origin is pending (nicht_gemessen) from the body table — no sun line"
+        );
         return;
     };
     let mut sun_map: HashMap<String, BodyEphemeris> = HashMap::new();

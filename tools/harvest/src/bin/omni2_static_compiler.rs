@@ -139,7 +139,8 @@ fn main() {
         eprintln!("--window-start <year> absent — the window is named, never defaulted");
         std::process::exit(2);
     };
-    let Some(end_year) = arg_value(&args, "--window-end").and_then(|v| v.parse::<i64>().ok()) else {
+    let Some(end_year) = arg_value(&args, "--window-end").and_then(|v| v.parse::<i64>().ok())
+    else {
         eprintln!("--window-end <year> absent — the window is named, never defaulted");
         std::process::exit(2);
     };

@@ -486,7 +486,10 @@ fn main() {
                 ));
             }
             None => {
-                report.push_str(&format!("  {} : pending (nicht_gemessen) — no residual vector\n", line.word));
+                report.push_str(&format!(
+                    "  {} : pending (nicht_gemessen) — no residual vector\n",
+                    line.word
+                ));
             }
         }
     }

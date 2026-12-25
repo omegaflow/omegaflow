@@ -403,7 +403,8 @@ fn main() {
         "z carried as delivered (height m); the VDatum MLLW->ellipsoid chain is unbuilt (no GTX reader) and measured absent for Hawaii — no HI tidal grid in vdatum_regional_20250917.zip (844 CD entries) nor vdatum_all_20250917.zip (1912 CD entries), CD range-read 2026-09-17 — so a Hawaii z stays as delivered"
     );
 
-    let eph_body = match omegaflow_harvest::load_exact_body_ephemeris("las_compiler", &args, &body) {
+    let eph_body = match omegaflow_harvest::load_exact_body_ephemeris("las_compiler", &args, &body)
+    {
         Ok(eph) => eph,
         Err(msg) => {
             eprintln!("{body} ephemeris: {msg}");

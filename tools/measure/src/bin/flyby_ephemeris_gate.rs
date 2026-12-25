@@ -49,14 +49,18 @@ fn load_line(word: &str, juice_path: &str, earth_path: &str) -> Option<Line> {
     let juice_bytes = match std::fs::read(juice_path) {
         Ok(b) => b,
         Err(_) => {
-            println!("{word}: juice bin pending (nicht_gemessen) ({juice_path}) — the line stays pending");
+            println!(
+                "{word}: juice bin pending (nicht_gemessen) ({juice_path}) — the line stays pending"
+            );
             return None;
         }
     };
     let earth_bytes = match std::fs::read(earth_path) {
         Ok(b) => b,
         Err(_) => {
-            println!("{word}: earth bin pending (nicht_gemessen) ({earth_path}) — the line stays pending");
+            println!(
+                "{word}: earth bin pending (nicht_gemessen) ({earth_path}) — the line stays pending"
+            );
             return None;
         }
     };

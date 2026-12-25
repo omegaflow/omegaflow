@@ -7,7 +7,6 @@ const NETLOC: &str = "waterqualitydata.us";
 const BASE: &str = "https://www.waterqualitydata.us/data/Result/search";
 const ASSET: &str = "wqp_result.csv.zip";
 
-
 const CHARACTERISTICS: [&str; 10] = [
     "Temperature, water",
     "pH",

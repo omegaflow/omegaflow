@@ -468,7 +468,9 @@ fn main() {
         return;
     };
     let Some(dbdt_bin) = arg_after(&args, "--dbdt-bin") else {
-        println!("--dbdt-bin <raw-compiled INTERMAGNET dB/dt bin> absent — the station series stays pending");
+        println!(
+            "--dbdt-bin <raw-compiled INTERMAGNET dB/dt bin> absent — the station series stays pending"
+        );
         return;
     };
     let kp_threshold = arg_after(&args, "--kp-threshold")

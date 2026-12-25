@@ -235,7 +235,9 @@ fn main() {
             println!(
                 "  {rl}: n_days {nd}  pooled-day median {} Hz  spearman(dayRMS vs day) {}",
                 absent::number(*med, 1),
-                rho.map_or("pending (nicht_gemessen)".to_string(), |r| format!("{r:+.2}"))
+                rho.map_or("pending (nicht_gemessen)".to_string(), |r| format!(
+                    "{r:+.2}"
+                ))
             );
         }
         println!("  per (year, quarter, regime): n days, median day RMS Hz");
@@ -350,7 +352,9 @@ fn main() {
                         (Some(o), Some(c)) if c != 0.0 => format!("{:.1}x", o / c),
                         _ => "pending (nicht_gemessen)".to_string(),
                     },
-                    rho_all.map_or("pending (nicht_gemessen)".to_string(), |r| format!("{r:+.2}"))
+                    rho_all.map_or("pending (nicht_gemessen)".to_string(), |r| format!(
+                        "{r:+.2}"
+                    ))
                 );
             }
         }

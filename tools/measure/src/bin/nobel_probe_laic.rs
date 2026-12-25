@@ -129,7 +129,9 @@ fn main() {
         .position(|a| a == "--bin")
         .and_then(|i| args.get(i + 1))
     else {
-        eprintln!("--bin <raw-derived laic bin> absent — run laic_raw_compiler first; the run stays pending (0 honored)");
+        eprintln!(
+            "--bin <raw-derived laic bin> absent — run laic_raw_compiler first; the run stays pending (0 honored)"
+        );
         return;
     };
     let Some(bytes) = std::fs::read(path).ok() else {

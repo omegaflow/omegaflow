@@ -564,7 +564,9 @@ fn main() {
                     fmt_frac(cq, nqj)
                 ));
             }
-            None => push("  robust-day J quartile pending (nicht_gemessen) (no geometry)".to_string()),
+            None => {
+                push("  robust-day J quartile pending (nicht_gemessen) (no geometry)".to_string())
+            }
         }
         let mut lrms = Vec::new();
         let mut lj = Vec::new();

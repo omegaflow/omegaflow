@@ -620,7 +620,9 @@ fn main() {
         let moon_bin = match arg_value(&args, "--moon-bin") {
             Some(v) => v,
             None => {
-                eprintln!("de2_conditional_te: --cond lunar needs --moon-bin <ephemeris_moon.slice>");
+                eprintln!(
+                    "de2_conditional_te: --cond lunar needs --moon-bin <ephemeris_moon.slice>"
+                );
                 std::process::exit(2);
             }
         };

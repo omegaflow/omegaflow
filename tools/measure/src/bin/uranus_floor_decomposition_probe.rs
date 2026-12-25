@@ -961,7 +961,10 @@ fn main() {
             }
         }
         if n == 0 {
-            report.push_str(&format!("  {} : pending (nicht_gemessen) — no reduced rows\n", line.word));
+            report.push_str(&format!(
+                "  {} : pending (nicht_gemessen) — no reduced rows\n",
+                line.word
+            ));
             continue;
         }
         let rms = (sum2 / n as f64).sqrt();
@@ -995,7 +998,9 @@ fn main() {
             Some(sig) => format!(
                 "c_dcr {c:+.3e} ± {s:.3e} ({sig:.1}σ) — the fitted zenith term amplitude {amp} mas"
             ),
-            None => "the zenith/refraction coefficient sigma is pending (nicht_gemessen)".to_string(),
+            None => {
+                "the zenith/refraction coefficient sigma is pending (nicht_gemessen)".to_string()
+            }
         };
         report.push_str(&format!(
             "  {} : {carried}; reduced RMS {rms1} mas\n",

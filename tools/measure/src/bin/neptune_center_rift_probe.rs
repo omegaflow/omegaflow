@@ -197,7 +197,10 @@ fn main() {
         for b in (a + 1)..3 {
             let v = &pair_vec[a][b];
             if v.is_empty() {
-                report.push_str(&format!("  {} − {} : pending (nicht_gemessen)\n", names[a], names[b]));
+                report.push_str(&format!(
+                    "  {} − {} : pending (nicht_gemessen)\n",
+                    names[a], names[b]
+                ));
                 continue;
             }
             let mut sx = 0.0;

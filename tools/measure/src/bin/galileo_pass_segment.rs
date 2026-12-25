@@ -669,7 +669,10 @@ fn main() {
         }
         out.push(String::new());
     } else {
-        out.push("D/E skipped — ephemeris bins pending (nicht_gemessen) (geometry unmeasured)".to_string());
+        out.push(
+            "D/E skipped — ephemeris bins pending (nicht_gemessen) (geometry unmeasured)"
+                .to_string(),
+        );
         out.push(String::new());
     }
 

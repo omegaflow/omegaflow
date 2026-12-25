@@ -483,11 +483,15 @@ fn main() {
         return;
     };
     let Some(host) = dsn_host() else {
-        eprintln!("neptune-apparent-chain: host declaration void — the observer body is pending (nicht_gemessen)");
+        eprintln!(
+            "neptune-apparent-chain: host declaration void — the observer body is pending (nicht_gemessen)"
+        );
         return;
     };
     let Some(earth) = load(&format!("ephemeris_{host}.slice")) else {
-        eprintln!("neptune-apparent-chain: ephemeris {host} void — the geocenter is pending (nicht_gemessen)");
+        eprintln!(
+            "neptune-apparent-chain: ephemeris {host} void — the geocenter is pending (nicht_gemessen)"
+        );
         return;
     };
     let mut neptune_map = HashMap::new();

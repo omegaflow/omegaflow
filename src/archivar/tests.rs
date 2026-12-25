@@ -5782,7 +5782,7 @@ fn test_earth_zenith_geometry() {
     );
 }
 
- #[test]
+#[test]
 fn test_rotation_matrix_empty_props() {
     use std::collections::HashMap;
     let tdb = 3.0 * 86400.0;
@@ -6617,7 +6617,7 @@ fn test_sense_membrane_delivers_sun_sample_with_zero_floor() {
     assert_eq!(records[0].3, 4.0e16);
 }
 
- #[test]
+#[test]
 fn test_fetch_dispatch_gate_admits_em_source() {
     let fc = FieldConfig {
         key: "flux".into(),
@@ -6809,7 +6809,7 @@ fn test_fetch_duration_ring_median_and_wrap() {
     assert!(super::median_fetch_duration(&ring, len).is_some());
 }
 
-  #[test]
+#[test]
 fn test_fetch_dispatch_gate_forceless_field_refused() {
     let fc = FieldConfig {
         key: "x".into(),
@@ -7973,7 +7973,7 @@ fn test_wind_orbit_bin_positions_when_present() {
     assert!(super::body_barycenter_position("wind", records[0].0 - 1.0e8, &map).is_none());
 }
 
- #[test]
+#[test]
 #[ignore = "live network sweep (curl -m 2048s, up to 600 sources); run via the live gate"]
 fn test_live_sources_extract() {
     let srcs = super::load_sources();

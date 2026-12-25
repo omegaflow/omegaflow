@@ -467,5 +467,4 @@ mod tests {
         assert_eq!(valid_level(f64::INFINITY, None), None);
         assert_eq!(valid_level(0.0, None), Some(0.0));
     }
-
 }

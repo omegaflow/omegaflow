@@ -532,8 +532,7 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let lsk = embedded_lsk()
         .ok_or_else(|| "the embedded naif0012.tls stays unread — no date→TDB step".to_string())?;
-    let body_eph =
-        omegaflow_harvest::load_exact_body_ephemeris("worldclim_compiler", args, &body)?;
+    let body_eph = omegaflow_harvest::load_exact_body_ephemeris("worldclim_compiler", args, &body)?;
     let eph = HashMap::from([(body.clone(), body_eph)]);
 
     std::fs::create_dir_all(&out_dir)

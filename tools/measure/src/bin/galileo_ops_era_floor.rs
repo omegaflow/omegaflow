@@ -311,7 +311,10 @@ fn main() {
                 .collect();
             let name = if floor { "floor" } else { "strong" };
             if srows.is_empty() {
-                both(&mut rep, format!("  {name}: n = 0 cells (pending (nicht_gemessen))"));
+                both(
+                    &mut rep,
+                    format!("  {name}: n = 0 cells (pending (nicht_gemessen))"),
+                );
                 continue;
             }
             let n_samp: usize = srows.iter().map(|c| c.n).sum();
@@ -375,7 +378,9 @@ fn main() {
                 if sub.is_empty() {
                     file(
                         &mut rep,
-                        format!("  mode {mode} st{st} {wname}: n cells 0 (pending (nicht_gemessen))"),
+                        format!(
+                            "  mode {mode} st{st} {wname}: n cells 0 (pending (nicht_gemessen))"
+                        ),
                     );
                 } else {
                     let rms_v: Vec<f64> = sub.iter().map(|c| c.rms).collect();

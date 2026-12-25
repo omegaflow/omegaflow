@@ -128,7 +128,9 @@ fn main() {
                     worst = worst.max((rot[row][col] - m[row * 3 + col]).abs());
                 }
             }
-            println!("matrix from the exact frame vs matrix from the angles: {worst:.3e} per element");
+            println!(
+                "matrix from the exact frame vs matrix from the angles: {worst:.3e} per element"
+            );
         } else {
             println!("orientation pending (nicht_gemessen) (pending) — pass --pck <raw.tpc>");
         }

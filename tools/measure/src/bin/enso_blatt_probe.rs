@@ -554,15 +554,25 @@ fn main() {
             .and_then(|i| args.get(i + 1))
             .cloned()
     };
-    let (Some(omni_bin), Some(ersst_bin), Some(tao_csv), Some(comcat_bin), Some(qbo_csv), Some(d20_csv)) = (
+    let (
+        Some(omni_bin),
+        Some(ersst_bin),
+        Some(tao_csv),
+        Some(comcat_bin),
+        Some(qbo_csv),
+        Some(d20_csv),
+    ) = (
         arg_val("--omni-bin"),
         arg_val("--ersst-bin"),
         arg_val("--tao-csv"),
         arg_val("--comcat-bin"),
         arg_val("--qbo-csv"),
         arg_val("--d20-csv"),
-    ) else {
-        eprintln!("raw-compiled channel paths absent — pass --omni-bin --ersst-bin --tao-csv --comcat-bin --qbo-csv --d20-csv (0 honored)");
+    )
+    else {
+        eprintln!(
+            "raw-compiled channel paths absent — pass --omni-bin --ersst-bin --tao-csv --comcat-bin --qbo-csv --d20-csv (0 honored)"
+        );
         return;
     };
     let Some(bz) = load_bz(&omni_bin) else {

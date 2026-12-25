@@ -1,6 +1,5 @@
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes,
-    parse_exact_ephemeris,
+    BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, parse_exact_ephemeris,
 };
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
@@ -101,7 +100,10 @@ fn main() {
             .collect();
     }
     if f107.is_empty() {
-        eprintln!("{}: F107 pending (nicht_gemessen) or carries no F107 contract", f107_path);
+        eprintln!(
+            "{}: F107 pending (nicht_gemessen) or carries no F107 contract",
+            f107_path
+        );
         return;
     }
     let eph = load_ephemerides(&args);

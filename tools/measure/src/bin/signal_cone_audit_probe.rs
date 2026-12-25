@@ -687,7 +687,9 @@ fn main() {
     }
     match wind_pos {
         Some(p) => println!("wind-ICRS : [{:.3e}, {:.3e}, {:.3e}] m", p[0], p[1], p[2]),
-        None => println!("wind-ICRS : pending (nicht_gemessen) — the earth ephemeris does not carry the offset"),
+        None => println!(
+            "wind-ICRS : pending (nicht_gemessen) — the earth ephemeris does not carry the offset"
+        ),
     }
     match d_sun_wind {
         Some(d) => println!(
@@ -704,7 +706,9 @@ fn main() {
             "Vwind median over the window = {:.3e} m/s — the wind velocity of the advective channel (register: rtsw proton_speed advection {} m/s, omni flow_speed 0,0)",
             v, RTSW_WIND_ADVECTION_MS
         ),
-        None => println!("Vwind median = pending (nicht_gemessen) — the advective cone carries no v_force (pending (nicht_gemessen))"),
+        None => println!(
+            "Vwind median = pending (nicht_gemessen) — the advective cone carries no v_force (pending (nicht_gemessen))"
+        ),
     }
 
     let mut pairs: Vec<(usize, usize)> = Vec::new();
@@ -872,7 +876,11 @@ fn main() {
             _ => Some(0.0),
         };
         let Some(d) = d else {
-            absent_arrows.push((series[v.from].name, series[v.to].name, "anchor pending (nicht_gemessen)"));
+            absent_arrows.push((
+                series[v.from].name,
+                series[v.to].name,
+                "anchor pending (nicht_gemessen)",
+            ));
             continue;
         };
         let tau_s = v.best_lag as f64 * DAY;
@@ -880,7 +888,11 @@ fn main() {
             match wind_median_ms {
                 Some(v) => v,
                 None => {
-                    absent_arrows.push((series[v.from].name, series[v.to].name, "v_force pending (nicht_gemessen)"));
+                    absent_arrows.push((
+                        series[v.from].name,
+                        series[v.to].name,
+                        "v_force pending (nicht_gemessen)",
+                    ));
                     continue;
                 }
             }
@@ -1015,7 +1027,9 @@ fn main() {
                         );
                     }
                     None => {
-                        println!("positive control: the em law carries no reach — FAILED (pending (nicht_gemessen))")
+                        println!(
+                            "positive control: the em law carries no reach — FAILED (pending (nicht_gemessen))"
+                        )
                     }
                 }
             }
@@ -1024,7 +1038,9 @@ fn main() {
             ),
         }
     } else {
-        println!("positive control: d(sun↔wind) pending (nicht_gemessen) — FAILED (no d/c, no cone test)");
+        println!(
+            "positive control: d(sun↔wind) pending (nicht_gemessen) — FAILED (no d/c, no cone test)"
+        );
     }
 
     println!();
@@ -1080,7 +1096,9 @@ fn main() {
                 d_au / RTSW_WIND_ADVECTION_MS / DAY
             );
         }
-        _ => println!("d(sun↔earth) = pending (nicht_gemessen) — the funnel geometry does not stand (0 honored)"),
+        _ => println!(
+            "d(sun↔earth) = pending (nicht_gemessen) — the funnel geometry does not stand (0 honored)"
+        ),
     }
     println!(
         "The jerk arrows of the Sonden-Front (flyby_probe, fam round): none today — Path 1 + Path 2 are closed, no fam arrow (pre-registration sealed). The cross-check table stays empty (0 honored); future jerk arrows run through the same cone check of this section — shared machine, own table section."

@@ -575,7 +575,9 @@ fn main() {
     }
     eprintln!(
         "retrace plasma source: {} — N1800: {} records, {}..{}, search window {:.1} h",
-        omni2_path.as_deref().unwrap_or("(pending (nicht_gemessen))"),
+        omni2_path
+            .as_deref()
+            .unwrap_or("(pending (nicht_gemessen))"),
         n_series.len(),
         if n_series.is_empty() {
             "-".to_string()

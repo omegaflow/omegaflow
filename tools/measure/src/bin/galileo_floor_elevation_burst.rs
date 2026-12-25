@@ -326,7 +326,9 @@ fn main() {
                 eph.insert(b.to_string(), e);
             }
             None => {
-                println!("galileo_floor_elevation_burst: ephemeris {b} bin pending (nicht_gemessen)");
+                println!(
+                    "galileo_floor_elevation_burst: ephemeris {b} bin pending (nicht_gemessen)"
+                );
                 complete = false;
             }
         }
@@ -787,7 +789,10 @@ fn main() {
             .find(|c| c.station == a.station && c.day == a.day)
             .copied();
         let Some(samp) = day_samp.get(&(a.station, a.day)) else {
-            out.push(format!("{} — station-day cell pending (nicht_gemessen) (0 honored)", a.name));
+            out.push(format!(
+                "{} — station-day cell pending (nicht_gemessen) (0 honored)",
+                a.name
+            ));
             continue;
         };
         match day_cell {

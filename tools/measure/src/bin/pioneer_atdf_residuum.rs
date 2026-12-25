@@ -68,7 +68,9 @@ fn span_date(d: i64) -> String {
 
 fn run(eph: &HashMap<String, BodyEphemeris>) {
     let Some(host) = dsn_host() else {
-        eprintln!("pioneer10: host declaration void — the receiver body is pending (nicht_gemessen)");
+        eprintln!(
+            "pioneer10: host declaration void — the receiver body is pending (nicht_gemessen)"
+        );
         return;
     };
     let path = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin";
@@ -181,7 +183,9 @@ fn run(eph: &HashMap<String, BodyEphemeris>) {
 
 fn main() {
     let Some(host) = dsn_host() else {
-        eprintln!("pioneer10: host declaration void — the receiver body is pending (nicht_gemessen)");
+        eprintln!(
+            "pioneer10: host declaration void — the receiver body is pending (nicht_gemessen)"
+        );
         return;
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();

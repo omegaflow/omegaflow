@@ -52,8 +52,12 @@ fn mpc_line(name: &str, number: Option<u32>, outcome: &BodyOutcome) -> String {
         ),
         BodyOutcome::Riss { sep, knot } => format!(
             "weberin-mpc {name} ({num}) state riss sep {sep:e} knot {}+{}",
-            knot[0].map(|w| w.word()).unwrap_or("pending (nicht_gemessen)"),
-            knot[1].map(|w| w.word()).unwrap_or("pending (nicht_gemessen)")
+            knot[0]
+                .map(|w| w.word())
+                .unwrap_or("pending (nicht_gemessen)"),
+            knot[1]
+                .map(|w| w.word())
+                .unwrap_or("pending (nicht_gemessen)")
         ),
     }
 }
@@ -123,7 +127,9 @@ fn main() {
     }
 
     let Some(origin) = frame_origin_name() else {
-        println!("weberin-mpc: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
+        println!(
+            "weberin-mpc: the frame origin is pending (nicht_gemessen) from the body table — no sun line"
+        );
         return;
     };
     let Some(sun_eph) = read_eph(&eph_dir, origin.as_str()) else {

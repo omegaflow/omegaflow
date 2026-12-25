@@ -262,8 +262,8 @@ fn harvest_mode(args: &[String]) {
     };
     let years: Vec<u32> = years_spec
         .split(',')
-    .filter_map(|y| y.trim().parse().ok())
-    .collect();
+        .filter_map(|y| y.trim().parse().ok())
+        .collect();
     if years.is_empty() {
         eprintln!("--years carries no year");
         std::process::exit(2);

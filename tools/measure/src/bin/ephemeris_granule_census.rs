@@ -161,7 +161,7 @@ fn series(center_jd: f64, half_days: f64) {
     }
 }
 
- fn arg(flag: &str, args: &[String]) -> Option<String> {
+fn arg(flag: &str, args: &[String]) -> Option<String> {
     args.iter()
         .position(|a| a == flag)
         .and_then(|i| args.get(i + 1))

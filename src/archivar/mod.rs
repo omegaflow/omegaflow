@@ -328,8 +328,8 @@ pub mod small_bodies;
 pub mod sniff;
 pub mod snirf;
 pub mod spatial;
-pub mod spk_ephemeris;
 pub mod spectral;
+pub mod spk_ephemeris;
 pub mod stac;
 pub mod star_catalog;
 #[cfg(test)]
@@ -366,9 +366,9 @@ pub use rinex::*;
 pub use spatial::*;
 pub use spk_ephemeris::{
     ExactEphemeris, ExactKernelPaths, ExactOrientation, ExactPosition, exact_ephemeris_coverage_jd,
-    exact_point_body, load_exact_ephemeris, load_exact_ephemeris_path,
-    load_exact_ephemeris_paths, parse_exact_ephemeris, parse_exact_ephemeris_bytes,
-    parse_exact_ephemeris_bytes_with, parse_exact_ephemeris_named,
+    exact_point_body, load_exact_ephemeris, load_exact_ephemeris_path, load_exact_ephemeris_paths,
+    parse_exact_ephemeris, parse_exact_ephemeris_bytes, parse_exact_ephemeris_bytes_with,
+    parse_exact_ephemeris_named,
 };
 pub use types::*;
 pub use units::*;

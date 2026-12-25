@@ -643,7 +643,9 @@ fn main() {
     }
     eprintln!(
         "retrace plasma source: {} — N1800: {} records, {}..{}, search window {:.1} h",
-        omni2_path.as_deref().unwrap_or("(pending (nicht_gemessen))"),
+        omni2_path
+            .as_deref()
+            .unwrap_or("(pending (nicht_gemessen))"),
         n_series.len(),
         if n_series.is_empty() {
             "-".to_string()
@@ -1492,7 +1494,10 @@ fn main() {
                         Some(_) => {
                             eprintln!("  st{st} {y} {cname}/{bname}: {}", fmt_cell(&c));
                         }
-                        None => eprintln!("  st{st} {y} {cname}/{bname}: n={} pending (nicht_gemessen)", c.n),
+                        None => eprintln!(
+                            "  st{st} {y} {cname}/{bname}: n={} pending (nicht_gemessen)",
+                            c.n
+                        ),
                     }
                 }
             }

@@ -742,7 +742,9 @@ fn main() {
                             radius_m: None,
                         });
                     }
-                    _ => eprintln!("{name}: gm pending (nicht_gemessen) — the body does not carry the mass"),
+                    _ => eprintln!(
+                        "{name}: gm pending (nicht_gemessen) — the body does not carry the mass"
+                    ),
                 }
             }
             None => eprintln!("{name}: bin parse void"),

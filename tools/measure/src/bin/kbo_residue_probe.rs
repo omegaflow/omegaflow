@@ -1,8 +1,6 @@
 use omegaflow::archivar::ephemeris::body_table;
 use omegaflow::archivar::ephemeris_slice::{Slice, chain_position, slice_kernel};
-use omegaflow::archivar::{
-    C_LIGHT, J2000_EPOCH, fetch_raw, fetch_raw_bytes, load_sources,
-};
+use omegaflow::archivar::{C_LIGHT, J2000_EPOCH, fetch_raw, fetch_raw_bytes, load_sources};
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::kbo::{FAM_CLASSICAL, KboRec, family_name, rec_from_row, state_at};
 use omegaflow::te::{surrogate_stats_phase, transfer_entropy_lag};
@@ -21,7 +19,6 @@ struct Planet {
     name: String,
     gm: f64,
 }
-
 
 struct RawTable {
     jd: Vec<f64>,
@@ -800,7 +797,9 @@ fn main() {
             }
             (_, None) => {}
             (None, Some(_)) => {
-                eprintln!("{name}: gm pending (nicht_gemessen) from gm_de440 — the body does not carry the mass")
+                eprintln!(
+                    "{name}: gm pending (nicht_gemessen) from gm_de440 — the body does not carry the mass"
+                )
             }
             (Some(_), Some(_)) => {
                 eprintln!("{name}: gm is not a finite positive mass — body skipped")
@@ -948,7 +947,9 @@ fn main() {
     for name in ["voyager1", "voyager2", "new_horizons"] {
         let long = format!("{name}_long");
         let Some(path) = probe_paths.get(name) else {
-            println!("probe {name:<12} raw Horizons vectors pending (nicht_gemessen) (--probe-{name} <file>) — pending");
+            println!(
+                "probe {name:<12} raw Horizons vectors pending (nicht_gemessen) (--probe-{name} <file>) — pending"
+            );
             continue;
         };
         let Some(text) = std::fs::read_to_string(path).ok() else {
@@ -965,7 +966,9 @@ fn main() {
             table.jd.len()
         );
         eph.raw.insert(long.clone(), table);
-        println!("probe {name:<12} raw Horizons vectors: linear interpolation between the raw 2 d samples (no fit)");
+        println!(
+            "probe {name:<12} raw Horizons vectors: linear interpolation between the raw 2 d samples (no fit)"
+        );
         match probe_series(&long, &planets, &eph, dt_d, samples) {
             Some((rs, ws, max_r, window_days)) => {
                 probes_out.push((name.to_string(), rs, ws, max_r, window_days))

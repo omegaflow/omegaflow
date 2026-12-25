@@ -3719,13 +3719,7 @@ fn run_parity(sources: &[SourceConfig], witnesses: &[WitnessRecord]) -> i32 {
         panel: None,
         derived: Vec::new(),
     };
-    let Some(result) = execute(
-        &desc,
-        sources,
-        witnesses,
-        None,
-        &QueryAnchor::empty(),
-    ) else {
+    let Some(result) = execute(&desc, sources, witnesses, None, &QueryAnchor::empty()) else {
         println!();
         println!("PARITY: UNMEASURED (an arm or the alignment stays absent)");
         return 0;

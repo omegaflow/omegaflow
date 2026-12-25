@@ -59,7 +59,9 @@ fn report(path: &str, eph: &BodyEphemeris, size: u64) {
 fn main() {
     let paths: Vec<String> = std::env::args().skip(1).collect();
     if paths.is_empty() {
-        eprintln!("structure: paths pending (nicht_gemessen) — pass one or more ephemeris_*.slice or raw SPK paths");
+        eprintln!(
+            "structure: paths pending (nicht_gemessen) — pass one or more ephemeris_*.slice or raw SPK paths"
+        );
         return;
     }
     for path in &paths {

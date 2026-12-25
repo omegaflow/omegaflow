@@ -149,11 +149,11 @@ fn cheby_value_and_deriv(coeffs: &[f64], tau: f64) -> (f64, f64) {
     let mut value = coeffs[0] * t_prev + coeffs[1] * t_curr;
     let mut deriv = coeffs[1] * dt_curr;
     let two_tau = 2.0 * tau;
-    for k in 2..coeffs.len() {
+    for &coeff in coeffs.iter().skip(2) {
         let t_next = two_tau * t_curr - t_prev;
         let dt_next = 2.0 * t_curr + two_tau * dt_curr - dt_prev;
-        value += coeffs[k] * t_next;
-        deriv += coeffs[k] * dt_next;
+        value += coeff * t_next;
+        deriv += coeff * dt_next;
         t_prev = t_curr;
         t_curr = t_next;
         dt_prev = dt_curr;

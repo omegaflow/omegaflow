@@ -145,9 +145,7 @@ fn main() {
         };
         let slices = e.exact.as_ref().map_or(0, |x| x.slice_count());
         let target = e.exact.as_ref().map_or(0, |x| x.target());
-        println!(
-            "{name:>9}: {slices} slices target {target} | coverage JD {lo:.4}..{hi:.4}"
-        );
+        println!("{name:>9}: {slices} slices target {target} | coverage JD {lo:.4}..{hi:.4}");
     }
 
     println!();
@@ -239,11 +237,15 @@ fn main() {
     }
     match raw_best {
         Some((km, at)) => println!("raw        min |sc-me|   = {km:.1} km at JD {at:.4}"),
-        None => println!("raw        min |sc-me|   = pending (nicht_gemessen) (no common frame reading)"),
+        None => println!(
+            "raw        min |sc-me|   = pending (nicht_gemessen) (no common frame reading)"
+        ),
     }
     match cor_best {
         Some((km, at)) => println!("sign-fixed min |(-sc)-me| = {km:.1} km at JD {at:.4}"),
-        None => println!("sign-fixed min |(-sc)-me| = pending (nicht_gemessen) (no common frame reading)"),
+        None => println!(
+            "sign-fixed min |(-sc)-me| = pending (nicht_gemessen) (no common frame reading)"
+        ),
     }
     let Some(kernel) = arg_value(&args, "--kernel") else {
         println!();
@@ -277,13 +279,19 @@ fn main() {
         };
         println!(
             "JD {jd:.4}  true M10-SSB {} | true |M10| {}",
-            true_m10.map(koord).unwrap_or("pending (nicht_gemessen)".into()),
+            true_m10
+                .map(koord)
+                .unwrap_or("pending (nicht_gemessen)".into()),
             true_mag
         );
         println!(
             "            Mercury-SSB {} | M10-Mercury {}",
-            mer_wrt_ssb.map(koord6).unwrap_or("pending (nicht_gemessen)".into()),
-            m10_wrt_mer.map(koord6).unwrap_or("pending (nicht_gemessen)".into())
+            mer_wrt_ssb
+                .map(koord6)
+                .unwrap_or("pending (nicht_gemessen)".into()),
+            m10_wrt_mer
+                .map(koord6)
+                .unwrap_or("pending (nicht_gemessen)".into())
         );
         if let (Some(true_m10), Some(sc)) = (true_m10, sc) {
             let c = cosine(sc, true_m10);

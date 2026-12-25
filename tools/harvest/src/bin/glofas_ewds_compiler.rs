@@ -207,7 +207,9 @@ fn arg_or(args: &[String], name: &str, default: &str) -> String {
 fn required_arg(args: &[String], name: &str) -> Result<String, String> {
     match arg_value(args, name).filter(|v| !v.is_empty()) {
         Some(v) => Ok(v),
-        None => Err(format!("{name} absent — the request window is named, never defaulted")),
+        None => Err(format!(
+            "{name} absent — the request window is named, never defaulted"
+        )),
     }
 }
 

@@ -143,11 +143,7 @@ fn asset_body_name(asset: &str) -> Option<&str> {
         .or_else(|| asset.strip_prefix("ephemeris_")?.strip_suffix(".bsp"))
 }
 
-fn load_line(
-    spec: &LineSpec,
-    eph_dir: &str,
-    kernels: &ExactKernelPaths,
-) -> Result<Line, String> {
+fn load_line(spec: &LineSpec, eph_dir: &str, kernels: &ExactKernelPaths) -> Result<Line, String> {
     let host = dsn_host().ok_or(
         "dsn host declaration void — the earth body is pending (nicht_gemessen) for the orientation measure",
     )?;
@@ -160,8 +156,16 @@ fn load_line(
         return Err(format!(
             "{} carries props {} and raw orientation {} — pass --pck/--gm-pck/--gfc or --bpc/--fk",
             spec.earth_asset,
-            if earth.props.is_some() { "present" } else { "pending (nicht_gemessen)" },
-            if body_orientation_angles(&earth, J2000_EPOCH).is_some() { "present" } else { "pending (nicht_gemessen)" },
+            if earth.props.is_some() {
+                "present"
+            } else {
+                "pending (nicht_gemessen)"
+            },
+            if body_orientation_angles(&earth, J2000_EPOCH).is_some() {
+                "present"
+            } else {
+                "pending (nicht_gemessen)"
+            },
         ));
     }
     let earth_size = std::fs::metadata(bin_path(eph_dir, spec.netloc, spec.earth_asset))
@@ -330,7 +334,8 @@ fn main() {
                         println!("orientation {}: {ma} carries no body name", spec.word);
                         continue;
                     };
-                    if mars.props.is_none() || body_orientation_angles(&mars, J2000_EPOCH).is_none() {
+                    if mars.props.is_none() || body_orientation_angles(&mars, J2000_EPOCH).is_none()
+                    {
                         println!(
                             "orientation {}: {ma} carries no raw props / orientation — mars pending",
                             spec.word
@@ -459,8 +464,9 @@ mod tests {
             return;
         };
         let (lat, lon, alt) = dsn_station(43).unwrap();
-        let el_analytic = station_sun_elevation(host, lat, lon, alt, t, &line.map_analytic)
-            .expect("lehrbuch gate: the analytic-path DSS43 sun elevation reads pending (nicht_gemessen)");
+        let el_analytic = station_sun_elevation(host, lat, lon, alt, t, &line.map_analytic).expect(
+            "lehrbuch gate: the analytic-path DSS43 sun elevation reads pending (nicht_gemessen)",
+        );
         let el_textbook = textbook_sun_elevation(host, lat, lon, t, &line.map)
             .expect("lehrbuch gate: the textbook sun elevation reads pending (nicht_gemessen)");
         assert!(

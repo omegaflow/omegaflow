@@ -871,6 +871,31 @@ pub fn load_exact_ephemeris_paths(
     };
     build_exact_body(slices, target, kernels, "exact inputs", digest)
 }
+pub fn parse_exact_ephemeris_named(data: &[u8], body_name: &str) -> Option<BodyEphemeris> {
+    match parse_exact_ephemeris_bytes(data, body_name) {
+        Ok(eph) => Some(eph),
+        Err(reason) => {
+            eprintln!("exact ephemeris rejected: {reason}");
+            None
+        }
+    }
+}
+
+pub fn parse_exact_ephemeris(data: &[u8]) -> Option<BodyEphemeris> {
+    match parse_exact_ephemeris_bytes(data, "") {
+        Ok(eph) => Some(eph),
+        Err(reason) => {
+            eprintln!("exact ephemeris rejected: {reason}");
+            None
+        }
+    }
+}
+
+pub fn exact_ephemeris_coverage_jd(eph: &BodyEphemeris) -> Option<(f64, f64)> {
+    let exact = eph.exact.as_ref()?;
+    let (lo, hi) = exact.span_et()?;
+    Some((lo / 86_400.0 + J2000_EPOCH, hi / 86_400.0 + J2000_EPOCH))
+}
 
 #[cfg(test)]
 mod tests {
@@ -1039,30 +1064,4 @@ FRAME_31008_CENTER            = 301\n";
             .clone();
         assert!((angles.1 - earth.pole_dec_at(0.0).unwrap()).abs() < 1e-12);
     }
-}
-
-pub fn parse_exact_ephemeris_named(data: &[u8], body_name: &str) -> Option<BodyEphemeris> {
-    match parse_exact_ephemeris_bytes(data, body_name) {
-        Ok(eph) => Some(eph),
-        Err(reason) => {
-            eprintln!("exact ephemeris rejected: {reason}");
-            None
-        }
-    }
-}
-
-pub fn parse_exact_ephemeris(data: &[u8]) -> Option<BodyEphemeris> {
-    match parse_exact_ephemeris_bytes(data, "") {
-        Ok(eph) => Some(eph),
-        Err(reason) => {
-            eprintln!("exact ephemeris rejected: {reason}");
-            None
-        }
-    }
-}
-
-pub fn exact_ephemeris_coverage_jd(eph: &BodyEphemeris) -> Option<(f64, f64)> {
-    let exact = eph.exact.as_ref()?;
-    let (lo, hi) = exact.span_et()?;
-    Some((lo / 86_400.0 + J2000_EPOCH, hi / 86_400.0 + J2000_EPOCH))
 }

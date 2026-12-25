@@ -1041,7 +1041,10 @@ fn main() {
                 ));
             }
             _ => {
-                report.push_str(&format!("  {} : pending (nicht_gemessen) — no residual rows\n", line.word));
+                report.push_str(&format!(
+                    "  {} : pending (nicht_gemessen) — no residual rows\n",
+                    line.word
+                ));
             }
         }
     }
@@ -1082,7 +1085,10 @@ fn main() {
             }
         }
         if n == 0 {
-            report.push_str(&format!("  {} : pending (nicht_gemessen) — no reduced rows\n", line.word));
+            report.push_str(&format!(
+                "  {} : pending (nicht_gemessen) — no reduced rows\n",
+                line.word
+            ));
             continue;
         }
         let rms = (sum2 / n as f64).sqrt();
@@ -1121,7 +1127,10 @@ fn main() {
                 ));
             }
             None => {
-                report.push_str(&format!("  {} : pending (nicht_gemessen) — no pooled fit\n", line.word));
+                report.push_str(&format!(
+                    "  {} : pending (nicht_gemessen) — no pooled fit\n",
+                    line.word
+                ));
             }
         }
     }

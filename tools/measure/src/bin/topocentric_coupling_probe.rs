@@ -1,5 +1,5 @@
-use omegaflow::archivar::odp::{dsn_host, dsn_station};
 use omegaflow::archivar::light_time_worldline;
+use omegaflow::archivar::odp::{dsn_host, dsn_station};
 use omegaflow_measure::ephs::SliceEph;
 
 const DSN_DEFAULT_S1: i64 = 63;
@@ -21,13 +21,8 @@ impl Station {
 }
 
 enum Worldline<'e> {
-    Body {
-        name: String,
-        eph: &'e SliceEph,
-    },
-    Resting {
-        unit: [f64; 3],
-    },
+    Body { name: String, eph: &'e SliceEph },
+    Resting { unit: [f64; 3] },
 }
 
 impl Worldline<'_> {
@@ -341,10 +336,14 @@ fn report_target(tdb: f64, label: &str, wl: &Worldline, icrs_list: &[Option<[f64
                         );
                     }
                 }
-                None => println!("  station parallax: pending (nicht_gemessen) — a sightline unit is degenerate"),
+                None => println!(
+                    "  station parallax: pending (nicht_gemessen) — a sightline unit is degenerate"
+                ),
             }
         } else {
-            println!("  station parallax: pending (nicht_gemessen) — every station needs an ICRS point at the epoch");
+            println!(
+                "  station parallax: pending (nicht_gemessen) — every station needs an ICRS point at the epoch"
+            );
         }
         if let (Some(fa), Some(fb)) = (
             outcomes.first().and_then(|o| o.fold.as_ref()),
@@ -469,7 +468,9 @@ fn main() {
         });
     for name in &needed {
         if !eph.has_body(name) {
-            println!("  {name}: pending (nicht_gemessen) from the EPHS slices — its worldline carries no point");
+            println!(
+                "  {name}: pending (nicht_gemessen) from the EPHS slices — its worldline carries no point"
+            );
         }
     }
 
@@ -494,7 +495,9 @@ fn main() {
                     println!("    ({:.1} km)", base / 1000.0);
                 }
                 None => {
-                    println!("  station-pair baseline: pending (nicht_gemessen) — the baseline vector is not finite")
+                    println!(
+                        "  station-pair baseline: pending (nicht_gemessen) — the baseline vector is not finite"
+                    )
                 }
             },
             _ => println!(
