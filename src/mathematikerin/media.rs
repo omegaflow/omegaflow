@@ -210,6 +210,34 @@ mod tests {
     }
 
     #[test]
+    fn llm_mediated_medium_values_are_marked() {
+        let mut marked: Vec<String> = Vec::new();
+        for line in MEDIA_PROVENANCE.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            assert_eq!(cols.len(), 7, "provenance row has 7 columns: {line}");
+            if cols[5].starts_with("LLM-vermittelt:") {
+                marked.push(format!("{}.{}.{}.{}", cols[0], cols[1], cols[2], cols[3]));
+            }
+        }
+        marked.sort();
+        assert_eq!(
+            marked,
+            vec![
+                "earth.fluid.air.molecular_diffusivity_m2_s".to_string(),
+                "mars.fluid.atmosphere.molecular_diffusivity_m2_s".to_string(),
+                "moon.solid.regolith.thermal_diffusivity_m2_s".to_string(),
+                "pluto.fluid.atmosphere.sound_m_s".to_string(),
+                "triton.fluid.atmosphere.thermal_diffusivity_m2_s".to_string(),
+            ],
+            "LLM-mediated provenance markers must name exactly the known rows"
+        );
+    }
+
+    #[test]
     fn test_every_data_row_parses() {
         for line in super::MEDIA_PARAMS.lines() {
             let line = line.trim();
