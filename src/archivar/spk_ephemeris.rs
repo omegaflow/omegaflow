@@ -905,7 +905,9 @@ mod tests {
         body_barycenter_position, body_barycenter_velocity, orientation_angles_at,
     };
 
-    fn synthetic_spk(segs: &[(i32, i32, i32, f64, f64, Vec<f64>)]) -> Vec<u8> {
+    type SyntheticSeg = (i32, i32, i32, f64, f64, Vec<f64>);
+
+    fn synthetic_spk(segs: &[SyntheticSeg]) -> Vec<u8> {
         let data_start = 3 * (RECORD_BYTES as u32) / (DOUBLE_BYTES as u32) + 1;
         let summary_size = 2 * DOUBLE_BYTES + 6 * 4;
         let mut addrs = Vec::new();
