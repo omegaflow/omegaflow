@@ -21,6 +21,9 @@ set -u
 
 REPO="${OMEGAFLOW_SECRETS_REPO:-omegaflow/omegaflow}"
 SECRETS="${OMEGAFLOW_SECRETS_FILE:-.secrets.local}"
+if [ ! -e "$SECRETS" ] && [ -e "$HOME/.config/omegaflow/secrets.local" ]; then
+  SECRETS="$HOME/.config/omegaflow/secrets.local"
+fi
 WRITE=0
 [ "${1:-}" = "--set" ] && WRITE=1
 
@@ -58,3 +61,4 @@ done
 
 echo "---"
 [ "$WRITE" -eq 0 ] && echo "secrets-sync: Trockenlauf — mit --set schreiben"
+exit 0
