@@ -58,20 +58,24 @@ waren die elf `de441-light`-Blöcke mit `coverage -3100015.5..8000016.5`
 (ca. 13.200 v. Chr.–17.191 n. Chr.), die beiden NOE4-Blöcke und die
 eigenständigen DE440-/DE442-Blöcke.
 
-Im Register verbleiben **50 `ephemeris_slice`-Blöcke**, erzeugt aus exakten
-SPK-/EPHS-Kopien (DE440s, DE442s, INPOP19a, EPM2021, Petrel19). Die
-registrierte Gesamtdeckung ist damit:
+Im Register verbleiben **50 `ephemeris_slice`-Blöcke** aus den fünf
+Single-Kernel-Familien (DE440s, DE442s, INPOP19a, EPM2021, Petrel19), ergänzt
+um **zehn `de441`-Blöcke**, die aus den beiden NAIF-Rohkerneln
+`de441_part-1.bsp` und `de441_part-2.bsp` (SHA-256 `13757827…` / `3abb17da…`)
+mit `de441-raw-slice.yml` geschnitten wurden (Lauf `51765048157`, 2026-12-25).
+Die registrierte Gesamtdeckung ist damit:
 
 | Generation | Coverage (JD) | ca. Kalender |
 |---|---|---|
+| DE441 | `-3100015.5..8000016.5` | 13200 v. Chr..17191 n. Chr. |
 | DE440s / DE442s | `2396752.5..2506352.5` | 1849-12-26..2150-01-22 |
 | INPOP19a | `2414105.0..2488985.0` | 1897-06-29..2102-07-05 |
 | EPM2021 | `2374000.5..2530000.5` | 1787-09-10..2214-10-22 |
 | Petrel19 | `2378416.5..2490384.5` | 1799-10-13..2106-05-05 |
 
-**Folge.** Die langfristige Deckung vor 1787 und nach 2214 ist nicht mehr
-registriert; der gemeinsame Ephemeriden-Adapter rechnet stattdessen aus den
-exakten Roh-SPK-/EPHS-Kopien der genannten Generationen. Eine Anfrage
-außerhalb dieser Coverage bleibt `pending`/`no_coverage` und wird nicht durch
-einen Fit ersetzt. Neue langfristige Deckung braucht einen eigenen
-Rohdaten-Import mit Quelle, Hash und Coverage im Register.
+**Folge.** Die langfristige Deckung vor 1787 und nach 2214 ist über die zehn
+exakten DE441-Roh-Slices wieder registriert; der gemeinsame Ephemeriden-Adapter
+rechnet aus den exakten Roh-SPK-/EPHS-Kopien der genannten Generationen. Eine
+Anfrage außerhalb dieser Coverage bleibt `pending`/`no_coverage` und wird nicht
+durch einen Fit ersetzt. Die DE441-Slices sind groß (Erde/Mond je ~1,14 GB,
+zusammen ~3,3 GB); sie liegen als Release-Assets im Tag `ssd.jpl.nasa.gov-de`.
