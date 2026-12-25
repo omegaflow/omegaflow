@@ -1,4 +1,5 @@
 name: field-te-query
+# auto-dispatch: manual — field_te_query probe; run explicitly, not on every compiler change
 
 concurrency:
   group: ${{ github.workflow }}

@@ -1,4 +1,5 @@
 name: vlies-matrix-netz-null
+# auto-dispatch: manual — matrix probe; run explicitly, not on every compiler change
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

@@ -1,4 +1,5 @@
 name: gic-stage2
+# auto-dispatch: manual — heavy 350 min stage-2 run; run explicitly, not on every compiler change
 
 concurrency:
   group: ${{ github.workflow }}
@@ -170,7 +171,7 @@ jobs:
           featureOfInterest at sun
           format omni2_serie
           wasGeneratedBy tools/harvest/src/bin/omni2_compiler.rs
-          harvest tools/harvest/src/bin/omni2_compiler.rs --lsk naif0012.tls --out data/omni2_serie_1h.bin --window-start {os.environ['OMNI_START']} --window-end {os.environ['OMNI_END']} --decimate-min {os.environ['OMNI_DECIMATE_MIN']}
+          harvest tools/harvest/src/bin/omni2_compiler.rs --source low-res --lsk naif0012.tls --out data/omni2_serie_1h.bin --window-start {os.environ['OMNI_START']} --window-end {os.environ['OMNI_END']} --decimate-min {os.environ['OMNI_DECIMATE_MIN']}
           Dataset sha256:{os.environ['OMNI_SHA']}
           title cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin
           accessURL file://{run}/data/omni2_serie_1h.bin
