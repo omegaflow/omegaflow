@@ -27,7 +27,7 @@ jobs:
           if [ "$before" = "0000000000000000000000000000000000000000" ]; then
             before='${{ github.sha }}^'
           fi
-          changed=$(git diff --name-only "$before" '${{ github.sha }}' -- 'tools/harvest/src/bin/*.rs' || true)
+          changed=$(git diff -w --name-only "$before" '${{ github.sha }}' -- 'tools/harvest/src/bin/*.rs' || true)
           fail=0
           dispatched=" "
           for path in $changed; do
