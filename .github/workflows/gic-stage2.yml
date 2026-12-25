@@ -72,6 +72,7 @@ jobs:
             --start "$STATION_START" --end "$STATION_END" \
             --out "$RUN_DIR/data/sod_dbdt_1h.bin"
           ./target/release/omni2_compiler \
+            --source low-res \
             --lsk "$RUN_DIR/data/naif0012.tls" \
             --out "$RUN_DIR/data/omni2_serie_1h.bin" \
             --window-start "$OMNI_START" --window-end "$OMNI_END" \

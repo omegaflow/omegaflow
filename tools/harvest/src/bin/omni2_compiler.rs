@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 const BASE: &str = "https://cdaweb.gsfc.nasa.gov/hapi";
+const LOW_RES_BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni";
 const DATASET: &str = "OMNI2_H0_MRG1HR";
 const PARAMS: &str = "BX_GSE1800,BY_GSM1800,BZ_GSM1800,T1800,N1800,V1800,Pressure1800";
 const FILL_B: f64 = 999.9;
@@ -108,7 +109,92 @@ fn keep_positive(v: f64, fill: f64, range: f64) -> bool {
     v.is_finite() && v != fill && v > 0.0 && v <= range
 }
 
+fn harvest_low_res(
+    start_day: i64,
+    end_day: i64,
+    year: i64,
+    decimate_s: f64,
+    buckets: &Mutex<std::collections::HashMap<(u32, i64), Vec<f64>>>,
+    year_rows: &Mutex<usize>,
+    year_fills: &Mutex<usize>,
+) {
+    let url = format!("{LOW_RES_BASE}/omni2_{year}.dat");
+    let Some(text) = fetch(&url) else {
+        eprintln!("year {year}: fetch void — the year stays unharvested");
+        return;
+    };
+    let mut rows = 0usize;
+    let mut fills = 0usize;
+    let mut guard = match buckets.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    for line in text.lines() {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 29 {
+            continue;
+        }
+        let (Some(year_col), Some(doy), Some(hour)) = (
+            parts[0].parse::<i64>().ok(),
+            parts[1].parse::<i64>().ok(),
+            parts[2].parse::<i64>().ok(),
+        ) else {
+            continue;
+        };
+        let Some(jan1) = days_from_civil(year_col, 1, 1) else {
+            continue;
+        };
+        let day = jan1 + doy - 1;
+        if day < start_day || day > end_day {
+            continue;
+        }
+        let t = day as f64 * 86400.0 + hour as f64 * 3600.0;
+        rows += 1;
+        let bucket = if decimate_s > 0.0 {
+            (t / decimate_s).floor() as i64
+        } else {
+            t.to_bits() as i64
+        };
+        let mut taken = 0usize;
+        let keepers: [(usize, u32, fn(f64) -> bool); 7] = [
+            (12usize, COMP_BX, keep_b),
+            (15usize, COMP_BY, keep_b),
+            (16usize, COMP_BZ, keep_b),
+            (22usize, COMP_T1800, |v| keep_positive(v, FILL_T, RANGE_T)),
+            (23usize, COMP_N1800, |v| keep_positive(v, FILL_B, RANGE_N)),
+            (24usize, COMP_V1800, |v| keep_positive(v, FILL_V, RANGE_V)),
+            (28usize, COMP_PRESSURE, |v| keep_positive(v, FILL_P, RANGE_P)),
+        ];
+        for (col, comp, keep) in keepers {
+            if let Ok(v) = parts[col].parse::<f64>() {
+                if keep(v) {
+                    guard.entry((comp, bucket)).or_default().push(v);
+                    taken += 1;
+                }
+            }
+        }
+        if taken == 0 {
+            fills += 1;
+        }
+    }
+    drop(guard);
+    let mut yr = match year_rows.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *yr += rows;
+    drop(yr);
+    let mut yf = match year_fills.lock() {
+        Ok(g) => g,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *yf += fills;
+    drop(yf);
+    eprintln!("year {year}: {rows} rows, {fills} fill-skipped");
+}
+
 fn harvest_window(
+    source: &str,
     start_day: i64,
     end_day: i64,
     decimate_s: f64,
@@ -116,6 +202,19 @@ fn harvest_window(
     year_rows: &Mutex<usize>,
     year_fills: &Mutex<usize>,
 ) {
+    if source == "low-res" {
+        let (year, _, _) = civil_from_days(start_day);
+        harvest_low_res(
+            start_day,
+            end_day,
+            year,
+            decimate_s,
+            buckets,
+            year_rows,
+            year_fills,
+        );
+        return;
+    }
     let url = format!(
         "{}/data?id={}&time.min={}T00:00:00Z&time.max={}T23:59:59Z&parameters={}&format=csv",
         BASE,
@@ -226,6 +325,14 @@ fn main() {
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
+    let source = match arg_value(&args, "--source").as_deref() {
+        None | Some("hapi") => "hapi",
+        Some("low-res") => "low-res",
+        Some(other) => {
+            eprintln!("--source {other} is neither hapi nor low-res");
+            std::process::exit(2);
+        }
+    };
     let Some(start_day) = arg_value(&args, "--window-start")
         .as_deref()
         .and_then(parse_days)
@@ -288,6 +395,7 @@ fn main() {
                     continue;
                 }
                 harvest_window(
+                    source,
                     w_start,
                     w_end,
                     decimate_s,
@@ -374,7 +482,12 @@ fn main() {
             std::process::exit(1);
         }
     }
-    if ci_mode && !keep_local("cdaweb.gsfc.nasa.gov", &out) {
+    let host = if source == "low-res" {
+        "spdf.gsfc.nasa.gov"
+    } else {
+        "cdaweb.gsfc.nasa.gov"
+    };
+    if ci_mode && !keep_local(host, &out) {
         std::process::exit(1);
     }
 }
