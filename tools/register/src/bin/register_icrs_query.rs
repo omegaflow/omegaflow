@@ -1054,6 +1054,8 @@ fn build_live_satz(
     let pending = rows.len().saturating_sub(measured);
     let result_status = if truncated_reason.is_some() {
         "truncated"
+    } else if measured > 0 && pending > 0 {
+        "mixed"
     } else if measured > 0 {
         "measured"
     } else {
@@ -1264,6 +1266,8 @@ fn assemble_field_satz(
     let pending = rows.len().saturating_sub(measured);
     let result_status = if truncated_reason.is_some() {
         "truncated"
+    } else if measured > 0 && pending > 0 {
+        "mixed"
     } else if measured > 0 {
         "measured"
     } else {
@@ -2948,7 +2952,7 @@ fn fixture_satz(status: &str) -> Value {
             series.push(fixture_series("pressure", "pressure", "hPa", None, status));
             rows.push(json!({"seriesIndex": 0, "observedProperty": "air_temperature", "stationId": "fixture:001", "resultStatus": "measured"}));
             rows.push(json!({"seriesIndex": 1, "observedProperty": "pressure", "stationId": "fixture:001", "resultStatus": "pending", "reason": "not reported"}));
-            result_status = "measured";
+            result_status = "mixed";
         }
         _ => {
             series.push(fixture_series(
@@ -3506,12 +3510,7 @@ mod tests {
                 .and_then(Value::as_array)
                 .expect("series");
             assert!(!series.is_empty(), "{status}: empty series");
-            let expected_status = if status == "mixed" {
-                "measured"
-            } else {
-                status
-            };
-            assert_eq!(satz["resultStatus"], expected_status);
+            assert_eq!(satz["resultStatus"], status);
         }
     }
 

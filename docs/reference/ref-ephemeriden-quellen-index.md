@@ -47,3 +47,31 @@ Messung (HTTP-Status, Lizenz-String, Datei/Größe, ID-Auflösung). Zur lokalen 
 - **JPL SSD**: keine Aussage auf der Seite → Lizenz unbestimmt, **nicht** als „public domain" ausgeben.
 - **Zenodo-Häuser:** `cc-by-4.0`, Attribution.
 - Die Datensätze selbst bleiben beim Anbieter (nur verlinken).
+
+## Registerstand `phi/ephemerides.φ` nach dem Rückzug der gefitteten Blöcke (2026-12-25)
+
+Am 2026-12-25 (Commit `f4c560a16`) wurden **122 gefittete Blöcke** aus dem
+Register zurückgezogen: `ephemeris_binary` 78, `ephemeris_inpop` 11,
+`ephemeris` 11, `ephemeris_epm` 10, `ephemeris_de440` 4,
+`ephemeris_de442` 3, `ephemeris_petrel19` 3, `ephemeris_noe4` 2. Darunter
+waren die elf `de441-light`-Blöcke mit `coverage -3100015.5..8000016.5`
+(ca. 13.200 v. Chr.–17.191 n. Chr.), die beiden NOE4-Blöcke und die
+eigenständigen DE440-/DE442-Blöcke.
+
+Im Register verbleiben **50 `ephemeris_slice`-Blöcke**, erzeugt aus exakten
+SPK-/EPHS-Kopien (DE440s, DE442s, INPOP19a, EPM2021, Petrel19). Die
+registrierte Gesamtdeckung ist damit:
+
+| Generation | Coverage (JD) | ca. Kalender |
+|---|---|---|
+| DE440s / DE442s | `2396752.5..2506352.5` | 1849-12-26..2150-01-22 |
+| INPOP19a | `2414105.0..2488985.0` | 1897-06-29..2102-07-05 |
+| EPM2021 | `2374000.5..2530000.5` | 1787-09-10..2214-10-22 |
+| Petrel19 | `2378416.5..2490384.5` | 1799-10-13..2106-05-05 |
+
+**Folge.** Die langfristige Deckung vor 1787 und nach 2214 ist nicht mehr
+registriert; der gemeinsame Ephemeriden-Adapter rechnet stattdessen aus den
+exakten Roh-SPK-/EPHS-Kopien der genannten Generationen. Eine Anfrage
+außerhalb dieser Coverage bleibt `pending`/`no_coverage` und wird nicht durch
+einen Fit ersetzt. Neue langfristige Deckung braucht einen eigenen
+Rohdaten-Import mit Quelle, Hash und Coverage im Register.

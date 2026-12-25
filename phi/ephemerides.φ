@@ -91,7 +91,6 @@ origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
 compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
 harvest tools/measure/src/bin/weberin_verdicts_compiler.rs
 sha256 47defdb31e3d83d308be681df4a3771dba46e07c2d435912f0fa1525bcc8fdb5
-sha256 47defdb31e3d83d308be681df4a3771dba46e07c2d435912f0fa1525bcc8fdb5
 ttl 604800
 
 distribution https://ssd.jpl.nasa.gov/planets/approx_pos.html

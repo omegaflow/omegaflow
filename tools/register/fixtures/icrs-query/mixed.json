@@ -142,7 +142,7 @@
     }
   },
   "queryHash": "sha256:2731a5ce546ec1089ffd3460b4e670b5557d872c575b12bdc48f9a031ac9a22f",
-  "resultStatus": "measured",
+  "resultStatus": "mixed",
   "rows": [
     {
       "seriesIndex": 0,

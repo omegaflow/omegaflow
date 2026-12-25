@@ -53,8 +53,8 @@
     {
       "status": "mixed",
       "file": "mixed.json",
-      "sha256": "sha256:b752da43f7675e47353680613b25168eb42477276dd2f23f53b6b74fe068ad40",
-      "bytes": 4584
+      "sha256": "sha256:1bc0ae5bc54cb8a2a765273eeeb5b4a2013b65c6eb167fe854044dd3fe422582",
+      "bytes": 4581
     },
     {
       "field": "ground_magnetic_field",
