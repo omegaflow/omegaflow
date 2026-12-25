@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::archivar::motion::chebyshev_eval_slice;
 use crate::bpc::BpcFile;
 use crate::bsp_reader::spk::SpkFile;
 use crate::fk::FkFile;
@@ -13,7 +12,6 @@ pub const NUT_DEGREE: usize = 11;
 pub const GRANULE_DAYS: f64 = 32.0;
 pub const ASTEROID_GRANULE_DAYS: f64 = 256.0;
 pub const N_SAMPLES: usize = 25;
-pub const GRANULE_FIT_TOLERANCE_M: f64 = 0.1;
 pub const J2000_EPOCH: f64 = 2451545.0;
 pub const MAGIC_HEADER: [u8; 4] = [0xCF, 0x86, 0x02, 0x00];
 const NAIF_ID_TABLE: &str = include_str!("kernels/naif_body_ids.tsv");
@@ -371,86 +369,6 @@ pub type GranuleVec = Vec<f64>;
 pub type Granule = (f64, f64, GranuleVec, GranuleVec, GranuleVec);
 pub type RotationRec = (f64, [f64; 9]);
 
-fn granule_probe_error(
-    all_kernels: &[SpkFile],
-    target: i32,
-    days: f64,
-    min_et: f64,
-    max_et: f64,
-) -> Option<f64> {
-    let half_sec = days * 86400.0 / 2.0;
-    let span = max_et - min_et;
-    if !(half_sec > 0.0) || span < 2.0 * half_sec {
-        return None;
-    }
-    let fit_nodes = chebyshev_nodes(N_SAMPLES);
-    let probe_nodes = chebyshev_nodes(2 * N_SAMPLES);
-    let n_probes = 16usize;
-    let mut worst: Option<f64> = None;
-    for k in 0..n_probes {
-        let mid_et = min_et + (k as f64 + 0.5) * span / n_probes as f64;
-        if mid_et - half_sec < min_et || mid_et + half_sec > max_et {
-            continue;
-        }
-        let mut samples = Vec::with_capacity(N_SAMPLES);
-        let mut valid = true;
-        for tau in &fit_nodes {
-            match state_ssb_multi(all_kernels, target, mid_et + tau * half_sec) {
-                Some([x, y, z, _, _, _]) => samples.push((x * 1000.0, y * 1000.0, z * 1000.0)),
-                None => {
-                    valid = false;
-                    break;
-                }
-            }
-        }
-        if !valid {
-            continue;
-        }
-        let Some((cx, cy, cz)) = chebyshev_fit(&samples, CHEBYSHEV_DEGREE) else {
-            continue;
-        };
-        let mut err = 0.0_f64;
-        for tau in &probe_nodes {
-            let Some([x, y, z, _, _, _]) =
-                state_ssb_multi(all_kernels, target, mid_et + tau * half_sec)
-            else {
-                valid = false;
-                break;
-            };
-            let dx = chebyshev_eval_slice(&cx, *tau) - x * 1000.0;
-            let dy = chebyshev_eval_slice(&cy, *tau) - y * 1000.0;
-            let dz = chebyshev_eval_slice(&cz, *tau) - z * 1000.0;
-            err = err.max((dx * dx + dy * dy + dz * dz).sqrt());
-        }
-        if !valid {
-            continue;
-        }
-        worst = Some(worst.map_or(err, |w| w.max(err)));
-    }
-    worst
-}
-
-fn fitted_granule_days(
-    all_kernels: &[SpkFile],
-    target: i32,
-    requested_days: f64,
-    min_et: f64,
-    max_et: f64,
-) -> f64 {
-    if !(requested_days > 0.0) {
-        return requested_days;
-    }
-    let mut days = requested_days;
-    while days > 0.25 {
-        match granule_probe_error(all_kernels, target, days, min_et, max_et) {
-            Some(err) if err <= GRANULE_FIT_TOLERANCE_M => return days,
-            Some(_) => days /= 2.0,
-            None => return requested_days,
-        }
-    }
-    days
-}
-
 pub fn extract_granules(
     spk: &SpkFile,
     all_kernels: &[SpkFile],
@@ -482,7 +400,6 @@ pub fn extract_granules(
             max_et = seg.end_et;
         }
     }
-    let granule_days = fitted_granule_days(all_kernels, target, granule_days, min_et, max_et);
     let granule_half_sec = granule_days * 86400.0 / 2.0;
     let n_granules = ((max_et - min_et) / (granule_days * 86400.0)).ceil() as usize;
     for i in 0..n_granules {

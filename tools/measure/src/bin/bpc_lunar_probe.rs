@@ -1,13 +1,9 @@
-use std::collections::HashMap;
-
 use omegaflow::archivar::bpc::BpcFile;
 use omegaflow::archivar::ephemeris::{full_orientation, rotation_matrix_from_angles};
+use omegaflow::archivar::ephemeris_slice::{chain_position, read_container};
 use omegaflow::archivar::fk::FkFile;
 use omegaflow::archivar::pck;
-use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, embedded_lsk, light_time_worldline,
-    parse_ephemeris_binary,
-};
+use omegaflow::archivar::{embedded_lsk, light_time_worldline};
 
 const HORIZONS: [(f64, &str, f64, f64, bool); 4] = [
     (
@@ -47,10 +43,6 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-fn load(path: &str) -> Option<BodyEphemeris> {
-    parse_ephemeris_binary(&std::fs::read(path).ok()?)
-}
-
 fn ang(d: f64) -> f64 {
     let mut x = d % 360.0;
     if x > 180.0 {
@@ -86,7 +78,7 @@ fn main() {
     ) else {
         println!(
             "usage: bpc_lunar_probe --bpc <satellite.bpc> --fk <frames.tf> --pck <body.tpc> \
-             --body <name> --origin <name> [--body-bin <bin> --origin-bin <bin>]"
+             --body <name> --origin <name> [--body-slice <slice> --origin-slice <slice>]"
         );
         return;
     };
@@ -146,15 +138,23 @@ fn main() {
     println!("{body} ({body_naif}) seen from {origin} ({origin_naif})");
 
     let bpc_files = vec![bpc];
-    let mut bins: HashMap<String, BodyEphemeris> = HashMap::new();
-    if let (Some(body_bin), Some(origin_bin)) = (
-        arg_value(&args, "--body-bin"),
-        arg_value(&args, "--origin-bin"),
-    ) && let (Some(b), Some(o)) = (load(&body_bin), load(&origin_bin))
-    {
-        bins.insert(body.clone(), b);
-        bins.insert(origin.clone(), o);
-    }
+    let body_slices =
+        arg_value(&args, "--body-slice").and_then(|path| match read_container(&path) {
+            Ok(slices) => Some(slices),
+            Err(e) => {
+                println!("the body EPHS container does not read: {e}");
+                None
+            }
+        });
+    let origin_slices =
+        arg_value(&args, "--origin-slice").and_then(|path| match read_container(&path) {
+            Ok(slices) => Some(slices),
+            Err(e) => {
+                println!("the origin EPHS container does not read: {e}");
+                None
+            }
+        });
+    let have_slices = body_slices.is_some() && origin_slices.is_some();
     let lsk = embedded_lsk();
 
     for (unix, label, h_lon, h_lat, verified) in HORIZONS {
@@ -163,20 +163,34 @@ fn main() {
             continue;
         };
         let jd = tdb / 86400.0 + 2451545.0;
-        let direction = match (
-            body_barycenter_position(&body, tdb, &bins),
-            body_barycenter_position(&origin, tdb, &bins),
-        ) {
-            (Some(m), Some(e)) => Some([e[0] - m[0], e[1] - m[1], e[2] - m[2]]),
+        let direction = match (&body_slices, &origin_slices) {
+            (Some(bs), Some(os)) => match (
+                chain_position(bs, body_naif, tdb),
+                chain_position(os, origin_naif, tdb),
+            ) {
+                (Some(m), Some(e)) => Some([
+                    (e[0] - m[0]) * 1000.0,
+                    (e[1] - m[1]) * 1000.0,
+                    (e[2] - m[2]) * 1000.0,
+                ]),
+                _ => None,
+            },
             _ => None,
         };
-        let direction_lt = match body_barycenter_position(&origin, tdb, &bins) {
-            Some(e) => {
-                let worldline = |t: f64| body_barycenter_position(&body, t, &bins);
-                light_time_worldline(e, tdb, &worldline)
-                    .map(|(m, _)| [e[0] - m[0], e[1] - m[1], e[2] - m[2]])
-            }
-            None => None,
+        let direction_lt = match (&body_slices, &origin_slices) {
+            (Some(bs), Some(os)) => match chain_position(os, origin_naif, tdb) {
+                Some(e) => {
+                    let e = [e[0] * 1000.0, e[1] * 1000.0, e[2] * 1000.0];
+                    let worldline = |t: f64| {
+                        chain_position(bs, body_naif, t)
+                            .map(|m| [m[0] * 1000.0, m[1] * 1000.0, m[2] * 1000.0])
+                    };
+                    light_time_worldline(e, tdb, &worldline)
+                        .map(|(m, _)| [e[0] - m[0], e[1] - m[1], e[2] - m[2]])
+                }
+                None => None,
+            },
+            _ => None,
         };
         let bpc_path_angles = full_orientation(iau_body, &bpc_files, &fk, body_pck_id, jd);
         let iau = match (
@@ -236,7 +250,7 @@ fn main() {
     if lsk.is_none() {
         println!("the embedded lsk carries no leap table — only jd arithmetic ran");
     }
-    if bins.is_empty() {
-        println!("no bins given — the sub-Earth point stays unmeasured");
+    if !have_slices {
+        println!("no EPHS slices given — the sub-Earth point stays unmeasured");
     }
 }
