@@ -40,16 +40,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Checkout the work register with the measured cgm_lat rows
-        uses: actions/checkout@v7
-        with:
-          repository: omegaflow/omegaflow-work
-          ref: main
-          token: ${{ secrets.OMEGAFLOW_TOKEN }}
-          path: work-register
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            phi/sources.tsv
       - name: Build the two harvest compilers and field_te_query
         run: |
           cargo build --release -p omegaflow-harvest \
@@ -123,10 +113,11 @@ jobs:
           ]
           text = "\n\n".join(blocks) + "\n"
 
-          # Measured cgm_lat rows come from the work register (phi/sources.tsv),
-          # not from literals in this workflow. Insert each measured value only at
-          # its station anchor; fail if a required anchor or row is absent.
-          register_text = (repo / "work-register/phi/sources.tsv").read_text()
+          # Measured cgm_lat rows come from the public release register
+          # (phi/measurements.φ), not from literals in this workflow. Insert each
+          # measured value only at its station anchor; fail if a required anchor or
+          # row is absent.
+          register_text = (repo / "phi/measurements.φ").read_text()
           register_cgm = {}
           for block in register_text.split("\n\n"):
               fm = re.search(r"^featureOfInterest station iaga:(\w+)\b", block, re.M)

@@ -29,6 +29,7 @@ jobs:
           fi
           changed=$(git diff --name-only "$before" '${{ github.sha }}' -- 'tools/harvest/src/bin/*.rs' || true)
           fail=0
+          dispatched=" "
           for path in $changed; do
             stem=$(basename "$path" .rs)
             mapfile -t wfs < <(grep -rl --include='*.yml' -- "--bin $stem" .github/workflows | sed 's#^\.github/workflows/##' || true)
@@ -37,12 +38,18 @@ jobs:
               continue
             fi
             for wf in "${wfs[@]}"; do
+              case "$dispatched" in *" $wf "*) continue ;; esac
               if grep -q 'auto-dispatch: manual' ".github/workflows/$wf"; then
                 echo "compiler $stem changed — $wf is manual, not auto-dispatched"
                 continue
               fi
               echo "compiler $stem changed — dispatch $wf"
-              gh workflow run "$wf" --repo '${{ github.repository }}' || { echo "DISPATCH FAILED $wf"; fail=1; }
+              if gh workflow run "$wf" --repo '${{ github.repository }}'; then
+                dispatched="$dispatched$wf "
+              else
+                echo "DISPATCH FAILED $wf"
+                fail=1
+              fi
             done
           done
           exit "$fail"
