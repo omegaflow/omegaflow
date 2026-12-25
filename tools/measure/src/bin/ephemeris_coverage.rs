@@ -4,13 +4,7 @@ use std::path::PathBuf;
 use omegaflow::archivar::{JsonVal, jpath_val, jstr, parse_json};
 
 fn work_root() -> PathBuf {
-    match std::env::var_os("OMEGAFLOW_WORK") {
-        Some(w) => PathBuf::from(w),
-        None => match std::env::var_os("HOME") {
-            Some(h) => PathBuf::from(h).join("projects/omegaflow-work"),
-            None => PathBuf::new(),
-        },
-    }
+    omegaflow::archivar::asset_path::work_root()
 }
 
 fn arg(args: &[String], name: &str) -> Option<String> {

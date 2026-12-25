@@ -844,7 +844,7 @@ sum; a single band could in principle carry a signal that the composite
 dilutes, but the nine-band family null finds none.
 
 ```
-# run from the omegaflow-work tree, where the daily ground asset lives
+# run from the workshop tree, where the daily ground asset lives
 ./target/release/gic_incr_chain_probe \
   --ground sources/content/bz_retro/abk_dbdt_daily.tsv \
   --omni /tmp/opencode/gic_te/omni2_serie_1h.bin \

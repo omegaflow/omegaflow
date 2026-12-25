@@ -101,16 +101,9 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let work = match arg_value(&args, "--work") {
         Some(v) => v,
-        None => match std::env::var("OMEGAFLOW_WORK") {
-            Ok(v) => v,
-            Err(_) => {
-                let home = match std::env::var("HOME") {
-                    Ok(v) => v,
-                    Err(_) => String::new(),
-                };
-                format!("{home}/projects/omegaflow-work")
-            }
-        },
+        None => omegaflow::archivar::asset_path::work_root()
+            .to_string_lossy()
+            .into_owned(),
     };
     let work = PathBuf::from(work);
     let sources = work.join("sources");

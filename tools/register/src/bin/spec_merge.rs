@@ -6,13 +6,7 @@ use std::process::Command;
 const PHI: &str = "phi/measurements.φ";
 
 fn work_root() -> std::path::PathBuf {
-    match std::env::var_os("OMEGAFLOW_WORK") {
-        Some(w) => std::path::PathBuf::from(w),
-        None => match std::env::var_os("HOME") {
-            Some(h) => std::path::PathBuf::from(h).join("projects/omegaflow-work"),
-            None => std::path::PathBuf::new(),
-        },
-    }
+    omegaflow::archivar::asset_path::work_root()
 }
 
 fn reg_path() -> String {

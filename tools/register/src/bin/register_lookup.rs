@@ -1963,13 +1963,7 @@ fn scan_dir(dir: &Path, class: &str, terms: &[String], out: &mut Vec<String>) ->
 const HANDOVER_DIRS: &[&str] = &["handover"];
 
 fn work_handover_root() -> Option<std::path::PathBuf> {
-    let base = match std::env::var("OMEGAFLOW_WORK") {
-        Ok(w) => std::path::PathBuf::from(w),
-        Err(_) => {
-            let home = std::env::var("HOME").ok()?;
-            std::path::PathBuf::from(home).join("projects/omegaflow-work")
-        }
-    };
+    let base = omegaflow::archivar::asset_path::work_root();
     let dir = base.join("handover");
     if dir.is_dir() { Some(dir) } else { None }
 }

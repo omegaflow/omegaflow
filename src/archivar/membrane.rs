@@ -128,13 +128,7 @@ pub fn zustand_dir() -> std::path::PathBuf {
     if let Ok(dir) = std::env::var("OMEGAFLOW_ZUSTAND") {
         return std::path::PathBuf::from(dir);
     }
-    if let Ok(work) = std::env::var("OMEGAFLOW_WORK") {
-        return std::path::PathBuf::from(work).join("state");
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        return std::path::PathBuf::from(home).join("projects/omegaflow-work/state");
-    }
-    std::path::PathBuf::from("state")
+    super::asset_path::work_root().join("state")
 }
 
 pub fn state_asset(rel: &str) -> std::path::PathBuf {

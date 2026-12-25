@@ -1503,12 +1503,7 @@ pub fn log_dir() -> Option<std::path::PathBuf> {
             return Some(std::path::PathBuf::from(d));
         }
     }
-    if let Ok(w) = std::env::var("OMEGAFLOW_WORK") {
-        return Some(std::path::PathBuf::from(w).join("scratch"));
-    }
-    std::env::var("HOME")
-        .ok()
-        .map(|h| std::path::PathBuf::from(h).join("projects/omegaflow-work/scratch"))
+    Some(omegaflow::archivar::asset_path::work_root().join("scratch"))
 }
 
 fn cc_record_lines(body: &str, max: usize) -> Vec<String> {

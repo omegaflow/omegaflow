@@ -10,7 +10,7 @@
 
 Einstieg in den Mariner-Faden: was schon gemessen im lokalen Bestand liegt, damit nicht neu
 gesucht wird. Die genannten `recherche/`-Pfade sind der lokale (private) Recherche-Korpus
-(`~/projects/omegaflow-work/recherche/`); `state/`-Pfade sind die linien-eigenen Synthesen. Die
+(`~/projects/workshop/recherche/`); `state/`-Pfade sind die linien-eigenen Synthesen. Die
 öffentlich nutzbaren Quellen stehen im Ephemeriden-Quellen-Index.
 
 ## Mariner 10 (Merkur-Imaging) — die Pose liegt geschlossen vor
@@ -26,7 +26,7 @@ gesucht wird. Die genannten `recherche/`-Pfade sind der lokale (private) Recherc
 - **JPL 615-148 Table 11** (über die extremen Reseau-Marks): NAO ≈ 0,366°×0,472°; WAO 9,03°×11,65°. Fokallängen A 1493,6 / B 1500,1 mm (Robinson 1999).
 
 ## Mariner 4 (DSC-0119) — Parser-Gap
-- `mountain/mariner4_dsc0119_format.md` (lokaler Korpus, `~/projects/omegaflow-work/mountain/`) — ODG/ODP-Format gemessen (Record-Layout, Datentypen 1–15, Code-/Weight-Word, Byte-Walk an `PSCM-00021`). **Table 3** (p. 14 / PDF-S. 33; variable Record-Länge, `D = 6 + 2·N`) steht im **65-Seiten-Vollscan** `recherche/spdf-catalogs/all_catalogs/dsc_0119.pdf` (5 746 835 B, sha256 `fee7b06e…`, `pdfinfo` 65 S.) und ist transkribiert; der 21-Seiten-Auszug war unvollständig — die Lücke ist geschlossen.
+- `mountain/mariner4_dsc0119_format.md` (lokaler Korpus, `~/projects/workshop/mountain/`) — ODG/ODP-Format gemessen (Record-Layout, Datentypen 1–15, Code-/Weight-Word, Byte-Walk an `PSCM-00021`). **Table 3** (p. 14 / PDF-S. 33; variable Record-Länge, `D = 6 + 2·N`) steht im **65-Seiten-Vollscan** `recherche/spdf-catalogs/all_catalogs/dsc_0119.pdf` (5 746 835 B, sha256 `fee7b06e…`, `pdfinfo` 65 S.) und ist transkribiert; der 21-Seiten-Auszug war unvollständig — die Lücke ist geschlossen.
 
 ## Mariner 2 / 5 / 9 — Routen
 - **Mariner 5:** NSSDCA `PSCM-00001` (nur auf Anfrage).

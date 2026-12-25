@@ -21,13 +21,9 @@ const DOC_DIRS: [&str; 6] = [
 
 fn live_handover_carrier() -> String {
     let mut out = String::new();
-    let work = match std::env::var("OMEGAFLOW_WORK") {
-        Ok(w) => w,
-        Err(_) => match std::env::var("HOME") {
-            Ok(h) => format!("{h}/projects/omegaflow-work"),
-            Err(_) => return String::new(),
-        },
-    };
+    let work = omegaflow::archivar::asset_path::work_root()
+        .to_string_lossy()
+        .into_owned();
     let dirs = [
         "docs/handover".to_string(),
         "state/future/handover".to_string(),
@@ -304,13 +300,7 @@ fn public_tree_internal(path: &str) -> bool {
 }
 
 fn work_root() -> Option<std::path::PathBuf> {
-    if let Ok(path) = std::env::var("OMEGAFLOW_WORK")
-        && !path.trim().is_empty()
-    {
-        return Some(std::path::PathBuf::from(path));
-    }
-    let home = std::env::var("HOME").ok()?;
-    Some(std::path::PathBuf::from(home).join("projects/omegaflow-work"))
+    Some(omegaflow::archivar::asset_path::work_root())
 }
 
 fn handover_owner_loose(path: &str) -> Option<String> {
@@ -508,13 +498,7 @@ fn main() {
         Ok(d) => std::path::PathBuf::from(d),
         Err(_) => match std::env::var("OMEGAFLOW_ZUSTAND") {
             Ok(d) => std::path::PathBuf::from(d),
-            Err(_) => match std::env::var("OMEGAFLOW_WORK") {
-                Ok(w) => std::path::PathBuf::from(w).join("state"),
-                Err(_) => match std::env::var("HOME") {
-                    Ok(h) => std::path::PathBuf::from(h).join("projects/omegaflow-work/state"),
-                    Err(_) => std::path::PathBuf::from("state"),
-                },
-            },
+            Err(_) => omegaflow::archivar::asset_path::work_root().join("state"),
         },
     };
     if let Ok(ereignisse) = std::fs::read_to_string(zustand.join("ereignisse.φ")) {

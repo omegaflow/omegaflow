@@ -113,7 +113,7 @@ docs/paper/export/
 # Werkzeug-Caches (nicht herunterladbar, lokal erzeugt)
 .playwright-mcp/
 
-# lokale Testfixtures (Symlink auf omegaflow-work/build/testdata)
+# lokale Testfixtures (Symlink auf den Workshop-Build)
 /src/archivar/testdata
 
 # flüchtiger TMPDIR des Shell-Wrappers (bin/shell) — lokal, nie Repo-Gegenstand

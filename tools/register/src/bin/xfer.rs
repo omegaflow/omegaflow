@@ -83,24 +83,11 @@ fn zustand_dir() -> PathBuf {
             return PathBuf::from(d);
         }
     }
-    if let Ok(w) = env::var("OMEGAFLOW_WORK") {
-        return PathBuf::from(w).join("state");
-    }
-    match env::var("HOME") {
-        Ok(h) => PathBuf::from(h).join("projects/omegaflow-work/state"),
-        Err(_) => PathBuf::from("state"),
-    }
+    omegaflow::archivar::asset_path::work_root().join("state")
 }
 
 fn ledger_dir() -> PathBuf {
-    let work = match env::var("OMEGAFLOW_WORK") {
-        Ok(w) => PathBuf::from(w),
-        Err(_) => match env::var("HOME") {
-            Ok(h) => PathBuf::from(h).join("projects/omegaflow-work"),
-            Err(_) => PathBuf::from("."),
-        },
-    };
-    work.join("state/ledger")
+    omegaflow::archivar::asset_path::work_root().join("state/ledger")
 }
 
 fn valid_component(s: &str) -> bool {

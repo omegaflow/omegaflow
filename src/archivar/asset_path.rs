@@ -1,13 +1,33 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+fn workshop_from_projects(home: &Path) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(home.join("projects")).ok()?;
+    let mut found: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .filter(|path| {
+            std::fs::read_to_string(path.join(".git/config"))
+                .map(|cfg| cfg.contains("omegaflow/workshop"))
+                .unwrap_or(false)
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
 
 pub fn work_root() -> PathBuf {
     if let Some(dir) = std::env::var_os("OMEGAFLOW_WORK").filter(|v| !v.is_empty()) {
         return PathBuf::from(dir);
     }
     if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-        return PathBuf::from(home).join("projects/omegaflow-work");
+        let home = PathBuf::from(home);
+        if let Some(found) = workshop_from_projects(&home) {
+            return found;
+        }
+        return home.join("projects").join("workshop");
     }
-    PathBuf::from("omegaflow-work")
+    PathBuf::from("workshop")
 }
 
 pub fn raw(netloc: &str, name: &str) -> PathBuf {
@@ -114,8 +134,8 @@ mod tests {
         }
         assert_eq!(
             work_root(),
-            PathBuf::from("/home/probe/projects/omegaflow-work"),
-            "without the env the home root is used"
+            PathBuf::from("/home/probe/projects/workshop"),
+            "without the env the workshop root is named"
         );
     }
 }

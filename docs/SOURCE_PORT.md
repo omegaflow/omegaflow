@@ -9,7 +9,7 @@
 # Source-Port: Der eine Pfad
 
 > **Nicht mehr bindend (2026-10-24).** Dieses Dokument beschreibt den Stand von
-> v2. Bindend ist `bindend/` im Workshop-Repo (`omegaflow-work/bindend/`), heute
+> v2. Bindend ist `bindend/` im Workshop-Repo (`workshop/bindend/`), heute
 > genau `sources.md`; geprüft von `bin/bindend`. Die Arbeitsdatei ist
 > `research/sources/sources.tsv`, `phi/sources.φ` ist der eingefrorene
 > v2-Bestand. Dieses Dokument bleibt als Weg- und Pfadkarte lesbar.

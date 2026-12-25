@@ -4,13 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 fn work_root() -> PathBuf {
-    if let Some(dir) = env::var_os("OMEGAFLOW_WORK").filter(|v| !v.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    if let Some(home) = env::var_os("HOME").filter(|v| !v.is_empty()) {
-        return PathBuf::from(home).join("projects/omegaflow-work");
-    }
-    PathBuf::from("omegaflow-work")
+    omegaflow::archivar::asset_path::work_root()
 }
 
 fn code_root() -> PathBuf {

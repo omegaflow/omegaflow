@@ -40,7 +40,8 @@ jobs:
       - name: Run the Rosetta 39-pass fit
         run: |
           set -euo pipefail
-          pkg="$HOME/projects/omegaflow-work/build/rosetta_pkg"
+          pkg="${OMEGAFLOW_ROSETTA_PKG:-$(find "$HOME/projects" -maxdepth 3 -type d -path '*/build/rosetta_pkg' 2>/dev/null | sort | head -n 1)}"
+          test -n "$pkg" && test -d "$pkg"
           data="$RUNNER_TEMP/rosetta-ephemeris"
           mkdir -p build
           {

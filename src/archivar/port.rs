@@ -2,14 +2,8 @@ use super::*;
 use crate::force::quantity_kind_of;
 
 pub(crate) fn pipeline_root() -> String {
-    let work = match std::env::var_os("OMEGAFLOW_WORK") {
-        Some(w) => std::path::PathBuf::from(w),
-        None => match std::env::var_os("HOME") {
-            Some(h) => std::path::PathBuf::from(h).join("projects/omegaflow-work"),
-            None => std::path::PathBuf::new(),
-        },
-    };
-    work.join("research/sources/pipeline")
+    super::asset_path::work_root()
+        .join("research/sources/pipeline")
         .to_string_lossy()
         .into_owned()
 }
