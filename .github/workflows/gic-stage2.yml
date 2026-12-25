@@ -12,9 +12,9 @@ permissions:
 env:
   RUSTFLAGS: -D warnings
 jobs:
-  stage2:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 120
     env:
       # Documented measurement windows and stage-2 method parameters:
       # - Paper §2.1/2.2: hourly grain covers the full years 2024 and 2025;
@@ -201,12 +201,53 @@ jobs:
           (run / "phi/sources.tsv").write_text(text)
           PY
           sha256sum "$RUN_DIR/phi/sources.tsv" | tee -a "$RUN_DIR/input-hashes.txt"
-      - name: Run field_te_query --stage2 family
+      - name: Bundle field_te_query binary
         run: |
           set -euo pipefail
           RUN_DIR="${{ runner.temp }}/gic-stage2"
+          cp "$GITHUB_WORKSPACE/target/release/field_te_query" "$RUN_DIR/field_te_query"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gic-stage2-bundle
+          path: ${{ runner.temp }}/gic-stage2/
+          if-no-files-found: error
+
+  shard:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+    env:
+      STAGE2_SHARD: ${{ matrix.shard }}
+      STAGE2_SHARDS: "12"
+      STAGE2_DRIVER: "omni_imf_bz_gsm_nt"
+      STAGE2_LAGS: "0,1"
+      STAGE2_SURROGATE: "9999"
+      STAGE2_ALPHA: "0.05"
+      STAGE2_RESAMPLE: "block"
+      STAGE2_BLOCK: "24"
+      STAGE2_BIN: "3600"
+      STAGE2_SEASONAL: "none"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gic-stage2-bundle
+          path: ${{ runner.temp }}/gic-stage2
+      - name: Run surrogate shard
+        run: |
+          set -euo pipefail
+          RUN_DIR="${{ runner.temp }}/gic-stage2"
+          B="$STAGE2_SURROGATE"
+          S="$STAGE2_SHARDS"
+          I="$STAGE2_SHARD"
+          start=$(( I * B / S ))
+          end=$(( (I + 1) * B / S ))
           cd "$RUN_DIR"
-          "$GITHUB_WORKSPACE/target/release/field_te_query" \
+          chmod +x ./field_te_query
+          ./field_te_query \
             --stage2 family \
             --driver "$STAGE2_DRIVER" \
             --lags "$STAGE2_LAGS" \
@@ -216,10 +257,60 @@ jobs:
             --block "$STAGE2_BLOCK" \
             --bin "$STAGE2_BIN" \
             --seasonal "$STAGE2_SEASONAL" \
+            --shard-start "$start" --shard-end "$end" \
+            --null-out "$RUN_DIR/nulls-$I.tsv" \
+            > "$RUN_DIR/shard-$I.txt" 2> "$RUN_DIR/shard-$I.err"
+          sed -n '1,$p' "$RUN_DIR/shard-$I.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gic-stage2-null-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gic-stage2/nulls-${{ matrix.shard }}.tsv
+          if-no-files-found: error
+
+  combine:
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      STAGE2_DRIVER: "omni_imf_bz_gsm_nt"
+      STAGE2_LAGS: "0,1"
+      STAGE2_SURROGATE: "9999"
+      STAGE2_ALPHA: "0.05"
+      STAGE2_RESAMPLE: "block"
+      STAGE2_BLOCK: "24"
+      STAGE2_BIN: "3600"
+      STAGE2_SEASONAL: "none"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gic-stage2-bundle
+          path: ${{ runner.temp }}/gic-stage2
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gic-stage2-null-*
+          path: ${{ runner.temp }}/gic-stage2/nulls
+          merge-multiple: true
+      - name: Run field_te_query --stage2 family (combine)
+        run: |
+          set -euo pipefail
+          RUN_DIR="${{ runner.temp }}/gic-stage2"
+          cd "$RUN_DIR"
+          chmod +x ./field_te_query
+          ./field_te_query \
+            --stage2 family \
+            --driver "$STAGE2_DRIVER" \
+            --lags "$STAGE2_LAGS" \
+            --surrogate "$STAGE2_SURROGATE" \
+            --alpha "$STAGE2_ALPHA" \
+            --resample "$STAGE2_RESAMPLE" \
+            --block "$STAGE2_BLOCK" \
+            --bin "$STAGE2_BIN" \
+            --seasonal "$STAGE2_SEASONAL" \
+            --null-dir "$RUN_DIR/nulls" \
             > "$RUN_DIR/stage2-result.txt" 2> "$RUN_DIR/stage2-stderr.txt"
-          cat "$RUN_DIR/stage2-result.txt"
-          grep -q "=== stage2 family" "$RUN_DIR/stage2-result.txt"
-          grep -q "stations with a declared cgm_lat: 154" "$RUN_DIR/stage2-result.txt"
+          sed -n '1,$p' "$RUN_DIR/stage2-result.txt"
+          sed -n '/=== stage2 family/p' "$RUN_DIR/stage2-result.txt" | sed -n '1p' | read -r _
+          sed -n '/stations with a declared cgm_lat: 154/p' "$RUN_DIR/stage2-result.txt" | sed -n '1p' | read -r _
       - uses: actions/upload-artifact@v4
         if: always()
         with:

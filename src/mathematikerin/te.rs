@@ -226,34 +226,45 @@ pub fn transfer_entropy_lag(x: &[f32], y: &[f32], lag: usize) -> Option<f64> {
     }
     let hx = silverman(x)?;
     let hy = silverman(y)?;
+    let row_x = |i: usize| -> Vec<f64> {
+        let xi = x[i] as f64;
+        x.iter().map(|&v| gaussian(xi - v as f64, hx)).collect()
+    };
+    let row_y = |i: usize| -> Vec<f64> {
+        let yi = y[i] as f64;
+        y.iter().map(|&v| gaussian(yi - v as f64, hy)).collect()
+    };
+    let mut gx_cur = row_x(0);
     let mut te = 0.0;
     for t in 0..m {
-        let xt = x[t] as f64;
-        let xt1 = x[t + lag] as f64;
-        let yt = y[t] as f64;
+        let gx_next = row_x(t + lag);
+        let gy_cur = row_y(t);
         let mut k3 = 0.0;
         for s in 0..m {
-            k3 += gaussian(xt1 - x[s + lag] as f64, hx)
-                * gaussian(xt - x[s] as f64, hx)
-                * gaussian(yt - y[s] as f64, hy);
+            k3 += gx_next[s + lag] * gx_cur[s] * gy_cur[s];
         }
         let p3 = k3 / m as f64;
         let mut k1 = 0.0;
-        for &xs in x.iter().take(n) {
-            k1 += gaussian(xt - xs as f64, hx);
+        for &g in &gx_cur {
+            k1 += g;
         }
         let p1 = k1 / n as f64;
         let mut k2xy = 0.0;
         for s in 0..n {
-            k2xy += gaussian(xt - x[s] as f64, hx) * gaussian(yt - y[s] as f64, hy);
+            k2xy += gx_cur[s] * gy_cur[s];
         }
         let p2xy = k2xy / n as f64;
         let mut k2x = 0.0;
         for s in 0..m {
-            k2x += gaussian(xt1 - x[s + lag] as f64, hx) * gaussian(xt - x[s] as f64, hx);
+            k2x += gx_next[s + lag] * gx_cur[s];
         }
         let p2x = k2x / m as f64;
         te += ((p3 * p1) / (p2xy * p2x).max(1e-300)).ln();
+        if lag == 1 {
+            gx_cur = gx_next;
+        } else {
+            gx_cur = row_x(t + 1);
+        }
     }
     Some(te / m as f64)
 }

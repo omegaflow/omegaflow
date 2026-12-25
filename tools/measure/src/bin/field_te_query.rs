@@ -35,7 +35,7 @@ const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const MCI_SEED: u64 = 0x5DEE_CE66_D1A5_3E1F;
 const TE_FLOOR: usize = 8;
 const MAXT_ALPHA: f64 = 0.05;
-const MAXT_N_CAP: usize = 2000;
+const MAXT_N_CAP: usize = 20_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum State {
@@ -5017,6 +5017,10 @@ struct Stage2Config {
     seasonal: Seasonal,
     alpha: f64,
     resample: Stage2Resample,
+    shard_start: Option<usize>,
+    shard_end: Option<usize>,
+    null_out: Option<String>,
+    null_dir: Option<String>,
 }
 
 fn parse_positive_count(flag: &str, raw: &str) -> Result<usize, String> {
@@ -5108,6 +5112,41 @@ fn stage2_from_args(args: &[String]) -> Result<Stage2Config, String> {
             ));
         }
     };
+    let shard_start = match arg_after(args, "--shard-start") {
+        Some(t) => Some(
+            t.parse::<usize>()
+                .map_err(|_| format!("--shard-start '{t}' carries no count"))?,
+        ),
+        None => None,
+    };
+    let shard_end = match arg_after(args, "--shard-end") {
+        Some(t) => Some(
+            t.parse::<usize>()
+                .map_err(|_| format!("--shard-end '{t}' carries no count"))?,
+        ),
+        None => None,
+    };
+    match (shard_start, shard_end) {
+        (Some(a), Some(b)) if a < b && b <= surrogate => {}
+        (Some(a), Some(b)) => {
+            return Err(format!(
+                "--shard-start {a} / --shard-end {b} outside 0..={surrogate}"
+            ));
+        }
+        (None, None) => {}
+        _ => return Err("--shard-start and --shard-end must be passed together".into()),
+    }
+    let null_out = arg_after(args, "--null-out").map(str::to_string);
+    let null_dir = arg_after(args, "--null-dir").map(str::to_string);
+    if null_out.is_some() && null_dir.is_some() {
+        return Err("--null-out and --null-dir are mutually exclusive".into());
+    }
+    if null_out.is_some() && shard_start.is_none() {
+        return Err("--null-out needs --shard-start and --shard-end".into());
+    }
+    if null_dir.is_some() && shard_start.is_some() {
+        return Err("--null-dir is the combine path; no shard range belongs there".into());
+    }
     Ok(Stage2Config {
         driver: driver.to_string(),
         lags,
@@ -5116,6 +5155,10 @@ fn stage2_from_args(args: &[String]) -> Result<Stage2Config, String> {
         seasonal,
         alpha,
         resample,
+        shard_start,
+        shard_end,
+        null_out,
+        null_dir,
     })
 }
 
@@ -5143,6 +5186,7 @@ fn compute_stage2_max_t(
     iaaft_iterations: usize,
     surrogates: usize,
     alpha: f64,
+    nulls_override: Option<Vec<Vec<f64>>>,
 ) -> Option<Stage2MaxT> {
     let n = times_s.len();
     if n == 0
@@ -5152,20 +5196,30 @@ fn compute_stage2_max_t(
     {
         return None;
     }
-    let phase = phase_data(times_s);
-    let threads = std::thread::available_parallelism().map_or(1, |p| p.get());
-    let nulls = null_matrix_scheme(
-        members,
-        0..surrogates,
-        NullMatrixConfig {
-            mean_block: block,
-            scheme,
-            seed: SURROGATE_SEED,
-            threads,
-            phase: &phase,
-            iaaft_iterations,
-        },
-    );
+    let nulls = match nulls_override {
+        Some(nulls) => {
+            if nulls.len() != surrogates || nulls.iter().any(|row| row.len() != members.len()) {
+                return None;
+            }
+            nulls
+        }
+        None => {
+            let phase = phase_data(times_s);
+            let threads = std::thread::available_parallelism().map_or(1, |p| p.get());
+            null_matrix_scheme(
+                members,
+                0..surrogates,
+                NullMatrixConfig {
+                    mean_block: block,
+                    scheme,
+                    seed: SURROGATE_SEED,
+                    threads,
+                    phase: &phase,
+                    iaaft_iterations,
+                },
+            )
+        }
+    };
     let sigma = sigma_per_statistic(&nulls);
     let means = null_means_per_statistic(&nulls);
     let stud = studentized_maxima(&nulls, &means, &sigma);
@@ -5233,6 +5287,78 @@ struct Stage2FamilyResult {
     pending_stations: usize,
 }
 
+type Stage2NullTables = std::collections::HashMap<
+    String,
+    std::collections::BTreeMap<usize, std::collections::BTreeMap<usize, f64>>,
+>;
+
+fn append_stage2_nulls(
+    path: &str,
+    family: &str,
+    members: usize,
+    start: usize,
+    nulls: &[Vec<f64>],
+) -> Result<(), String> {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(|e| format!("open {path}: {e}"))?;
+    for (off, row) in nulls.iter().enumerate() {
+        let replicate = start + off;
+        for (mi, value) in row.iter().enumerate().take(members) {
+            let text = if value.is_finite() {
+                format!("{value:.17e}")
+            } else {
+                "NaN".to_string()
+            };
+            writeln!(file, "{family}\t{mi}\t{replicate}\t{text}")
+                .map_err(|e| format!("write {path}: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+fn read_stage2_nulls(dir: &str) -> Result<Stage2NullTables, String> {
+    let mut tables: Stage2NullTables = std::collections::HashMap::new();
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("read {dir}: {e}"))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("read {dir}: {e}"))?;
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("tsv") {
+            continue;
+        }
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        for line in text.lines() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            if cols.len() != 4 {
+                return Err(format!("{}: expected 4 columns", path.display()));
+            }
+            let mi: usize = cols[1]
+                .parse()
+                .map_err(|_| format!("{}: bad member index", path.display()))?;
+            let replicate: usize = cols[2]
+                .parse()
+                .map_err(|_| format!("{}: bad replicate", path.display()))?;
+            let value: f64 = cols[3]
+                .parse()
+                .map_err(|_| format!("{}: bad value", path.display()))?;
+            tables
+                .entry(cols[0].to_string())
+                .or_default()
+                .entry(replicate)
+                .or_default()
+                .insert(mi, value);
+        }
+    }
+    Ok(tables)
+}
+
 fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor) -> i32 {
     let driver_name = cfg.driver.as_str();
     println!("=== stage2 family — driver {driver_name} -> station dBdt (WY-max-t per band) ===");
@@ -5271,6 +5397,16 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
             println!("driver '{driver_name}' stays pending — {reason}");
             return 0;
         }
+    };
+    let pooled_nulls = match cfg.null_dir.as_deref() {
+        Some(dir) => match read_stage2_nulls(dir) {
+            Ok(tables) => Some(tables),
+            Err(reason) => {
+                println!("null directory stays unread — {reason}");
+                return 1;
+            }
+        },
+        None => None,
     };
     let mut family_results: Vec<Stage2FamilyResult> = Vec::new();
     for family in GIC_FAMILY_NAMES {
@@ -5411,10 +5547,16 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
             continue;
         }
         let driver_col = &joint[0];
+        let unique_lags: Vec<usize> = cfg
+            .lags
+            .iter()
+            .copied()
+            .filter(|lag| !(*lag == 0 && cfg.lags.contains(&1)))
+            .collect();
         let mut members: Vec<Member> = Vec::new();
         for (si, entry) in loaded.iter().enumerate() {
             let target_col = &joint[si + 1];
-            for &lag in &cfg.lags {
+            for &lag in &unique_lags {
                 members.push(Member::new(
                     format!("{driver_name}->intermagnet_dbdt_{}", entry.0),
                     si,
@@ -5425,6 +5567,62 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
             }
         }
         let observed = observed_family(&members);
+        if let (Some(start), Some(end), Some(null_out)) =
+            (cfg.shard_start, cfg.shard_end, cfg.null_out.as_deref())
+        {
+            let phase = phase_data(&times_s);
+            let threads = std::thread::available_parallelism().map_or(1, |p| p.get());
+            let nulls = null_matrix_scheme(
+                &members,
+                start..end,
+                NullMatrixConfig {
+                    mean_block: cfg.resample.block(),
+                    scheme: cfg.resample.scheme(),
+                    seed: SURROGATE_SEED,
+                    threads,
+                    phase: &phase,
+                    iaaft_iterations: cfg.resample.iaaft_iterations(),
+                },
+            );
+            if let Err(reason) = append_stage2_nulls(null_out, family, members.len(), start, &nulls)
+            {
+                println!("shard {family}: nulls stay unwritten — {reason}");
+                return 1;
+            }
+            println!(
+                "shard family {family}: replicates {start}..{end} written to {null_out} ({})",
+                nulls.len()
+            );
+            continue;
+        }
+        let nulls_override = if let Some(tables) = pooled_nulls.as_ref() {
+            let Some(rows) = tables.get(family) else {
+                println!("family {family}: no rows in --null-dir — the band stays unmeasured");
+                family_results.push(Stage2FamilyResult {
+                    family,
+                    measured: false,
+                    observed_max: None,
+                    outer_quantile: None,
+                    outer_clears: None,
+                    pending_stations: pending_codes.len(),
+                });
+                continue;
+            };
+            let mut nulls = vec![vec![f64::NAN; members.len()]; cfg.surrogate];
+            for (&replicate, row) in rows {
+                if replicate >= cfg.surrogate {
+                    continue;
+                }
+                for (&mi, &value) in row {
+                    if mi < members.len() {
+                        nulls[replicate][mi] = value;
+                    }
+                }
+            }
+            Some(nulls)
+        } else {
+            None
+        };
         match compute_stage2_max_t(
             &members,
             &observed,
@@ -5434,6 +5632,7 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
             cfg.resample.iaaft_iterations(),
             cfg.surrogate,
             cfg.alpha,
+            nulls_override,
         ) {
             Some(maxt) => {
                 println!(
@@ -5515,6 +5714,14 @@ fn run_family(cfg: &Stage2Config, sources: &[SourceConfig], anchor: &QueryAnchor
                 });
             }
         }
+    }
+    if let (Some(start), Some(end), Some(null_out)) =
+        (cfg.shard_start, cfg.shard_end, cfg.null_out.as_deref())
+    {
+        println!(
+            "stage2 shard complete: replicates {start}..{end} in {null_out} — combine with --null-dir"
+        );
+        return 0;
     }
     let missing: Vec<&str> = family_results
         .iter()
