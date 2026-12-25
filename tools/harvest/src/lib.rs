@@ -23,7 +23,7 @@ pub fn load_exact_body_ephemeris(
     }
     if sources.is_empty() {
         return Err(format!(
-            "{program}: --ephemeris <EPHS .slice | raw SPK> absent for body '{body}' — a fitted binary is rejected"
+            "{program}: --ephemeris <EPHS .slice | raw SPK> not supplied for body '{body}' — a fitted binary is rejected"
         ));
     }
     let kernels = ExactKernelPaths::from_args(args);

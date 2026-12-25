@@ -3413,7 +3413,7 @@ pub fn main_flow() {
                             pck_bodies.get(&omegaflow::ephemeris::pck_id_of(seg.target))
                         else {
                             eprintln!(
-                                "spk {}: {} pending — PCK body {} absent",
+                                "spk {}: {} pending (teil_datensatz) — PCK body {} not present",
                                 source_name(&url),
                                 body.name,
                                 omegaflow::ephemeris::pck_id_of(seg.target)
@@ -3424,16 +3424,13 @@ pub fn main_flow() {
                             omegaflow::archivar::spk_ephemeris::body_properties_from_pck(pck_body);
                         if props.is_none() {
                             eprintln!(
-                                "spk {}: {} pending — PCK properties/orientation absent without fit",
+                                "spk {}: {} pending (teil_datensatz) — PCK properties/orientation not present",
                                 source_name(&url),
                                 body.name
                             );
                         }
                         match omegaflow::archivar::spk_ephemeris::body_ephemeris_from_spk(
-                            &tmp_path,
-                            &spk,
-                            seg.target,
-                            props,
+                            &tmp_path, &spk, seg.target, props,
                         ) {
                             Ok(eph) => {
                                 let _ = ftx.send(FetchResult {
@@ -3450,12 +3447,7 @@ pub fn main_flow() {
                                 bodies += 1;
                             }
                             Err(reason) => {
-                                eprintln!(
-                                    "spk {}: {} {}",
-                                    source_name(&url),
-                                    body.name,
-                                    reason
-                                );
+                                eprintln!("spk {}: {} {}", source_name(&url), body.name, reason);
                             }
                         }
                     }
