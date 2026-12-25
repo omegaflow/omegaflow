@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_exact_ephemeris,
 };
 
 fn open_spk(source: &str) -> Result<SpkFile, String> {
@@ -16,7 +16,7 @@ fn open_spk(source: &str) -> Result<SpkFile, String> {
 
 fn load(path: &str, name: &str) -> Option<HashMap<String, BodyEphemeris>> {
     let bytes = std::fs::read(path).ok()?;
-    let eph = parse_ephemeris_binary(&bytes)?;
+    let eph = parse_exact_ephemeris(&bytes)?;
     let mut map = HashMap::new();
     map.insert(name.to_string(), eph);
     Some(map)
@@ -35,8 +35,8 @@ fn main() {
             .to_string(),
     );
 
-    let c_path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune_c.bin");
-    let b_path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune.bin");
+    let c_path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune_c.slice");
+    let b_path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune.slice");
     let body = std::env::var("OMEGAFLOW_BODY").expect("OMEGAFLOW_BODY unset");
     let (Some(cm), Some(bm)) = (load(&c_path, "neptune_c"), load(&b_path, &body)) else {
         eprintln!("neptune-center-check: {c_path} or {b_path} reads void");

@@ -121,7 +121,7 @@ fn main() {
     let mut report =
         String::from("set\teve_n\tgoes_n\tpaired\ta\tb\tr\tresid_sd\tmedian_ratio\tmean_goes\n");
     let mut eve_scaled: Vec<(f64, f64, u32)> = Vec::new();
-    let mut combined_ratio = 1.0;
+    let mut combined_ratio: Option<f64> = None;
     for path in &eve_paths {
         let eve = read_eve(path).expect("eve asset void");
         let flat: Vec<(f64, f64)> = eve
@@ -181,25 +181,33 @@ fn main() {
             "combined: paired {} a {:.6} b {:.3e} r {:.6} resid {:.3e} ratio {:.6}",
             n, a, b, r, sd, mr
         );
-        combined_ratio = mr;
+        combined_ratio = Some(mr);
     } else {
         eprintln!("combined: not enough pairs");
     }
-    report.push_str(&format!(
-        "scale_used_for_merge\tGOES=EVE/{:.9}\n",
-        combined_ratio
-    ));
+    match combined_ratio {
+        Some(ratio) => report.push_str(&format!("scale_used_for_merge\tGOES=EVE/{ratio:.9}\n")),
+        None => report.push_str("scale_used_for_merge\tabsent\n"),
+    }
     if let Some(p) = stats_path {
         let _ = fs::write(&p, report);
     }
     if let Some(out) = merged_path {
+        let Some(merge_day) = arg_value(&args, "--merge-day") else {
+            eprintln!("--out-merged needs --merge-day <YYYY_MM_DD> — no hardcoded merge day");
+            std::process::exit(2);
+        };
+        let Some(ratio) = combined_ratio else {
+            eprintln!("no combined calibration ratio — the merged asset stays unwritten");
+            std::process::exit(1);
+        };
         for path in &eve_paths {
-            if !path.contains("2020_04_12") {
+            if !path.contains(&merge_day) {
                 continue;
             }
             let eve = read_eve(path).expect("eve asset void");
             for (t, v, flags) in eve {
-                eve_scaled.push((t, v / combined_ratio, flags));
+                eve_scaled.push((t, v / ratio, flags));
             }
         }
         let mut rows: Vec<(f64, f64, u32, u32)> = Vec::new();

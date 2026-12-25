@@ -1,0 +1,72 @@
+5.4. GROUND STATION CHARACTERISTICS
+
+5.4.1. STATION COORDINATES
+
+To enable doppler/range observable modelling, the accurate ground station coordinates need to be con-
+sidered for precise navigation. As the accuracy, implementations and reference frames have evolved over
+time, this document describes both sets of coordinates: firstly, the coordinates used operationally during
+the Earth flyby campaign in 2005, secondly, a current implementation of station coordinates.
+
+
+The operational setup used ground station coordinates with respect to ITRF2000 reference system at
+reference epoch 1997.0:
+
+
+
+
+                                                                                                                 13/15
+                                                                          ESA UNCLASSIFIED – Releasable to the Public ⁠ ⁠
+
+
+
+
+ Station                ITRF                ITRF                ITRF                        Dry Troposphere
+                        X-Coordinate        Y-Coordinate        Z-Coordinate                offset
+ New Norcia 1           -2414.066824 km     4907.869366 km      -3270.605535 km             -5.039 mm
+                        (no plate motion)   (no plate motion)   (no plate motion)
+ Station                Longitude           Distance from       Distance from               Dry Troposphere
+                                            Earth’s spin-axis   equator                     offset
+ DSS-15 (Goldstone)     243.112806431°      5204.2343009 km     3676.6699607 km             +6.8167 mm
+ DSS-24 (Goldstone)     243.125207105°      5209.4825187 km     3669.2423067 km             +12.0894 mm
+ DSS-25 (Goldstone)     243.124638324°      5209.6355450 km     3669.0405526 km             +9.9826 mm
+ DSS-54 (Madrid)        355.745901454°      4862.8322727 km     4114.6186914 km             +7.0127 mm
+ DSS-55 (Madrid)        355.747364983°      4862.9140537 km     4114.4949403 km             +11.5422 mm
+ Station                ITRF                ITRF                ITRF
+                        X-Coordinate        Y-Coordinate        Z-Coordinate
+                        Plate movement      Plate movement      Plate movement
+ Goldstone              -1.61 cm/year       +0.59 cm/year       -0.51 cm/year               /
+ Madrid                 -0.76 cm/year       +1.96 cm/year       +1.29 cm/year               /
+
+
+Current setup uses updated coordinated with respect to ITRF2020 system at reference epoch 2015.0 (Ref.
+18) for ESTRACK stations, DSN stations aligned with ITRF2008 at reference epoch 2005.0 (Ref. 19):
+ Station               ITRF                  ITRF                 ITRF                            Dry Tropo-
+                       X-Coordinate &        Y-Coordinate &       Z-Coordinate &                  sphere offset
+                       Plate movement        Plate movement       Plate movement
+ New Norcia 1          -2414.0676590 km      4907.8695120 km      -3270.6046270 km                -5.404 mm
+                       -4.75 cm/year         +0.94 cm/year        +4.98 cm/year
+ DSS-15 (Goldstone)    -2353.5389600 km      -4641.6494082 km     3676.6699412 km                 +6.8058 mm
+                       -1.56 cm/year         +0.63 cm/year        -0.30 cm/year
+ DSS-24 (Goldstone)    -2354.9067148 km      -4646.8400771 km     3669.2422852 km                 +12.0534 mm
+                       -1.56 cm/year         +0.63 cm/year        -0.30 cm/year
+ DSS-25 (Goldstone)    -2355.0220180 km      -4646.9531865 km     3669.0405265 km                 +10.0877 mm
+                       -1.56 cm/year         +0.63 cm/year        -0.30 cm/year
+
+
+
+
+                                                                                                                  14/15
+                                                                           ESA UNCLASSIFIED – Releasable to the Public ⁠ ⁠
+
+
+
+
+ DSS-54 (Madrid)         4849.4344781 km       -360.7238954 km        4114.6188518 km              +6.9739 mm
+                         -0.74 cm/year         +1.92 cm/year          +1.49 cm/year
+ DSS-55 (Madrid)         4849.5252464 km       -360.6060885 km        4114.4951006 km              +11.5045 mm
+                         -0.74 cm/year         +1.92 cm/year          +1.49 cm/year
+
+
+The provided dry troposphere offset describes the effective delta zenith delay of the dry troposphere (no
+humidity considered) of the actual antenna’s tracking point with respect to the weather station location.
+

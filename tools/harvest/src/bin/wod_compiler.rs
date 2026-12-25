@@ -308,27 +308,6 @@ fn load_bytes(args: &[String]) -> Option<(Vec<u8>, String)> {
     bytes.map(|b| (b, path))
 }
 
-fn current_year() -> Option<i64> {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_secs() as i64;
-    let days = secs.div_euclid(86400);
-    let mut year = 1970 + days / 365;
-    loop {
-        let start = days_from_civil(year, 1, 1)?;
-        if start > days {
-            year -= 1;
-            continue;
-        }
-        let next = days_from_civil(year + 1, 1, 1)?;
-        if days < next {
-            return Some(year);
-        }
-        year += 1;
-    }
-}
-
 fn run_loop(args: &[String]) -> i32 {
     let Some(lsk_text) = arg_value(args, "--lsk")
         .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
@@ -340,13 +319,15 @@ fn run_loop(args: &[String]) -> i32 {
         eprintln!("wod: --lsk parses void");
         return 1;
     };
-    let start_year: i64 = arg_value(args, "--start-year")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2000);
-    let end_year: i64 = arg_value(args, "--end-year")
-        .and_then(|v| v.parse().ok())
-        .or_else(current_year)
-        .unwrap_or(2026);
+    let Some(start_year) = arg_value(args, "--start-year").and_then(|v| v.parse::<i64>().ok())
+    else {
+        eprintln!("wod: --start-year absent — the window is named, never defaulted");
+        return 1;
+    };
+    let Some(end_year) = arg_value(args, "--end-year").and_then(|v| v.parse::<i64>().ok()) else {
+        eprintln!("wod: --end-year absent — the window is named, never defaulted");
+        return 1;
+    };
     let instruments: Vec<String> = match arg_value(args, "--instruments") {
         Some(v) => v
             .split(',')
@@ -487,9 +468,4 @@ mod tests {
         assert_eq!(valid_level(0.0, None), Some(0.0));
     }
 
-    #[test]
-    fn current_year_reads_the_system_clock() {
-        let y = current_year().expect("system clock reads");
-        assert!((2000..=2100).contains(&y), "clock year {y}");
-    }
 }

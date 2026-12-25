@@ -1,5 +1,6 @@
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, NAIF_LSK_EMBEDDED, body_barycenter_position, parse_ephemeris_binary,
+    BodyEphemeris, J2000_EPOCH, NAIF_LSK_EMBEDDED, body_barycenter_position,
+    exact_ephemeris_coverage_jd, parse_exact_ephemeris,
 };
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use std::collections::HashMap;
@@ -8,9 +9,9 @@ const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const PERIGEE_UNIX_HMS_S: f64 = 11.0 * HOUR + 45.0 * 60.0 + 12.0;
 
-const DEFAULT_DE: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de441_earth.bin";
-const DEFAULT_INPOP: &str = "sources/ftp.imcce.fr/ephemeris_inpop_earth.bin";
-const DEFAULT_EPM: &str = "sources/ftp.iaaras.ru/ephemeris_epm_earth.bin";
+const DEFAULT_DE: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de441_earth.slice";
+const DEFAULT_INPOP: &str = "sources/ftp.imcce.fr/ephemeris_inpop_earth.slice";
+const DEFAULT_EPM: &str = "sources/ftp.iaaras.ru/ephemeris_epm_earth.slice";
 const DEFAULT_REGISTER: &str = "sources/flyby2/house-gate-2026-09-28.json";
 
 fn arg_str(args: &[String], flag: &str) -> Option<String> {
@@ -27,7 +28,7 @@ fn earth_name() -> String {
     {
         Some((_, body)) => body.name,
         None => {
-            eprintln!("earth absent from the NAIF table - 0 honored");
+            eprintln!("earth pending (nicht_gemessen) from the NAIF table - 0 honored");
             std::process::exit(2);
         }
     }
@@ -66,11 +67,11 @@ fn load_house(word: &str, path: &str, body: &str) -> Option<HashMap<String, Body
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(_) => {
-            println!("{word}: bin absent ({path}) — the line stays pending");
+            println!("{word}: bin pending (nicht_gemessen) ({path}) — the line stays pending");
             return None;
         }
     };
-    let e = match parse_ephemeris_binary(&bytes) {
+    let e = match parse_exact_ephemeris(&bytes) {
         Some(e) => e,
         None => {
             println!("{word}: bin reads but parses void ({path})");
@@ -83,17 +84,10 @@ fn load_house(word: &str, path: &str, body: &str) -> Option<HashMap<String, Body
 }
 
 fn coverage_seconds(e: &BodyEphemeris) -> Option<(f64, f64)> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &e.granules {
-        lo = lo.min((g.t0_jd - g.dt_jd - J2000_EPOCH) * DAY);
-        hi = hi.max((g.t0_jd + g.dt_jd - J2000_EPOCH) * DAY);
-    }
-    if lo.is_finite() && hi.is_finite() && hi > lo {
-        Some((lo, hi))
-    } else {
-        None
-    }
+    let (lo_jd, hi_jd) = exact_ephemeris_coverage_jd(e)?;
+    let lo = (lo_jd - J2000_EPOCH) * DAY;
+    let hi = (hi_jd - J2000_EPOCH) * DAY;
+    (lo.is_finite() && hi.is_finite() && hi > lo).then_some((lo, hi))
 }
 
 fn compute_window(

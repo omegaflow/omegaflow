@@ -656,9 +656,9 @@ fn main() -> Result<(), String> {
             eph.insert(carrier.clone(), body_ephemeris(&carrier)?);
             eph.insert(target.clone(), body_ephemeris(&target)?);
             println!(
-                "paths {carrier} and {target} from the ephemeris binaries, {} and {} granules",
-                eph[&carrier].granules.len(),
-                eph[&target].granules.len()
+                "paths {carrier} and {target} from the exact slices, {} and {} slices",
+                eph[&carrier].exact.as_ref().map_or(0, |e| e.slice_count()),
+                eph[&target].exact.as_ref().map_or(0, |e| e.slice_count())
             );
             Paths {
                 chebyshev: Some((carrier, target, eph)),

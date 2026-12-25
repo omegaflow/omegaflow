@@ -1,3 +1,10 @@
+# Silence-map probe.
+# The 1.7M-record star table is compiled at runtime from raw Gaia DR3 rows:
+# ESA Gaia TAP async UWS (gaiadr3.gaia_source_lite joined to the Gaia EDR3
+# Bailer-Jones distances external.gaiaedr3_distance) over the exact magnitude
+# bands [1.94, 11.5), adaptively split by COUNT with every band verified against
+# its count, plus the Hipparcos bright-star union V < 1.94 with Gaia DR3 radial
+# velocity crossmatch. No CDN bin, no fitted table.
 name: silence-map-probe
 
 concurrency:
@@ -15,23 +22,38 @@ env:
 jobs:
   silence-map-probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Anchor the run
         run: echo "SHA $(git rev-parse HEAD)" > silence-map-probe.txt
-      - name: Run the silence-map probe against the CDN catalog (the real measurement)
-        run: cargo run --release -p omegaflow-measure --bin silence_map_probe >> silence-map-probe.txt 2>&1
+      - name: Build the raw Gaia DR3 star compiler
+        run: cargo build --release -p omegaflow-harvest --bin gaia_dr3_stars_compiler
+      - name: Compile the Gaia DR3 star catalog from raw ESA TAP rows
+        run: |
+          set -euo pipefail
+          mkdir -p inputs
+          ./target/release/gaia_dr3_stars_compiler \
+            --tap https://gea.esac.esa.int/tap-server/tap/sync \
+            --hip-main https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat \
+            --out inputs/dr3_stars.bin \
+            --manifest inputs/dr3_stars_manifest.json \
+            --max-rows 90000 \
+            --poll-timeout 1800
+      - name: Run the silence-map probe against the raw Gaia star catalog
+        run: cargo run --release -p omegaflow-measure --bin silence_map_probe -- --stars inputs/dr3_stars.bin >> silence-map-probe.txt 2>&1
       - name: Raise an issue when the probe carries a finding
         if: failure()
         run: |
           bash .github/workflows/scripts/gh_issue_once.sh omegaflow/omegaflow \
-               "silence-map-probe: the CDN-catalog probe carries a finding" \
+               "silence-map-probe: the raw Gaia catalog probe carries a finding" \
                "The silence-map probe returned void. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
                health
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: silence-map-probe
-          path: silence-map-probe.txt
+          path: |
+            silence-map-probe.txt
+            inputs/dr3_stars_manifest.json

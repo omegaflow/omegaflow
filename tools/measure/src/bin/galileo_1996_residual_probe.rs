@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::spectral::civil_from_days;
 
 const DAY_S: f64 = 86400.0;
@@ -65,10 +65,10 @@ fn median_trim_top(vals: &[f64], k: usize) -> Option<f64> {
     Some(cut[cut.len() / 2])
 }
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| eph.insert(name.to_string(), e))
         .is_some()
 }
@@ -379,7 +379,7 @@ fn main() {
             (Some(o), Some(c)) if c > 0.0 => {
                 format!("  mode {mode} ratio OPP/CONJ = {:.2}x", o / c)
             }
-            _ => "  ratio: one side absent".to_string(),
+            _ => "  ratio: one side pending (nicht_gemessen)".to_string(),
         };
         out.push(rat);
     }
@@ -502,19 +502,19 @@ fn main() {
         let rms_list: Vec<f64> = opp_vals.iter().map(|x| x.1).collect();
         let conj_med = match median(&conj_vals) {
             Some(v) => format!("{v:.2}"),
-            None => String::from("absent"),
+            None => String::from("pending (nicht_gemessen)"),
         };
         let med_text = match median(&rms_list) {
             Some(v) => format!("{v:.2}"),
-            None => String::from("absent"),
+            None => String::from("pending (nicht_gemessen)"),
         };
         let trim1_text = match median_trim_top(&rms_list, 1) {
             Some(v) => format!("{v:.2}"),
-            None => String::from("absent"),
+            None => String::from("pending (nicht_gemessen)"),
         };
         let trim2_text = match median_trim_top(&rms_list, 2) {
             Some(v) => format!("{v:.2}"),
-            None => String::from("absent"),
+            None => String::from("pending (nicht_gemessen)"),
         };
         out.push(format!(
             "    OPP n {}  med {}  med-minus-1-loudest {}  med-minus-2-loudest {}  max {:.2} Hz",
@@ -624,7 +624,7 @@ fn main() {
                 _ => {
                     none += 1;
                     detail.push(format!(
-                        "     st {st:>2}: one side absent (opp n {}, conj n {})",
+                        "     st {st:>2}: one side pending (nicht_gemessen) (opp n {}, conj n {})",
                         opp.len(),
                         conj.len()
                     ));
@@ -632,7 +632,7 @@ fn main() {
             }
         }
         out.push(format!(
-            "   mode {mode}: stations with loud-opposition {same_dir}, loud-conjunction {opp_dir}, one side absent {none}"
+            "   mode {mode}: stations with loud-opposition {same_dir}, loud-conjunction {opp_dir}, one side pending (nicht_gemessen) {none}"
         ));
         for d in detail {
             out.push(d);

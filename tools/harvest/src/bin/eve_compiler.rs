@@ -151,15 +151,7 @@ fn main() {
             .to_string_lossy()
             .into_owned(),
     };
-    let start_doy: i64 = arg_value(&args, "--start-doy")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(60);
-    let end_doy: i64 = arg_value(&args, "--end-doy")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(150);
-    let year: i64 = arg_value(&args, "--year")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2014);
+    let file_path = arg_value(&args, "--file");
     let lsk = match omegaflow::archivar::embedded_lsk() {
         Some(l) => l,
         None => {
@@ -172,12 +164,33 @@ fn main() {
         std::process::exit(1);
     }
     let mut records: Vec<(f64, f64, u32)> = Vec::new();
-    if let Some(path) = arg_value(&args, "--file") {
+    if let Some(path) = file_path {
         match extract_hour(&path, &lsk, &mut records) {
             Some(k) => eprintln!("{}: {} line records kept", path, k),
             None => eprintln!("{}: parses void", path),
         }
     } else {
+        let start_doy: i64 = match arg_value(&args, "--start-doy").and_then(|v| v.parse().ok()) {
+            Some(v) => v,
+            None => {
+                eprintln!("--start-doy absent — the window is named, never defaulted");
+                std::process::exit(2);
+            }
+        };
+        let end_doy: i64 = match arg_value(&args, "--end-doy").and_then(|v| v.parse().ok()) {
+            Some(v) => v,
+            None => {
+                eprintln!("--end-doy absent — the window is named, never defaulted");
+                std::process::exit(2);
+            }
+        };
+        let year: i64 = match arg_value(&args, "--year").and_then(|v| v.parse().ok()) {
+            Some(v) => v,
+            None => {
+                eprintln!("--year absent — the window is named, never defaulted");
+                std::process::exit(2);
+            }
+        };
         let mut voids = 0usize;
         for doy in start_doy..=end_doy {
             let name = format!("EVL_L2B_{}{:03}_008_01.fit.gz", year, doy);

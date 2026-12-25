@@ -1,6 +1,6 @@
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, body_barycenter_position, body_barycenter_velocity,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris_named,
 };
 use omegaflow::atdf::parse_bin;
 use omegaflow::odp::dsn_host;
@@ -11,10 +11,10 @@ const DAY: f64 = 86400.0;
 const PIONEER_ANOMALY: f64 = 8.74e-10;
 
 fn load_eph(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     match std::fs::read(&path)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
     {
         Some(e) => {
             eph.insert(name.to_string(), e);
@@ -68,7 +68,7 @@ fn span_date(d: i64) -> String {
 
 fn run(eph: &HashMap<String, BodyEphemeris>) {
     let Some(host) = dsn_host() else {
-        eprintln!("pioneer10: host declaration void — the receiver body is absent");
+        eprintln!("pioneer10: host declaration void — the receiver body is pending (nicht_gemessen)");
         return;
     };
     let path = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin";
@@ -81,7 +81,7 @@ fn run(eph: &HashMap<String, BodyEphemeris>) {
         return;
     };
     if !eph.contains_key("pioneer10_daily") || !eph.contains_key(host) {
-        eprintln!("pioneer10: daily/earth bin absent");
+        eprintln!("pioneer10: daily/earth bin pending (nicht_gemessen)");
         return;
     }
     let obs = daily_median(&records);
@@ -181,7 +181,7 @@ fn run(eph: &HashMap<String, BodyEphemeris>) {
 
 fn main() {
     let Some(host) = dsn_host() else {
-        eprintln!("pioneer10: host declaration void — the receiver body is absent");
+        eprintln!("pioneer10: host declaration void — the receiver body is pending (nicht_gemessen)");
         return;
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();

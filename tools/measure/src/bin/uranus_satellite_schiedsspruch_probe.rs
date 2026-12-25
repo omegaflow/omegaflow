@@ -4,7 +4,7 @@ use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 
 const OBS_LAT_DEG: f64 = -22.534444444;
@@ -192,11 +192,11 @@ fn load_line(
         let path = format!("{eph_dir}/{netloc}/{asset}");
         let Some(bytes) = ensure_bin(&path, netloc, asset) else {
             println!(
-                "uranus-sat {word}: {path} bin void — absent on disk and the CDN fetch returned non-200"
+                "uranus-sat {word}: {path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             return Line { word, map: None };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             println!("uranus-sat {word}: {path} reads but does not parse to a BodyEphemeris");
             return Line { word, map: None };
         };
@@ -286,22 +286,22 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
@@ -439,7 +439,7 @@ fn main() {
         "Observatory: Pico dos Dias (MPC 874), λ = {OBS_LON_DEG}°, φ = {OBS_LAT_DEG}°, h = {OBS_ALT_M} m — geocentric astrometric (ICRS, light-time, no aberration/deflection)\n"
     ));
     report.push_str("Reduction: satellite = planet barycenter (DE441/INPOP19a/EPM2021) + (satellite − barycenter) (the SPK moon model, common to all three lines)\n");
-    report.push_str("Diurnal signal: the absolute residual carries a ~200 mas common-mode diurnal term (parallax/aberration) — it cancels in the pairwise mean differences, so the Riss is measured cleanly while the absolute barycenter offset stays buried\n\n");
+    report.push_str("Diurnal signal: the absolute residual carries the common-mode diurnal parallax/aberration term — it cancels in the pairwise mean differences, so the Riss is measured cleanly while the absolute barycenter offset stays buried; the size of the term is not baked here\n\n");
 
     report.push_str("RMS per ephemeris (unweighted, mas, all satellites):\n");
     let mut rms_list: Vec<(&str, f64)> = Vec::new();
@@ -454,7 +454,7 @@ fn main() {
             }
             None => {
                 report.push_str(&format!(
-                    "  {} : absent — no epoch carried a prediction\n",
+                    "  {} : pending (nicht_gemessen) — no epoch carried a prediction\n",
                     line.word
                 ));
             }
@@ -486,7 +486,7 @@ fn main() {
                 ));
             }
             None => {
-                report.push_str(&format!("  {} : absent — no residual vector\n", line.word));
+                report.push_str(&format!("  {} : pending (nicht_gemessen) — no residual vector\n", line.word));
             }
         }
     }
@@ -537,7 +537,7 @@ fn main() {
             }
         }
         _ => {
-            report.push_str("Verdict: absent — fewer than three ephemeris lines carried an RMS\n");
+            report.push_str("Verdict: pending (nicht_gemessen) — fewer than three ephemeris lines carried an RMS\n");
         }
     }
 

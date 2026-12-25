@@ -168,7 +168,7 @@ fn main() {
         );
     }
     println!(
-        "fam = strongest surrogate TE of the round (multiple-comparison correction). The series is a Fig. digitization (low confidence) with a sparse cycle 21 (~12 points 1978–1986) — silence is honest (0 honored)."
+        "fam = strongest surrogate TE of the round (multiple-comparison correction). The series is a Fig. digitization (low confidence) — silence is honest (0 honored)."
     );
     println!();
     println!("Counter-probe — Takens-embedded TE (phase space, dim 3, order 3, auto-MI-τ):");

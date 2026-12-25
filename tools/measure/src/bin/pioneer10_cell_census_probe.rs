@@ -10,7 +10,6 @@ const STATIONS: [i64; 3] = [14, 43, 63];
 const GAP_RUN_S: f64 = 600.0;
 const MIN_RUN: usize = 4;
 const MIN_N: usize = 200;
-const FLAG_TOL: f64 = 0.00005;
 
 #[derive(Clone, Copy)]
 enum Field {
@@ -55,15 +54,6 @@ struct Rec {
     refv: f64,
     year: Option<i64>,
     file_id: i64,
-}
-
-fn paper_value(st: i64) -> f64 {
-    match st {
-        14 => 0.04575,
-        43 => 0.05155,
-        63 => 0.04735,
-        _ => f64::NAN,
-    }
 }
 
 type GridPoint = (f64, f64, Option<f64>);
@@ -353,17 +343,8 @@ fn xrank_line(label: &str, xr: Option<CrossRank>) -> String {
     }
 }
 
-fn fmt_peak(st: i64, peak: f64) -> String {
-    let hit = (peak - paper_value(st)).abs() <= FLAG_TOL;
-    if hit {
-        format!(
-            "{:.3} mHz  <<< MATCH st{st} {:.3} mHz",
-            peak * 1e3,
-            paper_value(st) * 1e3
-        )
-    } else {
-        format!("{:.3} mHz", peak * 1e3)
-    }
+fn fmt_peak(peak: f64) -> String {
+    format!("{:.3} mHz", peak * 1e3)
 }
 
 fn fmt_ratio(ratio: Option<f64>) -> String {
@@ -380,12 +361,12 @@ fn fmt_fap(fap: Option<f64>) -> String {
     }
 }
 
-fn cell_line(st: i64, label: &str, n_raw: usize, peak: Option<CellPeak>) -> String {
+fn cell_line(_st: i64, label: &str, n_raw: usize, peak: Option<CellPeak>) -> String {
     match peak {
         Some(c) => format!(
-            "{label:<16} n={n_raw:<7} (detrend {}) peak {:<38} floor {:.3e} x {} {}",
+            "{label:<16} n={n_raw:<7} (detrend {}) peak {:<18} floor {:.3e} x {} {}",
             c.n_det,
-            fmt_peak(st, c.peak),
+            fmt_peak(c.peak),
             c.floor,
             fmt_ratio(c.ratio),
             fmt_fap(c.fap),
@@ -472,7 +453,7 @@ fn main() {
         field.name()
     );
     for st in STATIONS {
-        println!("station {st} (paper {:.3} mHz):", paper_value(st) * 1e3);
+        println!("station {st}:");
         for (mname, mpred) in modes {
             for (cname, cpred) in classes {
                 let label = format!("{mname} {cname}");
@@ -575,7 +556,7 @@ fn main() {
 
     println!("\n=== (mode x class x year) CROSS — only cells with n >= {MIN_N} ===");
     for st in STATIONS {
-        println!("  station {st} (paper {:.3} mHz):", paper_value(st) * 1e3);
+        println!("  station {st}:");
         for (mname, mpred) in modes {
             for (cname, cpred) in classes {
                 for y in &years {

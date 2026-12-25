@@ -154,6 +154,7 @@ const SWPC_WIND_URL: &str = "https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_
 const SWPC_MAG_URL: &str = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json";
 const SWPC_KP_URL: &str = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
 const MOLA_MEGDR_URL: &str = "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img";
+const PLANETARY_SURFACE_NAIF_ID: i32 = 4;
 const EGM96_URL: &str = "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc";
 
 fn parse_worldline(
@@ -2442,7 +2443,7 @@ fn live_planetary(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryErro
             cfg.planetary_surface_url
                 .as_deref()
                 .unwrap_or(MOLA_MEGDR_URL),
-            &format!("sha256:{}", sha256_hex(b"planetary-surface-only")),
+            &format!("sha256:{}", sha256_hex(b"")),
         ));
     }
     let url = cfg
@@ -2473,14 +2474,15 @@ const FIXTURE_SWPC_MAG: &str = r#"[{"time_tag":"2026-12-24T17:13:00","active":tr
 const FIXTURE_SWPC_KP: &str = r#"[{"time_tag":"2026-12-24T09:00:00","Kp":4.0,"a_running":27,"station_count":8},{"time_tag":"2026-12-24T12:00:00","Kp":4.67,"a_running":39,"station_count":8}]"#;
 
 fn planetary_surface_body() -> Option<String> {
-    let value: Value = serde_json::from_str(include_str!(
-        "../../fixtures/icrs-query/planetary_surface.json"
-    ))
-    .ok()?;
-    value
-        .get("center")
-        .and_then(Value::as_str)
-        .map(str::to_string)
+    include_str!("../../../../src/archivar/kernels/naif_body_ids.tsv")
+        .lines()
+        .skip(1)
+        .find_map(|line| {
+            let mut parts = line.split('\t');
+            let id: i32 = parts.next()?.parse().ok()?;
+            let name = parts.next()?;
+            (id == PLANETARY_SURFACE_NAIF_ID).then(|| name.to_string())
+        })
 }
 
 fn planetary_surface_body_or_absent() -> String {
@@ -3173,7 +3175,7 @@ fn handle_query(body: &str, cfg: &Config) -> Result<Value, QueryError> {
             ),
             &now,
             base,
-            "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            &format!("sha256:{}", sha256_hex(b"")),
         ));
     }
     let now = iso_now().ok_or_else(|| service("clock_absent", "system clock returned void"))?;

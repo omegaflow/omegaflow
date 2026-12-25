@@ -3,10 +3,9 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
-use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::tiff::{GeoTransform, TiffImage, parse_tiff};
-use omegaflow::cdn::{body_url, keep_local};
+use omegaflow::cdn::keep_local;
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use omegaflow::inflate::zip_members;
 use std::collections::HashMap;
@@ -533,18 +532,8 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let lsk = embedded_lsk()
         .ok_or_else(|| "the embedded naif0012.tls stays unread — no date→TDB step".to_string())?;
-    let eph_bytes = match arg_value(args, "--ephemeris") {
-        Some(src) if src.starts_with("http") => {
-            fetch_raw_bytes(&src).ok_or_else(|| format!("body ephemeris fetch void ({src})"))?
-        }
-        Some(path) => {
-            std::fs::read(&path).map_err(|e| format!("body ephemeris read {path}: {e}"))?
-        }
-        None => fetch_raw_bytes(&body_url(&body))
-            .ok_or_else(|| "body ephemeris fetch void (CDN) — no ICRS frame".to_string())?,
-    };
-    let body_eph = parse_ephemeris_binary(&eph_bytes)
-        .ok_or_else(|| "the body ephemeris binary stays unread — no ICRS frame".to_string())?;
+    let body_eph =
+        omegaflow_harvest::load_exact_body_ephemeris("worldclim_compiler", args, &body)?;
     let eph = HashMap::from([(body.clone(), body_eph)]);
 
     std::fs::create_dir_all(&out_dir)

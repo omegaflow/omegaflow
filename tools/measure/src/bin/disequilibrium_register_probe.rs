@@ -14,8 +14,6 @@ const RNG_INC: u64 = 1442695040888963407;
 const FULL_CIRCLE: f64 = (u32::MAX >> 1) as f64;
 const RNG_SEED: u64 = 0x5EED_0D15_EA5E_2026;
 const CORR_RNG_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
-const DEFAULT_TRIALS: usize = 10_000;
-const DEFAULT_FLOOR: f64 = 1.0e-6;
 const SULFUR_T_MIN: f64 = 500.0;
 const MODEL_T_MAX: f64 = 3000.0;
 
@@ -326,13 +324,13 @@ fn read_planet_rows(path: &str) -> Result<HashMap<String, Vec<PlanetRow>>, Strin
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let mut seed = "docs/surveys/survey-jwst-detection-seed.json".to_string();
+    let mut seed = String::new();
     let mut params = String::new();
-    let mut witness = "docs/surveys/survey-co-rhk-witness-seed.json".to_string();
-    let mut census = "docs/surveys/survey-jwst-host-census.json".to_string();
-    let mut out = "tmp/disequilibrium_register_verdict.txt".to_string();
-    let mut floor = DEFAULT_FLOOR;
-    let mut trials = DEFAULT_TRIALS;
+    let mut witness = String::new();
+    let mut census = String::new();
+    let mut out = String::new();
+    let mut floor = None;
+    let mut trials = None;
     let mut i = 1usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -358,20 +356,17 @@ fn main() {
             }
             "--floor" => {
                 i += 1;
-                if let Some(v) = args.get(i).and_then(|s| s.parse::<f64>().ok())
-                    && v.is_finite()
-                    && v > 0.0
-                {
-                    floor = v;
-                }
+                floor = args
+                    .get(i)
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .filter(|v| v.is_finite() && *v > 0.0);
             }
             "--trials" => {
                 i += 1;
-                if let Some(v) = args.get(i).and_then(|s| s.parse::<usize>().ok())
-                    && v > 0
-                {
-                    trials = v;
-                }
+                trials = args
+                    .get(i)
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .filter(|v| *v > 0);
             }
             other => {
                 eprintln!("disequilibrium_register_probe: unknown argument {other} — refused");
@@ -380,11 +375,21 @@ fn main() {
         }
         i += 1;
     }
-    if params.is_empty() {
-        eprintln!(
-            "disequilibrium_register_probe: --params <nexsci pscomppars json> — the host Teq source is mandatory"
-        );
+    let (Some(floor), Some(trials)) = (floor, trials) else {
+        eprintln!("disequilibrium_register_probe: --floor and --trials are mandatory — no default");
         std::process::exit(1);
+    };
+    for (name, value) in [
+        ("--seed", &seed),
+        ("--params", &params),
+        ("--witness", &witness),
+        ("--census", &census),
+        ("--out", &out),
+    ] {
+        if value.is_empty() {
+            eprintln!("disequilibrium_register_probe: {name} is mandatory — no default path");
+            std::process::exit(1);
+        }
     }
     if let Err(msg) = run(&seed, &params, &witness, &census, &out, floor, trials) {
         eprintln!("disequilibrium_register_probe: {msg}");

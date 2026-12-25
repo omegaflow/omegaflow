@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, body_barycenter_position, body_fixed_to_icrs,
-    parse_ephemeris_binary,
+    BodyEphemeris, ExactKernelPaths, J2000_EPOCH, body_barycenter_position, body_fixed_to_icrs,
+    exact_ephemeris_coverage_jd, load_exact_ephemeris_path,
 };
 use omegaflow::odp::dsn_host;
 
@@ -11,17 +11,25 @@ const LON_DEG: f64 = -45.5825;
 const ALT_M: f64 = 1810.7;
 const SAMPLES: usize = 120;
 
-fn load(path: &str) -> Option<BodyEphemeris> {
-    let bytes = std::fs::read(path).ok()?;
-    parse_ephemeris_binary(&bytes)
+fn earth_name() -> Option<String> {
+    omegaflow::ephemeris::body_table()
+        .into_iter()
+        .find(|(id, _)| *id == 399)
+        .map(|(_, body)| body.name)
+}
+
+fn load(path: &str, kernels: &ExactKernelPaths) -> Option<BodyEphemeris> {
+    let name = earth_name()?;
+    load_exact_ephemeris_path(path, &name, kernels).ok()
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let kernels = ExactKernelPaths::from_args(&args);
     let mut bins: Vec<(String, String)> = Vec::new();
     let mut i = 0;
     while i < args.len() {
-        if args[i].as_str() == "--bin" {
+        if args[i].as_str() == "--ephemeris" || args[i].as_str() == "--bin" {
             let word = match args.get(i + 1) {
                 Some(w) => w.clone(),
                 None => String::new(),
@@ -40,54 +48,39 @@ fn main() {
     if bins.is_empty() {
         bins.push((
             "de441".to_string(),
-            "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin".to_string(),
+            "sources/ssd.jpl.nasa.gov/ephemeris_earth.slice".to_string(),
         ));
         bins.push((
             "inpop19a".to_string(),
-            "sources/ftp.imcce.fr/ephemeris_inpop_earth.bin".to_string(),
+            "sources/ftp.imcce.fr/ephemeris_inpop_earth.slice".to_string(),
         ));
         bins.push((
             "epm2021".to_string(),
-            "sources/ftp.iaaras.ru/ephemeris_epm_earth.bin".to_string(),
+            "sources/ftp.iaaras.ru/ephemeris_epm_earth.slice".to_string(),
         ));
     }
     for (word, path) in &bins {
-        let Some(eph) = load(path) else {
-            println!("{word}: {} reads unparsed", path);
+        let Some(eph) = load(path, &kernels) else {
+            println!("{word}: {} reads unparsed or rejected", path);
             continue;
         };
-        let mut lo = f64::MAX;
-        let mut hi = f64::MIN;
-        for g in &eph.granules {
-            let a = g.t0_jd - g.dt_jd;
-            let b = g.t0_jd + g.dt_jd;
-            if a < lo {
-                lo = a;
-            }
-            if b > hi {
-                hi = b;
-            }
-        }
+        let Some((lo, hi)) = exact_ephemeris_coverage_jd(&eph) else {
+            println!("{word}: no exact slice coverage");
+            continue;
+        };
+        let slices = eph.exact.as_ref().map_or(0, |e| e.slice_count());
         let props = eph.props.as_ref();
         match props {
             Some(p) => println!(
-                "{word}: {} granules, {} rotation matrices, radius_m {:.1} m, flattening {:?}, radii_b {:?} m, radii_c {:?} m, nutation {} records",
-                eph.granules.len(),
-                eph.rotation_matrices.len(),
-                p.radius_m,
-                p.flattening,
-                p.radii_b,
-                p.radii_c,
-                p.nutation.as_ref().map_or(0, |n| n.len()),
+                "{word}: {slices} exact slices, radius_m {:.1} m, flattening {:?}, radii_b {:?} m, radii_c {:?} m, gm {:?}",
+                p.radius_m, p.flattening, p.radii_b, p.radii_c, p.gm,
             ),
-            None => println!(
-                "{word}: {} granules, {} rotation matrices, no props",
-                eph.granules.len(),
-                eph.rotation_matrices.len()
-            ),
+            None => {
+                println!("{word}: {slices} exact slices, props pending (nicht_gemessen) (pending)")
+            }
         }
         if !lo.is_finite() || !hi.is_finite() || hi <= lo {
-            println!("{word}: no granule coverage");
+            println!("{word}: no exact slice coverage");
             continue;
         }
         let Some(host) = dsn_host() else {
@@ -114,7 +107,7 @@ fn main() {
             }
         }
         println!(
-            "{word}: {own}/{SAMPLES} body-fixed present, {absent} absent, {geo_absent} geocenter void over jd [{lo:.3}, {hi:.3}]",
+            "{word}: {own}/{SAMPLES} body-fixed present, {absent} pending (nicht_gemessen), {geo_absent} pending (teil_datensatz), geocenter over jd [{lo:.3}, {hi:.3}]",
         );
     }
 }

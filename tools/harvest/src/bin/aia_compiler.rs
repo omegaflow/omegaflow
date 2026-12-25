@@ -449,16 +449,46 @@ fn harvest_mode(args: &[String], lsk: &LeapSeconds) {
     };
     let start = match arg_value(args, "--start") {
         Some(v) => v,
-        None => "2014.03.01".to_string(),
+        None => {
+            eprintln!("--start YYYY.MM.DD absent — the window is named, never defaulted");
+            std::process::exit(2);
+        }
     };
     let end = match arg_value(args, "--end") {
         Some(v) => v,
-        None => "2014.05.30".to_string(),
+        None => {
+            eprintln!("--end YYYY.MM.DD absent — the window is named, never defaulted");
+            std::process::exit(2);
+        }
     };
-    let (sy, sm, sd) = parse_civil_date(&start);
-    let (ey, em, ed) = parse_civil_date(&end);
-    let start_days = days_from_civil(sy, sm, sd).unwrap();
-    let end_days = days_from_civil(ey, em, ed).unwrap();
+    let (sy, sm, sd) = match parse_civil_date(&start) {
+        Some(value) => value,
+        None => {
+            eprintln!("--start {start} is not YYYY.MM.DD");
+            std::process::exit(2);
+        }
+    };
+    let (ey, em, ed) = match parse_civil_date(&end) {
+        Some(value) => value,
+        None => {
+            eprintln!("--end {end} is not YYYY.MM.DD");
+            std::process::exit(2);
+        }
+    };
+    let start_days = match days_from_civil(sy, sm, sd) {
+        Some(value) => value,
+        None => {
+            eprintln!("--start {start} lies outside the calendar");
+            std::process::exit(2);
+        }
+    };
+    let end_days = match days_from_civil(ey, em, ed) {
+        Some(value) => value,
+        None => {
+            eprintln!("--end {end} lies outside the calendar");
+            std::process::exit(2);
+        }
+    };
     if std::fs::create_dir_all(&cache_dir).is_err() {
         eprintln!("{}: cache dir stays uncreatable", cache_dir);
         return;
@@ -586,13 +616,13 @@ fn harvest_mode(args: &[String], lsk: &LeapSeconds) {
     }
 }
 
-fn parse_civil_date(s: &str) -> (i64, i64, i64) {
+fn parse_civil_date(s: &str) -> Option<(i64, i64, i64)> {
     let mut p = s.split('.');
-    (
-        p.next().and_then(|v| v.parse().ok()).unwrap_or(2014),
-        p.next().and_then(|v| v.parse().ok()).unwrap_or(3),
-        p.next().and_then(|v| v.parse().ok()).unwrap_or(1),
-    )
+    Some((
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+    ))
 }
 
 fn merge_mode(args: &[String]) {
@@ -695,6 +725,6 @@ fn main() {
         return;
     }
     eprintln!(
-        "usage: --harvest --start 2014.03.01 --end 2014.05.30 [--bands 94,131,171,193,211,304,335] [--out aia_lines.bin] | --verify <startTAI/dur> | --file <image_lev1.fits> [--region cx,cy,r]"
+        "usage: --harvest --start YYYY.MM.DD --end YYYY.MM.DD [--bands 94,131,171,193,211,304,335] [--out aia_lines.bin] | --verify <startTAI/dur> | --file <image_lev1.fits> [--region cx,cy,r]"
     );
 }

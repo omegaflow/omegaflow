@@ -1,12 +1,10 @@
 use omegaflow::archivar::C_LIGHT;
-use omegaflow::archivar::{
-    BodyEphemeris, LeapSeconds, body_barycenter_position, body_fixed_to_icrs_smooth, cache_root,
-    content_dir, embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
-};
+use omegaflow::archivar::{LeapSeconds, cache_root, embedded_lsk};
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::jwst::mjd_to_unix;
 use omegaflow::kepler::{AU_M, GM_SUN_M3_S2};
 use omegaflow::ztf::{ZTF_G_LAMBDA_NM, ZTF_I_LAMBDA_NM, ZTF_R_LAMBDA_NM};
+use omegaflow_measure::ephs::{SliceEph, body_name};
 use omegaflow_measure::weberin::deredden::{
     BACKGROUND_PC_MIN, DustMap, StarIndex, build_star_index, dwarf_color_type, intrinsic_of,
     type_label,
@@ -14,6 +12,7 @@ use omegaflow_measure::weberin::deredden::{
 use omegaflow_measure::weberin::nadel_gate::*;
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
+use std::sync::OnceLock;
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -66,8 +65,29 @@ const RATE_LIMIT_BACKOFF_MS: u64 = 3000;
 const OBJECT_PAUSE_MS: u64 = 250;
 const CONE_PAUSE_MS: u64 = 1000;
 
-const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+static EPH: OnceLock<Option<SliceEph>> = OnceLock::new();
+
+fn eph() -> Option<&'static SliceEph> {
+    EPH.get().and_then(|o| o.as_ref())
+}
+
+fn init_eph(sun_slice: Option<String>, earth_slice: Option<String>, pck: Option<String>) {
+    let mut paths = Vec::new();
+    if let Some(p) = sun_slice {
+        paths.push(p);
+    }
+    if let Some(p) = earth_slice {
+        paths.push(p);
+    }
+    let loaded = if paths.is_empty() {
+        None
+    } else {
+        let pck_text = pck.and_then(|p| std::fs::read_to_string(p).ok());
+        SliceEph::load(&paths, pck_text.as_deref())
+    };
+    let _ = EPH.set(loaded);
+}
+
 const CERRO_PACHON_LAT_DEG: f64 = -30.24464;
 const CERRO_PACHON_LON_DEG: f64 = -70.74942;
 const CERRO_PACHON_ALT_M: f64 = 2682.0;
@@ -132,29 +152,30 @@ enum LightTravel {
     Absent,
 }
 
-fn roemer_at(
-    tdb: f64,
-    ra_deg: f64,
-    dec_deg: f64,
-    eph: &HashMap<String, BodyEphemeris>,
-) -> LightTravel {
+fn roemer_at(tdb: f64, ra_deg: f64, dec_deg: f64) -> LightTravel {
     let n = sightline_unit(ra_deg, dec_deg);
-    let sun_body = std::env::var("OMEGAFLOW_SUN").expect("OMEGAFLOW_SUN unset");
-    let receiver_body = std::env::var("OMEGAFLOW_RECEIVER").expect("OMEGAFLOW_RECEIVER unset");
-    let Some(sun) = body_barycenter_position(&sun_body, tdb, eph) else {
+    let Some(eph) = eph() else {
         return LightTravel::Absent;
     };
-    if let Some(st) = body_fixed_to_icrs_smooth(
-        &receiver_body,
+    let Some(sun_name) = body_name(10) else {
+        return LightTravel::Absent;
+    };
+    let Some(earth_name) = body_name(399) else {
+        return LightTravel::Absent;
+    };
+    let Some(sun) = eph.position_m(&sun_name, tdb) else {
+        return LightTravel::Absent;
+    };
+    if let Some(st) = eph.station_position_m(
+        &earth_name,
         CERRO_PACHON_LAT_DEG,
         CERRO_PACHON_LON_DEG,
         CERRO_PACHON_ALT_M,
         tdb,
-        eph,
     ) {
         return LightTravel::Station(vec_dot(n, vec_sub(st, sun)) / C_LIGHT);
     }
-    if let Some(geo) = body_barycenter_position(&receiver_body, tdb, eph) {
+    if let Some(geo) = eph.position_m(&earth_name, tdb) {
         return LightTravel::Geocenter(vec_dot(n, vec_sub(geo, sun)) / C_LIGHT);
     }
     LightTravel::Absent
@@ -170,7 +191,6 @@ struct FoldOutcome {
 
 fn rows_to_tdb_roemer(
     lsk: &LeapSeconds,
-    eph: &HashMap<String, BodyEphemeris>,
     ra_deg: f64,
     dec_deg: f64,
     rows: &[(String, f64, f64)],
@@ -185,7 +205,7 @@ fn rows_to_tdb_roemer(
             skipped += 1;
             continue;
         };
-        match roemer_at(tdb, ra_deg, dec_deg, eph) {
+        match roemer_at(tdb, ra_deg, dec_deg) {
             LightTravel::Station(tau) => {
                 station_rows += 1;
                 out.push((band.clone(), tdb + tau, *flux));
@@ -209,47 +229,18 @@ fn rows_to_tdb_roemer(
     }
 }
 
-fn ephemeris_cache_bytes(name: &str, url: &str) -> Option<Vec<u8>> {
-    let path = content_dir().join(format!("lsst_roemer_{name}.bin"));
-    if let Ok(b) = std::fs::read(&path) {
-        return Some(b);
-    }
-    let b = fetch_asset_bytes(url)?;
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(&path, &b).is_err() {
-        println!(
-            "Nadel V (LSST round): the ephemeris cache was not written ({})",
-            path.display()
-        );
-    }
-    Some(b)
-}
-
-fn load_ephemeris_map() -> Option<HashMap<String, BodyEphemeris>> {
-    let sun = std::env::var("OMEGAFLOW_SUN").expect("OMEGAFLOW_SUN unset");
-    let receiver = std::env::var("OMEGAFLOW_RECEIVER").expect("OMEGAFLOW_RECEIVER unset");
-    let sun_b = ephemeris_cache_bytes(&sun, SUN_EPH_CDN)?;
-    let earth_b = ephemeris_cache_bytes(&receiver, EARTH_EPH_CDN)?;
-    let mut map = HashMap::new();
-    map.insert(sun, parse_ephemeris_binary(&sun_b)?);
-    map.insert(receiver, parse_ephemeris_binary(&earth_b)?);
-    Some(map)
-}
-
 fn report_term_budget() {
     let roemer_amp_s = AU_M / C_LIGHT;
     let v_earth_mps = 2.0 * std::f64::consts::PI * AU_M / (SIDEREAL_YEAR_DAYS * DAY_S);
     let weekly_drift_s = v_earth_mps * 7.0 * DAY_S / C_LIGHT;
     let cycles_20s = weekly_drift_s / 20.0;
     let pct_2h = weekly_drift_s / 7200.0 * 100.0;
-    let receiver = std::env::var("OMEGAFLOW_RECEIVER").expect("OMEGAFLOW_RECEIVER unset");
-    let diurnal_ms = match load_ephemeris_map()
-        .and_then(|m| m.get(&receiver)?.props.as_ref().map(|p| p.radius_m))
-    {
-        Some(radius) => format!("{:.2}", radius / C_LIGHT * 1000.0),
-        None => String::from("absent"),
+    let diurnal_ms = match body_name(399) {
+        Some(name) => match eph().and_then(|e| e.radius_m(&name)) {
+            Some(radius) => format!("{:.2}", radius / C_LIGHT * 1000.0),
+            None => String::from("pending (nicht_gemessen)"),
+        },
+        None => String::from("pending (nicht_gemessen)"),
     };
     let shapiro_coeff_s = 2.0 * GM_SUN_M3_S2 / (C_LIGHT * C_LIGHT * C_LIGHT);
     let shapiro_limb_us = shapiro_coeff_s * 1e6 * 6.0;
@@ -1440,7 +1431,7 @@ fn cone_scan(
 ) -> ConeVerdict {
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "Nadel V (LSST round): the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "Nadel V (LSST round): the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return ConeVerdict::void();
     };
@@ -1457,12 +1448,12 @@ fn cone_scan(
         );
         return ConeVerdict::void();
     }
-    let eph = load_ephemeris_map();
+    let eph = eph();
     if !brief {
-        match &eph {
+        match eph {
             Some(_) => report_term_budget(),
             None => println!(
-                "Nadel V (LSST round): the solar-system ephemeris for the light-travel (Rømer) term is not reachable — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
+                "Nadel V (LSST round): the EPHS slices (--sun-slice --earth-slice) or raw PCK (--pck) are pending (nicht_gemessen) — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
             ),
         }
     }
@@ -1505,15 +1496,15 @@ fn cone_scan(
         };
         if rows.is_empty() {
             println!(
-                "Fink/LSST {}: no row carries the full band/time/flux triple (absent)",
+                "Fink/LSST {}: no row carries the full band/time/flux triple (pending (nicht_gemessen))",
                 o.id
             );
             sleep_ms(OBJECT_PAUSE_MS);
             continue;
         }
-        let rows_fold: Vec<(String, f64, f64)> = match &eph {
-            Some(e) => {
-                let fo = rows_to_tdb_roemer(&lsk, e, o.ra_deg, o.dec_deg, &rows);
+        let rows_fold: Vec<(String, f64, f64)> = match eph {
+            Some(_) => {
+                let fo = rows_to_tdb_roemer(&lsk, o.ra_deg, o.dec_deg, &rows);
                 tdb_skipped += fo.skipped;
                 roemer_station += fo.station_rows;
                 roemer_geocenter += fo.geocenter_rows;
@@ -1528,7 +1519,7 @@ fn cone_scan(
         };
         if rows_fold.is_empty() {
             println!(
-                "Fink/LSST {}: no sample row maps onto the TDB time layer (absent)",
+                "Fink/LSST {}: no sample row maps onto the TDB time layer (pending (nicht_gemessen))",
                 o.id
             );
             sleep_ms(OBJECT_PAUSE_MS);
@@ -1537,7 +1528,7 @@ fn cone_scan(
         let curves = build_band_curves(o.ra_deg, o.dec_deg, &rows_fold);
         if curves.is_empty() {
             println!(
-                "Fink/LSST {}: no measurement row maps to a known LSST band (absent)",
+                "Fink/LSST {}: no measurement row maps to a known LSST band (pending (nicht_gemessen))",
                 o.id
             );
             sleep_ms(OBJECT_PAUSE_MS);
@@ -1571,7 +1562,7 @@ fn cone_scan(
     }
     if tdb_skipped > 0 {
         println!(
-            "Nadel V (LSST round): {tdb_skipped} sample row(s) carry no TDB mapping (the leap table is void at their epoch — absent)"
+            "Nadel V (LSST round): {tdb_skipped} sample row(s) carry no TDB mapping (the leap table is void at their epoch — pending (nicht_gemessen))"
         );
     }
     if roemer_station + roemer_geocenter + roemer_uncorrected > 0 {
@@ -1713,7 +1704,7 @@ fn lasair_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
     );
     let Some(token) = lasair_token() else {
         println!(
-            "Verdict: pending — LASAIR_LSST_TOKEN absent (env or the .secrets.local key). The token lands in {} under LASAIR_LSST_TOKEN; until then the authenticated cone/object queries cannot run and stay pending — the endpoints above are measured alive, the scan itself is not fabricated.",
+            "Verdict: pending — LASAIR_LSST_TOKEN pending (nicht_gemessen) (env or the .secrets.local key). The token lands in {} under LASAIR_LSST_TOKEN; until then the authenticated cone/object queries cannot run and stay pending — the endpoints above are measured alive, the scan itself is not fabricated.",
             {
                 let mut p = cache_root();
                 p.pop();
@@ -1768,14 +1759,14 @@ fn lasair_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
     );
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "Verdict: pending — the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "Verdict: pending — the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return;
     };
-    let eph = load_ephemeris_map();
+    let eph = eph();
     if eph.is_none() {
         println!(
-            "Nadel V (LSST round): the solar-system ephemeris for the light-travel (Rømer) term is not reachable — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
+            "Nadel V (LSST round): the EPHS slices (--sun-slice --earth-slice) or raw PCK (--pck) are pending (nicht_gemessen) — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
         );
     }
     let mut curves_all: Vec<LsstCurve> = Vec::new();
@@ -1821,16 +1812,16 @@ fn lasair_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
             Some(c) => c,
             None => (ra, dec),
         };
-        let rows_fold: Vec<(String, f64, f64)> = match &eph {
-            Some(e) => {
-                let fo = rows_to_tdb_roemer(&lsk, e, o_ra, o_dec, &rows);
+        let rows_fold: Vec<(String, f64, f64)> = match eph {
+            Some(_) => {
+                let fo = rows_to_tdb_roemer(&lsk, o_ra, o_dec, &rows);
                 fo.rows
             }
             None => rows_to_tdb(&lsk, &rows).0,
         };
         if rows_fold.is_empty() {
             println!(
-                "Lasair-LSST {}: no sample row maps onto the TDB time layer (absent)",
+                "Lasair-LSST {}: no sample row maps onto the TDB time layer (pending (nicht_gemessen))",
                 row.id
             );
             sleep_ms(LAS_OBJECT_PAUSE_MS);
@@ -2087,13 +2078,13 @@ fn ztf_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
     );
     let Some(token) = ztf_token() else {
         println!(
-            "Verdict: pending — LASAIR_TOKEN absent (env or the .secrets.local key). The ZTF cone/object queries stay pending until the token is present; the endpoint is measured alive, the scan is not fabricated."
+            "Verdict: pending — LASAIR_TOKEN pending (nicht_gemessen) (env or the .secrets.local key). The ZTF cone/object queries stay pending until the token is present; the endpoint is measured alive, the scan is not fabricated."
         );
         return;
     };
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "Verdict: pending — the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "Verdict: pending — the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return;
     };
@@ -2251,7 +2242,7 @@ fn ztf_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
         if phot.rows.is_empty() {
             pending_absent += 1;
             println!(
-                "Lasair-ZTF {}: no candidate or forced-photometry row carries a positive in-band flux — the light curve is absent ({} non-detection row(s), 0 honored)",
+                "Lasair-ZTF {}: no candidate or forced-photometry row carries a positive in-band flux — the light curve is pending (nicht_gemessen) ({} non-detection row(s), 0 honored)",
                 row.id,
                 phot.upper_limits + phot.forced_excluded
             );
@@ -2282,7 +2273,7 @@ fn ztf_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
         };
         let span_word = match span_days {
             Some(d) => format!("{d:.0} d"),
-            None => "span absent".to_string(),
+            None => "span pending (teil_datensatz)".to_string(),
         };
         let mut band_counts: Vec<(&str, usize)> =
             per_band.iter().map(|(b, n)| (b.as_str(), *n)).collect();
@@ -2298,7 +2289,7 @@ fn ztf_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
             "HTTP"
         };
         println!(
-            "Lasair-ZTF {}: {} epoch(s) over {} spanning {} via {origin} at ra {o_ra:.4} dec {o_dec:.4}; {} non-detection row(s) stayed absent, {} duplicate epoch(s) removed",
+            "Lasair-ZTF {}: {} epoch(s) over {} spanning {} via {origin} at ra {o_ra:.4} dec {o_dec:.4}; {} non-detection row(s) stayed pending (teil_datensatz), {} duplicate epoch(s) removed",
             row.id,
             phot.rows.len(),
             counts.join(", "),
@@ -2324,7 +2315,7 @@ fn ztf_cone_scan(ra: f64, dec: f64, radius_arcsec: f64, max_objects: usize) {
         sleep_ms(ZTF_OBJECT_PAUSE_MS);
     }
     println!(
-        "Nadel V (ZTF historical round): {fetched} object light curve(s) ready ({fetched_local} from saved real samples), {total_rows} measurement row(s) total, {total_excluded} non-detection row(s) excluded as absent, {pending_quota} object(s) pending the hourly budget, {pending_absent} object(s) with an absent light curve"
+        "Nadel V (ZTF historical round): {fetched} object light curve(s) ready ({fetched_local} from saved real samples), {total_rows} measurement row(s) total, {total_excluded} non-detection row(s) excluded as pending (nicht_gemessen), {pending_quota} object(s) pending the hourly budget, {pending_absent} object(s) with a pending (nicht_gemessen) light curve"
     );
     if curves_all.is_empty() {
         println!("Verdict: no object carries a light curve — the scan stays void (0 honored)");
@@ -2559,7 +2550,7 @@ fn antares_scan(max_loci: usize, wise: bool) {
     );
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "Verdict: pending — the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "Verdict: pending — the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return;
     };
@@ -2651,14 +2642,14 @@ fn antares_scan(max_loci: usize, wise: bool) {
     }
     let window_word = match (win_min, win_max) {
         (Some(mn), Some(mx)) => format!("{mn:.2} … {mx:.2}"),
-        _ => "no locus carries a newest-observation MJD (absent)".to_string(),
+        _ => "no locus carries a newest-observation MJD (pending (nicht_gemessen))".to_string(),
     };
     println!(
         "ANTARES loci corpus: {} loci listed across the sampled pages (meta count on the first page: {}), {} with ≥ 2 magnitude values; observed newest-observation window of the listing MJD {}",
         listed,
         match corpus_count {
             Some(c) => c.to_string(),
-            None => "absent".to_string(),
+            None => "pending (nicht_gemessen)".to_string(),
         },
         listed_multi_mag,
         window_word
@@ -2761,7 +2752,7 @@ fn antares_scan(max_loci: usize, wise: bool) {
             v.iter().map(|(b, n)| format!("{b} {n}")).collect()
         };
         println!(
-            "ANTARES {}: {} distinct visit(s) over {} (alert bundle {}) — {} non-detection upper limit row(s) stayed absent, {} duplicate packet row(s) of the same band and second removed, {} row(s) with an unmapped fid",
+            "ANTARES {}: {} distinct visit(s) over {} (alert bundle {}) — {} non-detection upper limit row(s) stayed pending (nicht_gemessen), {} duplicate packet row(s) of the same band and second removed, {} row(s) with an unmapped fid",
             loc.id,
             phot.rows.len(),
             per_band.join(", "),
@@ -2796,7 +2787,7 @@ fn antares_scan(max_loci: usize, wise: bool) {
             loc.num_alerts,
             match loc.num_mag_values {
                 Some(n) => n.to_string(),
-                None => "absent".to_string(),
+                None => "pending (nicht_gemessen)".to_string(),
             }
         ));
         fetched += 1;
@@ -2819,7 +2810,7 @@ fn antares_scan(max_loci: usize, wise: bool) {
     fid_counts.sort();
     let fid_word: Vec<String> = fid_counts.iter().map(|(b, n)| format!("{b} {n}")).collect();
     println!(
-        "ANTARES scan over {} locus light curve(s): {} distinct visit(s) total by filter [{}], {} non-detection upper limit row(s) excluded as absent, {} duplicate packet row(s) removed, {} locus alert bundle(s) pending the connection, {} alert bundle(s) answered an off-code HTTP status",
+        "ANTARES scan over {} locus light curve(s): {} distinct visit(s) total by filter [{}], {} non-detection upper limit row(s) excluded as pending (nicht_gemessen), {} duplicate packet row(s) removed, {} locus alert bundle(s) pending the connection, {} alert bundle(s) answered an off-code HTTP status",
         fetched,
         total_det,
         fid_word.join(", "),
@@ -2952,12 +2943,14 @@ fn fink_scan(id: &str, save: Option<&str>) {
         return;
     };
     if rows_ok.is_empty() {
-        println!("Fink/LSST {id}: no row carries the full band/time/flux triple (absent)");
+        println!(
+            "Fink/LSST {id}: no row carries the full band/time/flux triple (pending (nicht_gemessen))"
+        );
         return;
     }
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "Fink/LSST {id}: the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "Fink/LSST {id}: the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return;
     };
@@ -2965,15 +2958,15 @@ fn fink_scan(id: &str, save: Option<&str>) {
         "Fink/LSST {id}: time layer — r:midpointMjdTai is MJD/TAI, mapped mjd → unix → TDB (naif0012.tls ΔT 32.184 s + leap) before the fold axis is built"
     );
     report_term_budget();
-    let eph = load_ephemeris_map();
+    let eph = eph();
     if eph.is_none() {
         println!(
-            "Fink/LSST {id}: the solar-system ephemeris for the light-travel (Rømer) term is not reachable — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
+            "Fink/LSST {id}: the EPHS slices (--sun-slice --earth-slice) or raw PCK (--pck) are pending (nicht_gemessen) — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
         );
     }
-    let (rows_fold, skipped) = match (&eph, coord) {
-        (Some(e), Some((ra_hint, dec_hint))) => {
-            let fo = rows_to_tdb_roemer(&lsk, e, ra_hint, dec_hint, &rows_ok);
+    let (rows_fold, skipped) = match (eph, coord) {
+        (Some(_), Some((ra_hint, dec_hint))) => {
+            let fo = rows_to_tdb_roemer(&lsk, ra_hint, dec_hint, &rows_ok);
             println!(
                 "Fink/LSST {id}: light-travel (Rømer) layer — {fo_station} row(s) corrected with the Cerro Pachón observatory position, {fo_geo} with the geocenter (no earth orientation in the ephemeris — the ±21 ms diurnal swing stays a named bound), {fo_unc} kept clock-scale TDB (the ephemeris does not cover the epoch — pending)",
                 fo_station = fo.station_rows,
@@ -2986,11 +2979,13 @@ fn fink_scan(id: &str, save: Option<&str>) {
     };
     if skipped > 0 {
         println!(
-            "Fink/LSST {id}: {skipped} sample row(s) carry no TDB mapping (the leap table is void at their epoch — absent)"
+            "Fink/LSST {id}: {skipped} sample row(s) carry no TDB mapping (the leap table is void at their epoch — pending (nicht_gemessen))"
         );
     }
     if rows_fold.is_empty() {
-        println!("Fink/LSST {id}: no sample row maps onto the TDB time layer (absent)");
+        println!(
+            "Fink/LSST {id}: no sample row maps onto the TDB time layer (pending (nicht_gemessen))"
+        );
         return;
     }
     let (ra, dec) = match coord {
@@ -3012,7 +3007,9 @@ fn fink_scan(id: &str, save: Option<&str>) {
     }
     let curves = build_band_curves(ra, dec, &rows_fold);
     if curves.is_empty() {
-        println!("Fink/LSST {id}: no measurement row maps to a known LSST band (absent)");
+        println!(
+            "Fink/LSST {id}: no measurement row maps to a known LSST band (pending (nicht_gemessen))"
+        );
         return;
     }
     let bin_path = format!("tmp/lsst_lightcurves_{id}.bin");
@@ -3052,7 +3049,7 @@ fn fink_fp_body(id: &str, body: &[u8], source_label: &str) {
         bands
     };
     println!(
-        "Fink/LSST FP {id} ({source_label}): {total} forced-photometry row(s) at ra {ra:.4} dec {dec:.4}; {science_absent} row(s) with scienceFlux <= 0 stay absent (never 0.0)",
+        "Fink/LSST FP {id} ({source_label}): {total} forced-photometry row(s) at ra {ra:.4} dec {dec:.4}; {science_absent} row(s) with scienceFlux <= 0 stay pending (nicht_gemessen) (never 0.0)",
         total = census.total,
         science_absent = census.science_absent
     );
@@ -3089,7 +3086,7 @@ fn fink_fp_body(id: &str, body: &[u8], source_label: &str) {
             }
             _ => {
                 println!(
-                    "  sources path ({alt}): the saved sample does not parse to band/time/flux rows (absent)"
+                    "  sources path ({alt}): the saved sample does not parse to band/time/flux rows (pending (nicht_gemessen))"
                 );
             }
         }
@@ -3103,7 +3100,7 @@ fn fink_fp_body(id: &str, body: &[u8], source_label: &str) {
     }
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "Fink/LSST FP {id}: the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "Fink/LSST FP {id}: the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return;
     };
@@ -3111,15 +3108,15 @@ fn fink_fp_body(id: &str, body: &[u8], source_label: &str) {
         "Fink/LSST FP {id}: time layer — r:midpointMjdTai is MJD/TAI, mapped mjd → unix → TDB (naif0012.tls ΔT 32.184 s + leap) before the fold axis is built"
     );
     report_term_budget();
-    let eph = load_ephemeris_map();
+    let eph = eph();
     if eph.is_none() {
         println!(
-            "Fink/LSST FP {id}: the solar-system ephemeris for the light-travel (Rømer) term is not reachable — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
+            "Fink/LSST FP {id}: the EPHS slices (--sun-slice --earth-slice) or raw PCK (--pck) are pending (nicht_gemessen) — the fold axis stays clock-scale TDB (the seasonal ±8 min Rømer term is pending, named)"
         );
     }
-    let (rows_fold, skipped) = match &eph {
-        Some(e) => {
-            let fo = rows_to_tdb_roemer(&lsk, e, ra, dec, &rows);
+    let (rows_fold, skipped) = match eph {
+        Some(_) => {
+            let fo = rows_to_tdb_roemer(&lsk, ra, dec, &rows);
             println!(
                 "Fink/LSST FP {id}: light-travel (Rømer) layer — {fo_station} row(s) corrected with the Cerro Pachón observatory position, {fo_geo} with the geocenter (no earth orientation in the ephemeris — the ±21 ms diurnal swing stays a named bound), {fo_unc} kept clock-scale TDB (the ephemeris does not cover the epoch — pending)",
                 fo_station = fo.station_rows,
@@ -3132,16 +3129,20 @@ fn fink_fp_body(id: &str, body: &[u8], source_label: &str) {
     };
     if skipped > 0 {
         println!(
-            "Fink/LSST FP {id}: {skipped} forced-photometry row(s) carry no TDB mapping (the leap table is void at their epoch — absent)"
+            "Fink/LSST FP {id}: {skipped} forced-photometry row(s) carry no TDB mapping (the leap table is void at their epoch — pending (nicht_gemessen))"
         );
     }
     if rows_fold.is_empty() {
-        println!("Fink/LSST FP {id}: no FP row maps onto the TDB time layer (absent)");
+        println!(
+            "Fink/LSST FP {id}: no FP row maps onto the TDB time layer (pending (nicht_gemessen))"
+        );
         return;
     }
     let curves = build_band_curves(ra, dec, &rows_fold);
     if curves.is_empty() {
-        println!("Fink/LSST FP {id}: no detection row maps to a known LSST band (absent)");
+        println!(
+            "Fink/LSST FP {id}: no detection row maps to a known LSST band (pending (nicht_gemessen))"
+        );
         return;
     }
     let bin_path = format!("tmp/lsst_lightcurves_fp_{id}.bin");
@@ -3209,7 +3210,7 @@ fn fink_fp_scan_sample(path: &str) {
     }
     let Some(id) = extract_dia_ids(&body).first().cloned() else {
         println!(
-            "Fink/LSST FP: the sample at {path} carries no r:diaObjectId — the re-scan stays void (absent)"
+            "Fink/LSST FP: the sample at {path} carries no r:diaObjectId — the re-scan stays void (pending (nicht_gemessen))"
         );
         return;
     };
@@ -3266,7 +3267,7 @@ fn reach(token: Option<String>, object: Option<String>, save: Option<String>) {
     );
     let Some(tok) = token else {
         println!(
-            "Verdict: reachability measured above; stream data pending — LASAIR_TOKEN absent (Lasair-LSST needs its own account, register at https://lasair.lsst.ac.uk/register)"
+            "Verdict: reachability measured above; stream data pending — LASAIR_TOKEN pending (nicht_gemessen) (Lasair-LSST needs its own account, register at https://lasair.lsst.ac.uk/register)"
         );
         return;
     };
@@ -3385,7 +3386,7 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
             single_band += 1;
             if !brief {
                 println!(
-                    "  ra {:9.4} dec {:9.4}: absent — one band carries no achromatic cut (0 honored)",
+                    "  ra {:9.4} dec {:9.4}: pending (nicht_gemessen) — one band carries no achromatic cut (0 honored)",
                     g.ra, g.dec
                 );
             }
@@ -3406,7 +3407,7 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
             single_band += 1;
             if !brief {
                 println!(
-                    "  ra {:9.4} dec {:9.4}: absent — only {} of the g/r/i/z test bands carry a light curve (0 honored)",
+                    "  ra {:9.4} dec {:9.4}: pending (nicht_gemessen) — only {} of the g/r/i/z test bands carry a light curve (0 honored)",
                     g.ra,
                     g.dec,
                     pick.len()
@@ -3419,7 +3420,7 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
         let Some(a_res) = residual_series_lsst(ca) else {
             if !brief {
                 println!(
-                    "  ra {:9.4} dec {:9.4}: absent — {ba} residual carries no positive noise model (0 honored)",
+                    "  ra {:9.4} dec {:9.4}: pending (nicht_gemessen) — {ba} residual carries no positive noise model (0 honored)",
                     g.ra, g.dec
                 );
             }
@@ -3428,7 +3429,7 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
         let Some(b_res) = residual_series_lsst(cb) else {
             if !brief {
                 println!(
-                    "  ra {:9.4} dec {:9.4}: absent — {bb} residual carries no positive noise model (0 honored)",
+                    "  ra {:9.4} dec {:9.4}: pending (nicht_gemessen) — {bb} residual carries no positive noise model (0 honored)",
                     g.ra, g.dec
                 );
             }
@@ -3437,7 +3438,7 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
         if a_res.len() < N_MIN || b_res.len() < N_MIN {
             if !brief {
                 println!(
-                    "  ra {:9.4} dec {:9.4}: absent — {ba}/{bb} hold only {}/{} samples, too few for the dip cut (0 honored)",
+                    "  ra {:9.4} dec {:9.4}: pending (nicht_gemessen) — {ba}/{bb} hold only {}/{} samples, too few for the dip cut (0 honored)",
                     g.ra,
                     g.dec,
                     a_res.len(),
@@ -3450,7 +3451,7 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
         if joint.len() < N_COINC_MIN {
             if !brief {
                 println!(
-                    "  ra {:9.4} dec {:9.4}: absent — {} coincident {ba}/{bb} visits (|Δt| ≤ {COINCIDENCE_S} s over {}+{} samples), too few (0 honored)",
+                    "  ra {:9.4} dec {:9.4}: pending (nicht_gemessen) — {} coincident {ba}/{bb} visits (|Δt| ≤ {COINCIDENCE_S} s over {}+{} samples), too few (0 honored)",
                     g.ra,
                     g.dec,
                     joint.len(),
@@ -3490,16 +3491,16 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
         };
         let ratio_word = match ratio {
             Some(r) => format!("{r:.2}"),
-            None => "absent".to_string(),
+            None => "pending (nicht_gemessen)".to_string(),
         };
         let fap_word = match fap {
             Some((_, f)) => format!("{f:.2e}"),
-            None => "FAP not computable — absent".to_string(),
+            None => "FAP not computable — pending (nicht_gemessen)".to_string(),
         };
         let dip_kind = match ratio {
             Some(_) if achromatic => "achromatic",
             Some(_) => "chromatic",
-            None => "achromaticity not measurable — ratio absent",
+            None => "achromaticity not measurable — ratio pending (nicht_gemessen)",
         };
         println!(
             "  ra {:9.4} dec {:9.4} {ba}/{bb} {word} | dip {ba} {dip_a:.3} ({sig_a:.1}σ) at t {t_a:.0} s {bb} {dip_b:.3} ({sig_b:.1}σ) at t {t_b:.0} s (|Δt| {dt_dip_s:.0} s) ratio {} {} | FAP {} {}",
@@ -3510,12 +3511,12 @@ fn scan_lss1(path: &str, brief: bool) -> (Vec<(f64, f64)>, usize) {
             fap_word,
             match rho {
                 Some(r) => format!("rho {r:.2}"),
-                None => "rho absent".to_string(),
+                None => "rho pending (nicht_gemessen)".to_string(),
             },
         );
     }
     println!(
-        "\nVerdict: {kandidaten} candidate dip(s) of {scanned} scanned multiband objects; {single_band} single-band objects without an achromatic cell (absent)"
+        "\nVerdict: {kandidaten} candidate dip(s) of {scanned} scanned multiband objects; {single_band} single-band objects without an achromatic cell (pending (nicht_gemessen))"
     );
     for (cra, cdec) in &cand_coords {
         println!("  candidate pre-exclusion at ra {cra:.4} dec {cdec:.4}");
@@ -3560,6 +3561,9 @@ fn main() {
     let mut dust_stars: Option<String> = None;
     let mut dust_radius: Option<f64> = None;
     let mut wise = false;
+    let mut sun_slice: Option<String> = None;
+    let mut earth_slice: Option<String> = None;
+    let mut pck: Option<String> = None;
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -3693,6 +3697,18 @@ fn main() {
             "--wise" => {
                 wise = true;
             }
+            "--sun-slice" => {
+                sun_slice = args.get(i + 1).cloned();
+                i += 1;
+            }
+            "--earth-slice" => {
+                earth_slice = args.get(i + 1).cloned();
+                i += 1;
+            }
+            "--pck" => {
+                pck = args.get(i + 1).cloned();
+                i += 1;
+            }
             _ => {
                 usage();
                 return;
@@ -3700,6 +3716,7 @@ fn main() {
         }
         i += 1;
     }
+    init_eph(sun_slice, earth_slice, pck);
     let tok = token.or_else(|| std::env::var("LASAIR_TOKEN").ok());
     if antares {
         antares_scan(antares_max, wise);
@@ -3854,7 +3871,7 @@ mod tests {
         assert_eq!(rows_tdb.len(), 1);
         assert_eq!(
             skipped, 1,
-            "pre-1972 mjd reads no leap table row — absent, never fabricated"
+            "pre-1972 mjd reads no leap table row — pending (nicht_gemessen), never fabricated"
         );
     }
 
@@ -4124,7 +4141,7 @@ mod tests {
         assert_eq!(
             rows.len(),
             2,
-            "the zero and negative psfFlux rows stay absent (never fabricated)"
+            "the zero and negative psfFlux rows stay pending (nicht_gemessen) (never fabricated)"
         );
         assert_eq!(rows[0].0, "g");
         assert!((rows[0].1 - 61024.2459327064).abs() < 1e-9);
@@ -4157,7 +4174,7 @@ mod tests {
         assert_eq!(
             phot.rows.len(),
             2,
-            "one g alert detection and one r forced detection stay; the jd-only upper limit, the two sub-gate forced epochs and the duplicate g visit stay absent"
+            "one g alert detection and one r forced detection stay; the jd-only upper limit, the two sub-gate forced epochs and the duplicate g visit stay pending (nicht_gemessen)"
         );
         assert_eq!(phot.rows[0].0, "g");
         assert_eq!(phot.rows[1].0, "r");
@@ -4323,16 +4340,22 @@ J000001.00+000001.0,0.0003,0.0003,15.5,,15.0,14.0,0.05";
         assert_eq!(rows.len(), 2);
         assert!(
             rows[0].w1.is_none(),
-            "a 99.99 W1 cell is the non-detection code, absent"
+            "a 99.99 W1 cell is the non-detection code, pending (nicht_gemessen)"
         );
-        assert!(rows[0].w1_sig.is_none(), "a 99.99 W1 sigma cell is absent");
+        assert!(
+            rows[0].w1_sig.is_none(),
+            "a 99.99 W1 sigma cell is pending (nicht_gemessen)"
+        );
         assert!(rows[0].w2.is_some());
         assert!(rows[0].w3.is_none());
         assert!(
             agn_wedge(&rows[0]).is_none(),
             "an upper-limit W1 must never read a wedge color"
         );
-        assert!(rows[1].w2.is_none(), "an empty W2 cell is absent");
+        assert!(
+            rows[1].w2.is_none(),
+            "an empty W2 cell is pending (nicht_gemessen)"
+        );
         assert!(
             agn_wedge(&rows[1]).is_none(),
             "a one-band row reads no W1-W2 wedge (0 honored)"

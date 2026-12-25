@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::camera_angles::parse_camera_angles;
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris};
 
 const J2000_EPOCH: f64 = 2451545.0;
 const DEFAULT_ANGLES: &str = "sources/ser.im-ldi.com/mariner_m10_camera_angles.txt";
-const M10_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.bin";
-const MERCURY_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.bin";
+const M10_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.slice";
+const MERCURY_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.slice";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -52,19 +52,13 @@ fn angsep_deg(ra1: f64, dec1: f64, ra2: f64, dec2: f64) -> f64 {
 }
 
 fn coverage_jd(e: &BodyEphemeris) -> Option<(f64, f64)> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &e.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
-    }
-    if hi > lo { Some((lo, hi)) } else { None }
+    omegaflow::archivar::exact_ephemeris_coverage_jd(e)
 }
 
 fn load(path: &str) -> Option<BodyEphemeris> {
     std::fs::read(path)
         .ok()
-        .and_then(|b| parse_ephemeris_binary(&b))
+        .and_then(|b| parse_exact_ephemeris(&b))
 }
 
 fn main() {
@@ -100,8 +94,8 @@ fn main() {
         Some(e) => {
             if let Some((lo, hi)) = coverage_jd(&e) {
                 eprintln!(
-                    "mariner10: {} granules, JD {lo:.3}..{hi:.3}",
-                    e.granules.len()
+                    "mariner10: {} exact slices, JD {lo:.3}..{hi:.3}",
+                    e.exact.as_ref().map_or(0, |x| x.slice_count())
                 );
             }
             eph.insert("mariner10".into(), e);

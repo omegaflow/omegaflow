@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odp::dsn_host;
 use omegaflow::spectral::civil_from_days;
 
@@ -46,9 +46,9 @@ fn median(vals: &[f64]) -> Option<f64> {
     Some(s[s.len() / 2])
 }
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin"))
+    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice"))
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })

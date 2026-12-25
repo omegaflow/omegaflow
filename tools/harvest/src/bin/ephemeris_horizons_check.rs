@@ -4,9 +4,8 @@ use omegaflow::archivar::J2000_EPOCH;
 use omegaflow::archivar::ephemeris::state_ssb_multi;
 use omegaflow::archivar::ephemeris_slice::{chain_position, read_container};
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::motion::{
-    BodyEphemeris, body_barycenter_position, parse_ephemeris_binary,
-};
+use omegaflow::archivar::motion::{BodyEphemeris, body_barycenter_position};
+use omegaflow::archivar::parse_exact_ephemeris_named;
 use omegaflow::bsp_reader::spk::SpkFile;
 
 const CDN_BASE: &str = "local/ssd.jpl.nasa.gov";
@@ -37,11 +36,11 @@ fn load_ephemeris(name: &str, args: &[String]) -> Option<BodyEphemeris> {
     let bytes = match arg_value(args, "--ephem") {
         Some(p) => std::fs::read(&p).ok(),
         None => {
-            let url = format!("{}/ephemeris_{}.bin", CDN_BASE, name);
-            fetch_raw_bytes(&url).or_else(|| std::fs::read(format!("ephemeris_{}.bin", name)).ok())
+            let url = format!("{}/ephemeris_{}.slice", CDN_BASE, name);
+            fetch_raw_bytes(&url).or_else(|| std::fs::read(format!("ephemeris_{}.slice", name)).ok())
         }
     };
-    bytes.and_then(|b| parse_ephemeris_binary(&b))
+    bytes.and_then(|b| parse_exact_ephemeris_named(&b, name))
 }
 
 fn horizons_vectors(

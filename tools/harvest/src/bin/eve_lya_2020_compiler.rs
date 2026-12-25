@@ -81,7 +81,10 @@ fn parse_file(
             let tai_v = table.cell_f64(&bytes, row, tai);
             let unix = if let Some(t) = tai_v {
                 let approx = t - TAI_1958_UNIX - 37.0;
-                let delta = lsk.leap_at(approx).unwrap_or(37.0);
+                let Some(delta) = lsk.leap_at(approx) else {
+                    absent += 1;
+                    continue;
+                };
                 t - TAI_1958_UNIX - delta
             } else {
                 let Some(yyyydoy) = table.cell_i64(&bytes, row, doy) else {

@@ -5,7 +5,7 @@ use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, LeapSeconds, body_barycenter_position, body_fixed_to_icrs,
     body_fixed_to_icrs_smooth, embedded_lsk, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 
 const OBS_LAT_DEG: f64 = -22.534444444;
@@ -374,11 +374,11 @@ fn load_line(
         let path = format!("{eph_dir}/{netloc}/{asset}");
         let Some(bytes) = ensure_bin(&path, netloc, asset) else {
             println!(
-                "uranus-diurnal {word}: {path} bin void — absent on disk and the CDN fetch returned non-200"
+                "uranus-diurnal {word}: {path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             return Line { word, map: None };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             println!("uranus-diurnal {word}: {path} reads but does not parse to a BodyEphemeris");
             return Line { word, map: None };
         };
@@ -447,7 +447,7 @@ fn arg_token(args: &[String], key: &str) -> Option<String> {
 
 fn carries_word(c: f64, sigma: f64) -> &'static str {
     if !c.is_finite() || !sigma.is_finite() {
-        return "unmeasurable (absent rows or a singular normal matrix)";
+        return "unmeasurable (pending (nicht_gemessen) rows or a singular normal matrix)";
     }
     if (c - 1.0).abs() <= 3.0 * sigma || (c - 1.0).abs() < 1e-9 {
         "carries it (c ≈ +1)"
@@ -461,7 +461,7 @@ fn carries_word(c: f64, sigma: f64) -> &'static str {
 fn load_center(netloc: &str, asset: &str, eph_dir: &str) -> Option<HashMap<String, BodyEphemeris>> {
     let path = format!("{eph_dir}/{netloc}/{asset}");
     let bytes = ensure_bin(&path, netloc, asset)?;
-    let eph = parse_ephemeris_binary(&bytes)?;
+    let eph = parse_exact_ephemeris(&bytes)?;
     let mut map = HashMap::new();
     map.insert("uranus_c".to_string(), eph);
     Some(map)
@@ -715,22 +715,22 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
@@ -745,11 +745,11 @@ fn main() {
     };
 
     let center_map = if cal_center {
-        match load_center("ssd.jpl.nasa.gov", "ephemeris_uranus_c.bin", &eph_dir) {
+        match load_center("ssd.jpl.nasa.gov", "ephemeris_uranus_c.slice", &eph_dir) {
             Some(m) => Some(m),
             None => {
                 eprintln!(
-                    "uranus-diurnal --center: ephemeris_uranus_c.bin absent — the DE441 planet line composes from the barycenter + (799−7) offset"
+                    "uranus-diurnal --center: ephemeris_uranus_c.slice pending (nicht_gemessen) — the DE441 planet line composes from the barycenter + (799−7) offset"
                 );
                 None
             }
@@ -942,7 +942,7 @@ fn main() {
             }
             _ => {
                 report.push_str(&format!(
-                    "  {} : absent — no rows carried both signatures\n",
+                    "  {} : pending (nicht_gemessen) — no rows carried both signatures\n",
                     line.word
                 ));
             }
@@ -1041,7 +1041,7 @@ fn main() {
                 ));
             }
             _ => {
-                report.push_str(&format!("  {} : absent — no residual rows\n", line.word));
+                report.push_str(&format!("  {} : pending (nicht_gemessen) — no residual rows\n", line.word));
             }
         }
     }
@@ -1082,7 +1082,7 @@ fn main() {
             }
         }
         if n == 0 {
-            report.push_str(&format!("  {} : absent — no reduced rows\n", line.word));
+            report.push_str(&format!("  {} : pending (nicht_gemessen) — no reduced rows\n", line.word));
             continue;
         }
         let rms = (sum2 / n as f64).sqrt();
@@ -1121,7 +1121,7 @@ fn main() {
                 ));
             }
             None => {
-                report.push_str(&format!("  {} : absent — no pooled fit\n", line.word));
+                report.push_str(&format!("  {} : pending (nicht_gemessen) — no pooled fit\n", line.word));
             }
         }
     }
@@ -1189,7 +1189,7 @@ fn main() {
         }
         _ => {
             report.push_str(
-                "Verdict: absent — fewer than three ephemeris lines carried a reduced RMS\n",
+                "Verdict: pending (nicht_gemessen) — fewer than three ephemeris lines carried a reduced RMS\n",
             );
         }
     }

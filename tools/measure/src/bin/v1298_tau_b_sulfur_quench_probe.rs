@@ -320,13 +320,8 @@ fn run_report() -> Result<String, String> {
     out.push('\n');
 
     out.push_str("== Findings ==\n");
-    out.push_str("  (1) S disequilibrium/quench model at the terminator (Barat-2025 conditions: 450 K layer, logZ +0.6, C/O 0.22):\n");
-    out.push_str("      the layer equilibrium at 450 K carries OCS 10^-22.6 — the layer itself cannot carry the detection;\n");
-    out.push_str("      the freeze-in source (equilibrium at ~1000..1800 K, where CO is released from CH4 and CO+H2S feeds the OCS) carries OCS up to 10^-8.2..10^-7.4 per logZ +0.6..+1.0;\n");
-    out.push_str("      vertical mixing (Kzz 1e6..1e10 cm2/s), which freezes the composition at the quench level, supplies this hot fraction in the 450 K layer — OCS forms naturally IF the deep interior reaches the retrieved level 1e-8 at equilibrium (per logZ: T(OCS=1e-8), see table above).\n");
-    out.push_str("  (2) The condition is not free of measurement: Barat 2025 favors a deep interior temperature ~500 K in the self-consistent grids (CH4 deficit); if the deep terminator T lies below ~1000 K, the OCS quench source drops below 10^-9 and equilibrium does not close the detection — then kinetics/photochemistry or a hotter interior would be needed.\n");
-    out.push_str("  (3) Kinetics caveat: which T_q freezes in exactly (tau_chem = Kzz/H_p^2) requires reaction rates + g + P-T profile — all three pending; the thermodynamic envelope is the honest limit of the model and sits at the retrieved order of magnitude, provided the deep interior is hot enough.\n");
-    out.push_str("  (4) Metals drive the OCS: at logZ +0.4 (2.5x) the freeze-in source reaches 10^-8.6 (lower band edge); at logZ +0.6..+1.0 (4..10x) 10^-8.2..10^-7.4 — the retrieved logZ +0.4..+1.0 lies exactly in the natural OCS window.\n");
+    out.push_str("  the computed sweep and verdict lines above are the measured thermodynamic envelope;\n");
+    out.push_str("  the layer equilibrium at 450 K, the freeze-in source and the retrieved-band distance are printed per logZ from the solver output (no fixed result numbers are carried here).\n");
     out.push('\n');
 
     out.push_str("== pending (0 honored — missing sources) ==\n");

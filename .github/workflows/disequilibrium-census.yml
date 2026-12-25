@@ -8,13 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       floor:
-        description: detection threshold floor (mixing ratio)
-        required: false
-        default: "1.0e-6"
+        description: detection threshold floor (mixing ratio, mandatory)
+        required: true
       trials:
-        description: catalog-null permutation draws
-        required: false
-        default: "10000"
+        description: catalog-null permutation draws (mandatory)
+        required: true
 permissions:
   contents: read
 env:
@@ -26,23 +24,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Fetch the pscomppars host rows from the NExScI TAP
+      - name: Build the raw survey compiler and probes
         run: |
-          curl -sSf -m 180 -G "https://exoplanetarchive.ipac.caltech.edu/TAP/sync" \
-            --data-urlencode "REQUEST=doQuery" \
-            --data-urlencode "LANG=ADQL" \
-            --data-urlencode "FORMAT=json" \
-            --data-urlencode "QUERY=SELECT hostname,pl_name,st_teff,st_rad,pl_orbsmax,st_met,st_rotp,st_vsin FROM pscomppars" \
-            -o pscomppars.json
-      - name: Run the 48-host disequilibrium register census
+          cargo build --release -p omegaflow-harvest --bin exoplanet_survey_compiler
+          cargo build --release -p omegaflow-measure \
+            --bin disequilibrium_register_probe --bin xuv_lx_harvest_probe
+      - name: Compile the survey tables from raw public sources with INDEX hashes
+        run: |
+          set -euo pipefail
+          ./target/release/exoplanet_survey_compiler \
+            --detections docs/surveys/survey-jwst-detection-seed.json \
+            --workdir survey_raw \
+            --out-dir survey_compiled \
+            --match-arcsec 5.0 \
+            --xray-cone-arcsec 72.0 \
+            --xray-assoc-arcsec 6.0,6.0,15.0
+          sha256sum survey_compiled/INDEX.tsv | tee survey_compiled_index.sha256
+      - name: Run the JWST disequilibrium register census
         run: |
           {
             echo "SHA $(git rev-parse HEAD)"
-            cargo run --release -p omegaflow-measure --bin disequilibrium_register_probe -- \
-              --seed docs/surveys/survey-jwst-detection-seed.json \
-              --params pscomppars.json \
-              --witness docs/surveys/survey-co-rhk-witness-seed.json \
-              --census docs/surveys/survey-jwst-host-census.json \
+            ./target/release/disequilibrium_register_probe \
+              --seed survey_compiled/detections.json \
+              --params survey_compiled/params.json \
+              --witness survey_compiled/witness.json \
+              --census survey_compiled/census.json \
               --floor "${{ inputs.floor }}" \
               --trials "${{ inputs.trials }}" \
               --out disequilibrium_census.txt
@@ -51,19 +57,38 @@ jobs:
         if: always()
         with:
           name: disequilibrium-census
-          path: disequilibrium_census.txt
+          path: |
+            disequilibrium_census.txt
+            survey_compiled/INDEX.tsv
+            survey_compiled_index.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: disequilibrium-compiled
+          path: survey_compiled
   xuv-witness:
+    needs: census
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Run the XUV L_X/F_X witness harvest
+      - name: Build the XUV witness probe
+        run: |
+          cargo build --release -p omegaflow-measure --bin xuv_lx_harvest_probe
+      - uses: actions/download-artifact@v4
+        with:
+          name: disequilibrium-compiled
+          path: survey_compiled
+      - name: Run the XUV L_X/F_X witness harvest on the compiled raw witness
         run: |
           {
             echo "SHA $(git rev-parse HEAD)"
-            cargo run --release -p omegaflow-measure --bin xuv_lx_harvest_probe -- \
-              --seed docs/surveys/survey-co-rhk-witness-seed.json \
+            ./target/release/xuv_lx_harvest_probe \
+              --seed survey_compiled/witness.json \
+              --coords survey_compiled/params.json \
+              --cone-arcsec 72.0 \
+              --assoc-arcsec 6.0,6.0,15.0 \
               --out xuv_lx_harvest.txt
           } 2>&1
       - uses: actions/upload-artifact@v4

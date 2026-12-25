@@ -5,11 +5,7 @@ use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "psl.noaa.gov";
-const DEFAULT_YEAR: u32 = 2024;
 const DEFAULT_OUT: &str = "data/psl.noaa.gov";
-const DEFAULT_LEVEL: usize = 0;
-const DEFAULT_LAT: usize = 225;
-const DEFAULT_LON: usize = 180;
 const TTL_SECONDS: u64 = 604_800;
 const GODAS_TIME_UNITS: &str = "days since 1800-01-01 00:00:0.0";
 const GODAS_FILL_MAGNITUDE: f64 = 1.0e30;
@@ -134,25 +130,25 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(v) => v
             .parse::<u32>()
             .map_err(|_| format!("--year '{v}' is not a year"))?,
-        None => DEFAULT_YEAR,
+        None => return Err("--year <YYYY> absent — the year is named, never defaulted".into()),
     };
     let level = match arg_value(args, "--level") {
         Some(v) => v
             .parse::<usize>()
             .map_err(|_| format!("--level '{v}' is not an index"))?,
-        None => DEFAULT_LEVEL,
+        None => return Err("--level <index> absent — the cell is named, never defaulted".into()),
     };
     let lat = match arg_value(args, "--lat") {
         Some(v) => v
             .parse::<usize>()
             .map_err(|_| format!("--lat '{v}' is not an index"))?,
-        None => DEFAULT_LAT,
+        None => return Err("--lat <index> absent — the cell is named, never defaulted".into()),
     };
     let lon = match arg_value(args, "--lon") {
         Some(v) => v
             .parse::<usize>()
             .map_err(|_| format!("--lon '{v}' is not an index"))?,
-        None => DEFAULT_LON,
+        None => return Err("--lon <index> absent — the cell is named, never defaulted".into()),
     };
     let given = arg_value(args, "--url");
     let (url, bytes) = match &given {

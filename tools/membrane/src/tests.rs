@@ -1307,12 +1307,10 @@ fn sky_tick_folds_bodies_by_name_and_stations_last() {
             (t + 100.0, pos, [0.0, 0.0, 0.0]),
         ]);
         BodyEphemeris {
-            granules: Vec::new(),
-            rotation_matrices: Vec::new(),
+            exact: None,
             props,
             medium: None,
             orbit: Some(std::sync::Arc::new(rec)),
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         }
     };
     let earth_props = BodyProperties {
@@ -1329,8 +1327,8 @@ fn sky_tick_folds_bodies_by_name_and_stations_last() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
     let mut eph: std::collections::HashMap<String, BodyEphemeris> =
         std::collections::HashMap::new();
@@ -1439,12 +1437,10 @@ fn sky_tick_keeps_a_riss_worldline_out_of_the_oscillators() {
             (t + 100.0, pos, [0.0, 0.0, 0.0]),
         ]);
         BodyEphemeris {
-            granules: Vec::new(),
-            rotation_matrices: Vec::new(),
+            exact: None,
             props: None,
             medium: None,
             orbit: Some(std::sync::Arc::new(rec)),
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         }
     };
     let mut eph: std::collections::HashMap<String, BodyEphemeris> =
@@ -1555,12 +1551,10 @@ fn volume_probe_parity_masked_corner_and_plain() {
             (t + 100.0, pos, [0.0, 0.0, 0.0]),
         ]);
         BodyEphemeris {
-            granules: Vec::new(),
-            rotation_matrices: Vec::new(),
+            exact: None,
             props,
             medium: None,
             orbit: Some(std::sync::Arc::new(rec)),
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         }
     };
     let earth_props = BodyProperties {
@@ -1577,8 +1571,8 @@ fn volume_probe_parity_masked_corner_and_plain() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
     let earth_pos = [0.0, 0.0, 1.0e9];
     let mut eph: std::collections::HashMap<String, BodyEphemeris> =

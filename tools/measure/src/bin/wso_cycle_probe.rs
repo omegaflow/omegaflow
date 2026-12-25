@@ -149,7 +149,7 @@ fn main() {
         );
     }
     println!(
-        "fam = strongest surrogate TE of the round (multiple-comparison correction). The precursor relation places the arrow at ~5–6 a (lag 60–72), not at the edge artifact. 4,5 cycles are statistically thin — silence is honest (0 honored)."
+        "fam = strongest surrogate TE of the round (multiple-comparison correction); the table above is the measured lag sweep — silence is honest (0 honored)."
     );
     println!();
     println!("Counter-probe — Takens-embedded TE (phase space, dim 3, order 3, auto-MI-τ):");

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
-    light_time_worldline, parse_ephemeris_binary,
+    light_time_worldline, parse_exact_ephemeris_named,
 };
 use omegaflow::odf::{parse_p11r_bin, parse_podf_bin, write_p11r_bin};
 use omegaflow::odp::{C, downlink_rate_core, dsn_host, dsn_station, station_velocity};
@@ -296,10 +296,10 @@ fn main() {
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, SC_BODY] {
-        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.bin");
+        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");
         match std::fs::read(&p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, body))
         {
             Some(e) => {
                 eph.insert(body.to_string(), e);

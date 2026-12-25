@@ -1,22 +1,8 @@
 use omegaflow::archivar::C_LIGHT;
-use omegaflow::archivar::{
-    BodyEphemeris, J2000_UNIX_OFFSET, LeapSeconds, body_barycenter_position, content_dir,
-    embedded_lsk, fetch_asset_bytes, parse_ephemeris_binary,
-};
+use omegaflow::archivar::{J2000_UNIX_OFFSET, LeapSeconds, embedded_lsk};
 use omegaflow::jwst::mjd_to_unix;
 use omegaflow::kepler::AU_M;
-use std::collections::HashMap;
-
-fn eph_key(path: &str) -> &str {
-    let stem = path.rsplit('/').next().unwrap_or(path);
-    stem.strip_prefix("ephemeris_")
-        .and_then(|s| s.strip_suffix(".bin"))
-        .unwrap_or("")
-}
-const SUN_EPH_LOCAL: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const EARTH_EPH_LOCAL: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
-const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+use omegaflow_measure::ephs::{SliceEph, body_name};
 
 const JD_UNIX_OFFSET: f64 = 2440587.5;
 const DAY_S: f64 = 86400.0;
@@ -170,14 +156,23 @@ fn emitted_fold(
     })
 }
 
-fn fold_event(ev: &Event, lsk: &LeapSeconds, eph: &HashMap<String, BodyEphemeris>) -> FoldOutcome {
+fn fold_event(ev: &Event, lsk: &LeapSeconds, eph: Option<&SliceEph>) -> FoldOutcome {
     let Some(arrival_tdb) = to_tdb_arrival(ev.day, ev.kind, ev.scale, lsk) else {
         return FoldOutcome::TimeVoid;
     };
-    let Some(earth) = body_barycenter_position(eph_key(EARTH_EPH_LOCAL), arrival_tdb, eph) else {
+    let Some(eph) = eph else {
         return FoldOutcome::EphemerisVoid;
     };
-    let Some(sun) = body_barycenter_position(eph_key(SUN_EPH_LOCAL), arrival_tdb, eph) else {
+    let Some(earth_name) = body_name(399) else {
+        return FoldOutcome::EphemerisVoid;
+    };
+    let Some(sun_name) = body_name(10) else {
+        return FoldOutcome::EphemerisVoid;
+    };
+    let Some(earth) = eph.position_m(&earth_name, arrival_tdb) else {
+        return FoldOutcome::EphemerisVoid;
+    };
+    let Some(sun) = eph.position_m(&sun_name, arrival_tdb) else {
         return FoldOutcome::EphemerisVoid;
     };
     match emitted_fold(arrival_tdb, ev.ra_deg, ev.dec_deg, earth, sun) {
@@ -222,12 +217,7 @@ fn fold_pending_reason(label: &str, outcome: &FoldOutcome) -> String {
     }
 }
 
-fn analyze(
-    a: &Event,
-    b: &Event,
-    lsk: &LeapSeconds,
-    eph: &HashMap<String, BodyEphemeris>,
-) -> PairAnalysis {
+fn analyze(a: &Event, b: &Event, lsk: &LeapSeconds, eph: Option<&SliceEph>) -> PairAnalysis {
     let naive_s = naive_clock_s(a, b);
     let fa = fold_event(a, lsk, eph);
     let fb = fold_event(b, lsk, eph);
@@ -294,7 +284,7 @@ fn report_pair(
     b: &Event,
     window_s: Option<f64>,
     lsk: &LeapSeconds,
-    eph: &HashMap<String, BodyEphemeris>,
+    eph: Option<&SliceEph>,
 ) {
     let an = analyze(a, b, lsk, eph);
     let window_text = match window_s {
@@ -326,7 +316,9 @@ fn report_pair(
                 offset * 1000.0
             ),
             None => {
-                println!("  time scale {label}: TDB − UTC = absent (leap table void at its epoch)")
+                println!(
+                    "  time scale {label}: TDB − UTC = pending (nicht_gemessen) (leap table void at its epoch)"
+                )
             }
         }
     }
@@ -342,7 +334,7 @@ fn report_pair(
     match an.naive_s {
         Some(s) => println!("  naive raw-clock difference A-B = {s:.6} s"),
         None => println!(
-            "  naive raw-clock difference A-B = absent ({})",
+            "  naive raw-clock difference A-B = pending (nicht_gemessen) ({})",
             naive_absent_reason(a, b)
         ),
     }
@@ -382,57 +374,45 @@ fn report_pair(
     }
 }
 
-fn print_term_budget(eph: &HashMap<String, BodyEphemeris>) {
+fn print_term_budget(eph: Option<&SliceEph>) {
     let single_s = AU_M / C_LIGHT;
     let cross_s = 2.0 * single_s;
     let v_earth_mps = 2.0 * std::f64::consts::PI * AU_M / (SIDEREAL_YEAR_DAYS * DAY_S);
     let weekly_s = v_earth_mps * 7.0 * DAY_S / C_LIGHT;
-    let diurnal_ms = match eph
-        .get(eph_key(EARTH_EPH_LOCAL))
-        .and_then(|b| b.props.as_ref().map(|p| p.radius_m))
-    {
-        Some(radius) => format!("{:.1}", radius / C_LIGHT * 1000.0),
-        None => String::from("absent"),
+    let diurnal_ms = match body_name(399) {
+        Some(name) => match eph.and_then(|e| e.radius_m(&name)) {
+            Some(radius) => format!("{:.1}", radius / C_LIGHT * 1000.0),
+            None => String::from("pending (nicht_gemessen)"),
+        },
+        None => String::from("pending (nicht_gemessen)"),
     };
     println!(
         "TDB-Rømer coincidence probe: term budget (measured from constants) — single-sightline Rømer seasonal amplitude {single_s:.1} s (±8 min); opposite-direction pair 2 AU/c {cross_s:.1} s; Earth line-of-sight drift {weekly_s:.1} s/week; observer = geocenter (the diurnal station swing ≤ {diurnal_ms} ms stays a named bound)"
     );
 }
 
-fn ephemeris_cache_bytes(name: &str, local: &str, url: &str) -> Option<Vec<u8>> {
-    if let Ok(b) = std::fs::read(local) {
-        return Some(b);
+fn arg_values(args: &[String], key: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == key
+            && let Some(v) = args.get(i + 1)
+        {
+            out.push(v.clone());
+            i += 1;
+        }
+        i += 1;
     }
-    let path = content_dir().join(format!("lsst_roemer_{name}.bin"));
-    if let Ok(b) = std::fs::read(&path) {
-        return Some(b);
-    }
-    let b = fetch_asset_bytes(url)?;
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(&path, &b).is_err() {
-        println!(
-            "TDB-Rømer coincidence probe: the ephemeris cache was not written ({})",
-            path.display()
-        );
-    }
-    Some(b)
+    out
 }
 
-fn load_ephemeris_map() -> Option<HashMap<String, BodyEphemeris>> {
-    let sun_b = ephemeris_cache_bytes(eph_key(SUN_EPH_LOCAL), SUN_EPH_LOCAL, SUN_EPH_CDN)?;
-    let earth_b = ephemeris_cache_bytes(eph_key(EARTH_EPH_LOCAL), EARTH_EPH_LOCAL, EARTH_EPH_CDN)?;
-    let mut map = HashMap::new();
-    map.insert(
-        eph_key(SUN_EPH_LOCAL).to_string(),
-        parse_ephemeris_binary(&sun_b)?,
-    );
-    map.insert(
-        eph_key(EARTH_EPH_LOCAL).to_string(),
-        parse_ephemeris_binary(&earth_b)?,
-    );
-    Some(map)
+fn load_ephemeris(args: &[String]) -> Option<SliceEph> {
+    let slices = arg_values(args, "--slice");
+    if slices.is_empty() {
+        return None;
+    }
+    let pck = arg_token(args, "--pck").and_then(|p| std::fs::read_to_string(p).ok());
+    SliceEph::load(&slices, pck.as_deref())
 }
 
 fn parse_event_tokens(tokens: &[&str], offset: usize) -> Option<Event> {
@@ -450,12 +430,7 @@ fn parse_event_tokens(tokens: &[&str], offset: usize) -> Option<Event> {
     })
 }
 
-fn run_file(
-    path: &str,
-    window_s: Option<f64>,
-    lsk: &LeapSeconds,
-    eph: &HashMap<String, BodyEphemeris>,
-) {
+fn run_file(path: &str, window_s: Option<f64>, lsk: &LeapSeconds, eph: Option<&SliceEph>) {
     let Ok(text) = std::fs::read_to_string(path) else {
         println!("TDB-Rømer coincidence probe: the pair file {path} does not read — pending");
         return;
@@ -474,7 +449,7 @@ fn run_file(
         index += 1;
         let Some(a) = parse_event_tokens(&tokens, 0) else {
             println!(
-                "TDB-Rømer coincidence probe: pair file line {} — event A absent (pending); expected 10 or 11 tokens, saw {}",
+                "TDB-Rømer coincidence probe: pair file line {} — event A pending (nicht_gemessen) (pending); expected 10 or 11 tokens, saw {}",
                 line_no + 1,
                 tokens.len()
             );
@@ -482,7 +457,7 @@ fn run_file(
         };
         let Some(b) = parse_event_tokens(&tokens, 5) else {
             println!(
-                "TDB-Rømer coincidence probe: pair file line {} — event B absent (pending)",
+                "TDB-Rømer coincidence probe: pair file line {} — event B pending (nicht_gemessen) (pending)",
                 line_no + 1
             );
             continue;
@@ -534,23 +509,20 @@ fn main() {
     }
     let Some(lsk) = embedded_lsk() else {
         println!(
-            "TDB-Rømer coincidence probe: the embedded naif0012.tls leap table is absent — the time layer stays pending"
+            "TDB-Rømer coincidence probe: the embedded naif0012.tls leap table is pending (nicht_gemessen) — the time layer stays pending"
         );
         return;
     };
-    let eph = match load_ephemeris_map() {
-        Some(map) => map,
-        None => {
-            println!(
-                "TDB-Rømer coincidence probe: the solar-system ephemeris for the Rømer term is not reachable — every Rømer fold stays pending (named); naive raw-clock differences remain measurable"
-            );
-            HashMap::new()
-        }
-    };
-    print_term_budget(&eph);
+    let eph = load_ephemeris(&args);
+    if eph.is_none() {
+        println!(
+            "TDB-Rømer coincidence probe: the EPHS slices (--slice, repeatable) or the raw PCK (--pck) are pending (nicht_gemessen) — every Rømer fold stays pending (named); naive raw-clock differences remain measurable"
+        );
+    }
+    print_term_budget(eph.as_ref());
     let window_s = arg_f64(&args, "--window-s");
     if let Some(path) = arg_token(&args, "--file") {
-        run_file(&path, window_s, &lsk, &eph);
+        run_file(&path, window_s, &lsk, eph.as_ref());
         return;
     }
     let ra1 = arg_f64(&args, "--ra1");
@@ -579,11 +551,11 @@ fn main() {
                 kind: kind2,
                 scale: scale2,
             };
-            report_pair(1, &a, &b, window_s, &lsk, &eph);
+            report_pair(1, &a, &b, window_s, &lsk, eph.as_ref());
         }
         _ => {
             println!(
-                "TDB-Rømer coincidence probe: the event pair is incomplete (a coordinate or a time is absent) — pending"
+                "TDB-Rømer coincidence probe: the event pair is incomplete (a coordinate or a time is pending (nicht_gemessen)) — pending"
             );
             usage();
         }
@@ -718,7 +690,6 @@ mod tests {
     #[test]
     fn absent_geometry_stays_pending() {
         let lsk = embedded_lsk().expect("the embedded naif0012.tls parses");
-        let empty: HashMap<String, BodyEphemeris> = HashMap::new();
         let a = Event {
             ra_deg: 0.0,
             dec_deg: 0.0,
@@ -734,10 +705,10 @@ mod tests {
             scale: TimeScale::Utc,
         };
         assert!(matches!(
-            fold_event(&a, &lsk, &empty),
+            fold_event(&a, &lsk, None),
             FoldOutcome::EphemerisVoid
         ));
-        let an = analyze(&a, &b, &lsk, &empty);
+        let an = analyze(&a, &b, &lsk, None);
         assert!(an.corrected_s.is_none());
         assert!(!an.pending_reason.is_empty());
         assert!(matches!(
@@ -749,7 +720,6 @@ mod tests {
     #[test]
     fn absent_time_maps_to_pending() {
         let lsk = embedded_lsk().expect("the embedded naif0012.tls parses");
-        let empty: HashMap<String, BodyEphemeris> = HashMap::new();
         let a = Event {
             ra_deg: 0.0,
             dec_deg: 0.0,
@@ -764,11 +734,8 @@ mod tests {
             kind: TimeKind::Mjd,
             scale: TimeScale::Utc,
         };
-        assert!(matches!(
-            fold_event(&a, &lsk, &empty),
-            FoldOutcome::TimeVoid
-        ));
-        let an = analyze(&a, &b, &lsk, &empty);
+        assert!(matches!(fold_event(&a, &lsk, None), FoldOutcome::TimeVoid));
+        let an = analyze(&a, &b, &lsk, None);
         assert!(an.naive_s.is_some());
         assert!(an.corrected_s.is_none());
         assert!(an.pending_reason.contains("event A"));

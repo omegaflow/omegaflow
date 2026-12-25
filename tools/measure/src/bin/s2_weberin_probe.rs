@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::{
-    BodyEphemeris, ExtractResult, Frame, J2000_EPOCH, SourceConfig, body_barycenter_position,
-    embedded_lsk, extract, fetch_asset_bytes, load_sources,
+    BodyEphemeris, ExactKernelPaths, Frame, J2000_EPOCH, body_barycenter_position, embedded_lsk,
+    load_exact_ephemeris_path, load_sources,
 };
 use omegaflow::mathematikerin::{S2_LMAX, S2_OSC_CAP, S2Osc};
 
@@ -19,61 +19,37 @@ fn date_of(tdb: f64) -> String {
     }
 }
 
-fn local_path(url: &str) -> Option<String> {
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-        .unwrap_or(url);
-    let (netloc, asset) = rest.split_once('/')?;
-    Some(format!("data/{netloc}/{asset}"))
-}
-
-fn ensure_bin(url: &str) -> Option<Vec<u8>> {
-    let path = local_path(url)?;
-    if let Ok(bytes) = std::fs::read(&path) {
-        return Some(bytes);
-    }
-    let bytes = fetch_asset_bytes(url)?;
-    if let Some(parent) = std::path::Path::new(&path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(&path, &bytes).is_err() {
-        return None;
-    }
-    Some(bytes)
-}
-
 fn span_tdb(eph: &BodyEphemeris) -> Option<(f64, f64)> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &eph.granules {
-        lo = lo.min((g.t0_jd - g.dt_jd - J2000_EPOCH) * DAY_S);
-        hi = hi.max((g.t0_jd + g.dt_jd - J2000_EPOCH) * DAY_S);
-    }
-    if lo.is_finite() && hi.is_finite() && hi > lo {
-        Some((lo, hi))
-    } else {
-        None
-    }
+    let exact = eph.exact.as_ref()?;
+    let (lo_et, hi_et) = exact.span_et()?;
+    (lo_et.is_finite() && hi_et.is_finite() && hi_et > lo_et).then_some((lo_et, hi_et))
 }
 
 fn norm3(p: [f64; 3]) -> f64 {
     (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt()
 }
 
-fn body_format(s: &SourceConfig) -> bool {
-    s.format == "ephemeris_binary" || s.format == "orbit_bin"
-}
-
 fn main() {
-    let sources = load_sources();
-    let mut body_sources: Vec<(String, SourceConfig)> = sources
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let pck = args
         .iter()
-        .filter(|s| body_format(s))
-        .filter_map(|s| s.body.clone().map(|b| (b, s.clone())))
-        .collect();
-    body_sources.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.url.cmp(&b.1.url)));
-    body_sources.dedup_by(|a, b| a.0 == b.0);
+        .position(|a| a == "--pck")
+        .and_then(|i| args.get(i + 1))
+        .cloned();
+    let mut body_args: Vec<(String, String)> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--body"
+            && let Some(spec) = args.get(i + 1)
+            && let Some((name, path)) = spec.split_once('=')
+        {
+            body_args.push((name.to_string(), path.to_string()));
+            i += 1;
+        }
+        i += 1;
+    }
+    let sources = load_sources();
+    let body_sources = body_args;
 
     let mut stations: Vec<(String, f64, f64, f64)> = sources
         .iter()
@@ -114,7 +90,7 @@ fn main() {
     println!("=== s2-weberin-probe - the council measurements for step 3 (body fold, sorted) ===");
     println!("epoch   : now, TDB {tdb:.3} s since J2000 = {date} (naif0012.tls, system_now_tdb)");
     println!(
-        "source  : phi/measurements.φ via load_sources - {} registered body source(s) (ephemeris_binary/orbit_bin), {} registered station(s) (Frame::Surface)",
+        "source  : exact EPHS slices (--body <name>=<slice>, raw PCK --pck) - {} body source(s), {} registered station(s) (Frame::Surface from phi/measurements.φ)",
         body_sources.len(),
         stations.len()
     );
@@ -123,22 +99,26 @@ fn main() {
         PI_OVER_64.to_degrees()
     );
 
+    let paths = ExactKernelPaths {
+        pck,
+        ..ExactKernelPaths::default()
+    };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut absent_bins: Vec<String> = Vec::new();
-    for (name, src) in &body_sources {
-        let Some(path) = local_path(&src.url) else {
-            absent_bins.push(name.clone());
-            continue;
-        };
-        if ensure_bin(&src.url).is_none() {
-            absent_bins.push(name.clone());
-            continue;
-        }
-        match extract(src, &path, tdb, &lsk) {
-            ExtractResult::WithEphemeris(_, body_eph) => {
-                eph.insert(name.clone(), *body_eph);
+    if body_sources.is_empty() {
+        println!(
+            "bodies  : absent — pass --body <name>=<EPHS slice> (repeatable) and --pck <raw NAIF PCK>; no old bin is read (0 honored)"
+        );
+    }
+    for (name, path) in &body_sources {
+        match load_exact_ephemeris_path(path, name, &paths) {
+            Ok(body_eph) => {
+                eph.insert(name.clone(), body_eph);
             }
-            _ => absent_bins.push(name.clone()),
+            Err(reason) => {
+                eprintln!("{name}: {reason}");
+                absent_bins.push(name.clone());
+            }
         }
     }
     println!(

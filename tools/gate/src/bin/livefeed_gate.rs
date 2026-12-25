@@ -850,7 +850,7 @@ fn run_event(e: &Event, root: &str, out: &str) {
         .clone()
         .or_else(|| force_type(&e.art).map(String::from));
     println!("force_type     : {}", kraft.as_deref().unwrap_or("pending"));
-    println!("verdict         : A=A checked; see numbers and gap sheet");
+    println!("verdict         : see numbers and gap sheet (0 honored)");
     println!();
     println!("=== NUMBERS / SOURCE-OF-NUMBER ===");
     for (claim, src) in &e.zahlen {
@@ -1684,7 +1684,7 @@ fn top_checklist(e: &Event) {
         "force_type measured",
         force_type(&e.art).is_some() || e.kraft.is_some(),
     );
-    check("no selective reporting (all sources reported)", true);
+    println!("  [pending] no selective reporting (source list not captured in Event)");
     println!(
         "  covered: {} numbers in report, {} with source-of-number",
         meldungs_nums, zahlen_covered

@@ -6,7 +6,7 @@ use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, body_barycenter_position, body_fixed_to_icrs,
     body_fixed_to_icrs_smooth, embedded_lsk, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 use omegaflow::odp::dsn_host;
 
@@ -258,7 +258,7 @@ fn load_line(
                 target: String::new(),
             };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             return Line {
                 word,
                 map: None,
@@ -305,32 +305,32 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
 
     let center_map = {
-        let path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_uranus_c.bin");
-        match ensure_bin(&path, "ssd.jpl.nasa.gov", "ephemeris_uranus_c.bin") {
+        let path = format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_uranus_c.slice");
+        match ensure_bin(&path, "ssd.jpl.nasa.gov", "ephemeris_uranus_c.slice") {
             Some(bytes) => {
                 let mut m = HashMap::new();
-                if let Some(e) = parse_ephemeris_binary(&bytes) {
+                if let Some(e) = parse_exact_ephemeris(&bytes) {
                     m.insert("uranus_c".to_string(), e);
                     Some(m)
                 } else {
@@ -482,7 +482,7 @@ fn main() {
             "Observation uncertainty ⟨σ⟩ = {s:.1} mas ({} rows) — the noise scale against the win margins\n\n",
             sigmas.len()
         )),
-        None => report.push_str("Observation uncertainty absent\n\n"),
+        None => report.push_str("Observation uncertainty pending (nicht_gemessen)\n\n"),
     }
     report.push_str(
         "  year  n    de441 |d|  inpop |d|  epm |d|   winner   de441 ΔRA·cosδ  de441 ΔDec\n",

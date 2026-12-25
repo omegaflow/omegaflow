@@ -208,12 +208,15 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let gic_path = omegaflow::or_temp(arg_after(&args, "--gic"), "gic_te/fmi_gic.bin");
     let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.bin");
-    let start = arg_after(&args, "--start")
-        .and_then(day_from_iso)
-        .unwrap_or(10957);
-    let end = arg_after(&args, "--end")
-        .and_then(day_from_iso)
-        .unwrap_or(45282);
+    let (Some(start), Some(end)) = (
+        arg_after(&args, "--start").and_then(day_from_iso),
+        arg_after(&args, "--end").and_then(day_from_iso),
+    ) else {
+        eprintln!(
+            "gic_te_probe: --start and --end are both required (both --start and --end required) — no measurement"
+        );
+        std::process::exit(2);
+    };
     let n_surr = arg_after(&args, "--n-surreps")
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|&v| v > 0)

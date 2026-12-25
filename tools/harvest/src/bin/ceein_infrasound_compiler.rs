@@ -13,8 +13,7 @@ const STATION_ROUTE: &str = "http://ceein.infp.ro/fdsnws/station/1/query";
 const NETLOC: &str = "ceein.infp.ro";
 const NETWORK: &str = "C9";
 const CHANNEL: &str = "BDF";
-const DEFAULT_START: &str = "2023-10-01T00:00:00";
-const DEFAULT_END: &str = "2023-10-01T00:10:00";
+
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -524,13 +523,13 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let start = match arg_value(&args, "--start") {
-        Some(v) => v,
-        None => DEFAULT_START.to_string(),
+    let Some(start) = arg_value(&args, "--start") else {
+        eprintln!("ceein: --start absent — the window is named, never defaulted");
+        std::process::exit(2);
     };
-    let end = match arg_value(&args, "--end") {
-        Some(v) => v,
-        None => DEFAULT_END.to_string(),
+    let Some(end) = arg_value(&args, "--end") else {
+        eprintln!("ceein: --end absent — the window is named, never defaulted");
+        std::process::exit(2);
     };
     let channel = match arg_value(&args, "--channel") {
         Some(v) => v,

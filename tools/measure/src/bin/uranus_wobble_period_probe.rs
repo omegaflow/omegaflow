@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 
 const UNIX_JD_OFFSET: f64 = 2440587.5;
@@ -42,7 +42,7 @@ fn load(
 ) -> Option<HashMap<String, BodyEphemeris>> {
     let path = format!("{eph_dir}/{netloc}/{asset}");
     let bytes = ensure_bin(&path, netloc, asset)?;
-    let eph = parse_ephemeris_binary(&bytes)?;
+    let eph = parse_exact_ephemeris(&bytes)?;
     let mut map = HashMap::new();
     map.insert(name.to_string(), eph);
     Some(map)
@@ -199,14 +199,14 @@ fn main() {
 
     let center = load(
         "ssd.jpl.nasa.gov",
-        "ephemeris_uranus_c.bin",
+        "ephemeris_uranus_c.slice",
         "uranus_c",
         &eph_dir,
     );
     let target = std::env::var("OMEGAFLOW_BODY").expect("OMEGAFLOW_BODY unset");
     let de = load(
         "ssd.jpl.nasa.gov",
-        "ephemeris_uranus.bin",
+        "ephemeris_uranus.slice",
         &target,
         &eph_dir,
     );
@@ -284,7 +284,7 @@ fn main() {
             (x, y, z, m)
         }
         _ => {
-            eprintln!("uranus-wobble: ephemeris_uranus_c.bin or ephemeris_uranus.bin absent");
+            eprintln!("uranus-wobble: ephemeris_uranus_c.slice or ephemeris_uranus.slice pending (nicht_gemessen)");
             return;
         }
     };

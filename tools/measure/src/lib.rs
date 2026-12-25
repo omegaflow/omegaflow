@@ -3,6 +3,7 @@ pub mod depthphase;
 pub mod driver_scatter;
 pub mod eeglab;
 pub mod eikonal;
+pub mod ephs;
 pub mod fiducial;
 pub mod h0;
 pub mod iasp91;

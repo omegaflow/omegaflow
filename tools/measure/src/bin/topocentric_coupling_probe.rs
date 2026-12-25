@@ -1,11 +1,6 @@
-use std::collections::HashMap;
-
 use omegaflow::archivar::odp::{dsn_host, dsn_station};
-use omegaflow::archivar::{
-    BodyEphemeris, Motion, body_barycenter_position, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
-};
-use omegaflow::cdn::EPHEMERIS_TAG;
+use omegaflow::archivar::light_time_worldline;
+use omegaflow_measure::ephs::SliceEph;
 
 const DSN_DEFAULT_S1: i64 = 63;
 const DSN_DEFAULT_S2: i64 = 43;
@@ -20,21 +15,15 @@ struct Station {
 }
 
 impl Station {
-    fn icrs_at(&self, tdb: f64, eph: &HashMap<String, BodyEphemeris>) -> Option<[f64; 3]> {
-        let motion = Motion::Surface {
-            body_name: self.body.clone(),
-            lat: self.lat_deg,
-            lon: self.lon_deg,
-            alt: self.alt_m,
-        };
-        motion.at(tdb, tdb, eph)
+    fn icrs_at(&self, tdb: f64, eph: &SliceEph) -> Option<[f64; 3]> {
+        eph.station_position_m(&self.body, self.lat_deg, self.lon_deg, self.alt_m, tdb)
     }
 }
 
 enum Worldline<'e> {
     Body {
         name: String,
-        eph: &'e HashMap<String, BodyEphemeris>,
+        eph: &'e SliceEph,
     },
     Resting {
         unit: [f64; 3],
@@ -44,7 +33,7 @@ enum Worldline<'e> {
 impl Worldline<'_> {
     fn at(&self, tdb: f64) -> Option<[f64; 3]> {
         match self {
-            Worldline::Body { name, eph } => body_barycenter_position(name, tdb, eph),
+            Worldline::Body { name, eph } => eph.position_m(name, tdb),
             Worldline::Resting { .. } => None,
         }
     }
@@ -67,24 +56,6 @@ struct Fold {
 struct StationOutcome {
     unit: Option<[f64; 3]>,
     fold: Option<Fold>,
-}
-
-fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
-    if let Ok(bytes) = std::fs::read(path) {
-        return Some(bytes);
-    }
-    if !path.starts_with("data/") {
-        return None;
-    }
-    let url = format!("{}/{}", netloc, asset);
-    let bytes = fetch_asset_bytes(&url)?;
-    if let Some(parent) = std::path::Path::new(path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(path, &bytes).is_err() {
-        return None;
-    }
-    Some(bytes)
 }
 
 fn vec_sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -187,10 +158,19 @@ fn plausible_geodetic(lat: f64, lon: f64, alt: f64) -> bool {
         && (-360.0..=360.0).contains(&lon)
 }
 
-fn load(name: &str) -> Option<BodyEphemeris> {
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
-    let asset = format!("ephemeris_{name}.bin");
-    ensure_bin(&path, EPHEMERIS_TAG, &asset).and_then(|bytes| parse_ephemeris_binary(&bytes))
+fn arg_values(args: &[String], key: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == key
+            && let Some(v) = args.get(i + 1)
+        {
+            out.push(v.clone());
+            i += 1;
+        }
+        i += 1;
+    }
+    out
 }
 
 fn arg_has(args: &[String], key: &str) -> bool {
@@ -271,7 +251,7 @@ fn print_station(tag: &str, geo: &Station, icrs: Option<[f64; 3]>, tdb: f64) {
             p[0], p[1], p[2]
         ),
         None => println!(
-            "    ICRS position at the epoch: absent — the {} ephemeris does not cover the epoch or carries no surface point",
+            "    ICRS position at the epoch: pending (teil_datensatz) — the {} ephemeris does not cover the epoch or carries no surface point",
             geo.body
         ),
     }
@@ -285,7 +265,7 @@ fn report_target(tdb: f64, label: &str, wl: &Worldline, icrs_list: &[Option<[f64
         match icrs {
             None => {
                 println!(
-                    "  sightline {}: absent — the station carries no ICRS point at the epoch",
+                    "  sightline {}: pending (nicht_gemessen) — the station carries no ICRS point at the epoch",
                     i + 1
                 );
                 outcomes.push(StationOutcome {
@@ -309,7 +289,7 @@ fn report_target(tdb: f64, label: &str, wl: &Worldline, icrs_list: &[Option<[f64
                             );
                         }
                         println!(
-                            "    the direction rests on the sphere — distance and Rømer light-time are absent (0 honored)"
+                            "    the direction rests on the sphere — distance and Rømer light-time are pending (nicht_gemessen) (0 honored)"
                         );
                     }
                     (Some(u), Some(f)) => {
@@ -331,7 +311,7 @@ fn report_target(tdb: f64, label: &str, wl: &Worldline, icrs_list: &[Option<[f64
                     }
                     _ => {
                         println!(
-                            "  sightline {}: absent — the target worldline carries no point along the Rømer fold",
+                            "  sightline {}: pending (nicht_gemessen) — the target worldline carries no point along the Rømer fold",
                             i + 1
                         );
                     }
@@ -361,10 +341,10 @@ fn report_target(tdb: f64, label: &str, wl: &Worldline, icrs_list: &[Option<[f64
                         );
                     }
                 }
-                None => println!("  station parallax: absent — a sightline unit is degenerate"),
+                None => println!("  station parallax: pending (nicht_gemessen) — a sightline unit is degenerate"),
             }
         } else {
-            println!("  station parallax: absent — every station needs an ICRS point at the epoch");
+            println!("  station parallax: pending (nicht_gemessen) — every station needs an ICRS point at the epoch");
         }
         if let (Some(fa), Some(fb)) = (
             outcomes.first().and_then(|o| o.fold.as_ref()),
@@ -388,10 +368,9 @@ fn usage() {
          \x20   [--target-body <name> | --ra <deg> --dec <deg>] \\\n\
          \x20   [--station2 [--body2 <name>] [--lat2 <deg> --lon2 <deg> --alt2 <m>]]\n\n\
          Default station 1: DSN 63 (Madrid) on earth; a declared second station defaults to\n\
-         DSN 43 (Canberra) on earth. Both stations measure the same epoch. Ephemeris data come\n\
-         from the local data/ssd.jpl.nasa.gov/ephemeris_<name>.bin; a bin absent on disk is fetched\n\
-         from the CDN into data/ssd.jpl.nasa.gov, and one the CDN does not serve prints bin void and\n\
-         its worldline stays absent."
+         DSN 43 (Canberra) on earth. Both stations measure the same epoch. Ephemeris positions\n\
+         come from EPHS slice copies (--slice <container>, repeatable) and Earth radii/orientation\n\
+         from the raw NAIF PCK (--pck <pck.tpc>); no fitted binary is read."
     );
 }
 
@@ -402,7 +381,7 @@ fn main() {
     );
     let Some(tdb) = arg_f64(&args, "--tdb") else {
         println!(
-            "  epoch: absent — --tdb <TDB seconds since J2000> is the one clock; without it no station worldline point is measurable (0 honored)"
+            "  epoch: pending (nicht_gemessen) — --tdb <TDB seconds since J2000> is the one clock; without it no station worldline point is measurable (0 honored)"
         );
         usage();
         return;
@@ -415,7 +394,7 @@ fn main() {
             Some(h) => h.to_string(),
             None => {
                 println!(
-                    "  body: absent — the host declaration is void; no default body is invented (0 honored)"
+                    "  body: pending (nicht_gemessen) — the host declaration is void; no default body is invented (0 honored)"
                 );
                 return;
             }
@@ -431,7 +410,7 @@ fn main() {
     ) {
         Ok(s) => Some(s),
         Err(reason) => {
-            println!("  station 1: absent — {reason}");
+            println!("  station 1: pending (nicht_gemessen) — {reason}");
             None
         }
     };
@@ -456,7 +435,7 @@ fn main() {
         ) {
             Ok(s) => Some(s),
             Err(reason) => {
-                println!("  station 2: absent — {reason}");
+                println!("  station 2: pending (nicht_gemessen) — {reason}");
                 None
             }
         }
@@ -464,29 +443,33 @@ fn main() {
         None
     };
 
-    let mut needed: Vec<String> = Vec::new();
-    for body in [&s1, &s2]
+    let slice_paths = arg_values(&args, "--slice");
+    let pck_text = arg_token(&args, "--pck").and_then(|p| std::fs::read_to_string(p).ok());
+    if slice_paths.is_empty() {
+        println!(
+            "  ephemeris: pending (nicht_gemessen) — pass --slice <EPHS slice> (repeatable) and --pck <raw NAIF PCK>; no old bin is read (0 honored)"
+        );
+        return;
+    }
+    let Some(eph) = SliceEph::load(&slice_paths, pck_text.as_deref()) else {
+        println!(
+            "  ephemeris: pending (nicht_gemessen) — the EPHS slices or the raw PCK do not parse; every worldline carries no point (0 honored)"
+        );
+        return;
+    };
+    let needed: Vec<String> = [&s1, &s2]
         .iter()
-        .filter_map(|s| s.as_ref().map(|g| &g.body))
-    {
-        if !needed.contains(body) {
-            needed.push(body.clone());
-        }
-    }
-    if let Some(body) = arg_token(&args, "--target-body")
-        && !needed.contains(&body)
-    {
-        needed.push(body.clone());
-    }
-    let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
-    for name in &needed {
-        match load(name) {
-            Some(e) => {
-                eph.insert(name.clone(), e);
+        .filter_map(|s| s.as_ref().map(|g| g.body.clone()))
+        .chain(arg_token(&args, "--target-body"))
+        .fold(Vec::new(), |mut acc, b| {
+            if !acc.contains(&b) {
+                acc.push(b);
             }
-            None => println!(
-                "  {name} ephemeris bin void (data/ssd.jpl.nasa.gov/ephemeris_{name}.bin) — absent on disk with the CDN fetch non-200 or the bin reads unparsed — its worldline carries no point"
-            ),
+            acc
+        });
+    for name in &needed {
+        if !eph.has_body(name) {
+            println!("  {name}: pending (nicht_gemessen) from the EPHS slices — its worldline carries no point");
         }
     }
 
@@ -511,11 +494,11 @@ fn main() {
                     println!("    ({:.1} km)", base / 1000.0);
                 }
                 None => {
-                    println!("  station-pair baseline: absent — the baseline vector is not finite")
+                    println!("  station-pair baseline: pending (nicht_gemessen) — the baseline vector is not finite")
                 }
             },
             _ => println!(
-                "  station-pair baseline: absent — both stations need an ICRS point at the epoch"
+                "  station-pair baseline: pending (nicht_gemessen) — both stations need an ICRS point at the epoch"
             ),
         }
     }
@@ -534,7 +517,7 @@ fn main() {
     let dec = arg_f64(&args, "--dec");
     if ra.is_some() != dec.is_some() {
         println!(
-            "  direction target: absent — --ra and --dec arrive together (a lone coordinate is a partial input)"
+            "  direction target: pending (nicht_gemessen) — --ra and --dec arrive together (a lone coordinate is a partial input)"
         );
     } else if let (Some(ra), Some(dec)) = (ra, dec) {
         if (-90.0..=90.0).contains(&dec) {
@@ -546,13 +529,13 @@ fn main() {
             ));
         } else {
             println!(
-                "  direction target: absent — ra {ra}° dec {dec}° lies outside its plausibility box"
+                "  direction target: pending (teil_datensatz) — ra {ra}° dec {dec}° lies outside its plausibility box"
             );
         }
     }
     if targets.is_empty() {
         println!(
-            "  target: absent — give --target-body <name> or --ra <deg> --dec <deg> (0 honored)"
+            "  target: pending (nicht_gemessen) — give --target-body <name> or --ra <deg> --dec <deg> (0 honored)"
         );
         return;
     }

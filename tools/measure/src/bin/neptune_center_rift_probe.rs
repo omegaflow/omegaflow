@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_raw_bytes, parse_exact_ephemeris,
 };
 
 fn open_spk(source: &str) -> Result<SpkFile, String> {
@@ -18,7 +18,7 @@ const JD_J2000: f64 = 2451545.0;
 
 fn load(path: &str, name: &str) -> Option<HashMap<String, BodyEphemeris>> {
     let bytes = std::fs::read(path).ok()?;
-    let eph = parse_ephemeris_binary(&bytes)?;
+    let eph = parse_exact_ephemeris(&bytes)?;
     let mut map = HashMap::new();
     map.insert(name.to_string(), eph);
     Some(map)
@@ -106,20 +106,20 @@ fn main() {
     };
 
     let cm = load(
-        &format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune_c.bin"),
+        &format!("{eph_dir}/ssd.jpl.nasa.gov/ephemeris_neptune_c.slice"),
         "neptune_c",
     );
     let im = load(
-        &format!("{eph_dir}/ftp.imcce.fr/ephemeris_inpop_neptune.bin"),
+        &format!("{eph_dir}/ftp.imcce.fr/ephemeris_inpop_neptune.slice"),
         body.as_str(),
     );
     let em = load(
-        &format!("{eph_dir}/ftp.iaaras.ru/ephemeris_epm_neptune.bin"),
+        &format!("{eph_dir}/ftp.iaaras.ru/ephemeris_epm_neptune.slice"),
         body.as_str(),
     );
     let (Some(cm), Some(im), Some(em)) = (cm, im, em) else {
         eprintln!(
-            "neptune-center-rift: one of ephemeris_neptune_c.bin / ephemeris_inpop_neptune.bin / ephemeris_epm_neptune.bin reads void"
+            "neptune-center-rift: one of ephemeris_neptune_c.slice / ephemeris_inpop_neptune.slice / ephemeris_epm_neptune.slice reads void"
         );
         return;
     };
@@ -197,7 +197,7 @@ fn main() {
         for b in (a + 1)..3 {
             let v = &pair_vec[a][b];
             if v.is_empty() {
-                report.push_str(&format!("  {} − {} : absent\n", names[a], names[b]));
+                report.push_str(&format!("  {} − {} : pending (nicht_gemessen)\n", names[a], names[b]));
                 continue;
             }
             let mut sx = 0.0;

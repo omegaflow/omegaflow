@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::bsp_reader::spk::SpkFile;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_exact_ephemeris,
 };
 
 const J2000_EPOCH: f64 = 2451545.0;
@@ -15,7 +15,7 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 }
 
 fn parse_bytes(label: &str, bytes: &[u8]) -> Option<BodyEphemeris> {
-    match parse_ephemeris_binary(bytes) {
+    match parse_exact_ephemeris(bytes) {
         Some(e) => Some(e),
         None => {
             eprintln!("{label}: carries no ephemeris contract ({} B)", bytes.len());
@@ -33,17 +33,17 @@ fn load(name: &str, explicit: Option<&str>) -> Option<(BodyEphemeris, String)> {
             Err(_) => eprintln!("{name}: explicit {path} reads void"),
         }
     }
-    let local = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let local = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     if let Ok(b) = std::fs::read(&local)
         && let Some(e) = parse_bytes(&local, &b)
     {
         return Some((e, local));
     }
-    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.slice");
     let bytes = match fetch_asset_bytes(&url) {
         Some(b) => b,
         None => {
-            eprintln!("{name}: {url} fetch void — {name} stays absent");
+            eprintln!("{name}: {url} fetch void — {name} stays pending (nicht_gemessen)");
             return None;
         }
     };
@@ -92,15 +92,18 @@ fn tdb_of_jd(jd: f64) -> f64 {
     (jd - J2000_EPOCH) * 86400.0
 }
 
-const EPH_M10: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.bin";
-const EPH_MERCURY: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.bin";
-const EPH_BARY1: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
-const EPH_BARY2: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.bin";
+const EPH_M10: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.slice";
+const EPH_MERCURY: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.slice";
+const EPH_BARY1: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.slice";
+const EPH_BARY2: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.slice";
 
 fn eph_name(path: &str) -> String {
     match path.rsplit('/').next() {
         Some(base) => base
             .trim_start_matches("ephemeris_")
+            .trim_end_matches(".slice")
+            .trim_end_matches(".spk")
+            .trim_end_matches(".bsp")
             .trim_end_matches(".bin")
             .to_string(),
         None => path.to_string(),
@@ -123,37 +126,27 @@ fn main() {
         let explicit = arg_value(&args, &format!("--{name}-eph"));
         match load(name, explicit.as_deref()) {
             Some((e, path)) => {
-                println!("{name:>9}: {} granules | source {}", e.granules.len(), path);
+                let slices = e.exact.as_ref().map_or(0, |x| x.slice_count());
+                println!("{name:>9}: {slices} exact slices | source {path}");
                 src.insert(name.to_string(), path);
                 eph.insert(name.to_string(), e);
             }
-            None => println!("{name:>9}: absent"),
+            None => println!("{name:>9}: pending (nicht_gemessen)"),
         }
     }
 
     println!();
-    println!("--- granule coverage / first granule (t0_jd, dt_jd) ---");
+    println!("--- exact slice coverage ---");
     for name in &names {
         let Some(e) = eph.get(name) else { continue };
-        if e.granules.is_empty() {
-            println!("{name:>9}: 0 granules");
+        let Some((lo, hi)) = omegaflow::archivar::exact_ephemeris_coverage_jd(e) else {
+            println!("{name:>9}: no exact slice coverage");
             continue;
-        }
-        let g0 = &e.granules[0];
-        let gl = e.granules.last().unwrap();
-        let lo = e
-            .granules
-            .iter()
-            .map(|g| g.t0_jd - g.dt_jd)
-            .fold(f64::INFINITY, f64::min);
-        let hi = e
-            .granules
-            .iter()
-            .map(|g| g.t0_jd + g.dt_jd)
-            .fold(f64::NEG_INFINITY, f64::max);
+        };
+        let slices = e.exact.as_ref().map_or(0, |x| x.slice_count());
+        let target = e.exact.as_ref().map_or(0, |x| x.target());
         println!(
-            "{name:>9}: t0 first {:.6} last {:.6} | dt first {:.6} | coverage JD {:.4}..{:.4}",
-            g0.t0_jd, gl.t0_jd, g0.dt_jd, lo, hi
+            "{name:>9}: {slices} slices target {target} | coverage JD {lo:.4}..{hi:.4}"
         );
     }
 
@@ -166,27 +159,27 @@ fn main() {
         let sun = body_barycenter_position(&names[3], t, &eph);
         let mag = |v: Option<[f64; 3]>| match v {
             Some(v) => format!("{:.1} km", norm(v) / 1000.0),
-            None => "absent".into(),
+            None => "pending (nicht_gemessen)".into(),
         };
         println!("JD {jd:.4}");
         println!(
             "   sc  {} |sc| = {}",
-            sc.map(koord).unwrap_or("absent".into()),
+            sc.map(koord).unwrap_or("pending (nicht_gemessen)".into()),
             mag(sc)
         );
         println!(
             "   me  {} |me| = {}",
-            me.map(koord).unwrap_or("absent".into()),
+            me.map(koord).unwrap_or("pending (nicht_gemessen)".into()),
             mag(me)
         );
         println!(
             "   sun {} |sun| = {}",
-            sun.map(koord).unwrap_or("absent".into()),
+            sun.map(koord).unwrap_or("pending (nicht_gemessen)".into()),
             mag(sun)
         );
         let d = |a: Option<[f64; 3]>, b: Option<[f64; 3]>| match (a, b) {
             (Some(a), Some(b)) => format!("{:.1}", norm(sub(a, b)) / 1000.0),
-            _ => "absent".into(),
+            _ => "pending (nicht_gemessen)".into(),
         };
         println!(
             "   |sc-me| = {} |sc-sun| = {} |me-sun| = {} km",
@@ -212,7 +205,7 @@ fn main() {
             );
             let cos_sc_me = match cosine(sc, me) {
                 Some(c) => format!("{c:.6}"),
-                None => "absent".into(),
+                None => "pending (nicht_gemessen)".into(),
             };
             println!(
                 "   cos(sc, me) = {} | sign-corrected |(-sc)-me| = {:.1} km",
@@ -246,14 +239,12 @@ fn main() {
     }
     match raw_best {
         Some((km, at)) => println!("raw        min |sc-me|   = {km:.1} km at JD {at:.4}"),
-        None => println!("raw        min |sc-me|   = absent (no common frame reading)"),
+        None => println!("raw        min |sc-me|   = pending (nicht_gemessen) (no common frame reading)"),
     }
     match cor_best {
         Some((km, at)) => println!("sign-fixed min |(-sc)-me| = {km:.1} km at JD {at:.4}"),
-        None => println!("sign-fixed min |(-sc)-me| = absent (no common frame reading)"),
+        None => println!("sign-fixed min |(-sc)-me| = pending (nicht_gemessen) (no common frame reading)"),
     }
-    println!("(stated M1 closest approach: JD 2442137.366; historical ~3e3 km)");
-
     let Some(kernel) = arg_value(&args, "--kernel") else {
         println!();
         println!("(no --kernel given; SPK cross-check skipped)");
@@ -282,17 +273,17 @@ fn main() {
         let sc = body_barycenter_position(&names[0], t, &eph);
         let true_mag = match true_m10 {
             Some(v) => format!("{:.1} km", norm(v) / 1000.0),
-            None => "absent".into(),
+            None => "pending (nicht_gemessen)".into(),
         };
         println!(
             "JD {jd:.4}  true M10-SSB {} | true |M10| {}",
-            true_m10.map(koord).unwrap_or("absent".into()),
+            true_m10.map(koord).unwrap_or("pending (nicht_gemessen)".into()),
             true_mag
         );
         println!(
             "            Mercury-SSB {} | M10-Mercury {}",
-            mer_wrt_ssb.map(koord6).unwrap_or("absent".into()),
-            m10_wrt_mer.map(koord6).unwrap_or("absent".into())
+            mer_wrt_ssb.map(koord6).unwrap_or("pending (nicht_gemessen)".into()),
+            m10_wrt_mer.map(koord6).unwrap_or("pending (nicht_gemessen)".into())
         );
         if let (Some(true_m10), Some(sc)) = (true_m10, sc) {
             let c = cosine(sc, true_m10);

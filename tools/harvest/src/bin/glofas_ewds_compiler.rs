@@ -25,9 +25,6 @@ const DEFAULT_SYSTEM_VERSION: &str = "version_4_0";
 const DEFAULT_PRODUCT_TYPE: &str = "consolidated";
 const DEFAULT_TIMESPAN: &str = "time_mean";
 const DEFAULT_VARIABLE: &str = "average_river_discharge_in_the_last_24_hours";
-const DEFAULT_YEAR: &str = "2020";
-const DEFAULT_MONTH: &str = "01";
-const DEFAULT_DAY: &str = "01";
 const DEFAULT_DATA_FORMAT: &str = "grib2";
 const DEFAULT_DOWNLOAD_FORMAT: &str = "unarchived";
 
@@ -207,6 +204,13 @@ fn arg_or(args: &[String], name: &str, default: &str) -> String {
     }
 }
 
+fn required_arg(args: &[String], name: &str) -> Result<String, String> {
+    match arg_value(args, name).filter(|v| !v.is_empty()) {
+        Some(v) => Ok(v),
+        None => Err(format!("{name} absent — the request window is named, never defaulted")),
+    }
+}
+
 fn request_body(
     system_version: &str,
     product_type: &str,
@@ -252,9 +256,9 @@ fn fetch(args: &[String]) -> Result<(), String> {
     let token = read_secret(KEY_NAME).ok_or_else(|| {
         format!("{KEY_NAME} absent from .secrets.local — the data arm stays unmeasured")
     })?;
-    let year = arg_or(args, "--year", DEFAULT_YEAR);
-    let month = arg_or(args, "--month", DEFAULT_MONTH);
-    let day = arg_or(args, "--day", DEFAULT_DAY);
+    let year = required_arg(args, "--year")?;
+    let month = required_arg(args, "--month")?;
+    let day = required_arg(args, "--day")?;
     let variable = arg_or(args, "--variable", DEFAULT_VARIABLE);
     let timespan = arg_or(args, "--timespan", DEFAULT_TIMESPAN);
     let system_version = arg_or(args, "--system-version", DEFAULT_SYSTEM_VERSION);
@@ -448,9 +452,9 @@ fn download_job(args: &[String]) -> Result<(), String> {
     let job = arg_value(args, "--download")
         .filter(|j| !j.is_empty())
         .ok_or_else(|| "--download carries no jobID".to_string())?;
-    let year = arg_or(args, "--year", DEFAULT_YEAR);
-    let month = arg_or(args, "--month", DEFAULT_MONTH);
-    let day = arg_or(args, "--day", DEFAULT_DAY);
+    let year = required_arg(args, "--year")?;
+    let month = required_arg(args, "--month")?;
+    let day = required_arg(args, "--day")?;
     let variable = arg_or(args, "--variable", DEFAULT_VARIABLE);
     let out = match arg_value(args, "--out").filter(|o| !o.is_empty()) {
         Some(o) => o,

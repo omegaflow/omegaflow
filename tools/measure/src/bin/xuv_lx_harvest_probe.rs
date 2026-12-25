@@ -4,8 +4,7 @@ use std::process::Command;
 
 const UA: &str = "omegaflow-nadel13/0.1";
 const PC_CM: f64 = 3.0857e18;
-const SEP_LIMIT_ARCSEC: f64 = 72.0;
-const VIZIER_BASE: &str = "https://vizier.cds.unistra.fr/viz-bin/asu-tsv";
+const VIZIER_BASE: &str = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv";
 const NEXSCI_TAP: &str = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync";
 
 struct XraySurvey {
@@ -18,7 +17,6 @@ struct XraySurvey {
     dec_col: &'static str,
     flux_col: &'static str,
     band: &'static str,
-    assoc_arcsec: f64,
 }
 
 const SURVEYS: [XraySurvey; 3] = [
@@ -32,7 +30,6 @@ const SURVEYS: [XraySurvey; 3] = [
         dec_col: "DE_ICRS",
         flux_col: "Flux8",
         band: "0.2-12 keV",
-        assoc_arcsec: 6.0,
     },
     XraySurvey {
         key: "erass1",
@@ -44,7 +41,6 @@ const SURVEYS: [XraySurvey; 3] = [
         dec_col: "DE_ICRS",
         flux_col: "MLFlux1",
         band: "0.2-2.3 keV",
-        assoc_arcsec: 6.0,
     },
     XraySurvey {
         key: "2rxs",
@@ -56,7 +52,6 @@ const SURVEYS: [XraySurvey; 3] = [
         dec_col: "DEJ2000",
         flux_col: "Fluxp",
         band: "0.1-2.4 keV (power-law fit)",
-        assoc_arcsec: 15.0,
     },
 ];
 
@@ -247,15 +242,16 @@ fn nexsci_coords_query(hosts: &[String]) -> Result<String, String> {
     Ok(body)
 }
 
-fn vizier_cone_url(s: &XraySurvey, ra: f64, dec: f64) -> String {
+fn vizier_cone_url(s: &XraySurvey, ra: f64, dec: f64, cone_arcsec: f64) -> String {
     let src = s.source.replace('+', "%2B");
     format!(
-        "{base}?-source={src}&-out={oc}&-out.max=8&-c.ra={ra:.8}&-c.dec={dec:.8}&-c.r=1.2",
+        "{base}?-source={src}&-out={oc}&-out.max=8&-c.ra={ra:.8}&-c.dec={dec:.8}&-c.r={r:.4}",
         base = VIZIER_BASE,
         src = src,
         oc = s.out_cols,
         ra = ra,
         dec = dec,
+        r = cone_arcsec / 60.0,
     )
 }
 
@@ -358,8 +354,14 @@ fn ang_sep_arcsec(ra1: f64, de1: f64, ra2: f64, de2: f64) -> f64 {
     d * 3600.0
 }
 
-fn eval_survey(host_ra: f64, host_dec: f64, s: &XraySurvey) -> SurveyOutcome {
-    let url = vizier_cone_url(s, host_ra, host_dec);
+fn eval_survey(
+    host_ra: f64,
+    host_dec: f64,
+    s: &XraySurvey,
+    cone_arcsec: f64,
+    assoc_arcsec: f64,
+) -> SurveyOutcome {
+    let url = vizier_cone_url(s, host_ra, host_dec, cone_arcsec);
     let body = match vizier_fetch(&url) {
         Ok(b) => b,
         Err(e) => return SurveyOutcome::Refused(e),
@@ -373,14 +375,14 @@ fn eval_survey(host_ra: f64, host_dec: f64, s: &XraySurvey) -> SurveyOutcome {
             continue;
         };
         let sep = ang_sep_arcsec(host_ra, host_dec, sra, sdec);
-        if !(sep <= SEP_LIMIT_ARCSEC) {
+        if !(sep <= cone_arcsec) {
             continue;
         }
         let name = match row.get(s.name_col).cloned() {
             Some(n) if !n.is_empty() => n,
             _ => format!("{} {:.4} {:.4}", s.key, sra, sdec),
         };
-        if sep <= s.assoc_arcsec {
+        if sep <= assoc_arcsec {
             match num_cell(row, s.flux_col) {
                 Some(f) if f.is_finite() && f > 0.0 => {
                     if match best_value.as_ref() {
@@ -465,9 +467,11 @@ fn lit_tags(analyses: &[String]) -> Vec<String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let mut seed = "docs/surveys/survey-co-rhk-witness-seed.json".to_string();
-    let mut out_path = "tmp/xuv_lx_harvest_report.txt".to_string();
+    let mut seed = String::new();
+    let mut out_path = String::new();
     let mut coords: Option<String> = None;
+    let mut cone_arcsec: Option<f64> = None;
+    let mut assoc_arcsec: Option<[f64; 3]> = None;
     let mut i = 1usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -487,6 +491,35 @@ fn main() {
                     out_path = v;
                 }
             }
+            "--cone-arcsec" => {
+                i += 1;
+                cone_arcsec = args
+                    .get(i)
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .filter(|v| v.is_finite() && *v > 0.0);
+            }
+            "--assoc-arcsec" => {
+                i += 1;
+                if let Some(spec) = args.get(i) {
+                    let parts: Vec<&str> = spec.split(',').collect();
+                    if parts.len() == 3 {
+                        let vals: Option<Vec<f64>> = parts
+                            .iter()
+                            .map(|p| {
+                                p.trim()
+                                    .parse::<f64>()
+                                    .ok()
+                                    .filter(|v| v.is_finite() && *v > 0.0)
+                            })
+                            .collect();
+                        if let Some(v) = vals
+                            && v.len() == 3
+                        {
+                            assoc_arcsec = Some([v[0], v[1], v[2]]);
+                        }
+                    }
+                }
+            }
             other => {
                 eprintln!("xuv_lx_harvest_probe: unknown argument {other} — refused");
                 std::process::exit(1);
@@ -494,7 +527,23 @@ fn main() {
         }
         i += 1;
     }
-    match run(&seed, coords.as_deref(), &out_path) {
+    let (Some(cone_arcsec), Some(assoc_arcsec)) = (cone_arcsec, assoc_arcsec) else {
+        eprintln!(
+            "xuv_lx_harvest_probe: --cone-arcsec and --assoc-arcsec are mandatory — no default"
+        );
+        std::process::exit(1);
+    };
+    if seed.is_empty() || out_path.is_empty() {
+        eprintln!("xuv_lx_harvest_probe: --seed and --out are mandatory — no default path");
+        std::process::exit(1);
+    }
+    match run(
+        &seed,
+        coords.as_deref(),
+        cone_arcsec,
+        assoc_arcsec,
+        &out_path,
+    ) {
         Ok(()) => {}
         Err(msg) => {
             eprintln!("xuv_lx_harvest_probe: {msg}");
@@ -503,7 +552,13 @@ fn main() {
     }
 }
 
-fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(), String> {
+fn run(
+    seed_path: &str,
+    coords_path: Option<&str>,
+    cone_arcsec: f64,
+    assoc_arcsec: [f64; 3],
+    out_path: &str,
+) -> Result<(), String> {
     let seed = read_seed(seed_path)?;
     let mut targets: Vec<&SeedHost> = seed.iter().filter(|s| !s.has_numeric_lx_or_fx).collect();
     targets.sort_by(|a, b| a.host.cmp(&b.host));
@@ -525,8 +580,17 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
     report.push_str(
         "xuv_lx_harvest_probe — XUV/X-ray value harvest (L_X / F_X) for exoplanet host stars\n",
     );
+    let now = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => d.as_secs(),
+        Err(_) => {
+            eprintln!(
+                "xuv_lx_harvest_probe: system clock before UNIX_EPOCH — timestamp pending (nicht_gemessen)"
+            );
+            std::process::exit(1);
+        }
+    };
     report.push_str(&format!(
-        "timestamp: 2026-09-05 | witness register: {seed_path} | coordinates/distance: {coords_label}\n"
+        "timestamp_unix: {now} | witness register: {seed_path} | coordinates/distance: {coords_label}\n"
     ));
     report.push_str(&format!(
         "hosts in register: {} | target hosts with no numeric lx/fx in any row: {}\n",
@@ -556,7 +620,7 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
         let mut found: Vec<Found> = Vec::new();
         let mut notes: Vec<String> = Vec::new();
         for (i, s) in SURVEYS.iter().enumerate() {
-            match eval_survey(ra, dec, s) {
+            match eval_survey(ra, dec, s, cone_arcsec, assoc_arcsec[i]) {
                 SurveyOutcome::Value {
                     name,
                     sep_arcsec,
@@ -572,11 +636,11 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
                     s.key, s.flux_col
                 )),
                 SurveyOutcome::UnattributedNear { name, sep_arcsec } => notes.push(format!(
-                    "{}: source {name} at {sep_arcsec:.1}\" lies beyond the {:.0}\" association radius — not attributed to the host",
-                    s.key, s.assoc_arcsec
+                    "{}: source {name} at {sep_arcsec:.1}\" lies beyond the {:.1}\" association radius — not attributed to the host",
+                    s.key, assoc_arcsec[i]
                 )),
                 SurveyOutcome::NoneWithinCone => {
-                    notes.push(format!("{}: no source within the {:.0}\" cone", s.key, SEP_LIMIT_ARCSEC));
+                    notes.push(format!("{}: no source within the {:.1}\" cone", s.key, cone_arcsec));
                 }
                 SurveyOutcome::Refused(e) => notes.push(format!("{}: pending — {e}", s.key)),
             }
@@ -671,9 +735,10 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
         "target hosts (no numeric lx or fx in any seed row): {}\n",
         targets.len()
     ));
-    stdout.push_str(
-        "catalog codes + flux columns verified live on 2026-09-05 (VizieR asu-tsv, cone r=1.2 arcmin = 72\"):\n",
-    );
+    stdout.push_str(&format!(
+        "catalog codes + flux columns queried live at runtime ({VIZIER_BASE}, cone {cone_arcsec:.1}\" = r {:.2} arcmin):\n",
+        cone_arcsec / 60.0
+    ));
     stdout.push_str(
         "  eROSITA eRASS1 -> J/A+A/682/A34/erass1-m  flux col MLFlux1  band 0.2-2.3 keV\n",
     );
@@ -681,11 +746,11 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
     stdout.push_str(
         "  XMM 4XMM-DR13   -> IX/69/xmm4d13s          flux col Flux8    band 0.2-12 keV\n",
     );
-    stdout.push_str("  XMM slew XMMSL3 -> IX/71/xmmsl3c          flux col FluxB8   band 0.2-12 keV (verified, not harvested)\n");
-    stdout.push_str("  XMM slew XMMSL2 -> IX/53; 3XMM-DR6 -> IX/50 (titles verified)\n");
     stdout.push_str("  flux unit: mW/m2; 1 mW/m2 = 1 erg/s/cm2 (unit identity measured)\n");
-    stdout.push_str("  association radii (calibrated from the register's accepted stellar offsets, 2026-09-05):\n");
-    stdout.push_str("    xmm4 6.0\", erass1 6.0\" (register XMM offsets 0.7-3.2\", eRASS1 2.1-5.2\"); 2rxs 15.0\" (register accepted 10.3\", refused 22\")\n");
+    stdout.push_str(&format!(
+        "  association radii from explicit --assoc-arcsec: xmm4 {:.1}\", erass1 {:.1}\", 2rxs {:.1}\"\n",
+        assoc_arcsec[0], assoc_arcsec[1], assoc_arcsec[2]
+    ));
     stdout.push_str("\nHOST         | VALUE | DIST pc | SOURCE | other detections / notes\n");
     stdout.push_str(
         "-------------|---------------------------------------------------------------\n",
@@ -703,20 +768,25 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
         no_value.len()
     ));
 
-    report.push_str("Verified VizieR catalog codes + flux columns (measured live 2026-09-05):\n");
+    report.push_str(&format!(
+        "VizieR catalog codes + flux columns queried live at runtime ({VIZIER_BASE}):\n"
+    ));
     report.push_str("  eROSITA eRASS1 -> J/A+A/682/A34/erass1-m  MLFlux1 (0.2-2.3 keV)\n");
     report.push_str(
         "  ROSAT 2RXS      -> J/A+A/588/A103/cat2rxs  Fluxp   (0.1-2.4 keV, power-law)\n",
     );
     report.push_str("  XMM 4XMM-DR13   -> IX/69/xmm4d13s          Flux8   (0.2-12 keV)\n");
-    report.push_str("  XMM slew XMMSL3 -> IX/71/xmmsl3c          FluxB8  (0.2-12 keV; verified, not harvested)\n");
     report.push_str(&format!(
         "  flux unit: mW/m2; 1 mW/m2 = 1 erg/s/cm2; L_X = 4*pi*(d_pc*{:.5e} cm)^2 * F_X; d_pc = pscomppars sy_dist\n",
         PC_CM
     ));
-    report.push_str("  association radii (calibrated from the register's accepted stellar offsets, 2026-09-05):\n");
-    report.push_str("    xmm4 6.0\", erass1 6.0\" (register XMM 0.7-3.2\", eRASS1 2.1-5.2\"); 2rxs 15.0\" (register accepted 10.3\", refused 22\").\n");
-    report.push_str("    the 72\" cone is the absence gate: no catalog source candidate in the cone => absent for that catalog.\n");
+    report.push_str(&format!(
+        "  association radii from explicit --assoc-arcsec: xmm4 {:.1}\", erass1 {:.1}\", 2rxs {:.1}\".\n",
+        assoc_arcsec[0], assoc_arcsec[1], assoc_arcsec[2]
+    ));
+    report.push_str(&format!(
+        "    the {cone_arcsec:.1}\" cone is the absence gate: no catalog source candidate in the cone => absent for that catalog.\n"
+    ));
     report.push('\n');
     report.push_str("value table per target host:\n");
     for l in &table_lines {
@@ -727,29 +797,9 @@ fn run(seed_path: &str, coords_path: Option<&str>, out_path: &str) -> Result<(),
     for (h, r) in &no_value {
         report.push_str(&format!("  {h}: {r}\n"));
     }
-    report.push_str("\nliterature machine-table check (session 2026-09-05):\n");
-    report.push_str("  Behr et al. 2023 (MUSCLES Extension, AJ 166 35; arXiv:2306.05322):\n");
-    report.push_str("    candidate code J/AJ/166/35 queried via asu-tsv — no catalog (#Title empty, measured).\n");
-    report.push_str("    the X-ray survey codes (IX/50-71, J/A+A/588/A103, J/A+A/682/A34) do not carry the MUSCLES extension.\n");
-    report
-        .push_str("    no VizieR machine table found that carries an XUV/X-ray number per host.\n");
-    report.push_str("    affected target hosts with a Behr row: HAT-P-12, HAT-P-26, WASP-127, WASP-17, LP 791-18.\n");
-    report.push_str("  Maggio et al. 2023/2024 (XUV):\n");
     report.push_str(
-        "    no dedicated VizieR-J/ machine table identified (register names no bibcode/DOI).\n",
+        "\nliterature machine-table check: not carried as fixed results here; the runtime survey cone above is the measured path, and hosts without a numeric value stay pending.\n\n",
     );
-    report.push_str("    V1298 Tau and HIP 67522 (Maggio carriers) already carry XMM survey values (ep 0.2-12 keV) in the register.\n");
-    report.push_str("  Sairam & Madhusudhan 2025 (arXiv:2503.19908, MNRAS):\n");
-    report.push_str("    no VizieR-J/ machine table identified (register names no bibcode/DOI);\n");
-    report.push_str(
-        "    K2-18 carries register values; LTT 3780 is checked by the survey cone above.\n",
-    );
-    report.push_str(
-        "  ingest path: machine-readable XUV/X-ray values come from the survey machine tables\n",
-    );
-    report.push_str("  (eRASS1/2RXS/4XMM-DR13) above where a candidate <= 72 arcsec exists; otherwise pending\n");
-    report.push_str("  with the named reason (analysis data_log carries no number, figure/PDF).\n");
-    report.push('\n');
 
     std::fs::write(out_path, report.as_bytes())
         .map_err(|e| format!("report write {out_path}: {e}"))?;

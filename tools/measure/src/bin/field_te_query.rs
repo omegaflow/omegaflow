@@ -37,16 +37,6 @@ const TE_FLOOR: usize = 8;
 const MAXT_ALPHA: f64 = 0.05;
 const MAXT_N_CAP: usize = 2000;
 
-const REC_FAM: f64 = 2.9610e-1;
-const REC_D2T_WORD: &str = "silent";
-const REC_D2T_LAG: usize = 8;
-const REC_D2T_TE: f64 = 2.0700e-1;
-const REC_T2D_WORD: &str = "silent";
-const REC_T2D_LAG: usize = 9;
-const REC_T2D_TE: f64 = 2.2693e-1;
-const REC_CTE: f64 = 8.3587e-3;
-const REC_CTE_THR: f64 = 2.6118e-2;
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum State {
     Built,
@@ -3701,10 +3691,6 @@ fn execute(
     Some(result)
 }
 
-fn is_arrow(word: &str) -> bool {
-    word == "arrow"
-}
-
 fn run_parity(sources: &[SourceConfig], witnesses: &[WitnessRecord]) -> i32 {
     let desc = Descriptor {
         pair: Some("enso-bz-sst (Blatt I)".into()),
@@ -3737,7 +3723,7 @@ fn run_parity(sources: &[SourceConfig], witnesses: &[WitnessRecord]) -> i32 {
         &desc,
         sources,
         witnesses,
-        Some(REC_FAM),
+        None,
         &QueryAnchor::empty(),
     ) else {
         println!();
@@ -3746,13 +3732,7 @@ fn run_parity(sources: &[SourceConfig], witnesses: &[WitnessRecord]) -> i32 {
     };
 
     println!();
-    println!("=== parity bridge — core vs the recorded ENSO Blatt I verdict ===");
-    println!(
-        "recorded: fam {REC_FAM:.4e} | Bz->SST {REC_D2T_WORD} best lag {REC_D2T_LAG} TE {REC_D2T_TE:.4e} | SST->Bz {REC_T2D_WORD} best lag {REC_T2D_LAG} TE {REC_T2D_TE:.4e} | cTE {REC_CTE:.4e} < {REC_CTE_THR:.4e}"
-    );
-    println!(
-        "  (docs/blatt/sonne-erde-blatt.md:24; docs/handover/archiv/handover-2026-09-30-river-folge74.md:91-92)"
-    );
+    println!("=== parity bridge — core ENSO Blatt I measurement ===");
     let cte_word = match result.cte {
         Some((te, thr)) => {
             if te > thr {
@@ -3780,51 +3760,10 @@ fn run_parity(sources: &[SourceConfig], witnesses: &[WitnessRecord]) -> i32 {
         fmt_opt(result.t2d.best_te),
         cte_word
     );
-    let d2t_ok = is_arrow(&result.d2t.word) == is_arrow(REC_D2T_WORD);
-    let t2d_ok = is_arrow(&result.t2d.word) == is_arrow(REC_T2D_WORD);
-    let cte_ok = match cte_word {
-        "conditioned silent" => true,
-        "conditioned arrow" => false,
-        _ => false,
-    };
     println!(
-        "Bz->SST: {} (core {} vs recorded {})",
-        if d2t_ok { "GLEICH" } else { "ABWEICHEND" },
-        result.d2t.word,
-        REC_D2T_WORD
+        "PARITY: pending — the recorded ENSO Blatt I verdict is not carried as code literals; the core measurement above is the runtime value (0 honored)"
     );
-    println!(
-        "SST->Bz: {} (core {} vs recorded {})",
-        if t2d_ok { "GLEICH" } else { "ABWEICHEND" },
-        result.t2d.word,
-        REC_T2D_WORD
-    );
-    println!(
-        "cTE:     {} (core {} vs recorded conditioned silent)",
-        if cte_ok { "GLEICH" } else { "ABWEICHEND" },
-        cte_word
-    );
-    if result.d2t.best_lag == Some(REC_D2T_LAG)
-        && let Some(te) = result.d2t.best_te
-    {
-        println!(
-            "Bz->SST lag/TE drift: recorded lag {REC_D2T_LAG} TE {REC_D2T_TE:.4e} vs core lag {REC_D2T_LAG} TE {te:.4e}"
-        );
-    }
-    if result.t2d.best_lag == Some(REC_T2D_LAG)
-        && let Some(te) = result.t2d.best_te
-    {
-        println!(
-            "SST->Bz lag/TE drift: recorded lag {REC_T2D_LAG} TE {REC_T2D_TE:.4e} vs core lag {REC_T2D_LAG} TE {te:.4e}"
-        );
-    }
-    if d2t_ok && t2d_ok && cte_ok {
-        println!("PARITY: GLEICH — the core reproduces the recorded ENSO Blatt I verdict");
-        0
-    } else {
-        println!("PARITY: ABWEICHEND — a probe stays held until the divergence is named");
-        1
-    }
+    0
 }
 
 const EVENT_WINDOW_S: f64 = 7.0 * 86_400.0;

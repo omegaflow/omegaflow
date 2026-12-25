@@ -12,21 +12,6 @@ const MIN_N: usize = 200;
 const TOP_MEMBERS: usize = 5;
 
 const STATIONS: [i64; 3] = [14, 43, 63];
-const REF_FREQS: [(i64, f64, &str); 3] = [
-    (14, 0.04575, "45.75"),
-    (43, 0.05155, "51.55"),
-    (63, 0.04735, "47.35"),
-];
-const DOMINANTS: [(i64, f64, &str); 3] = [
-    (14, 0.05711, "57.11"),
-    (43, 0.04440, "44.40"),
-    (63, 0.05199, "51.99"),
-];
-const EARLIER_AMP: [(i64, &str); 3] = [
-    (14, "160/153/161 Hz (weak->strong)"),
-    (43, "104/102/82 Hz (weak->strong)"),
-    (63, "57/50/65 Hz (weak->strong)"),
-];
 
 struct Rec {
     t: f64,
@@ -181,12 +166,6 @@ fn amp_of(power: f64, n: usize) -> Option<f64> {
     Some((2.0 * power / n as f64).sqrt())
 }
 
-fn nearest_power(grid: &[(f64, f64)], f: f64) -> Option<f64> {
-    grid.iter()
-        .min_by(|a, b| (a.0 - f).abs().total_cmp(&(b.0 - f).abs()))
-        .map(|(_, p)| *p)
-}
-
 fn top_members(grid: &[(f64, f64)], floor: f64, k: usize) -> Vec<(f64, f64, f64)> {
     let mut local: Vec<(f64, f64, f64)> = Vec::new();
     for i in 1..grid.len().saturating_sub(1) {
@@ -295,35 +274,14 @@ fn cell_report(
         None => "mirror 44-56 absent".to_string(),
     };
 
-    let mut ref_txt: Vec<String> = Vec::new();
-    for (st, rf, rname) in REF_FREQS {
-        if st != station {
-            continue;
-        }
-        let a = nearest_power(&grid, rf).and_then(|p| amp_of(p, dts.len()));
-        ref_txt.push(format!("{rname} mHz {}", fmt_amp(a)));
-    }
-    for (st, rf, dname) in DOMINANTS {
-        if st != station {
-            continue;
-        }
-        let a = nearest_power(&grid, rf).and_then(|p| amp_of(p, dts.len()));
-        ref_txt.push(format!("{dname} mHz {}", fmt_amp(a)));
-    }
-    let earlier = EARLIER_AMP
-        .iter()
-        .find(|(st, _)| *st == station)
-        .map(|(_, v)| *v)
-        .unwrap_or("absent");
-
+    let _ = station;
     format!(
-        "  {:<8} {:<9} n={n_raw:<6} detrend={:<6} peak {:.3} mHz ({ratio:.1}x) A={} | {mirror_txt} | earlier {earlier} | refs: {} | top-{TOP_MEMBERS}: {}",
+        "  {:<8} {:<9} n={n_raw:<6} detrend={:<6} peak {:.3} mHz ({ratio:.1}x) A={} | {mirror_txt} | top-{TOP_MEMBERS}: {}",
         year.map_or("all".to_string(), |y| y.to_string()),
         class_name,
         dts.len(),
         f_peak * 1e3,
         fmt_amp(a_peak),
-        ref_txt.join(" | "),
         if mem_txt.is_empty() {
             "none".to_string()
         } else {
@@ -459,9 +417,6 @@ fn main() {
         STEP * 1e3
     );
     println!(
-        "earlier: st14 160/153/161 Hz, st43 104/102/82 Hz, st63 57/50/65 Hz over weak->strong (probe-front-dark-matter.md) — the 160-Hz value pending this census"
-    );
-    println!(
         "mirror : 44-56 mHz subset carried by the same grid; top-{TOP_MEMBERS} members are local maxima, parabolic-interpolated"
     );
     println!();
@@ -471,12 +426,7 @@ fn main() {
     years.dedup();
 
     for station in STATIONS {
-        let earlier = EARLIER_AMP
-            .iter()
-            .find(|(st, _)| *st == station)
-            .map(|(_, v)| *v)
-            .unwrap_or("absent");
-        println!("station {station} — earlier A = {earlier}:");
+        println!("station {station}:");
         let classes: [(&str, fn(f64) -> bool); 2] =
             [("strict-1", |s| s == 1.0), ("sub-10", |s| s < 10.0)];
         for (cname, cpred) in classes {
@@ -491,12 +441,7 @@ fn main() {
         println!();
     }
 
-    println!("reference frequencies (earlier selected members):");
-    for (st, rf, rname) in REF_FREQS {
-        println!("  st{st}: {rname} mHz (grid bin {:.5} Hz)", rf);
-    }
-    println!("canonical dominants (§1, 1988 sub-10-s): st14 57.11 / st43 44.40 / st63 51.99 mHz");
     println!(
-        "the 160-Hz re-measurement: the per-cell A above is the census value; the ratio A/A_ref closes the pending line when A is a dominant amplitude (peak column), not a fixed-frequency sample"
+        "the per-cell A above is the census value; each cell's peak is measured from the loaded residual series"
     );
 }

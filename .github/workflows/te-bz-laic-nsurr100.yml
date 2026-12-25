@@ -11,7 +11,48 @@ permissions:
 env:
   RUSTFLAGS: -D warnings
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build the raw harvest compilers
+        run: |
+          cargo build --release -p omegaflow-harvest \
+            --bin omni2_compiler --bin omni2_static_compiler --bin laic_raw_compiler
+      - name: Compile the OMNI2 solar-wind and indices series from their raw sources
+        run: |
+          set -euo pipefail
+          mkdir -p build/raw inputs
+          curl -sSfL --retry 3 --max-time 120 \
+            -o build/raw/naif0012.tls \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+          ./target/release/omni2_compiler \
+            --lsk build/raw/naif0012.tls \
+            --out inputs/omni2_serie_1h.bin \
+            --window-start 2015-01-01 --window-end 2026-12-31 \
+            --decimate-min 60 --jobs 4
+          ./target/release/omni2_static_compiler \
+            --out inputs/omni2_indices.bin \
+            --window-start 2015 --window-end 2026 \
+            --symh
+      - name: Compile the LAIC event windows from USGS FDSN, BGS HAPI and NASA OMNI HAPI
+        run: |
+          set -euo pipefail
+          ./target/release/laic_raw_compiler \
+            --out inputs/laic.bin \
+            --manifest inputs/laic_raw_manifest.json \
+            --era-start 2014-01-01 \
+            --era-end "$(date -u +%F)" \
+            --mag 6.0 \
+            --workers 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs/
   probe:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -21,18 +62,25 @@ jobs:
           - point: 01-bz
             bin: nobel_probe_bz
             args: --window-start 2015 --window-end 2026 --max-lag 2 --null-lag 12 --bins 4
+            raw: --omni-bin inputs/omni2_serie_1h.bin --indices-bin inputs/omni2_indices.bin
           - point: 02-laic
             bin: nobel_probe_laic
             args: ""
+            raw: --bin inputs/laic.bin
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs
       - name: Run the n_surr=100 re-measurement
         run: |
           {
             echo "SHA $(git rev-parse HEAD)"
             echo "POINT ${{ matrix.point }}"
-            cargo run --release -p omegaflow-measure --bin ${{ matrix.bin }} -- ${{ matrix.args }}
+            cargo run --release -p omegaflow-measure --bin ${{ matrix.bin }} -- \
+              ${{ matrix.args }} ${{ matrix.raw }}
           } > "report-${{ matrix.point }}.txt"
       - uses: actions/upload-artifact@v4
         if: always()

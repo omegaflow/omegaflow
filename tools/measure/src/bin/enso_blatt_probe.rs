@@ -1,6 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::extract::geo_series_parse_bin;
-use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec};
 use omegaflow::archivar::omni_hro::{COMP_IMF_BZ_GSM, parse_bin};
 use omegaflow::archivar::usgs_comcat::{COMP_RATE, parse_bin as parse_comcat_bin};
@@ -12,12 +11,6 @@ use omegaflow::te::{
 };
 use std::collections::HashMap;
 
-const OMNI_HRO_CDN: &str = "cdaweb.gsfc.nasa.gov/omni_hro_1min.bin";
-const ERSSTV5_CDN: &str = "coastwatch.pfeg.noaa.gov/ersstv5_nino34.bin";
-const TAO_WND_CDN: &str = "data.pmel.noaa.gov/tao_wnd_zonal.csv";
-const USGS_COMCAT_CDN: &str = "earthquake.usgs.gov/usgs_comcat_m45.bin";
-const QBO_CDN: &str = "cpc.ncep.noaa.gov/qbo_30hpa.csv";
-const D20_CDN: &str = "data.pmel.noaa.gov/d20_thermocline.csv";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const N_SURR: usize = 100;
 const MAX_LAG_MONTHS: usize = 12;
@@ -44,17 +37,18 @@ const CH_D20: usize = 5;
 const CH_NAMES: [&str; 6] = ["Wnd", "Quake", "Bz", "SST", "QBO", "D20"];
 const CH_MEDIA: [&str; 6] = ["atmos", "litho", "helios", "ocean", "atmos", "ocean"];
 
-fn load_local_or_fetch(name: &str, url: &str) -> Option<Vec<u8>> {
-    let cache = omegaflow::archivar::content_dir()
-        .join(name)
-        .to_string_lossy()
-        .into_owned();
-    if let Ok(b) = std::fs::read(&cache)
-        && !b.is_empty()
-    {
-        return Some(b);
+fn read_raw_file(path: &str) -> Option<Vec<u8>> {
+    match std::fs::read(path) {
+        Ok(b) if !b.is_empty() => Some(b),
+        Ok(_) => {
+            eprintln!("{path} reads empty — the channel stays pending (0 honored)");
+            None
+        }
+        Err(e) => {
+            eprintln!("{path} reads void ({e}) — the channel stays pending (0 honored)");
+            None
+        }
     }
-    fetch_asset_bytes(url)
 }
 
 fn iso_to_tdb(lsk: &LeapSeconds, iso: &str) -> Option<f64> {
@@ -70,8 +64,8 @@ fn iso_to_tdb(lsk: &LeapSeconds, iso: &str) -> Option<f64> {
     Some(unix + lsk.delta_t_a + leap - J2000_UNIX_OFFSET)
 }
 
-fn load_bz() -> Option<Vec<(f64, f64)>> {
-    let bytes = load_local_or_fetch("omni_hro_1min.bin", OMNI_HRO_CDN)?;
+fn load_bz(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = read_raw_file(path)?;
     let recs = parse_bin(&bytes)?;
     let mut out: Vec<(f64, f64)> = recs
         .into_iter()
@@ -82,8 +76,8 @@ fn load_bz() -> Option<Vec<(f64, f64)>> {
     if out.is_empty() { None } else { Some(out) }
 }
 
-fn load_wind() -> Option<Vec<(f64, f64)>> {
-    let bytes = load_local_or_fetch("tao_wnd_zonal.csv", TAO_WND_CDN)?;
+fn load_wind(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = read_raw_file(path)?;
     let text = String::from_utf8_lossy(&bytes);
     let lsk = embedded_lsk()?;
     let mut out: Vec<(f64, f64)> = Vec::new();
@@ -104,8 +98,8 @@ fn load_wind() -> Option<Vec<(f64, f64)>> {
     if out.is_empty() { None } else { Some(out) }
 }
 
-fn load_quake() -> Option<Vec<(f64, f64)>> {
-    let bytes = load_local_or_fetch("usgs_comcat_m45.bin", USGS_COMCAT_CDN)?;
+fn load_quake(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = read_raw_file(path)?;
     let recs = parse_comcat_bin(&bytes)?;
     let lsk = embedded_lsk()?;
     let mut out: Vec<(f64, f64)> = Vec::new();
@@ -144,8 +138,8 @@ fn monthly_sst(records: &[GeoRec]) -> Vec<(f64, f64)> {
     months
 }
 
-fn load_sst() -> Option<Vec<(f64, f64)>> {
-    let bytes = load_local_or_fetch("ersstv5_nino34.bin", ERSSTV5_CDN)?;
+fn load_sst(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = read_raw_file(path)?;
     let recs = geo_series_parse_bin("ersstv5_nino34", &bytes)?;
     let months = monthly_sst(&recs);
     if months.is_empty() {
@@ -155,8 +149,8 @@ fn load_sst() -> Option<Vec<(f64, f64)>> {
     }
 }
 
-fn load_qbo() -> Option<Vec<(f64, f64)>> {
-    let bytes = load_local_or_fetch("qbo_30hpa.csv", QBO_CDN)?;
+fn load_qbo(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = read_raw_file(path)?;
     let text = String::from_utf8_lossy(&bytes);
     let lsk = embedded_lsk()?;
     let mut out: Vec<(f64, f64)> = Vec::new();
@@ -186,8 +180,8 @@ fn load_qbo() -> Option<Vec<(f64, f64)>> {
     if out.is_empty() { None } else { Some(out) }
 }
 
-fn load_d20() -> Option<Vec<(f64, f64)>> {
-    let bytes = load_local_or_fetch("d20_thermocline.csv", D20_CDN)?;
+fn load_d20(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = read_raw_file(path)?;
     let text = String::from_utf8_lossy(&bytes);
     let lsk = embedded_lsk()?;
     let mut out: Vec<(f64, f64)> = Vec::new();
@@ -554,18 +548,35 @@ fn main() {
     );
     println!("Time base: TDB seconds since J2000; TE is shift-invariant.");
 
-    let Some(bz) = load_bz() else {
+    let arg_val = |name: &str| -> Option<String> {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let (Some(omni_bin), Some(ersst_bin), Some(tao_csv), Some(comcat_bin), Some(qbo_csv), Some(d20_csv)) = (
+        arg_val("--omni-bin"),
+        arg_val("--ersst-bin"),
+        arg_val("--tao-csv"),
+        arg_val("--comcat-bin"),
+        arg_val("--qbo-csv"),
+        arg_val("--d20-csv"),
+    ) else {
+        eprintln!("raw-compiled channel paths absent — pass --omni-bin --ersst-bin --tao-csv --comcat-bin --qbo-csv --d20-csv (0 honored)");
+        return;
+    };
+    let Some(bz) = load_bz(&omni_bin) else {
         eprintln!("Bz series carries no records — the run stays unmeasured");
         return;
     };
-    let Some(sst) = load_sst() else {
+    let Some(sst) = load_sst(&ersst_bin) else {
         eprintln!("SST series carries no records — the run stays unmeasured");
         return;
     };
-    let wind = load_wind();
-    let quake = load_quake();
-    let qbo = load_qbo();
-    let d20 = load_d20();
+    let wind = load_wind(&tao_csv);
+    let quake = load_quake(&comcat_bin);
+    let qbo = load_qbo(&qbo_csv);
+    let d20 = load_d20(&d20_csv);
 
     println!();
     println!("=== channel board ===");

@@ -1,12 +1,11 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, body_fixed_to_icrs, body_fixed_to_icrs_smooth,
-    body_fixed_vector_to_icrs, embedded_lsk, parse_ephemeris_binary,
+    BodyEphemeris, ExactKernelPaths, body_barycenter_position, body_fixed_to_icrs,
+    body_fixed_to_icrs_smooth, body_fixed_vector_to_icrs, body_orientation_angles, embedded_lsk,
+    load_exact_ephemeris_path,
 };
 
-const HORIZONS_LON_DEG: f64 = 5.025824;
-const HORIZONS_LAT_DEG: f64 = -6.720739;
 const EPOCH_UNIX: f64 = 946728000.0;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -16,20 +15,27 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-fn load(path: &str) -> Option<BodyEphemeris> {
-    parse_ephemeris_binary(&std::fs::read(path).ok()?)
+fn load(path: &str, name: &str, kernels: &ExactKernelPaths) -> Option<BodyEphemeris> {
+    load_exact_ephemeris_path(path, name, kernels).ok()
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let kernels = ExactKernelPaths::from_args(&args);
+    let body_path = arg_value(&args, "--body-bin")
+        .or_else(|| arg_value(&args, "--body-slice"))
+        .or_else(|| arg_value(&args, "--body-spk"));
+    let origin_path = arg_value(&args, "--origin-bin")
+        .or_else(|| arg_value(&args, "--origin-slice"))
+        .or_else(|| arg_value(&args, "--origin-spk"));
     let (Some(body), Some(origin_body), Some(body_path), Some(origin_path)) = (
         arg_value(&args, "--body"),
         arg_value(&args, "--origin"),
-        arg_value(&args, "--body-bin"),
-        arg_value(&args, "--origin-bin"),
+        body_path,
+        origin_path,
     ) else {
         println!(
-            "usage: pck_subeobserver_probe --body <name> --body-bin <bin> --origin <name> --origin-bin <bin>"
+            "usage: pck_subeobserver_probe --body <name> --body-slice <slice|spk> --origin <name> --origin-slice <slice|spk> [--pck <raw.tpc>]"
         );
         return;
     };
@@ -39,12 +45,15 @@ fn main() {
         .unwrap_or(EPOCH_UNIX);
     let ref_lon = arg_value(&args, "--ref-lon")
         .and_then(|v| v.parse::<f64>().ok())
-        .unwrap_or(HORIZONS_LON_DEG);
+        .filter(|v| v.is_finite());
     let ref_lat = arg_value(&args, "--ref-lat")
         .and_then(|v| v.parse::<f64>().ok())
-        .unwrap_or(HORIZONS_LAT_DEG);
-    let (Some(body_eph), Some(origin_eph)) = (load(&body_path), load(&origin_path)) else {
-        println!("a bin reads unparsed — the sub-observer point stays unmeasured");
+        .filter(|v| v.is_finite());
+    let (Some(body_eph), Some(origin_eph)) = (
+        load(&body_path, &body, &kernels),
+        load(&origin_path, &origin_body, &kernels),
+    ) else {
+        println!("an exact ephemeris reads unparsed — the sub-observer point stays unmeasured");
         return;
     };
     let Some(lsk) = embedded_lsk() else {
@@ -62,11 +71,11 @@ fn main() {
         body_barycenter_position(&origin_body, tdb, &map),
         body_barycenter_position(&body, tdb, &map),
     ) else {
-        println!("a barycenter is absent at the epoch");
+        println!("a barycenter is pending (nicht_gemessen) at the epoch");
         return;
     };
     let Some(origin) = body_fixed_vector_to_icrs(&body, [0.0, 0.0, 0.0], tdb, &map) else {
-        println!("the body-fixed frame is absent at the epoch");
+        println!("the body-fixed frame is pending (nicht_gemessen) at the epoch");
         return;
     };
     let scale = 1.0e6;
@@ -75,7 +84,7 @@ fn main() {
         let mut e = [0.0_f64; 3];
         e[i] = scale;
         let Some(f) = body_fixed_vector_to_icrs(&body, e, tdb, &map) else {
-            println!("the body-fixed frame is absent along axis {i}");
+            println!("the body-fixed frame is pending (nicht_gemessen) along axis {i}");
             return;
         };
         for row in 0..3 {
@@ -107,26 +116,30 @@ fn main() {
     println!("geocentric astrometric RA {ra:.4} h DEC {dec:.4} deg");
     println!("distance {origin_body}-{body} {:.1} km", n / 1000.0);
     if let Some(e) = map.get(&body) {
-        println!(
-            "bin {body}: {} rotation matrices",
-            e.rotation_matrices.len()
-        );
-        if let Some(p) = e.props.as_ref() {
-            let jd = tdb / 86400.0 + 2451545.0;
-            if let Some((ra, dec, w)) = omegaflow::archivar::orientation_angles_at(p, jd) {
-                println!("code orientation at jd {jd:.5}: ra {ra:.4} dec {dec:.4} w {w:.4}");
-                let m = omegaflow::archivar::ephemeris::rotation_matrix_from_angles(ra, dec, w);
-                let mut worst = 0.0_f64;
-                for row in 0..3 {
-                    for col in 0..3 {
-                        worst = worst.max((rot[row][col] - m[row * 3 + col]).abs());
-                    }
+        let slices = e.exact.as_ref().map_or(0, |x| x.slice_count());
+        println!("exact {body}: {slices} slices");
+        let jd = tdb / 86400.0 + 2451545.0;
+        if let Some((ra, dec, w)) = body_orientation_angles(e, jd) {
+            println!("code orientation at jd {jd:.5}: ra {ra:.4} dec {dec:.4} w {w:.4}");
+            let m = omegaflow::archivar::ephemeris::rotation_matrix_from_angles(ra, dec, w);
+            let mut worst = 0.0_f64;
+            for row in 0..3 {
+                for col in 0..3 {
+                    worst = worst.max((rot[row][col] - m[row * 3 + col]).abs());
                 }
-                println!("matrix from the bin vs matrix from the angles: {worst:.3e} per element");
             }
+            println!("matrix from the exact frame vs matrix from the angles: {worst:.3e} per element");
+        } else {
+            println!("orientation pending (nicht_gemessen) (pending) — pass --pck <raw.tpc>");
         }
     }
     println!("sub-{origin_body} point at unix {epoch_unix}: lon {lon:.6} lat {lat:.6} (ours)");
+    let (Some(ref_lon), Some(ref_lat)) = (ref_lon, ref_lat) else {
+        println!(
+            "reference: pending (nicht_gemessen) — pass both --ref-lon and --ref-lat to compare against an external value"
+        );
+        return;
+    };
     println!(
         "reference: lon {ref_lon:.6} lat {ref_lat:.6} → dlon {:.6} dlat {:.6} deg",
         lon - ref_lon,
@@ -143,7 +156,7 @@ fn main() {
             cos.clamp(-1.0, 1.0).acos().to_degrees()
         );
     } else {
-        println!("smooth path: the reference surface point is absent");
+        println!("smooth path: the reference surface point is pending (nicht_gemessen)");
     }
     if let (Some(m), Some(s)) = (
         body_fixed_to_icrs(&body, ref_lat, ref_lon, 0.0, tdb, &map),

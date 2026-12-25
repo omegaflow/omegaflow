@@ -4,7 +4,6 @@ use omegaflow::inflate::gunzip;
 
 const ROUTE: &str = "http://download.isc.ac.uk/isc-ehb";
 const NETLOC: &str = "download.isc.ac.uk";
-const DEFAULT_YEAR: &str = "1964";
 
 const MAGIC: [u8; 4] = *b"EHB1";
 const VERSION: u8 = 1;
@@ -294,7 +293,9 @@ fn fetch_body(args: &[String]) -> Result<Vec<u8>, String> {
     let url = match arg_value(args, "--url") {
         Some(u) => u,
         None => {
-            let year = arg_value(args, "--year").unwrap_or(DEFAULT_YEAR.to_string());
+            let Some(year) = arg_value(args, "--year") else {
+                return Err("--year <YYYY> absent — the bulletin year is named, never defaulted".into());
+            };
             format!("{ROUTE}/{year}.res.gz")
         }
     };

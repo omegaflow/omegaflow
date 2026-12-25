@@ -3,7 +3,7 @@ use std::env;
 
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, body_fixed_vector_to_icrs, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, body_fixed_vector_to_icrs, parse_exact_ephemeris,
 };
 use omegaflow::te::{
     LaggedCond, TeNull, TeStatsParams, conditional_te_stats_lagged_n,
@@ -267,7 +267,7 @@ fn load_ephem(path: &str) -> (String, HashMap<String, BodyEphemeris>) {
             std::process::exit(2);
         }
     };
-    let e = match parse_ephemeris_binary(&bytes) {
+    let e = match parse_exact_ephemeris(&bytes) {
         Some(e) => e,
         None => {
             eprintln!("de2_conditional_te: ephemeris parses void {path}");
@@ -620,7 +620,7 @@ fn main() {
         let moon_bin = match arg_value(&args, "--moon-bin") {
             Some(v) => v,
             None => {
-                eprintln!("de2_conditional_te: --cond lunar needs --moon-bin <ephemeris_moon.bin>");
+                eprintln!("de2_conditional_te: --cond lunar needs --moon-bin <ephemeris_moon.slice>");
                 std::process::exit(2);
             }
         };
@@ -628,7 +628,7 @@ fn main() {
             Some(v) => v,
             None => {
                 eprintln!(
-                    "de2_conditional_te: --cond lunar needs --earth-bin <ephemeris_earth.bin>"
+                    "de2_conditional_te: --cond lunar needs --earth-bin <ephemeris_earth.slice>"
                 );
                 std::process::exit(2);
             }
@@ -806,7 +806,7 @@ fn main() {
                             pass,
                         )
                     }
-                    _ => ("te=absent".to_string(), false),
+                    _ => ("te=pending (nicht_gemessen)".to_string(), false),
                 }
             };
             let (cond_line, cond_pass) = fmt(obs_cond, stats_cond);

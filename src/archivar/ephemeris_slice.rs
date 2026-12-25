@@ -34,27 +34,65 @@ impl Slice {
     }
 
     pub fn state(&self, et: f64) -> Option<[f64; 3]> {
+        self.state6(et).map(|s| [s[0], s[1], s[2]])
+    }
+
+    pub fn state6(&self, et: f64) -> Option<[f64; 6]> {
         if self.data_type == 20 {
-            return type20_state(&self.words, et);
+            return type20_state6(&self.words, et);
+        }
+        if !matches!(self.data_type, 2 | 3) {
+            return None;
         }
         let record = self.record_len();
-        if record == 0 {
+        if record == 0 || self.axes == 0 {
             return None;
         }
         let count = self.words.len() / record;
-        for index in 0..count {
+        if count == 0 {
+            return None;
+        }
+        let width = self.degree + 1;
+        let record_mid = |index: usize| self.words[index * record];
+        let mut lo = 0usize;
+        let mut hi = count;
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if record_mid(mid) <= et {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        let first = lo.saturating_sub(1).min(count - 1);
+        let second = lo.min(count - 1);
+        for index in [first, second] {
             let base = index * record;
             let mid = self.words[base];
             let radius = self.words[base + 1];
+            if !mid.is_finite() || !radius.is_finite() || radius <= 0.0 {
+                continue;
+            }
             if (et - mid).abs() > radius {
                 continue;
             }
             let tau = (et - mid) / radius;
-            let width = self.degree + 1;
-            let mut out = [0.0; 3];
-            for (axis, slot) in out.iter_mut().enumerate() {
-                let from = base + 2 + axis * width;
-                *slot = chebyshev_eval_slice(&self.words[from..from + width], tau);
+            let mut out = [0.0_f64; 6];
+            if self.data_type == 2 {
+                for axis in 0..3 {
+                    let from = base + 2 + axis * width;
+                    let (value, deriv) =
+                        cheby_value_and_deriv(&self.words[from..from + width], tau);
+                    out[axis] = value;
+                    out[3 + axis] = deriv / radius;
+                }
+            } else {
+                for axis in 0..3 {
+                    let pfrom = base + 2 + axis * width;
+                    let vfrom = base + 2 + (3 + axis) * width;
+                    out[axis] = chebyshev_eval_slice(&self.words[pfrom..pfrom + width], tau);
+                    out[3 + axis] = chebyshev_eval_slice(&self.words[vfrom..vfrom + width], tau);
+                }
             }
             return Some(out);
         }
@@ -97,7 +135,34 @@ fn type20_count(words: &[f64]) -> Option<usize> {
     Some(count as usize)
 }
 
-fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
+fn cheby_value_and_deriv(coeffs: &[f64], tau: f64) -> (f64, f64) {
+    if coeffs.is_empty() {
+        return (0.0, 0.0);
+    }
+    if coeffs.len() == 1 {
+        return (coeffs[0], 0.0);
+    }
+    let mut t_prev = 1.0_f64;
+    let mut t_curr = tau;
+    let mut dt_prev = 0.0_f64;
+    let mut dt_curr = 1.0_f64;
+    let mut value = coeffs[0] * t_prev + coeffs[1] * t_curr;
+    let mut deriv = coeffs[1] * dt_curr;
+    let two_tau = 2.0 * tau;
+    for k in 2..coeffs.len() {
+        let t_next = two_tau * t_curr - t_prev;
+        let dt_next = 2.0 * t_curr + two_tau * dt_curr - dt_prev;
+        value += coeffs[k] * t_next;
+        deriv += coeffs[k] * dt_next;
+        t_prev = t_curr;
+        t_curr = t_next;
+        dt_prev = dt_curr;
+        dt_curr = dt_next;
+    }
+    (value, deriv)
+}
+
+fn type20_state6(words: &[f64], et: f64) -> Option<[f64; 6]> {
     let len = words.len();
     if len < 7 {
         return None;
@@ -142,10 +207,12 @@ fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
     let vel_scale = dscale / tscale;
     let pos_scale = dscale;
     let mut pos = [0.0; 3];
+    let mut vel = [0.0; 3];
     for (axis, slot) in pos.iter_mut().enumerate() {
         let block = axis * rsize / 3;
         let coef = &rec[block..block + n];
         let mid_pos = rec[block + n];
+        let mut cheb_val = 0.0_f64;
         let mut integral = 0.0_f64;
         for (j, &c) in coef.iter().enumerate() {
             let term = match j {
@@ -156,11 +223,13 @@ fn type20_state(words: &[f64], et: f64) -> Option<[f64; 3]> {
                         - (ts[j - 1] - tz[j - 1]) / (j as f64 - 1.0))
                 }
             };
+            cheb_val += c * ts[j];
             integral += c * term;
         }
+        vel[axis] = cheb_val * vel_scale;
         *slot = mid_pos * pos_scale + radius * integral * vel_scale;
     }
-    Some(pos)
+    Some([pos[0], pos[1], pos[2], vel[0], vel[1], vel[2]])
 }
 
 pub fn record_from_trailer(words: &[f64], axes: usize) -> Option<usize> {
@@ -327,23 +396,138 @@ pub fn chain_pairs(slices: &[Slice], target: i32, et: f64) -> Vec<(i32, i32)> {
     pairs
 }
 
-pub fn chain_position(slices: &[Slice], target: i32, et: f64) -> Option<[f64; 3]> {
+pub fn chain_state6(slices: &[Slice], target: i32, et: f64) -> Option<[f64; 6]> {
     let mut cur = target;
-    let mut total = [0.0_f64; 3];
-    let mut reached = false;
+    let mut total = [0.0_f64; 6];
+    let mut seen = std::collections::HashSet::new();
     for _ in 0..32 {
         if cur == 0 {
-            reached = true;
-            break;
+            return Some(total);
         }
-        let slice = slices.iter().find(|s| s.target == cur && s.covers(et))?;
-        let state = slice.state(et)?;
-        for axis in 0..3 {
+        if !seen.insert(cur) {
+            return None;
+        }
+        let mut chosen: Option<(i32, [f64; 6])> = None;
+        for slice in slices.iter() {
+            if slice.target != cur || !slice.covers(et) {
+                continue;
+            }
+            let Some(state) = slice.state6(et) else {
+                continue;
+            };
+            if slice.center == 0 {
+                chosen = Some((0, state));
+                break;
+            }
+            if chosen.is_none() {
+                chosen = Some((slice.center, state));
+            }
+        }
+        let (center, state) = chosen?;
+        for axis in 0..6 {
             total[axis] += state[axis];
         }
-        cur = slice.center;
+        cur = center;
     }
-    if reached { Some(total) } else { None }
+    None
+}
+
+pub fn chain_position(slices: &[Slice], target: i32, et: f64) -> Option<[f64; 3]> {
+    chain_state6(slices, target, et).map(|s| [s[0], s[1], s[2]])
+}
+
+pub fn slice_spk_bytes_for_target(
+    bytes: &[u8],
+    target: i32,
+) -> std::io::Result<(Vec<Slice>, usize)> {
+    let spk = crate::archivar::bsp_reader::spk::SpkFile::from_bytes(bytes.to_vec())
+        .map_err(|e| std::io::Error::other(format!("{e:?}")))?;
+    let mut reachable = std::collections::HashSet::new();
+    let mut stack = vec![target];
+    while let Some(cur) = stack.pop() {
+        if !reachable.insert(cur) {
+            continue;
+        }
+        if cur == 0 {
+            continue;
+        }
+        for seg in spk.segments() {
+            if seg.target == cur {
+                stack.push(seg.center);
+            }
+        }
+    }
+    slice_spk_bytes_for_target_set(bytes, &reachable)
+}
+
+pub fn slice_spk_bytes_for_target_set(
+    bytes: &[u8],
+    reachable: &std::collections::HashSet<i32>,
+) -> std::io::Result<(Vec<Slice>, usize)> {
+    let daf =
+        DafFile::from_data(bytes.to_vec()).map_err(|e| std::io::Error::other(format!("{e:?}")))?;
+    let spk = crate::archivar::bsp_reader::spk::SpkFile::from_daf(daf.clone())
+        .map_err(|e| std::io::Error::other(format!("{e:?}")))?;
+    let mut slices = Vec::new();
+    let mut unsupported = 0usize;
+    for seg in spk.segments() {
+        if !reachable.contains(&seg.target) {
+            continue;
+        }
+        if !matches!(seg.data_type, 2 | 3 | 20) {
+            unsupported += 1;
+            continue;
+        }
+        let words = match daf.read_doubles(seg.start_addr, seg.end_addr) {
+            Ok(w) => w,
+            Err(_) => continue,
+        };
+        if seg.data_type == 20 {
+            let Some(rsize) = type20_rsize(&words) else {
+                unsupported += 1;
+                continue;
+            };
+            let Some(count) = type20_count(&words) else {
+                unsupported += 1;
+                continue;
+            };
+            if words.len() < 7 + rsize * count || rsize < 6 || !(rsize - 3).is_multiple_of(3) {
+                unsupported += 1;
+                continue;
+            }
+            slices.push(Slice {
+                target: seg.target,
+                center: seg.center,
+                data_type: 20,
+                start_et: seg.start_et,
+                end_et: seg.end_et,
+                words,
+                degree: rsize / 3 - 2,
+                axes: 3,
+            });
+            continue;
+        }
+        let size = (seg.end_addr - seg.start_addr + 1) as usize;
+        let axes = if seg.data_type == 2 { 3 } else { 6 };
+        let degree = match record_from_trailer(&words, axes) {
+            Some(degree) => degree,
+            None => match find_record(&words, size, axes, seg.start_et, seg.end_et) {
+                Some((_record, degree)) => degree,
+                None => continue,
+            },
+        };
+        slices.push(Slice {
+            target: seg.target,
+            center: seg.center,
+            data_type: seg.data_type,
+            start_et: seg.start_et,
+            end_et: seg.end_et,
+            words,
+            degree,
+            axes,
+        });
+    }
+    Ok((slices, unsupported))
 }
 
 pub fn write_container(path: &str, slices: &[Slice]) -> std::io::Result<()> {
@@ -372,6 +556,10 @@ pub fn read_container(path: &str) -> std::io::Result<Vec<Slice>> {
     let mut file = fs::File::open(path)?;
     let mut data = Vec::new();
     file.read_to_end(&mut data)?;
+    read_container_bytes(&data)
+}
+
+pub fn read_container_bytes(data: &[u8]) -> std::io::Result<Vec<Slice>> {
     if data.len() < 12 || &data[0..4] != MAGIC {
         return Err(std::io::Error::other("not an EPHS container"));
     }
@@ -518,6 +706,73 @@ mod tests {
             50.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         ];
         assert_eq!(find_record(&words, words.len(), 3, 0.0, 40.0), Some((8, 1)));
+    }
+
+    #[test]
+    fn type2_state6_evaluates_position_and_exact_derivative_velocity() {
+        let slice = Slice {
+            target: 301,
+            center: 0,
+            data_type: 2,
+            start_et: 0.0,
+            end_et: 10.0,
+            words: vec![5.0, 5.0, 3.0, 2.0, 4.0, 0.0, 5.0, 0.0],
+            degree: 1,
+            axes: 3,
+        };
+        let at_mid = slice.state6(5.0).expect("inside the stored record");
+        assert!((at_mid[0] - 3.0).abs() < 1e-14);
+        assert!((at_mid[1] - 4.0).abs() < 1e-14);
+        assert!((at_mid[2] - 5.0).abs() < 1e-14);
+        assert!((at_mid[3] - 0.4).abs() < 1e-14);
+        let at_edge = slice.state6(0.0).expect("at the stored record edge");
+        assert!((at_edge[0] - 1.0).abs() < 1e-14);
+        assert!((at_edge[3] - 0.4).abs() < 1e-14);
+        assert!(slice.state6(10.0001).is_none());
+    }
+
+    #[test]
+    fn type3_state6_keeps_the_stored_velocity_coefficients_distinct() {
+        let slice = Slice {
+            target: 301,
+            center: 0,
+            data_type: 3,
+            start_et: 0.0,
+            end_et: 10.0,
+            words: vec![5.0, 5.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0],
+            degree: 0,
+            axes: 6,
+        };
+        let state = slice.state6(5.0).expect("inside the type 3 record");
+        for (k, want) in [3.0, 4.0, 5.0, 6.0, 7.0, 8.0].iter().enumerate() {
+            assert!((state[k] - want).abs() < 1e-14);
+        }
+        assert!(slice.state6(-0.001).is_none());
+        assert!(slice.state6(10.001).is_none());
+    }
+
+    #[test]
+    fn chain_state6_sums_exact_per_link_breakpoints_and_stays_absent_outside() {
+        let inner = |t: i32, c: i32, start: f64, end: f64, x: f64| Slice {
+            target: t,
+            center: c,
+            data_type: 2,
+            start_et: start,
+            end_et: end,
+            words: vec![(start + end) / 2.0, (end - start) / 2.0, x, 0.0, 0.0],
+            degree: 0,
+            axes: 3,
+        };
+        let slices = [
+            inner(301, 399, 0.0, 10.0, 1.0),
+            inner(399, 0, 0.0, 4.0, 10.0),
+            inner(399, 0, 4.0, 10.0, 20.0),
+        ];
+        assert_eq!(chain_state6(&slices, 301, 2.0).unwrap()[0], 11.0);
+        assert_eq!(chain_state6(&slices, 301, 4.0).unwrap()[0], 21.0);
+        assert_eq!(chain_state6(&slices, 301, 9.0).unwrap()[0], 21.0);
+        assert!(chain_state6(&slices, 301, 10.1).is_none());
+        assert!(chain_state6(&slices, 301, -0.1).is_none());
     }
 
     #[test]

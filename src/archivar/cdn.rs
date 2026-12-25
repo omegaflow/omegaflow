@@ -263,8 +263,8 @@ pub fn body_ephemeris(name: &str) -> Result<crate::archivar::BodyEphemeris, Stri
     let url = body_url(name);
     let bytes = crate::archivar::fetch_raw_bytes(&url)
         .ok_or_else(|| format!("{name} ephemeris fetch void ({url})"))?;
-    crate::archivar::parse_ephemeris_binary(&bytes)
-        .ok_or_else(|| format!("{name} ephemeris binary unread ({url})"))
+    crate::archivar::parse_exact_ephemeris_named(&bytes, name)
+        .ok_or_else(|| format!("{name} ephemeris exact slice unread ({url})"))
 }
 
 pub fn body_props(name: &str) -> Result<crate::archivar::motion::BodyProperties, String> {
@@ -278,7 +278,7 @@ pub fn keep_local(_tag: &str, _path: &str) -> bool {
 }
 
 pub fn body_url(name: &str) -> String {
-    format!("{}/{}/ephemeris_{}.bin", CDN_BASE, EPHEMERIS_TAG, name)
+    format!("{}/{}/ephemeris_{}.slice", CDN_BASE, EPHEMERIS_TAG, name)
 }
 
 pub fn delete_release_asset(_tag: &str, _name: &str) -> bool {

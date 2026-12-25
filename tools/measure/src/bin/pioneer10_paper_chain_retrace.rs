@@ -4,7 +4,7 @@ use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
     light_time_worldline,
     omni2::{COMP_N1800, parse_bin as parse_omni2},
-    parse_ephemeris_binary,
+    parse_exact_ephemeris_named,
 };
 use omegaflow::atdf::parse_bin;
 use omegaflow::odp::{downlink_rate_core, dsn_host, dsn_station, station_velocity};
@@ -503,7 +503,6 @@ struct Cell {
     peak: Option<f64>,
     top5: Vec<(f64, f64)>,
     floor: f64,
-    grid: Vec<(f64, f64)>,
 }
 
 fn census_cell(ts: &[f64], vs: &[f64], flo: f64, fhi: f64) -> Cell {
@@ -514,7 +513,6 @@ fn census_cell(ts: &[f64], vs: &[f64], flo: f64, fhi: f64) -> Cell {
             peak: None,
             top5: Vec::new(),
             floor: f64::NAN,
-            grid: Vec::new(),
         };
     }
     let grid = ls_grid(ts, vs, flo, fhi, GRID_STEP);
@@ -529,28 +527,6 @@ fn census_cell(ts: &[f64], vs: &[f64], flo: f64, fhi: f64) -> Cell {
         peak,
         top5,
         floor,
-        grid,
-    }
-}
-
-fn rank_of(grid: &[(f64, f64)], target: f64) -> Option<usize> {
-    let k = grid
-        .iter()
-        .position(|(f, _)| (f - target).abs() < GRID_STEP * 0.5)?;
-    let p = grid[k].1;
-    Some(grid.iter().filter(|(_, q)| *q > p).count() + 1)
-}
-
-fn mhz(f: f64) -> String {
-    format!("{:.2}", f * 1e3)
-}
-
-fn paper_freq(st: i64) -> f64 {
-    match st {
-        14 => 0.04575,
-        43 => 0.05155,
-        63 => 0.04735,
-        _ => f64::NAN,
     }
 }
 
@@ -569,7 +545,7 @@ fn fmt_cell(c: &Cell) -> String {
                 tops.join(" | ")
             )
         }
-        None => format!("n={} absent", c.n),
+        None => format!("n={} pending (nicht_gemessen)", c.n),
     }
 }
 
@@ -616,10 +592,10 @@ fn main() {
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, SC_BODY] {
-        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.bin");
+        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");
         match std::fs::read(&p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, body))
         {
             Some(e) => {
                 eph.insert(body.to_string(), e);
@@ -667,7 +643,7 @@ fn main() {
     }
     eprintln!(
         "retrace plasma source: {} — N1800: {} records, {}..{}, search window {:.1} h",
-        omni2_path.as_deref().unwrap_or("(absent)"),
+        omni2_path.as_deref().unwrap_or("(pending (nicht_gemessen))"),
         n_series.len(),
         if n_series.is_empty() {
             "-".to_string()
@@ -1201,7 +1177,7 @@ fn main() {
                 eprintln!("  {name}: {}", fmt_cell(&c));
             }
             (None, _) => {
-                eprintln!("  {name}: n={} absent", c.n);
+                eprintln!("  {name}: n={} pending (nicht_gemessen)", c.n);
             }
         }
         prev_peak = c.peak;
@@ -1319,7 +1295,7 @@ fn main() {
             let c = census_cell(&ts, &vs, BAND_LO, BAND_HI);
             match c.peak {
                 Some(p) => line.push_str(&format!("  st{st} {:.3} mHz", p * 1e3)),
-                None => line.push_str(&format!("  st{st} absent(n={})", c.n)),
+                None => line.push_str(&format!("  st{st} pending (nicht_gemessen)(n={})", c.n)),
             }
         }
         eprintln!("{line}");
@@ -1403,12 +1379,12 @@ fn main() {
             let c = census_cell(&ts, &vs, BAND_LO, BAND_HI);
             match c.peak {
                 Some(p) => line.push_str(&format!("  st{st} {:.3} mHz", p * 1e3)),
-                None => line.push_str(&format!("  st{st} absent(n={})", c.n)),
+                None => line.push_str(&format!("  st{st} pending (nicht_gemessen)(n={})", c.n)),
             }
         }
         eprintln!("{line}");
     }
-    eprintln!("\n=== A1c pre-cut presence of the 57.11 candidate (st14 1988 strict-1.0-s) ===");
+    eprintln!("\n=== A1c pre-cut top member (st14 1988 strict-1.0-s) ===");
     for (name, rs) in [
         ("resid0", &resid0[..]),
         ("resid_c", &resid_c[..]),
@@ -1428,10 +1404,9 @@ fn main() {
         let c = census_cell(&ts, &vs, BAND_LO, BAND_HI);
         let top_first = c.top5.first().map(|(f, _)| *f);
         eprintln!(
-            "  {name}: n={} top-member {:?} mHz; rank(57.10 mHz) {:?}",
+            "  {name}: n={} top-member {:?} mHz",
             c.n,
             top_first.map(|f| f * 1e3),
-            rank_of(&c.grid, 0.05710)
         );
     }
     {
@@ -1475,8 +1450,7 @@ fn main() {
 
     eprintln!("\n=== M1 strict-1-s census (sampler == 1.0), band 44-58, 0.05-mHz grid ===");
     for st in [14i64, 43, 63] {
-        let pf = paper_freq(st);
-        eprintln!("station {st} (paper {} mHz):", mhz(pf));
+        eprintln!("station {st}:");
         for y in 1987..=1994 {
             let (ts, vs) = gather_set(
                 &times,
@@ -1491,20 +1465,14 @@ fn main() {
             let c = census_cell(&ts, &vs, BAND_LO, BAND_HI);
             match c.peak {
                 Some(_) => {
-                    let rstr = match rank_of(&c.grid, pf) {
-                        Some(r) => format!("paper {} mHz -> rank {r}", mhz(pf)),
-                        None => format!("paper {} mHz -> off-grid", mhz(pf)),
-                    };
-                    eprintln!("  {y}: {} | {}", fmt_cell(&c), rstr);
+                    eprintln!("  {y}: {}", fmt_cell(&c));
                 }
-                None => eprintln!("  {y}: n={} absent", ts.len()),
+                None => eprintln!("  {y}: n={} pending (nicht_gemessen)", ts.len()),
             }
         }
     }
 
-    eprintln!(
-        "\n=== M2 era-cell search (1987-1994 x class x band x station); 47.35 mHz flagged ==="
-    );
+    eprintln!("\n=== M2 era-cell search (1987-1994 x class x band x station) ===");
     for st in [14i64, 43, 63] {
         for y in 1987..=1994 {
             for (cname, cpred) in &classes {
@@ -1522,21 +1490,9 @@ fn main() {
                     let c = census_cell(&ts, &vs, *blo, *bhi);
                     match c.peak {
                         Some(_) => {
-                            let flag = if rank_of(&c.grid, 0.04735) == Some(1) {
-                                "  <<< 47.35 mHz DOMINANT"
-                            } else {
-                                ""
-                            };
-                            let r47 = match rank_of(&c.grid, 0.04735) {
-                                Some(r) => format!("47.35@rank{r}"),
-                                None => "47.35 off-grid".to_string(),
-                            };
-                            eprintln!(
-                                "  st{st} {y} {cname}/{bname}: {} | {r47}{flag}",
-                                fmt_cell(&c)
-                            );
+                            eprintln!("  st{st} {y} {cname}/{bname}: {}", fmt_cell(&c));
                         }
-                        None => eprintln!("  st{st} {y} {cname}/{bname}: n={} absent", c.n),
+                        None => eprintln!("  st{st} {y} {cname}/{bname}: n={} pending (nicht_gemessen)", c.n),
                     }
                 }
             }
@@ -1545,7 +1501,7 @@ fn main() {
 
     eprintln!("\n=== M3 pooled full-era (all years pooled) ===");
     for st in [14i64, 43, 63] {
-        eprintln!("station {st} (paper {} mHz):", mhz(paper_freq(st)));
+        eprintln!("station {st}:");
         for (cname, cpred) in &classes {
             for (bname, blo, bhi) in &bands {
                 let (ts, vs) = gather_set(
@@ -1577,11 +1533,7 @@ fn main() {
                 None,
             );
             let c = census_cell(&ts, &vs, *blo, *bhi);
-            let hit = c.peak.map_or(false, |p| (p - 0.05073).abs() <= 0.00005);
-            eprintln!(
-                "  {cname}/{bname}: {} | 50.73 mHz reproduces: {hit}",
-                fmt_cell(&c)
-            );
+            eprintln!("  {cname}/{bname}: {}", fmt_cell(&c));
         }
     }
 }

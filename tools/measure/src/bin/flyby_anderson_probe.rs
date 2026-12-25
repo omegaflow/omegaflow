@@ -1,27 +1,11 @@
-use omegaflow::archivar::{
-    BodyEphemeris, NAIF_LSK_EMBEDDED, body_barycenter_position, parse_ephemeris_binary,
-};
+use omegaflow::archivar::NAIF_LSK_EMBEDDED;
+use omegaflow::archivar::bsp_reader::spk::SpkFile;
+use omegaflow::archivar::ephemeris::state_ssb_multi;
 use omegaflow::doppler::{ANDERSON_TOWARD_EARTH, FlybyResidual, flyby_anomaly_mm_s};
 use omegaflow::lsk::parse as parse_lsk;
-use std::collections::HashMap;
 
 const DEFAULT_RESIDUALS: &str = "tools/measure/data/anderson_residuals.tsv";
 const DEFAULT_REGISTER: &str = "sources/flyby2/anderson-probe-2026-09-28.json";
-const DEFAULT_DE: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de441_earth.bin";
-const DEFAULT_INPOP: &str = "sources/ftp.imcce.fr/ephemeris_inpop_earth.bin";
-const DEFAULT_EPM: &str = "sources/ftp.iaaras.ru/ephemeris_epm_earth.bin";
-fn earth_name() -> String {
-    match omegaflow::ephemeris::body_table()
-        .into_iter()
-        .find(|(id, _)| *id == 399)
-    {
-        Some((_, body)) => body.name,
-        None => {
-            eprintln!("earth absent from the NAIF table - 0 honored");
-            std::process::exit(2);
-        }
-    }
-}
 const FIRST_ROW_REF_S: f64 = 86_400.0;
 
 fn arg_str(args: &[String], flag: &str) -> Option<String> {
@@ -124,21 +108,38 @@ fn parse_residuals(text: &str) -> Result<(Vec<FlybyResidual>, Vec<Option<f64>>),
     Ok((out, epochs))
 }
 
-fn load_house(path: &str) -> Option<HashMap<String, BodyEphemeris>> {
-    let bytes = std::fs::read(path).ok()?;
-    let e = parse_ephemeris_binary(&bytes)?;
-    let mut map = HashMap::new();
-    map.insert(earth_name(), e);
-    Some(map)
+enum House {
+    Spk { kernels: Vec<SpkFile>, target: i32 },
 }
 
-fn pair_delta_km(
-    a: &HashMap<String, BodyEphemeris>,
-    b: &HashMap<String, BodyEphemeris>,
-    t_tdb: f64,
-) -> Option<f64> {
-    let pa = body_barycenter_position(&earth_name(), t_tdb, a)?;
-    let pb = body_barycenter_position(&earth_name(), t_tdb, b)?;
+impl House {
+    fn earth_position(&self, t_tdb: f64) -> Option<[f64; 3]> {
+        match self {
+            House::Spk { kernels, target } => {
+                let state = state_ssb_multi(kernels, *target, t_tdb)?;
+                Some([state[0] * 1000.0, state[2] * 1000.0, state[4] * 1000.0])
+            }
+        }
+    }
+}
+
+fn load_spk_house(paths: &str) -> Option<House> {
+    let mut kernels = Vec::new();
+    for p in paths.split(',').filter(|p| !p.is_empty()) {
+        kernels.push(SpkFile::open(p).ok()?);
+    }
+    if kernels.is_empty() {
+        return None;
+    }
+    Some(House::Spk {
+        kernels,
+        target: 399,
+    })
+}
+
+fn pair_delta_km(a: &House, b: &House, t_tdb: f64) -> Option<f64> {
+    let pa = a.earth_position(t_tdb)?;
+    let pb = b.earth_position(t_tdb)?;
     let dx = pa[0] - pb[0];
     let dy = pa[1] - pb[1];
     let dz = pa[2] - pb[2];
@@ -163,9 +164,9 @@ struct HouseLine {
 }
 
 fn house_line(
-    de: &Option<HashMap<String, BodyEphemeris>>,
-    inpop: &Option<HashMap<String, BodyEphemeris>>,
-    epm: &Option<HashMap<String, BodyEphemeris>>,
+    de: &Option<House>,
+    inpop: &Option<House>,
+    epm: &Option<House>,
     t_tdb: Option<f64>,
     anomaly_mm_s: Option<f64>,
     prev: Option<&HouseLine>,
@@ -270,9 +271,6 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let residuals_path = arg_or(&args, "--residuals", DEFAULT_RESIDUALS);
     let register_path = arg_or(&args, "--register", DEFAULT_REGISTER);
-    let de_path = arg_or(&args, "--de", DEFAULT_DE);
-    let inpop_path = arg_or(&args, "--inpop", DEFAULT_INPOP);
-    let epm_path = arg_or(&args, "--epm", DEFAULT_EPM);
     let epoch_mode = match parse_epoch_mode(&args) {
         Ok(mode) => mode,
         Err(e) => {
@@ -301,9 +299,33 @@ fn main() {
             }
         };
 
-    let de = load_house(&de_path);
-    let inpop = load_house(&inpop_path);
-    let epm = load_house(&epm_path);
+    let de = match arg_str(&args, "--de-spk") {
+        Some(v) => load_spk_house(&v),
+        None => {
+            eprintln!(
+                "flyby_anderson_probe: --de-spk missing — raw SPK required (pending/nicht_gemessen)"
+            );
+            std::process::exit(2);
+        }
+    };
+    let inpop = match arg_str(&args, "--inpop-spk") {
+        Some(v) => load_spk_house(&v),
+        None => {
+            eprintln!(
+                "flyby_anderson_probe: --inpop-spk missing — raw SPK required (pending/nicht_gemessen)"
+            );
+            std::process::exit(2);
+        }
+    };
+    let epm = match arg_str(&args, "--epm-spk") {
+        Some(v) => load_spk_house(&v),
+        None => {
+            eprintln!(
+                "flyby_anderson_probe: --epm-spk missing — raw SPK required (pending/nicht_gemessen)"
+            );
+            std::process::exit(2);
+        }
+    };
     let lsk = parse_lsk(NAIF_LSK_EMBEDDED);
 
     let effective_overrides: Vec<Option<f64>> = match epoch_mode {

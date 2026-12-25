@@ -93,15 +93,14 @@ fn main() {
     );
     println!("  the S->P conversion inverts sP (R_sp ~ -1) across the same band");
     println!(
-        "  so the measured sP (negative at all six stations) is carried by the free surface alone"
+        "  any sP sign at a station combines this free-surface factor with the source radiation ratio;"
     );
     println!(
-        "  but the measured pP MIX (+ at four, - at two) is not: the free-surface factor is the same sign at every station"
+        "  any pP sign mix between stations cannot come from the free surface alone, because its factor has the same sign across the band"
     );
     println!(
-        "  the pP mix must come from the source radiation ratio (upgoing vs downgoing P take-off sign),"
+        "  the station signs are not baked into this probe; the CMT source term below resolves the radiation direction"
     );
-    println!("  which the CMT source term below now resolves (absent before the NDK parser)");
     println!();
     let rp = p_p_rayparam(PILOT_DELTA_DEG, PILOT_DEPTH_KM);
     println!(
@@ -219,22 +218,19 @@ fn main() {
         }
     );
     println!(
-        "the free surface is uniform (R_pp < 0 across the whole steep band), so it cannot split six stations into 4+/2−;"
+        "the free surface is uniform (R_pp < 0 across the whole steep band), so it cannot split stations into opposite pP signs;"
     );
     println!(
         "  the double-couple upgoing radiation can: two nodal azimuths divide the focal sphere into four quadrants,"
     );
     println!(
-        "  and a station fan that crosses one nodal azimuth reads a sign mix — the measured 4×+/2×− pP mix is this source term, not the surface."
+        "  and a station fan that crosses one nodal azimuth reads a sign mix from this source term, not from the surface."
     );
     println!(
-        "amplitude is carried: a station near a nodal azimuth reads a small |R_P| (nodal-near) — the two − stations may sit close to a node."
+        "amplitude is carried: a station near a nodal azimuth reads a small |R_P| (nodal-near)."
     );
     println!(
-        "kalibrier-gate: the sign of R_P_up at each of the six measured station azimuths is the predicted polarity;"
-    );
-    println!(
-        "  the six azimuths of the 2026-09-09 field run are not in the handover — the per-station sign comparison runs live in the fleet,"
+        "kalibrier-gate: the sign of R_P_up at each station azimuth is the predicted polarity; the per-station sign comparison runs in the fleet,"
     );
     println!("  now that the source term carries the prediction (named pending, not fabricated).");
 }

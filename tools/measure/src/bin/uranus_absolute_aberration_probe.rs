@@ -5,7 +5,7 @@ use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs,
     body_fixed_to_icrs_smooth, embedded_lsk, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 
 const OBS_LAT_DEG: f64 = -22.534444444;
@@ -358,11 +358,11 @@ fn load_line(
         let path = format!("{eph_dir}/{netloc}/{asset}");
         let Some(bytes) = ensure_bin(&path, netloc, asset) else {
             println!(
-                "uranus-absolute {word}: {path} bin void — absent on disk and the CDN fetch returned non-200"
+                "uranus-absolute {word}: {path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             return Line { word, map: None };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             println!("uranus-absolute {word}: {path} reads but does not parse to a BodyEphemeris");
             return Line { word, map: None };
         };
@@ -431,7 +431,7 @@ fn arg_token(args: &[String], key: &str) -> Option<String> {
 
 fn carries_word(c: f64, sigma: f64) -> &'static str {
     if !c.is_finite() || !sigma.is_finite() {
-        return "unmeasurable (absent rows or a singular normal matrix)";
+        return "unmeasurable (pending (nicht_gemessen) rows or a singular normal matrix)";
     }
     if (c - 1.0).abs() <= 3.0 * sigma || (c - 1.0).abs() < 1e-9 {
         "carries it (c ≈ +1)"
@@ -465,22 +465,22 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
@@ -649,7 +649,7 @@ fn main() {
             }
             _ => {
                 report.push_str(&format!(
-                    "  {} : absent — no rows carried the signatures\n",
+                    "  {} : pending (nicht_gemessen) — no rows carried the signatures\n",
                     line.word
                 ));
             }
@@ -677,7 +677,7 @@ fn main() {
                         x[2] * pm,
                         pm
                     ),
-                    None => "parallax swing absent".to_string(),
+                    None => "parallax swing pending (nicht_gemessen)".to_string(),
                 };
                 let ann_txt = match swing_of(&g.rows, &|r| (r.ann_ra, r.ann_dec)) {
                     Some((nm, _)) => format!(
@@ -686,7 +686,7 @@ fn main() {
                         nm,
                         nm
                     ),
-                    None => "annual swing absent".to_string(),
+                    None => "annual swing pending (nicht_gemessen)".to_string(),
                 };
                 let c0mag = (x[0] * x[0] + x[1] * x[1]).sqrt();
                 c0s.push((line.word, x[0], x[1]));
@@ -738,7 +738,7 @@ fn main() {
         }
         _ => {
             report.push_str(
-                "Closest to zero: absent — fewer than three lines carried an absolute vector\n",
+                "Closest to zero: pending (nicht_gemessen) — fewer than three lines carried an absolute vector\n",
             );
         }
     }

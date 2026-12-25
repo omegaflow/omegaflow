@@ -1,14 +1,10 @@
 use std::collections::{BTreeSet, HashMap};
 
-use omegaflow::archivar::cdn::CDN_BASE;
-use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::spatial::{
     STAR_RECORD_BYTES, parse_star_record, star_position_at, star_stride,
 };
 use omegaflow::te::{benjamini_hochberg, gaussian, silverman};
 
-const STARS_CDN_FILE: &str = "dr3_stars.bin";
-const STARS_CDN_NETLOC: &str = "ssd.jpl.nasa.gov";
 const MIN_STARS: usize = 32;
 const MIN_CELLS: usize = 8;
 const MIN_EXPECT_COUNT: f64 = 0.5;
@@ -315,7 +311,6 @@ fn main() {
         None => None,
     };
     let stars_arg = arg_value(&args, "--stars");
-    let cdn_url = format!("{CDN_BASE}/{STARS_CDN_NETLOC}/{STARS_CDN_FILE}");
     let (label, bytes): (String, Vec<u8>) = match &stars_arg {
         Some(path) => match std::fs::read(path) {
             Ok(b) => (path.clone(), b),
@@ -324,13 +319,12 @@ fn main() {
                 std::process::exit(2);
             }
         },
-        None => match fetch_asset_bytes(&cdn_url) {
-            Some(b) => (cdn_url.clone(), b),
-            None => {
-                eprintln!("dr3_stars.bin: the CDN release {cdn_url} carried no bytes");
-                std::process::exit(2);
-            }
-        },
+        None => {
+            println!(
+                "silence-map-probe: --stars <raw-derived star bin> absent — run gaia_dr3_stars_compiler first; the map stays pending (0 honored)"
+            );
+            return;
+        }
     };
 
     let Some(catalog) = load_catalog(&bytes) else {

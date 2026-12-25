@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use omegaflow::archivar::vmf3::{GridCell, Vmf3Product, grid_product, parse_grid_bin};
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, body_barycenter_position, body_barycenter_velocity,
-    body_fixed_to_icrs_smooth, parse_ephemeris_binary,
+    body_fixed_to_icrs_smooth, parse_exact_ephemeris_named,
 };
 use omegaflow::kepler::GM_SUN_M3_S2;
 use omegaflow::mathematikerin::receiver::{
@@ -20,7 +20,7 @@ const PROG: &str = "witness-resid";
 const VMF3_GRID_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_grid.bin";
 const TROPO_RATE_DT_S: f64 = 30.0;
 
-const TROPO_CONVENTION: &str = "the tropospheric range correction enters the modeled two-way range-rate: the VMF3 grid product (vmf3_bin, 1x1) is bilinearly interpolated at the receive station lat/lon and the observation mjd, the empirical b/c from the degree-12 SH model are added, and the one-way slant delay tau(el) = mf_h(el)*zhd + mf_w(el)*zwd is formed at the geometric elevation of the line of sight; the two-way range-rate correction is 2*d(tau)/dt, a symmetric-in-sign forward difference over TROPO_RATE_DT_S with the station held at the receive epoch (Earth rotation over 30 s is sub-metre for the delay derivative); the entry point is the line `let rate = ... + tropo_rate` in the model loop; absent grid asset, coefficients, or elevation at or below the horizon -> no tropospheric term (the geometric rate stands, 0 honored, named)";
+const TROPO_CONVENTION: &str = "the tropospheric range correction enters the modeled two-way range-rate: the VMF3 grid product (vmf3_bin, 1x1) is bilinearly interpolated at the receive station lat/lon and the observation mjd, the empirical b/c from the degree-12 SH model are added, and the one-way slant delay tau(el) = mf_h(el)*zhd + mf_w(el)*zwd is formed at the geometric elevation of the line of sight; the two-way range-rate correction is 2*d(tau)/dt, a symmetric-in-sign forward difference over TROPO_RATE_DT_S with the station held at the receive epoch (Earth rotation over 30 s is sub-metre for the delay derivative); the entry point is the line `let rate = ... + tropo_rate` in the model loop; pending (nicht_gemessen) grid asset, coefficients, or elevation at or below the horizon -> no tropospheric term (the geometric rate stands, 0 honored, named)";
 
 fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -104,7 +104,7 @@ const BEAT_BOUND: f64 = 5.0e5;
 
 const METRES_PER_KM: f64 = 1000.0;
 
-const ODF_DOPPLER_CONVENTION: &str = "the ODF observable is a residual frequency in Hz; the receiver chain returns an absolute downlink observable_hz, so the comparable modeled residual is observable_hz - f_ref_hz * turn_ratio; the per-pass fit consumes the equivalent two-way range-rate (nominal_hz - observable_hz) * C_LIGHT / nominal_hz with nominal_hz = f_ref_hz * turn_ratio (positive receding, m/s), which is the retired downlink_rate_core + uplink_rate sum; f_ref_hz = ref_uplink_hz(data_type, odf_ref_hz); turn_ratio follows the (uplink, downlink) band pair per JPL 810-005 module 201 Rev F Table 1 (S/S 240/221, S/X 880/221, X/S 240/749, X/X 880/749); the uplink band id travels in the companion BND1 section of the ODF bin (absent -> no model, 0 honored) — the downlink band alone does not determine the ratio (channel 28: S- or X-uplink with a coherent X-downlink); a one-way observation (data_type 11) uses the chain's downlink_hz leg; station and target ICRS vectors are metres and are scaled into km for the receiver chain; the gravitator worldline is declared per act (--gravitator <body>, loaded from ephemeris_<body>.bin) at the bounce epoch; the Shapiro GM is GM_SUN_M3_S2";
+const ODF_DOPPLER_CONVENTION: &str = "the ODF observable is a residual frequency in Hz; the receiver chain returns an absolute downlink observable_hz, so the comparable modeled residual is observable_hz - f_ref_hz * turn_ratio; the per-pass fit consumes the equivalent two-way range-rate (nominal_hz - observable_hz) * C_LIGHT / nominal_hz with nominal_hz = f_ref_hz * turn_ratio (positive receding, m/s), which is the retired downlink_rate_core + uplink_rate sum; f_ref_hz = ref_uplink_hz(data_type, odf_ref_hz); turn_ratio follows the (uplink, downlink) band pair per JPL 810-005 module 201 Rev F Table 1 (S/S 240/221, S/X 880/221, X/S 240/749, X/X 880/749); the uplink band id travels in the companion BND1 section of the ODF bin (pending (nicht_gemessen) -> no model, 0 honored) — the downlink band alone does not determine the ratio (channel 28: S- or X-uplink with a coherent X-downlink); a one-way observation (data_type 11) uses the chain's downlink_hz leg; station and target ICRS vectors are metres and are scaled into km for the receiver chain; the gravitator worldline is declared per act (--gravitator <body>, loaded from ephemeris_<body>.bin) at the bounce epoch; the Shapiro GM is GM_SUN_M3_S2";
 
 fn jd_date(tdb: f64) -> String {
     let jd = tdb / 86400.0 + 2451545.0;
@@ -366,7 +366,7 @@ fn run(witness: Witness, gravitator: &str) {
     match &grid_cells {
         Some(cells) => eprintln!("{tag} tropo grid: {VMF3_GRID_PATH} ({} cells)", cells.len()),
         None => eprintln!(
-            "{tag} tropo grid: {VMF3_GRID_PATH} absent or unparsed — the troposphere stays absent (named, 0 honored)"
+            "{tag} tropo grid: {VMF3_GRID_PATH} pending (nicht_gemessen) or unparsed — the troposphere stays pending (nicht_gemessen) (named, 0 honored)"
         ),
     }
     let podf = witness.odf_path;
@@ -380,10 +380,10 @@ fn run(witness: Witness, gravitator: &str) {
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, sc_body, gravitator] {
-        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.bin");
+        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");
         match std::fs::read(&p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, body))
         {
             Some(e) => {
                 eph.insert(body.to_string(), e);
@@ -626,7 +626,7 @@ fn run(witness: Witness, gravitator: &str) {
         rdown_of.push(rdown);
     }
     eprintln!(
-        "{tag} tropo: {tropo_used} samples carry a two-way tropospheric range-rate correction, {tropo_held} held without one (coefficients or elevation absent — named)"
+        "{tag} tropo: {tropo_used} samples carry a two-way tropospheric range-rate correction, {tropo_held} held without one (coefficients or elevation pending (nicht_gemessen) — named)"
     );
     eprintln!(
         "{tag} model: {} samples modeled ({} without station coordinates, {} without model, {} without compression) — skipped ones stay unwritten (0 honored)",

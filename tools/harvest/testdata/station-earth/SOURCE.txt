@@ -1,0 +1,8 @@
+source_document ESA-RO-FD-DP-0001 Issue 1 Revision 0, 2026-09-15, signed PDF (15 pages)
+source_pdf_sha256 af42de6bfeb01c6e8ade672b43776f3db8e81f7d37749a00ecc41d6e6c203aba
+source_pdf_bytes 50971403
+extraction pdftotext -layout <dp-0001-v1.0-signed.pdf> - | sed -n '516,587p'   (poppler 26.01.0)
+raw_excerpt esa-ro-fd-dp-0001-5.4.1.txt
+raw_excerpt_sha256 c954f10bd888fca7b62533908a01023faf6110c7763d2b498db35681497947aa
+table_section 5.4.1 STATION COORDINATES, operational 2005 setup: ITRF2000, reference epoch 1997.0, New Norcia 1, no plate motion
+parsed_nn11_tsv_sha256 38f137e3eb7b3ad9723c8eb4a7f089198cd8466b0f817a6f4a47c0557f4a0dd9

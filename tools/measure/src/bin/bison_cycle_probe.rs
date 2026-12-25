@@ -94,7 +94,7 @@ fn main() {
     }
 
     println!(
-        "BiSON shift: {} months ({}..{}), monthly (30-d bins), ~3 cycles (1992–2025, NOT 1976–1995)",
+        "BiSON shift: {} months ({}..{}), monthly (30-d bins)",
         s_series.len(),
         span(*kept.first().unwrap()),
         span(*kept.last().unwrap())

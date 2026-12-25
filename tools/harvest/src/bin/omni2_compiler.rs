@@ -226,31 +226,19 @@ fn main() {
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
-    let start_day = match arg_value(&args, "--window-start")
+    let Some(start_day) = arg_value(&args, "--window-start")
         .as_deref()
         .and_then(parse_days)
-    {
-        Some(d) => d,
-        None => match parse_days("1963-01-01") {
-            Some(d) => d,
-            None => {
-                eprintln!("--window-start undeclared and the dataset start parses void");
-                std::process::exit(1);
-            }
-        },
+    else {
+        eprintln!("--window-start YYYY-MM-DD absent — the window is named, never defaulted");
+        std::process::exit(2);
     };
-    let end_day = match arg_value(&args, "--window-end")
+    let Some(end_day) = arg_value(&args, "--window-end")
         .as_deref()
         .and_then(parse_days)
-    {
-        Some(d) => d,
-        None => match parse_days("2026-08-06") {
-            Some(d) => d,
-            None => {
-                eprintln!("--window-end undeclared and the dataset stop parses void");
-                std::process::exit(1);
-            }
-        },
+    else {
+        eprintln!("--window-end YYYY-MM-DD absent — the window is named, never defaulted");
+        std::process::exit(2);
     };
     let (sy, _, _) = civil_from_days(start_day);
     let (ey, _, _) = civil_from_days(end_day);

@@ -1,6 +1,6 @@
 use omegaflow::archivar::mariner_m10_edr;
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_exact_ephemeris,
 };
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -14,10 +14,10 @@ const R_MERCURY_M: f64 = 2_439_700.0;
 const FOV_NARROW_DEG: f64 = 0.42;
 const FOV_WIDE_DEG: f64 = 0.98;
 
-const VENUS_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_venus.bin";
-const MERCURY_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.bin";
-const MERCURY_EPH_ALT: &str = "sources/ftp.imcce.fr/ephemeris_inpop_mercury.bin";
-const M10_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.bin";
+const VENUS_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_venus.slice";
+const MERCURY_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.slice";
+const MERCURY_EPH_ALT: &str = "sources/ftp.imcce.fr/ephemeris_inpop_mercury.slice";
+const M10_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.slice";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -29,6 +29,9 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 fn eph_key(path: &str) -> String {
     let base = path.rsplit('/').next().unwrap_or(path);
     base.trim_start_matches("ephemeris_")
+        .trim_end_matches(".slice")
+        .trim_end_matches(".spk")
+        .trim_end_matches(".bsp")
         .trim_end_matches(".bin")
         .to_string()
 }
@@ -65,22 +68,12 @@ fn angular_diameter_deg(radius_m: f64, range_m: f64) -> f64 {
 }
 
 fn coverage_jd(e: &BodyEphemeris) -> Option<(f64, f64)> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &e.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
-    }
-    if e.granules.is_empty() {
-        None
-    } else {
-        Some((lo, hi))
-    }
+    omegaflow::archivar::exact_ephemeris_coverage_jd(e)
 }
 
 fn parse_file(path: &str) -> Option<BodyEphemeris> {
     match std::fs::read(path) {
-        Ok(bytes) => match parse_ephemeris_binary(&bytes) {
+        Ok(bytes) => match parse_exact_ephemeris(&bytes) {
             Some(e) => Some(e),
             None => {
                 eprintln!("{path} carries no ephemeris contract");
@@ -112,15 +105,15 @@ fn load_named(name: &str, explicit: Option<&str>, candidates: &[&str]) -> Option
             return Some(e);
         }
     }
-    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.slice");
     let bytes = match fetch_asset_bytes(&url) {
         Some(b) => b,
         None => {
-            eprintln!("{name}: {url} fetch void — {name} stays absent");
+            eprintln!("{name}: {url} fetch void — {name} stays pending (nicht_gemessen)");
             return None;
         }
     };
-    let e = match parse_ephemeris_binary(&bytes) {
+    let e = match parse_exact_ephemeris(&bytes) {
         Some(e) => e,
         None => {
             eprintln!("{name}: {url} carries no ephemeris contract");
@@ -144,7 +137,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: m10_expected_diameter [--in <mariner_m10_edr.bin>] [--m10-eph <ephemeris_mariner10.bin>]"
+            "usage: m10_expected_diameter [--in <mariner_m10_edr.bin>] [--m10-eph <ephemeris_mariner10.slice>]"
         );
         std::process::exit(2);
     }
@@ -206,7 +199,10 @@ fn main() {
     for (name, e) in &eph {
         match coverage_jd(e) {
             Some((lo, hi)) => {
-                eprintln!("{name}: {} granules, JD {lo:.3}..{hi:.3}", e.granules.len())
+                eprintln!(
+                    "{name}: {} exact slices, JD {lo:.3}..{hi:.3}",
+                    e.exact.as_ref().map_or(0, |x| x.slice_count())
+                )
             }
             None => eprintln!("{name}: 0 granules — the ephemeris carries no position"),
         }

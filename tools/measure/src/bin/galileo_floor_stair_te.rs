@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use omegaflow::archivar::lsk::days_from_civil;
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odp::dsn_host;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{
@@ -85,10 +85,10 @@ fn elong_deg(probe: [f64; 3], earth: [f64; 3]) -> Option<f64> {
 }
 
 fn load_eph(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| eph.insert(name.to_string(), e))
         .is_some()
 }
@@ -891,7 +891,7 @@ fn main() {
                 }
             } else {
                 println!(
-                    "    eps driver: present on {}/{} days — geometry absent on the rest (named, driver skipped)",
+                    "    eps driver: present on {}/{} days — geometry pending (nicht_gemessen) on the rest (named, driver skipped)",
                     present.len(),
                     epss.len()
                 );

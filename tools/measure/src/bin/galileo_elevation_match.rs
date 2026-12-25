@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_fixed_to_icrs, icrs_to_body_surface,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris_named,
 };
 use omegaflow::atdf::parse_resid_bin;
 use omegaflow::odp::{dsn_host, dsn_station};
@@ -471,7 +471,7 @@ fn sanity_geometry(eph: &HashMap<String, BodyEphemeris>) {
         for station in [14i64, 43, 63] {
             match elevation_at(tq, station, eph) {
                 Some(el) => println!("   st{station}: elevation {el:.2} deg"),
-                None => println!("   st{station}: elevation absent"),
+                None => println!("   st{station}: elevation pending (nicht_gemessen)"),
             }
         }
     }
@@ -1126,10 +1126,10 @@ fn pass_match(ps: &PassStat, tol: f64) -> Option<(f64, f64, usize, usize, f64)> 
 }
 
 fn load_eph(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, body_fixed_to_icrs, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, body_fixed_to_icrs, parse_exact_ephemeris_named,
 };
 use omegaflow::lsk::days_from_civil;
 use omegaflow::odp::{dsn_host, dsn_station};
@@ -311,22 +311,22 @@ fn main() {
         None => omegaflow::temp_path("galileo_floor_elevation_burst_report.txt").to_string(),
     };
     let Some(host) = dsn_host() else {
-        println!("galileo_floor_elevation_burst: dsn host declaration absent");
+        println!("galileo_floor_elevation_burst: dsn host declaration pending (nicht_gemessen)");
         return;
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut complete = true;
     for b in ["galileo_daily", host] {
-        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{b}.bin");
+        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{b}.slice");
         match std::fs::read(&p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, b))
         {
             Some(e) => {
                 eph.insert(b.to_string(), e);
             }
             None => {
-                println!("galileo_floor_elevation_burst: ephemeris {b} bin absent");
+                println!("galileo_floor_elevation_burst: ephemeris {b} bin pending (nicht_gemessen)");
                 complete = false;
             }
         }
@@ -337,12 +337,12 @@ fn main() {
     let bytes = match std::fs::read("sources/pds-ppi.igpp.ucla.edu/galileo_resid.bin") {
         Ok(b) => b,
         Err(_) => {
-            println!("galileo_floor_elevation_burst: resid bin absent");
+            println!("galileo_floor_elevation_burst: resid bin pending (nicht_gemessen)");
             return;
         }
     };
     let Some(recs) = omegaflow::atdf::parse_resid_bin(&bytes) else {
-        println!("galileo_floor_elevation_burst: resid bin parse absent");
+        println!("galileo_floor_elevation_burst: resid bin parse pending (nicht_gemessen)");
         return;
     };
     drop(bytes);
@@ -787,7 +787,7 @@ fn main() {
             .find(|c| c.station == a.station && c.day == a.day)
             .copied();
         let Some(samp) = day_samp.get(&(a.station, a.day)) else {
-            out.push(format!("{} — station-day cell absent (0 honored)", a.name));
+            out.push(format!("{} — station-day cell pending (nicht_gemessen) (0 honored)", a.name));
             continue;
         };
         match day_cell {
@@ -827,7 +827,7 @@ fn main() {
             }
             None => {
                 out.push(format!(
-                    "{} — merged station-day cell absent (0 honored)",
+                    "{} — merged station-day cell pending (nicht_gemessen) (0 honored)",
                     a.name
                 ));
             }

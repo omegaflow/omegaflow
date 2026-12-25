@@ -333,7 +333,7 @@ pub fn download_ephemeris_batch(items: &[(usize, SourceConfig, String)]) {
             let valid = if s.format == "orbit_bin" {
                 crate::wind_orbit::parse_bin(&data).is_some()
             } else {
-                parse_ephemeris_binary(&data).is_some()
+                parse_exact_ephemeris_named(&data, s.body.as_deref().unwrap_or("")).is_some()
             };
             if valid {
                 let _ = std::fs::rename(&parts[i], tmp_path);

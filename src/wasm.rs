@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::archivar::{
     BodyEphemeris, MembraneCtx, Sample, SampleRecord, SpatialHash, build_spatial_hash,
-    build_star_samples, parse_ephemeris_binary, query_hash,
+    build_star_samples, parse_exact_ephemeris_named, query_hash,
 };
 
 #[repr(C)]
@@ -117,7 +117,7 @@ pub extern "C" fn omegaflow_lookup_load_ephemeris(
         return 2;
     };
     let lookup = unsafe { &mut *ptr };
-    match parse_ephemeris_binary(inbound(bytes_ptr, bytes_len)) {
+    match parse_exact_ephemeris_named(inbound(bytes_ptr, bytes_len), name) {
         Some(eph) => {
             lookup.eph.insert(name.to_string(), eph);
             1

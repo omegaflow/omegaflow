@@ -287,26 +287,20 @@ fn main() {
         .and_then(parse_days)
     {
         Some(d) => d,
-        None => match parse_days("1995-01-01") {
-            Some(d) => d,
-            None => {
-                eprintln!("--window-start undeclared and the dataset start parses void");
-                std::process::exit(1);
-            }
-        },
+        None => {
+            eprintln!("--window-start YYYY-MM-DD absent — the window is named, never defaulted");
+            std::process::exit(2);
+        }
     };
     let end_day = match arg_value(&args, "--window-end")
         .as_deref()
         .and_then(parse_days)
     {
         Some(d) => d,
-        None => match parse_days("2020-12-31") {
-            Some(d) => d,
-            None => {
-                eprintln!("--window-end undeclared and the dataset end parses void");
-                std::process::exit(1);
-            }
-        },
+        None => {
+            eprintln!("--window-end YYYY-MM-DD absent — the window is named, never defaulted");
+            std::process::exit(2);
+        }
     };
     let lsk_text = match arg_value(&args, "--lsk")
         .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))

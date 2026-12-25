@@ -11,7 +11,6 @@ const FHI: f64 = 0.070;
 const STEP: f64 = 0.00005;
 const MIR_LO: f64 = 0.044;
 const MIR_HI: f64 = 0.056;
-const REFS: [f64; 3] = [0.04575, 0.05155, 0.04735];
 
 fn load_records(path: &str) -> Option<Vec<[f64; 8]>> {
     let mut f = BufReader::new(File::open(path).ok()?);
@@ -468,37 +467,6 @@ fn main() {
                 .iter()
                 .map(|(f, r)| format!("{:.3} mHz {:.1}x", f * 1000.0, r))
                 .collect();
-            let mut refs_txt: Vec<String> = Vec::new();
-            for rf in &REFS {
-                let p_at = grid
-                    .iter()
-                    .min_by(|a, b| (a.0 - rf).abs().total_cmp(&(b.0 - rf).abs()))
-                    .map(|(_, p)| *p);
-                let win: Vec<(f64, f64)> = grid
-                    .iter()
-                    .copied()
-                    .filter(|(f, _)| (f - rf).abs() <= 0.0005)
-                    .collect();
-                let wbest = members(&win, floor, 0.0).into_iter().next();
-                match (wbest, p_at) {
-                    (Some((fb, rb)), Some(pa)) => refs_txt.push(format!(
-                        "{:.2} mHz: {:.1}x floor; best in +-0.5 mHz {:.3} mHz {:.1}x",
-                        rf * 1000.0,
-                        pa / floor.max(1e-300),
-                        fb * 1000.0,
-                        rb.max(0.0)
-                    )),
-                    (None, Some(pa)) => refs_txt.push(format!(
-                        "{:.2} mHz: {:.1}x floor; best in +-0.5 mHz none",
-                        rf * 1000.0,
-                        pa / floor.max(1e-300)
-                    )),
-                    _ => refs_txt.push(format!(
-                        "{:.2} mHz: no grid bin near the reference (0 honored)",
-                        rf * 1000.0
-                    )),
-                }
-            }
             let fmi = match mir.iter().position(|g| g.0 == fm) {
                 Some(i) => peak_interp(&mir, i).unwrap_or(fm),
                 None => fm,
@@ -518,7 +486,6 @@ fn main() {
                 rm,
                 pm / floor.max(1e-300)
             );
-            println!("  refs: {}", refs_txt.join(" | "));
             println!(
                 "  members(>=3x): {}",
                 if mem_txt.is_empty() {

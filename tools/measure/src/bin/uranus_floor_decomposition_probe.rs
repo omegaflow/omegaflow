@@ -5,7 +5,7 @@ use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, body_barycenter_position, body_fixed_to_icrs,
     body_fixed_to_icrs_smooth, embedded_lsk, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 
 const OBS_LAT_DEG: f64 = -22.534444444;
@@ -363,11 +363,11 @@ fn load_line(
         let path = format!("{eph_dir}/{netloc}/{asset}");
         let Some(bytes) = ensure_bin(&path, netloc, asset) else {
             println!(
-                "uranus-floor {word}: {path} bin void — absent on disk and the CDN fetch returned non-200"
+                "uranus-floor {word}: {path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             return Line { word, map: None };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             println!("uranus-floor {word}: {path} reads but does not parse to a BodyEphemeris");
             return Line { word, map: None };
         };
@@ -574,22 +574,22 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
@@ -778,7 +778,7 @@ fn main() {
             }
             _ => {
                 report.push_str(&format!(
-                    "  {} : absent — no rows carried both signatures\n",
+                    "  {} : pending (nicht_gemessen) — no rows carried both signatures\n",
                     line.word
                 ));
             }
@@ -821,7 +821,7 @@ fn main() {
                 }
                 None => {
                     report.push_str(&format!(
-                        "  {} {name:10} : fit absent — fewer than five epochs or a singular normal matrix\n",
+                        "  {} {name:10} : fit pending (nicht_gemessen) — fewer than five epochs or a singular normal matrix\n",
                         line.word
                     ));
                 }
@@ -867,7 +867,7 @@ fn main() {
             }
             None => {
                 report.push_str(&format!(
-                    "  {} : fit absent — fewer than five epochs or a singular normal matrix\n",
+                    "  {} : fit pending (nicht_gemessen) — fewer than five epochs or a singular normal matrix\n",
                     line.word
                 ));
             }
@@ -895,7 +895,7 @@ fn main() {
         }
         if acc.is_empty() {
             report.push_str(&format!(
-                "  {} : absent — no satellite carried a fit and a night split\n",
+                "  {} : pending (nicht_gemessen) — no satellite carried a fit and a night split\n",
                 line.word
             ));
             continue;
@@ -961,7 +961,7 @@ fn main() {
             }
         }
         if n == 0 {
-            report.push_str(&format!("  {} : absent — no reduced rows\n", line.word));
+            report.push_str(&format!("  {} : pending (nicht_gemessen) — no reduced rows\n", line.word));
             continue;
         }
         let rms = (sum2 / n as f64).sqrt();
@@ -978,7 +978,7 @@ fn main() {
         };
         let Some((x, sigma)) = line_fits.get(i).and_then(|p| *p) else {
             report.push_str(&format!(
-                "  {} : the five-parameter fit stays absent — the floor composition is unmeasured\n",
+                "  {} : the five-parameter fit stays pending (nicht_gemessen) — the floor composition is unmeasured\n",
                 line.word
             ));
             continue;
@@ -995,7 +995,7 @@ fn main() {
             Some(sig) => format!(
                 "c_dcr {c:+.3e} ± {s:.3e} ({sig:.1}σ) — the fitted zenith term amplitude {amp} mas"
             ),
-            None => "the zenith/refraction coefficient sigma is absent".to_string(),
+            None => "the zenith/refraction coefficient sigma is pending (nicht_gemessen)".to_string(),
         };
         report.push_str(&format!(
             "  {} : {carried}; reduced RMS {rms1} mas\n",

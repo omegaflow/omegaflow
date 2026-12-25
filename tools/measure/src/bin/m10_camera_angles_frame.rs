@@ -2,16 +2,16 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::camera_angles::{CameraAngleFrame, parse_camera_angles};
 use omegaflow::archivar::{
-    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_ephemeris_binary,
+    BodyEphemeris, body_barycenter_position, fetch_asset_bytes, parse_exact_ephemeris,
 };
 
 const DEFAULT_ANGLES: &str = "sources/ser.im-ldi.com/mariner_m10_camera_angles.txt";
 const J2000_EPOCH: f64 = 2451545.0;
 
-const M10_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.bin";
-const MERCURY_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.bin";
-const MERCURY_EPH_ALT: &str = "sources/ftp.imcce.fr/ephemeris_inpop_mercury.bin";
-const EARTH_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const M10_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mariner10.slice";
+const MERCURY_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_mercury.slice";
+const MERCURY_EPH_ALT: &str = "sources/ftp.imcce.fr/ephemeris_inpop_mercury.slice";
+const EARTH_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.slice";
 
 const CLUSTER_GAP_D: f64 = 10.0;
 const IDENT_TOL_KM: f64 = 50.0;
@@ -27,13 +27,16 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 fn eph_key(path: &str) -> String {
     let base = path.rsplit('/').next().unwrap_or(path);
     base.trim_start_matches("ephemeris_")
+        .trim_end_matches(".slice")
+        .trim_end_matches(".spk")
+        .trim_end_matches(".bsp")
         .trim_end_matches(".bin")
         .to_string()
 }
 
 fn parse_file(path: &str) -> Option<BodyEphemeris> {
     match std::fs::read(path) {
-        Ok(bytes) => match parse_ephemeris_binary(&bytes) {
+        Ok(bytes) => match parse_exact_ephemeris(&bytes) {
             Some(e) => Some(e),
             None => {
                 eprintln!("{path} carries no ephemeris contract");
@@ -65,15 +68,15 @@ fn load_named(name: &str, explicit: Option<&str>, candidates: &[&str]) -> Option
             return Some(e);
         }
     }
-    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+    let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.slice");
     let bytes = match fetch_asset_bytes(&url) {
         Some(b) => b,
         None => {
-            eprintln!("{name}: {url} fetch void — {name} stays absent");
+            eprintln!("{name}: {url} fetch void — {name} stays pending (nicht_gemessen)");
             return None;
         }
     };
-    let e = match parse_ephemeris_binary(&bytes) {
+    let e = match parse_exact_ephemeris(&bytes) {
         Some(e) => e,
         None => {
             eprintln!("{name}: {url} carries no ephemeris contract");
@@ -94,17 +97,7 @@ fn load_named(name: &str, explicit: Option<&str>, candidates: &[&str]) -> Option
 }
 
 fn coverage_jd(e: &BodyEphemeris) -> Option<(f64, f64)> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &e.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
-    }
-    if e.granules.is_empty() {
-        None
-    } else {
-        Some((lo, hi))
-    }
+    omegaflow::archivar::exact_ephemeris_coverage_jd(e)
 }
 
 fn tdb_of_jd(jd: f64) -> f64 {
@@ -262,7 +255,10 @@ fn main() {
     for (name, e) in &eph {
         match coverage_jd(e) {
             Some((lo, hi)) => {
-                eprintln!("{name}: {} granules, JD {lo:.3}..{hi:.3}", e.granules.len())
+                eprintln!(
+                    "{name}: {} exact slices, JD {lo:.3}..{hi:.3}",
+                    e.exact.as_ref().map_or(0, |x| x.slice_count())
+                )
             }
             None => eprintln!("{name}: 0 granules — the ephemeris carries no position"),
         }
@@ -281,7 +277,7 @@ fn main() {
 
     let Some((m10_lo, m10_hi)) = eph.get(&m10_key).and_then(coverage_jd) else {
         println!();
-        println!("M10 ephemeris absent — the S frame stays unmeasured");
+        println!("M10 ephemeris pending (nicht_gemessen) — the S frame stays unmeasured");
         return;
     };
     println!("M10 ephemeris coverage: JD {m10_lo:.4}..{m10_hi:.4}");
@@ -316,19 +312,19 @@ fn main() {
         let ea = body_barycenter_position(&earth_key, tdb, &eph).map(km);
         let f = |v: Option<[f64; 3]>| match v {
             Some(v) => format!("|r|={:>14.1} km", norm(v)),
-            None => "reading absent".to_string(),
+            None => "reading pending (nicht_gemessen)".to_string(),
         };
         let sm = match (sc, me) {
             (Some(sc), Some(me)) => format!("|sc-me|={:>14.1} km", norm(sub(sc, me))),
-            _ => "sc-me absent".to_string(),
+            _ => "sc-me pending (nicht_gemessen)".to_string(),
         };
         let fm = match (sc, me) {
             (Some(sc), Some(me)) => format!("|f=-sc-me|={:>12.1} km", norm(sub(neg(sc), me))),
-            _ => "f absent".to_string(),
+            _ => "f pending (nicht_gemessen)".to_string(),
         };
         let hm = match (sc, me) {
             (Some(sc), Some(me)) => format!("|h=sc+me|={:>12.1} km", norm(sub(sc, neg(me)))),
-            _ => "h absent".to_string(),
+            _ => "h pending (nicht_gemessen)".to_string(),
         };
         println!(
             "JD {probe_jd:.4} | sc {} | me {} | earth {} | {} | {} | {}",

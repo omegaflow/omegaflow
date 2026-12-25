@@ -1,11 +1,11 @@
-#![expect(mixed_script_confusables)]
-
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, body_barycenter_position, body_fixed_to_icrs, embedded_lsk,
-    fetch_asset_bytes, icrs_to_body_surface, light_time_worldline, parse_ephemeris_binary,
+    BodyEphemeris, ExactKernelPaths, J2000_EPOCH, body_barycenter_position, body_fixed_to_icrs,
+    body_orientation_angles, embedded_lsk, exact_ephemeris_coverage_jd, fetch_asset_bytes,
+    icrs_to_body_surface, light_time_worldline, parse_exact_ephemeris_bytes_with,
 };
 use omegaflow::odp::{dsn_host, dsn_station};
 use omegaflow::weberin::frame_origin_name;
@@ -29,36 +29,36 @@ const LINES: [LineSpec; 5] = [
     LineSpec {
         word: "de441",
         netloc: "ssd.jpl.nasa.gov",
-        sun_asset: "ephemeris_sun.bin",
-        earth_asset: "ephemeris_earth.bin",
-        mars_asset: Some("ephemeris_mars.bin"),
+        sun_asset: "ephemeris_sun.slice",
+        earth_asset: "ephemeris_earth.slice",
+        mars_asset: Some("ephemeris_mars.slice"),
     },
     LineSpec {
         word: "de440",
         netloc: "ssd.jpl.nasa.gov",
-        sun_asset: "ephemeris_de440_sun.bin",
-        earth_asset: "ephemeris_de440_earth.bin",
+        sun_asset: "ephemeris_de440_sun.slice",
+        earth_asset: "ephemeris_de440_earth.slice",
         mars_asset: None,
     },
     LineSpec {
         word: "de442",
         netloc: "ssd.jpl.nasa.gov",
-        sun_asset: "ephemeris_de442_sun.bin",
-        earth_asset: "ephemeris_de442_earth.bin",
+        sun_asset: "ephemeris_de442_sun.slice",
+        earth_asset: "ephemeris_de442_earth.slice",
         mars_asset: None,
     },
     LineSpec {
         word: "inpop19a",
         netloc: "ftp.imcce.fr",
-        sun_asset: "ephemeris_inpop_sun.bin",
-        earth_asset: "ephemeris_inpop_earth.bin",
+        sun_asset: "ephemeris_inpop_sun.slice",
+        earth_asset: "ephemeris_inpop_earth.slice",
         mars_asset: None,
     },
     LineSpec {
         word: "epm2021",
         netloc: "ftp.iaaras.ru",
-        sun_asset: "ephemeris_epm_sun.bin",
-        earth_asset: "ephemeris_epm_earth.bin",
+        sun_asset: "ephemeris_epm_sun.slice",
+        earth_asset: "ephemeris_epm_earth.slice",
         mars_asset: None,
     },
 ];
@@ -109,44 +109,59 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn load_body(eph_dir: &str, netloc: &str, asset: &str) -> Result<BodyEphemeris, String> {
+fn load_body(
+    eph_dir: &str,
+    netloc: &str,
+    asset: &str,
+    kernels: &ExactKernelPaths,
+) -> Result<BodyEphemeris, String> {
     let path = bin_path(eph_dir, netloc, asset);
     let bytes = ensure_bin(&path, netloc, asset).ok_or_else(|| {
-        format!("{path} void — absent on disk and the CDN fetch returned non-200")
+        format!("{path} void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200")
     })?;
-    parse_ephemeris_binary(&bytes)
-        .ok_or_else(|| format!("{path} reads but does not parse to a BodyEphemeris"))
+    parse_exact_ephemeris_bytes_with(&bytes, asset, kernels, &path)
 }
 
 fn analytic_eph(eph: &BodyEphemeris) -> BodyEphemeris {
     let mut c = eph.clone();
-    c.rotation_matrices = Vec::new();
+    if let Some(exact) = &c.exact {
+        let mut bare = (**exact).clone();
+        bare.orientation = None;
+        c.exact = Some(Arc::new(bare));
+    }
+    if let Some(props) = c.props.as_mut() {
+        props.pck = None;
+    }
     c
 }
 
 fn asset_body_name(asset: &str) -> Option<&str> {
-    asset.strip_prefix("ephemeris_")?.strip_suffix(".bin")
+    asset
+        .strip_prefix("ephemeris_")?
+        .strip_suffix(".slice")
+        .or_else(|| asset.strip_prefix("ephemeris_")?.strip_suffix(".spk"))
+        .or_else(|| asset.strip_prefix("ephemeris_")?.strip_suffix(".bsp"))
 }
 
-fn load_line(spec: &LineSpec, eph_dir: &str) -> Result<Line, String> {
+fn load_line(
+    spec: &LineSpec,
+    eph_dir: &str,
+    kernels: &ExactKernelPaths,
+) -> Result<Line, String> {
     let host = dsn_host().ok_or(
-        "dsn host declaration void — the earth body is absent for the orientation measure",
+        "dsn host declaration void — the earth body is pending (nicht_gemessen) for the orientation measure",
     )?;
     let sun_body = frame_origin_name().ok_or(
-        "frame origin declaration void — the sun body is absent for the orientation measure",
+        "frame origin declaration void — the sun body is pending (nicht_gemessen) for the orientation measure",
     )?;
-    let earth = load_body(eph_dir, spec.netloc, spec.earth_asset)?;
-    let sun = load_body(eph_dir, spec.netloc, spec.sun_asset)?;
-    if earth.rotation_matrices.is_empty() || earth.props.is_none() {
+    let earth = load_body(eph_dir, spec.netloc, spec.earth_asset, kernels)?;
+    let sun = load_body(eph_dir, spec.netloc, spec.sun_asset, kernels)?;
+    if earth.props.is_none() || body_orientation_angles(&earth, J2000_EPOCH).is_none() {
         return Err(format!(
-            "{} carries {} rotation matrices and props {} — the body is absent for the orientation measure",
+            "{} carries props {} and raw orientation {} — pass --pck/--gm-pck/--gfc or --bpc/--fk",
             spec.earth_asset,
-            earth.rotation_matrices.len(),
-            if earth.props.is_some() {
-                "present"
-            } else {
-                "absent"
-            },
+            if earth.props.is_some() { "present" } else { "pending (nicht_gemessen)" },
+            if body_orientation_angles(&earth, J2000_EPOCH).is_some() { "present" } else { "pending (nicht_gemessen)" },
         ));
     }
     let earth_size = std::fs::metadata(bin_path(eph_dir, spec.netloc, spec.earth_asset))
@@ -199,23 +214,7 @@ fn median(vals: &[f64]) -> Option<f64> {
 }
 
 fn granule_span(eph: &BodyEphemeris) -> Option<(f64, f64)> {
-    let mut lo = f64::MAX;
-    let mut hi = f64::MIN;
-    for g in &eph.granules {
-        let a = g.t0_jd - g.dt_jd;
-        let b = g.t0_jd + g.dt_jd;
-        if a < lo {
-            lo = a;
-        }
-        if b > hi {
-            hi = b;
-        }
-    }
-    if lo.is_finite() && hi.is_finite() && hi > lo {
-        Some((lo, hi))
-    } else {
-        None
-    }
+    exact_ephemeris_coverage_jd(eph)
 }
 
 fn elevation_via(station: [f64; 3], center: [f64; 3], sun: [f64; 3]) -> Option<f64> {
@@ -296,6 +295,7 @@ fn main() {
         return;
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let kernels = ExactKernelPaths::from_args(&args);
     let eph_dir = match arg_value(&args, "--eph-dir") {
         Some(d) => d,
         None => "data".to_string(),
@@ -316,7 +316,7 @@ fn main() {
     println!("anchor 2017-08-21T18:26:40Z (tdb {t_anchor:.3} s past J2000)");
 
     for spec in &LINES {
-        let mut line = match load_line(spec, &eph_dir) {
+        let mut line = match load_line(spec, &eph_dir, &kernels) {
             Ok(l) => l,
             Err(e) => {
                 println!("orientation {}: {e}", spec.word);
@@ -324,15 +324,15 @@ fn main() {
             }
         };
         if let Some(ma) = spec.mars_asset {
-            match load_body(&eph_dir, spec.netloc, ma) {
+            match load_body(&eph_dir, spec.netloc, ma, &kernels) {
                 Ok(mars) => {
                     let Some(mars_name) = asset_body_name(ma) else {
                         println!("orientation {}: {ma} carries no body name", spec.word);
                         continue;
                     };
-                    if mars.rotation_matrices.is_empty() || mars.props.is_none() {
+                    if mars.props.is_none() || body_orientation_angles(&mars, J2000_EPOCH).is_none() {
                         println!(
-                            "orientation {}: {ma} carries no rotation matrices / props — mars absent",
+                            "orientation {}: {ma} carries no raw props / orientation — mars pending",
                             spec.word
                         );
                     } else {
@@ -355,14 +355,13 @@ fn main() {
         };
         let size = match line.earth_size {
             Some(s) => s.to_string(),
-            None => "size-absent".to_string(),
+            None => "size-pending (nicht_gemessen)".to_string(),
         };
+        let slices = earth.exact.as_ref().map_or(0, |x| x.slice_count());
         println!(
-            "orientation {}: earth bin {} B, {} granules, {} rotation matrices, span jd [{lo:.3}..{hi:.3}]; bodies {}",
+            "orientation {}: earth source {} B, {slices} exact slices, raw orientation present, span jd [{lo:.3}..{hi:.3}]; bodies {}",
             spec.word,
             size,
-            earth.granules.len(),
-            earth.rotation_matrices.len(),
             line.bodies.join(" "),
         );
         for body in &line.bodies {
@@ -385,14 +384,14 @@ fn main() {
             let present = deltas.len();
             if present == 0 {
                 println!(
-                    "orientation {} {body}: sweep 0/{SWEEP_SAMPLES} present — the sub-solar stays absent over the span",
+                    "orientation {} {body}: sweep 0/{SWEEP_SAMPLES} present — the sub-solar stays pending (teil_datensatz) over the span",
                     spec.word,
                 );
             } else {
                 let max = deltas.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
                 let med = median(&deltas).unwrap();
                 println!(
-                    "orientation {} {body}: sweep {present}/{SWEEP_SAMPLES} present, delta max {max:.1} km median {med:.1} km ({absent} absent)",
+                    "orientation {} {body}: sweep {present}/{SWEEP_SAMPLES} present, delta max {max:.1} km median {med:.1} km ({absent} pending (nicht_gemessen))",
                     spec.word,
                 );
             }
@@ -406,7 +405,7 @@ fn main() {
                     arc_km(mlat, mlon, alat, alon),
                 ),
                 _ => println!(
-                    "orientation {} {body} anchor: absent at tdb {t_anchor:.3}",
+                    "orientation {} {body} anchor: pending (nicht_gemessen) at tdb {t_anchor:.3}",
                     spec.word,
                 ),
             }
@@ -431,91 +430,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omegaflow::archivar::{BodyProperties, CHEBYSHEV_N, ChebyshevGranule};
-    use omegaflow::ephemeris::rotation_matrix_from_angles;
-    use std::sync::Arc;
-    use std::sync::atomic::AtomicUsize;
 
     const GATE_ELEVATION_DEG: f64 = 1.0;
-
-    fn mars_props() -> BodyProperties {
-        BodyProperties {
-            alpha0_deg: 317.68143,
-            dalpha0_dt_deg_per_century: 0.0,
-            delta0_deg: 52.88650,
-            ddelta0_dt_deg_per_century: 0.0,
-            w0_deg: 176.630,
-            dw_dt_deg_per_day: 350.89198226,
-            radius_m: 3389500.0,
-            flattening: Some(0.00589),
-            gm: None,
-            j2: None,
-            j4: None,
-            radii_b: None,
-            radii_c: None,
-            nutation: None,
-            omega_g: None,
-        }
-    }
-
-    fn synthetic_eph(
-        props: Option<BodyProperties>,
-        pos: [f64; 3],
-        matrix: Option<(f64, [f64; 9])>,
-    ) -> BodyEphemeris {
-        let mut cx = [0.0f64; CHEBYSHEV_N];
-        cx[0] = pos[0];
-        let mut cy = [0.0f64; CHEBYSHEV_N];
-        cy[0] = pos[1];
-        let mut cz = [0.0f64; CHEBYSHEV_N];
-        cz[0] = pos[2];
-        let granule = ChebyshevGranule {
-            t0_jd: J2000_EPOCH,
-            dt_jd: 32.0,
-            cx,
-            cy,
-            cz,
-        };
-        BodyEphemeris {
-            granules: vec![granule],
-            rotation_matrices: match matrix {
-                Some(m) => vec![m],
-                None => Vec::new(),
-            },
-            props,
-            medium: None,
-            orbit: None,
-            granule_hint: Arc::new(AtomicUsize::new(0)),
-        }
-    }
-
-    #[test]
-    fn subsolar_matrix_matches_analytic_on_a_synthetic_body() {
-        let props = mars_props();
-        let jd0 = J2000_EPOCH + 5.0;
-        let w_mt = props.w0_deg + props.dw_dt_deg_per_day * (jd0 - J2000_EPOCH);
-        let m = rotation_matrix_from_angles(props.alpha0_deg, props.delta0_deg, w_mt);
-        let body_matrix = synthetic_eph(Some(props.clone()), [1.5e9, 0.0, 0.0], Some((jd0, m)));
-        let body_analytic = synthetic_eph(Some(props), [1.5e9, 0.0, 0.0], None);
-        let sun = synthetic_eph(None, [2.0e11, 3.0e10, 1.0e10], None);
-        let mut map_matrix = HashMap::new();
-        map_matrix.insert("body".to_string(), body_matrix);
-        map_matrix.insert("sun".to_string(), sun.clone());
-        let mut map_analytic = HashMap::new();
-        map_analytic.insert("body".to_string(), body_analytic);
-        map_analytic.insert("sun".to_string(), sun);
-        for off in [0.0, 0.5, 1.0] {
-            let jd = jd0 + off;
-            let t = (jd - J2000_EPOCH) * DAY_S;
-            let (mlat, mlon) = subsolar("body", t, &map_matrix).expect("matrix subsolar");
-            let (alat, alon) = subsolar("body", t, &map_analytic).expect("analytic subsolar");
-            let d = arc_deg(mlat, mlon, alat, alon);
-            assert!(
-                d < 1e-4,
-                "off {off}: matrix ({mlat},{mlon}) vs analytic ({alat},{alon}) delta {d} deg"
-            );
-        }
-    }
 
     fn local_bins_present(eph_dir: &str, netloc: &str, assets: &[&str]) -> bool {
         assets
@@ -532,7 +448,8 @@ mod tests {
         if !local_bins_present("data", spec.netloc, &[spec.sun_asset, spec.earth_asset]) {
             return;
         }
-        let Ok(line) = load_line(spec, "data") else {
+        let kernels = ExactKernelPaths::default();
+        let Ok(line) = load_line(spec, "data", &kernels) else {
             return;
         };
         let Some(lsk) = embedded_lsk() else {
@@ -543,9 +460,9 @@ mod tests {
         };
         let (lat, lon, alt) = dsn_station(43).unwrap();
         let el_analytic = station_sun_elevation(host, lat, lon, alt, t, &line.map_analytic)
-            .expect("lehrbuch gate: the analytic-path DSS43 sun elevation reads absent");
+            .expect("lehrbuch gate: the analytic-path DSS43 sun elevation reads pending (nicht_gemessen)");
         let el_textbook = textbook_sun_elevation(host, lat, lon, t, &line.map)
-            .expect("lehrbuch gate: the textbook sun elevation reads absent");
+            .expect("lehrbuch gate: the textbook sun elevation reads pending (nicht_gemessen)");
         assert!(
             (el_analytic - el_textbook).abs() < GATE_ELEVATION_DEG,
             "lehrbuch gate: analytic-path DSS43 sun elevation {el_analytic:.3} deg drifts from the textbook {el_textbook:.3} deg beyond {GATE_ELEVATION_DEG} deg"

@@ -2,11 +2,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 
 use omegaflow::archivar::ephemeris::body_of_ephemeris_asset;
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odp::dsn_host;
 use omegaflow::spectral::civil_from_days;
 
-const TARGET_ASSET: &str = "ephemeris_jupiter.bin";
+const TARGET_ASSET: &str = "ephemeris_jupiter.slice";
 
 const DAY_S: f64 = 86400.0;
 const LOCK_HZ: f64 = 1.0e3;
@@ -131,9 +131,9 @@ fn spearman(x: &[f64], y: &[f64]) -> Option<f64> {
     }
 }
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin"))
+    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice"))
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| eph.insert(name.to_string(), e))
         .is_some()
 }
@@ -424,7 +424,7 @@ fn main() {
         d += 1;
     }
     push(format!(
-        "era day geometry: {geo_ok} days full (galileo+earth+jupiter), {geo_missing} partial/absent (jupiter absent on {j_missing} days; 0 honored)"
+        "era day geometry: {geo_ok} days full (galileo+earth+jupiter), {geo_missing} partial/pending (nicht_gemessen) (jupiter pending (nicht_gemessen) on {j_missing} days; 0 honored)"
     ));
 
     let modes = [1i64, 2, 3];
@@ -491,7 +491,7 @@ fn main() {
                         n, x.r, ra, dec, x.mean_deg, x.max_deg
                     )
                 }
-                None => "n 0 (absent)".to_string(),
+                None => "n 0 (pending (nicht_gemessen))".to_string(),
             }
         };
         push(format!("  loud  sky: {}", fmt_sky(lus.len(), &ls)));
@@ -564,7 +564,7 @@ fn main() {
                     fmt_frac(cq, nqj)
                 ));
             }
-            None => push("  robust-day J quartile absent (no geometry)".to_string()),
+            None => push("  robust-day J quartile pending (nicht_gemessen) (no geometry)".to_string()),
         }
         let mut lrms = Vec::new();
         let mut lj = Vec::new();
@@ -837,7 +837,7 @@ fn main() {
     }
 
     push(String::new());
-    push("== 1996-06-20 .. 1996-07-06 window: per-day geometry and floor state (L robust loud, q robust quiet, . thin floor, blank absent) ==".to_string());
+    push("== 1996-06-20 .. 1996-07-06 window: per-day geometry and floor state (L robust loud, q robust quiet, . thin floor, blank pending (nicht_gemessen)) ==".to_string());
     let w0 = anchor_daycell(1996, 6, 20);
     let w1 = anchor_daycell(1996, 7, 6);
     let mut wd = w0;
@@ -852,7 +852,7 @@ fn main() {
                 fmt_opt(g.jrj, 9, 1)
             ));
         } else {
-            line.push_str("geometry absent");
+            line.push_str("geometry pending (nicht_gemessen)");
         }
         for (m, st, _) in &series_data {
             let ch = match state.get(&(*m, *st, wd)) {
@@ -895,7 +895,7 @@ fn main() {
             dayf,
             fmt_date(dayf * DAY_S)
         )),
-        None => push("  window jupiter distance absent".to_string()),
+        None => push("  window jupiter distance pending (nicht_gemessen)".to_string()),
     }
 
     push(String::new());

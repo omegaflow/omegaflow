@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use omegaflow::archivar::des_y6::{self, DES_Y6_EPOCH_JD, DesY6Rec};
 use omegaflow::archivar::mpcorb::{self, MpcorbRec};
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, body_barycenter_position, parse_ephemeris_binary,
+    BodyEphemeris, J2000_EPOCH, body_barycenter_position, parse_exact_ephemeris,
 };
 use omegaflow::weberin::frame_origin_name;
 
@@ -37,14 +37,14 @@ fn separation_m(a: [f64; 3], b: [f64; 3]) -> f64 {
 fn main() {
     let mpcorb_path = "sources/ssd.jpl.nasa.gov/mpcorb_distant.bin";
     let des_path = "sources/cdsarc.cds.unistra.fr/des_y6_tno.bin";
-    let sun_path = "sources/ssd.jpl.nasa.gov/ephemeris_sun.bin";
+    let sun_path = "sources/ssd.jpl.nasa.gov/ephemeris_sun.slice";
     let tol_m = 1.0e6;
 
     let mpcorb_recs = load_mpcorb(mpcorb_path);
     let des_recs = load_des(des_path);
     let sun_eph: Option<BodyEphemeris> = std::fs::read(sun_path)
         .ok()
-        .and_then(|b| parse_ephemeris_binary(&b));
+        .and_then(|b| parse_exact_ephemeris(&b));
 
     if mpcorb_recs.is_empty() || des_recs.is_empty() {
         println!(
@@ -55,7 +55,7 @@ fn main() {
         return;
     }
     let Some(sun) = &sun_eph else {
-        println!("des_y6 weave: ephemeris_sun.bin void — the fold to barycentric is unread");
+        println!("des_y6 weave: ephemeris_sun.slice void — the fold to barycentric is unread");
         return;
     };
     let mut sun_map: HashMap<String, BodyEphemeris> = HashMap::new();

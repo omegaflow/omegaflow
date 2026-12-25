@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odp::dsn_host;
 
 const DAY_S: f64 = 86400.0;
 const AU: f64 = 1.495978707e11;
 
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })

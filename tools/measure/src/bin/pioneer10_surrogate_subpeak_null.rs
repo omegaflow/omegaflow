@@ -4,7 +4,7 @@ use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
     light_time_worldline,
     omni2::{COMP_N1800, parse_bin as parse_omni2},
-    parse_ephemeris_binary,
+    parse_exact_ephemeris_named,
 };
 use omegaflow::atdf::parse_bin;
 use omegaflow::odp::{downlink_rate_core, dsn_host, dsn_station, station_velocity};
@@ -524,10 +524,10 @@ fn main() {
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, SC_BODY] {
-        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.bin");
+        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");
         match std::fs::read(&p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, body))
         {
             Some(e) => {
                 eph.insert(body.to_string(), e);
@@ -575,7 +575,7 @@ fn main() {
     }
     eprintln!(
         "retrace plasma source: {} — N1800: {} records, {}..{}, search window {:.1} h",
-        omni2_path.as_deref().unwrap_or("(absent)"),
+        omni2_path.as_deref().unwrap_or("(pending (nicht_gemessen))"),
         n_series.len(),
         if n_series.is_empty() {
             "-".to_string()
@@ -998,13 +998,6 @@ fn main() {
         "retrace chain applied: 0 slipped, 0b strength, 10 segment mask, 11 weighting, 1 common-mode, 2 TEC empty (no GIM before 1998), 3 plasma (OMNI2 N1800), 5 ramp, 7 daily-curve -> resid_e"
     );
 
-    let claims: [(i64, i64, f64, &str); 4] = [
-        (14, 1988, 0.04575, "st14 45.75 (1988)"),
-        (43, 1988, 0.05155, "st43 51.55 (1988)"),
-        (63, 1988, 0.04735, "st63 47.35 (1988)"),
-        (63, 1992, 0.04695, "st63 46.95 (1992)"),
-    ];
-
     struct Cell {
         st: i64,
         year: i64,
@@ -1040,10 +1033,6 @@ fn main() {
     }
 
     let mut rng: u64 = 0x9e37_79b9_7f4a_7c15;
-    let mut real_hits = 0usize;
-    let mut expected_hits = 0.0f64;
-    let mut expected_var = 0.0f64;
-    let mut seen: [bool; 4] = [false; 4];
     for cell in &cells {
         let basis = build_ls_basis(&cell.ts, BAND_LO, BAND_HI, GRID_STEP);
         let real_grid = ls_power_grid(&basis, &cell.vs);
@@ -1057,21 +1046,6 @@ fn main() {
             .iter()
             .map(|(f, p)| format!("{:.2} mHz ({:.1}x)", f * 1000.0, p / floor))
             .collect();
-        let mut cell_hits = 0usize;
-        let mut has_claim = false;
-        let mut hit_labels: Vec<&str> = Vec::new();
-        for (ci, (cst, cy, cf, label)) in claims.iter().enumerate() {
-            if *cst != cell.st || *cy != cell.year {
-                continue;
-            }
-            seen[ci] = true;
-            has_claim = true;
-            if real_top5.iter().any(|(f, _)| (f - cf).abs() <= HALF_STEP) {
-                cell_hits += 1;
-                real_hits += 1;
-                hit_labels.push(label);
-            }
-        }
         let f32v: Vec<f32> = cell.vs.iter().map(|&x| x as f32).collect();
         let mut rates: Vec<f64> = Vec::with_capacity(N_SURR);
         for _ in 0..N_SURR {
@@ -1086,33 +1060,12 @@ fn main() {
         let mean = rates.iter().sum::<f64>() / n_r;
         let var = rates.iter().map(|&r| (r - mean) * (r - mean)).sum::<f64>() / n_r;
         let sd = var.sqrt();
-        if has_claim {
-            expected_hits += mean;
-            expected_var += mean * (1.0 - mean);
-        }
         eprintln!(
-            "null st{} {} n={}: top-5 [{}]; claims hit {} {:?}; null hit rate {mean:.4} ± {sd:.4}",
+            "null st{} {} n={}: top-5 [{}]; null covered rate {mean:.4} ± {sd:.4}",
             cell.st,
             cell.year,
             cell.ts.len(),
             tops_str.join(" | "),
-            cell_hits,
-            hit_labels
         );
     }
-    for (ci, (_, _, _, label)) in claims.iter().enumerate() {
-        if !seen[ci] {
-            eprintln!("null {label}: cell absent or n < 200 (0 honored)");
-        }
-    }
-    let expected_sd = expected_var.sqrt();
-    let threshold = expected_hits + 2.0 * expected_sd;
-    let verdict = if real_hits as f64 > threshold {
-        "SELECTION"
-    } else {
-        "CHANCE"
-    };
-    eprintln!(
-        "null aggregate: paper hits {real_hits}/4 within ±0.025 mHz of real top-5; null expected {expected_hits:.4} ± {expected_sd:.4} (mean+2σ = {threshold:.4}); verdict = {verdict}"
-    );
 }

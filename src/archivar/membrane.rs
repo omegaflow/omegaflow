@@ -461,17 +461,9 @@ pub fn medium_reach(
     }
 }
 
-pub fn granule_span_seconds(e: &BodyEphemeris) -> Option<f64> {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &e.granules {
-        if !(g.t0_jd.is_finite() && g.dt_jd.is_finite() && g.dt_jd > 0.0) {
-            continue;
-        }
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
-    }
-    let span = (hi - lo) * 86400.0;
+pub fn ephemeris_span_seconds(e: &BodyEphemeris) -> Option<f64> {
+    let (lo, hi) = e.exact.as_ref()?.span_et()?;
+    let span = hi - lo;
     (span.is_finite() && span > 0.0).then_some(span)
 }
 
@@ -493,8 +485,8 @@ pub fn body_anchor_samples(
         eprintln!("body {name}: props carry no finite radius — no anchor");
         return out;
     }
-    let Some(ttl) = granule_span_seconds(be) else {
-        eprintln!("body {name}: granules carry no finite span — no anchor");
+    let Some(ttl) = ephemeris_span_seconds(be) else {
+        eprintln!("body {name}: exact slices carry no finite span — no anchor");
         return out;
     };
     let Some(gravity) = force_id_of("gravity") else {

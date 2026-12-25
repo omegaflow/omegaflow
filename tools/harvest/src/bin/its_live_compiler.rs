@@ -3,9 +3,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
-use omegaflow::archivar::parse_ephemeris_binary;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdn::body_url;
 use omegaflow::cdn::keep_local;
 use omegaflow::force::{force_id_of, kernel_id_for_force};
 use omegaflow::hdf5::Hdf5File;
@@ -589,18 +587,11 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let lsk: LeapSeconds = embedded_lsk()
         .ok_or_else(|| "the embedded naif0012.tls stays unread — no TDB clock".to_string())?;
-    let eph_bytes = match arg_value(args, "--ephemeris") {
-        Some(src) if src.starts_with("http") => {
-            fetch_raw_bytes(&src).ok_or_else(|| format!("earth ephemeris fetch void ({src})"))?
-        }
-        Some(path) => {
-            std::fs::read(&path).map_err(|e| format!("earth ephemeris read {path}: {e}"))?
-        }
-        None => fetch_raw_bytes(&body_url(&receiver))
-            .ok_or_else(|| "receiver ephemeris fetch void (CDN)".to_string())?,
-    };
-    let earth = parse_ephemeris_binary(&eph_bytes)
-        .ok_or_else(|| "the receiver ephemeris binary stays unread — no ICRS frame".to_string())?;
+    let earth = omegaflow_harvest::load_exact_body_ephemeris(
+        "its_live_compiler",
+        args,
+        &receiver,
+    )?;
     let eph = HashMap::from([(receiver.clone(), earth)]);
 
     if probe_mode {

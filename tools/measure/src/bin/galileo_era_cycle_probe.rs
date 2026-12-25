@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::spectral::civil_from_days;
 use omegaflow_measure::absent;
 
@@ -34,9 +34,9 @@ fn median(vals: &[f64]) -> Option<f64> {
     Some(s[s.len() / 2])
 }
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin"))
+    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice"))
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })
@@ -134,7 +134,7 @@ fn main() {
         n_lock_total
     );
     println!(
-        "era proxy = calendar date (no offline monthly SSN series in data/; measured absent). geometry = epsilon at the Earth, alpha at the Sun, heliocentric AU at the TDB day start."
+        "era proxy = calendar date (no offline monthly SSN series in data/; measured pending (nicht_gemessen)). geometry = epsilon at the Earth, alpha at the Sun, heliocentric AU at the TDB day start."
     );
 
     let mut day_samp: BTreeMap<(i64, i64), (Vec<f64>, usize)> = BTreeMap::new();
@@ -235,7 +235,7 @@ fn main() {
             println!(
                 "  {rl}: n_days {nd}  pooled-day median {} Hz  spearman(dayRMS vs day) {}",
                 absent::number(*med, 1),
-                rho.map_or("absent".to_string(), |r| format!("{r:+.2}"))
+                rho.map_or("pending (nicht_gemessen)".to_string(), |r| format!("{r:+.2}"))
             );
         }
         println!("  per (year, quarter, regime): n days, median day RMS Hz");
@@ -348,9 +348,9 @@ fn main() {
                     absent::number(med_c, 2),
                     match (med_o, med_c) {
                         (Some(o), Some(c)) if c != 0.0 => format!("{:.1}x", o / c),
-                        _ => "absent".to_string(),
+                        _ => "pending (nicht_gemessen)".to_string(),
                     },
-                    rho_all.map_or("absent".to_string(), |r| format!("{r:+.2}"))
+                    rho_all.map_or("pending (nicht_gemessen)".to_string(), |r| format!("{r:+.2}"))
                 );
             }
         }

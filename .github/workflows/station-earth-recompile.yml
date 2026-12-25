@@ -1,7 +1,12 @@
-# Earth-station archive diff: recompile the station tables from their public
-# sources and compare the bytes with the archived receipts (station_reference
-# hash, USGS raw JSON). The twelve legacy data-station compilers are not run
-# here: their raw archive snapshots are local-only and absent from the CI tree.
+# Earth-station recompile from public raw sources:
+# - NAIF ITRF93 station kernel plus the NN11 row parsed at runtime from the
+#   signed ESA-RO-FD-DP-0001 section 5.4.1 text layer hash-belegt in
+#   tools/harvest/testdata/station-earth/ (no private workshop checkout);
+# - live USGS geomag observatories JSON and live EarthScope FDSN station text;
+# - the twelve legacy station compilers driven from public raw sources with
+#   exact EPHS Earth slice + raw NAIF PCK (no fitted CF-86 binary).  Each output
+#   hash is compared with the archived target hash; differences are recorded in
+#   build/legacy-stations/report.tsv instead of blocking on an old snapshot.
 name: station-earth-recompile
 
 concurrency:
@@ -25,35 +30,47 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
-      - name: Checkout the archived station rows from the workshop
-        uses: actions/checkout@v7
-        with:
-          repository: omegaflow/workshop
-          ref: main
-          token: ${{ secrets.OMEGAFLOW_TOKEN }}
-          path: workshop
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            research/ephemerides/stations/nn11.tsv
-            research/sources/docs/doc.geomag-usgs-gov-ws-observatories.json
       - name: Fetch the NAIF ITRF93 station kernel with its recorded hash
         run: |
+          set -euo pipefail
           mkdir -p build/station-earth
           curl -sSfL -m 120 -o build/station-earth/earthstns_itrf93_260814.bsp \
             https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/stations/earthstns_itrf93_260814.bsp
           printf '%s  %s\n' \
             007eb0aad5dd022c6d61bdbfb2395680bd1eb31c49a8637d0b0a1cfbea737c6b \
             build/station-earth/earthstns_itrf93_260814.bsp | sha256sum -c -
+      - name: Verify the signed ESA text excerpt and parse the NN11 extra row
+        run: |
+          set -euo pipefail
+          raw=tools/harvest/testdata/station-earth/esa-ro-fd-dp-0001-5.4.1.txt
+          printf '%s  %s\n' \
+            c954f10bd888fca7b62533908a01023faf6110c7763d2b498db35681497947aa \
+            "$raw" | sha256sum -c -
+          LC_ALL=C awk '
+            /^ *New Norcia 1 +-2414\.066824 km/ {
+              line = $0
+              sub(/^ *New Norcia 1 +/, "", line)
+              gsub(/ km/, "", line)
+              split(line, p, /[[:space:]]+/)
+              printf "# ESA-RO-FD-DP-0001 section 5.4.1, operational 2005 setup: ITRF2000 at epoch 1997.0, no plate motion.\n"
+              printf "# station\tx_m\ty_m\tz_m\tvx_m_per_year\tvy_m_per_year\tvz_m_per_year\tepoch_year\treference\n"
+              printf "NN11\t%.3f\t%.3f\t%.3f\t0\t0\t0\t1997.0\tESA-RO-FD-DP-0001-5.4.1\n", p[1] * 1000.0, p[2] * 1000.0, p[3] * 1000.0
+              found = 1
+              exit
+            }
+            END { if (!found) exit 1 }
+          ' "$raw" > build/station-earth/nn11.tsv
+          printf '%s  %s\n' \
+            38f137e3eb7b3ad9723c8eb4a7f089198cd8466b0f817a6f4a47c0557f4a0dd9 \
+            build/station-earth/nn11.tsv | sha256sum -c -
       - name: Recompile the DSN station reference and record the archive diff
         run: |
+          set -euo pipefail
           cargo run --release -p omegaflow-harvest --bin station_reference_compiler -- \
             --bsp build/station-earth/earthstns_itrf93_260814.bsp \
-            --extra workshop/research/ephemerides/stations/nn11.tsv \
+            --extra build/station-earth/nn11.tsv \
             --body earth \
             --out build/station-earth/stations_itrf93_2005.tsv
-          # The old station-reference-cdn.yml saved the same kernel bytes under
-          # /tmp/earthstns.bsp. The compiler writes the kernel basename into the
-          # reference column, so eac212… is the table with reference=earthstns.bsp.
           sed 's/earthstns_itrf93_260814\.bsp/earthstns.bsp/g' \
             build/station-earth/stations_itrf93_2005.tsv \
             > build/station-earth/stations_itrf93_2005.oldref.tsv
@@ -63,12 +80,14 @@ jobs:
           {
             echo "kernel_sha256 007eb0aad5dd022c6d61bdbfb2395680bd1eb31c49a8637d0b0a1cfbea737c6b"
             echo "kernel_url https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/stations/earthstns_itrf93_260814.bsp"
-            echo "archive_source .github/workflows/station-reference-cdn.yml at 3a96e7507..e20a97c54^ (kernel saved as /tmp/earthstns.bsp)"
+            echo "nn11_raw_sha256 c954f10bd888fca7b62533908a01023faf6110c7763d2b498db35681497947aa"
+            echo "nn11_tsv_sha256 38f137e3eb7b3ad9723c8eb4a7f089198cd8466b0f817a6f4a47c0557f4a0dd9"
+            echo "nn11_source ESA-RO-FD-DP-0001 section 5.4.1 operational 2005 New Norcia 1 row"
             echo "archive_sha256 ${archive_sha}"
             echo "recompiled_sha256 ${raw_sha}"
             echo "recompiled_old_reference_name_sha256 ${oldref_sha}"
             if [ "$oldref_sha" = "$archive_sha" ]; then
-              echo "archive_diff: only the reference filename column differs (earthstns_itrf93_260814.bsp vs old workflow /tmp/earthstns.bsp); all station rows and NN11 are byte-identical after normalizing that column"
+              echo "archive_diff: only the reference filename column differs (earthstns_itrf93_260814.bsp vs old workflow /tmp/earthstns.bsp); all 20 DSS rows and NN11 are byte-identical after normalizing that column"
             else
               echo "archive_diff: station table differs beyond the reference filename column"
             fi
@@ -81,25 +100,14 @@ jobs:
           if [ "$oldref_sha" != "$archive_sha" ]; then
             exit 1
           fi
-      - name: Diff the archived USGS geomag response and recompile the station list
+      - name: Fetch the live USGS geomag response and compile the station list
         run: |
+          set -euo pipefail
           curl -sSfL -m 120 \
             'https://geomag.usgs.gov/ws/observatories/?format=json' \
             -o build/station-earth/usgs_observatories.live.json
-          sha256sum workshop/research/sources/docs/doc.geomag-usgs-gov-ws-observatories.json \
-            build/station-earth/usgs_observatories.live.json \
+          sha256sum build/station-earth/usgs_observatories.live.json \
             | tee build/station-earth/usgs-observatories.sha256
-          if cmp -s \
-            workshop/research/sources/docs/doc.geomag-usgs-gov-ws-observatories.json \
-            build/station-earth/usgs_observatories.live.json; then
-            echo 'usgs geomag response: byte-identical to the archived response'
-          else
-            echo 'usgs geomag response: differs from the archived response'
-            diff -u \
-              workshop/research/sources/docs/doc.geomag-usgs-gov-ws-observatories.json \
-              build/station-earth/usgs_observatories.live.json \
-              > build/station-earth/usgs-observatories.diff || true
-          fi
           cargo run --release -p omegaflow-harvest --bin usgs_geomag_stations_compiler -- \
             --out build/station-earth/usgs_observatories.txt
           sha256sum build/station-earth/usgs_observatories.txt
@@ -116,3 +124,323 @@ jobs:
         with:
           name: station-earth-recompile
           path: build/station-earth/
+
+  legacy-stations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 420
+    env:
+      KNMI_API_KEY: ${{ secrets.KNMI_API_KEY }}
+      EARTHDATA_EDL_TOKEN: ${{ secrets.EARTHDATA_EDL_TOKEN }}
+      EUMETSAT_KEY: ${{ secrets.EUMETSAT_KEY }}
+      EUMETSAT_SECRET: ${{ secrets.EUMETSAT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build the twelve legacy station compilers
+        run: |
+          cargo build --release -p omegaflow-harvest \
+            --bin dwd_cdc_compiler --bin ecad_compiler --bin knmi_compiler \
+            --bin las_compiler --bin aodn_compiler --bin radnet_compiler \
+            --bin surfrad_compiler --bin open_lidar_data_compiler \
+            --bin modvolc_compiler --bin worldclim_compiler \
+            --bin its_live_compiler --bin eumetsat_mtg_li_fetch
+      - name: Fetch the exact EPHS Earth slice and raw NAIF PCK, prepare the report
+        run: |
+          set -euo pipefail
+          mkdir -p build/legacy-stations
+          REPORT=build/legacy-stations/report.tsv
+          : > "$REPORT"
+          cat > build/legacy-stations/report.sh <<'EOF'
+          REPORT=build/legacy-stations/report.tsv
+          report_source() {
+            local compiler="$1" name="$2" url="$3" file="${4:-}"
+            local sha="absent"
+            if [ -n "$file" ] && [ -f "$file" ]; then
+              sha=$(sha256sum "$file" | cut -d' ' -f1)
+            fi
+            printf 'SOURCE\t%s\t%s\t%s\t%s\n' "$compiler" "$name" "$url" "$sha" >> "$REPORT"
+          }
+          report_compare() {
+            local kind="$1" label="$2" expected="$3" actual="$4" file="$5"
+            local diff=differs
+            if [ "$actual" = "$expected" ]; then diff=identical; fi
+            printf '%s\t%s\ttarget=%s\tmeasured=%s\tdiff=%s\tfile=%s\n' \
+              "$kind" "$label" "$expected" "$actual" "$diff" "$file" >> "$REPORT"
+          }
+          report_output() {
+            local label="$1" expected="$2" file="$3"
+            local actual="absent"
+            if [ -f "$file" ]; then actual=$(sha256sum "$file" | cut -d' ' -f1); fi
+            report_compare OUTPUT "$label" "$expected" "$actual" "$file"
+          }
+          report_note() {
+            printf 'NOTE\t%s\t%s\n' "$1" "$2" >> "$REPORT"
+          }
+          EOF
+          base=https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de
+          slice=build/legacy-stations/ephemeris_de440s_earth.slice
+          curl -sSfL --retry 5 --retry-all-errors -m 300 -o "$slice" \
+            "$base/ephemeris_de440s_earth.slice"
+          printf '%s  %s\n' \
+            306c092d565a0b51c1bdc30ae1972908c157b736abf3ada286ee9dcbff1d385b \
+            "$slice" | sha256sum -c -
+          pck=build/legacy-stations/pck00011.tpc
+          curl -sSfL --retry 5 --retry-all-errors -m 120 -o "$pck" \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc
+          printf '%s  %s\n' \
+            3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1 \
+            "$pck" | sha256sum -c -
+          source build/legacy-stations/report.sh
+          report_source earth_ephemeris ephem_de440s_earth_slice "$base/ephemeris_de440s_earth.slice" "$slice"
+          report_source earth_pck pck00011.tpc https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc "$pck"
+          report_note earth_frame "exact EPHS slice + raw PCK; no fitted CF-86 binary; old targets ephemeris_earth.bin d3a59f22ad772b7c989808124a96fa73b6eba543eb9ae370ac8274548dae9b5a and 4c708301728186efaa4fe4307fa2765c9531ae419d4187138d1b03a2c69e52d6 are retired"
+      - name: Recompile dwd_cdc from the public DWD recent archive
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          mkdir -p build/legacy-stations/dwd/out
+          url=https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
+          zip=build/legacy-stations/dwd/tageswerte_KL_00044_akt.zip
+          curl -sSfL --retry 3 -m 300 -o "$zip" "$url"
+          report_source dwd_cdc tageswerte_KL_00044_akt.zip "$url" "$zip"
+          ./target/release/dwd_cdc_compiler --body earth --station 00044 \
+            --input "$zip" \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/dwd/out
+          out=build/legacy-stations/dwd/out
+          report_output dwd_cdc_max 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 "$out/dwd_cdc_00044_dwd_air_temperature_max.bin"
+          report_output dwd_cdc_mean 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 "$out/dwd_cdc_00044_dwd_air_temperature_mean.bin"
+          report_output dwd_cdc_min 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 "$out/dwd_cdc_00044_dwd_air_temperature_min.bin"
+          report_output dwd_cdc_precipitation 5494e7ce8253424a8d97608512a9dc58a5f115e1ac4eb395f3d260f087ab338c "$out/dwd_cdc_00044_dwd_precipitation_height.bin"
+          report_output dwd_cdc_relative_humidity 28a8c7926806dc347083b9a097bb8a0b7aef88583feb8894988d0df04405af84 "$out/dwd_cdc_00044_dwd_relative_humidity.bin"
+          report_output dwd_cdc_vapour_pressure 6db67bc71f6cc74ece62af515ce2f8d7efbf7557eea58f5ead64e128c43d7bac "$out/dwd_cdc_00044_dwd_vapour_pressure.bin"
+      - name: Recompile ecad from the public ECA_blend_tx.zip archive
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          mkdir -p build/legacy-stations/ecad/out
+          url=https://knmi-ecad-assets-prd.s3.amazonaws.com/download/ECA_blend_tx.zip
+          zip=build/legacy-stations/ecad/ECA_blend_tx.zip
+          curl -sSfL --retry 3 -m 1800 -o "$zip" "$url"
+          report_source ecad ECA_blend_tx.zip "$url" "$zip"
+          raw=$(sha256sum "$zip" | cut -d' ' -f1)
+          report_compare RAW ecad_raw c7e1f157d76b1dcff2469e05d82566a4c37e864ce42322e94dad601acd3965ed "$raw" "$zip"
+          ./target/release/ecad_compiler --body earth \
+            --lat 56.86666666666667 --lon 14.8 --alt 166 \
+            --zip "$zip" --member TX_STAID000001.txt \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/ecad/out
+          report_output ecad_tx a4d99e9b7cda6a574fe8097cd4e2cec75eee5d3ca63e97c0470d6281e2084a92 \
+            build/legacy-stations/ecad/out/ecad_eca_tx_TX_STAID000001.bin
+          rm -f "$zip"
+      - name: Recompile knmi from the public keyed EDR endpoint when the secret is present
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          if [ -n "${KNMI_API_KEY:-}" ]; then
+            mkdir -p build/legacy-stations/knmi/out
+            ./target/release/knmi_compiler --body earth \
+              --out build/legacy-stations/knmi/out \
+              --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+              --pck build/legacy-stations/pck00011.tpc \
+              --edr --edr-collection 10-minute-in-situ-meteorological-observations \
+              --edr-dump build/legacy-stations/knmi/edr-dump
+            out=build/legacy-stations/knmi/out
+            air=$(printf '%s\n' "$out"/*_air_temperature.bin | head -n1)
+            gust=$(printf '%s\n' "$out"/*_wind_gust.bin | head -n1)
+            speed=$(printf '%s\n' "$out"/*_wind_speed.bin | head -n1)
+            report_output knmi_air_temperature f50a25e724de6a6b5b19919a8fb1983393510598e2ef60bcb857b45409453ede "$air"
+            report_output knmi_wind_gust 8536580fab95db10accf5a43b7ba5eb4dd9da33d2be882579e39e37254e2a06d "$gust"
+            report_output knmi_wind_speed 44cff58620b68f6e9158f6eeb9f40f0191c4d95ab25ba6556e1ab2d88d85810e "$speed"
+            rm -rf build/legacy-stations/knmi/edr-dump
+          else
+            report_note knmi "source=https://api.dataplatform.knmi.nl/edr/v1 access=KNMI_API_KEY_absent_in_ci_secrets status=not_run; targets f50a25e7 8536580f 44cff586 stay external"
+          fi
+      - name: Recompile las from the public USGS EPT tile
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          url=https://usgs-lidar-public.s3.amazonaws.com/AK_BrooksCamp_2012/ept-data/0-0-0-0.laz
+          file=build/legacy-stations/las_0-0-0-0.laz
+          curl -sSfL --retry 3 -m 600 -o "$file" "$url"
+          printf '%s  %s\n' \
+            bda94e290319eb03f2cccc35edb52da2f739d971d424d4c2bf09d6a4250471c2 \
+            "$file" | sha256sum -c -
+          report_source las 0-0-0-0.laz "$url" "$file"
+          ./target/release/las_compiler --body earth --input "$file" \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/las_brooks_camp_2012.bin
+          report_output las e44661ce9a75b1519e4f30e13ed103817cc4695790aaa4ae339a3a5b90be90b6 \
+            build/legacy-stations/las_brooks_camp_2012.bin
+      - name: Recompile aodn from the public THREDDS OPeNDAP dataset
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          mkdir -p build/legacy-stations/aodn/out
+          base=https://thredds.aodn.org.au/thredds/dodsC/IMOS/ANMN/NRS/NRSMAI/aggregated_timeseries/IMOS_ANMN-NRS_TZ_20080411_NRSMAI_FV01_TEMP-aggregated-timeseries_END-20260421_C-20260919.nc
+          curl -sSfL --retry 3 -m 120 -o build/legacy-stations/aodn.dds "$base.dds"
+          report_source aodn dds "$base.dds" build/legacy-stations/aodn.dds
+          ./target/release/aodn_compiler --var TEMP --body earth --url "$base" \
+            --start 0 --count 64 \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/aodn/out
+          report_output aodn_temp_0_64 325437a0dcac8678febd76bab0375da2990ac695779be559c289c59dd84f2a6a \
+            build/legacy-stations/aodn/out/aodn_temp_0_64.bin
+      - name: Recompile radnet from the live EPA efservice tables and AGOL layer
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          agol_url='https://services.arcgis.com/XG15cJAlne2vxtgt/arcgis/rest/services/EPA_Radiation_Air_Monitors/FeatureServer/0/query?where=1%3D1&outFields=name,city,state,State_Abbr,type,url&returnGeometry=true&outSR=4326&f=json'
+          agol=build/legacy-stations/radnet_agol.json
+          curl -sSfL --retry 3 -m 180 -o "$agol" "$agol_url"
+          report_source radnet agol "$agol_url" "$agol"
+          ./target/release/radnet_compiler --body earth \
+            --root https://data.epa.gov/efservice --agol "$agol" \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/radnet.bin
+          report_output radnet a57bb4dfb140f60a7bcc3b23381bd74a8304fb3d2594122e6ef957aa710a43e1 \
+            build/legacy-stations/radnet.bin
+      - name: Recompile surfrad from the public NOAA table
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          mkdir -p build/legacy-stations/surfrad/out
+          url=https://gml.noaa.gov/aftp/data/radiation/surfrad/tbl/2024/tbl24001.dat
+          file=build/legacy-stations/tbl24001.dat
+          curl -sSfL --retry 3 -m 300 -o "$file" "$url"
+          printf '%s  %s\n' \
+            12fc28e9a4e575bfa580359e48ec0ea671a88ec59371f3a0ff6962528d8eae20 \
+            "$file" | sha256sum -c -
+          report_source surfrad tbl24001.dat "$url" "$file"
+          ./target/release/surfrad_compiler --station tbl --year 2024 --doy 001 \
+            --body earth --input "$file" \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/surfrad/out
+          out=build/legacy-stations/surfrad/out
+          report_output surfrad_direct_normal 15b907b4b91fe9c958910bd8f2786dc4bdaf4073dbeff79d813541f733bd6529 \
+            "$out/surfrad_tbl_2024001_surfrad_direct_normal.bin"
+          report_output surfrad_shortwave_down 26866a7cba4af6c65b72bcd7e2ff6ceeeffbd398567ef9ec0556db783c406760 \
+            "$out/surfrad_tbl_2024001_surfrad_shortwave_down.bin"
+      - name: Recompile open_lidar_data from the public COPC and declared EPSG table
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          readme_url=https://raw.githubusercontent.com/flai-ai/open-lidar-data/main/README.md
+          readme=build/legacy-stations/open_lidar_readme.md
+          curl -sSfL --retry 3 -m 120 -o "$readme" "$readme_url"
+          report_source open_lidar_data readme "$readme_url" "$readme"
+          epsg=$(awk -F'|' '/data\/BE\/EODaS\/LiDAR/ {gsub(/[[:space:]]/, "", $3); print $3; exit}' "$readme")
+          case "$epsg" in [0-9]*) ;; *) echo "declared EPSG row absent in $readme_url" >&2; exit 1 ;; esac
+          report_note open_lidar_data "declared_crs_source=$readme_url epsg=$epsg"
+          url=https://open-lidar-data.s3.amazonaws.com/data/BE/EODaS/LiDAR_DHMV_II-2013-2015/copc/LiDAR_DHMV_2_P1_ATL12104_ES_52500_217000.copc.laz
+          file=build/legacy-stations/open_lidar.copc.laz
+          curl -sSfL --retry 3 -m 600 -o "$file" "$url"
+          report_source open_lidar_data copc "$url" "$file"
+          ./target/release/open_lidar_data_compiler --input "$file" --body earth \
+            --crs "$epsg" \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/open_lidar_data_be_dhmv2.bin
+          report_output open_lidar_data 897977d495e9ebc441c493ce711a571405d6c9eb44b2b80fc1f0a9210b85c928 \
+            build/legacy-stations/open_lidar_data_be_dhmv2.bin
+      - name: Recompile modvolc from the public keyed LAADS granules when the token is present
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          if [ -n "${EARTHDATA_EDL_TOKEN:-}" ]; then
+            g_url=https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD021KM/2024/162/MOD021KM.A2024162.1045.061.2024162192022.hdf
+            m_url=https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD03/2024/162/MOD03.A2024162.1045.061.2024162172421.hdf
+            g_file=build/legacy-stations/MOD021KM.A2024162.1045.061.2024162192022.hdf
+            m_file=build/legacy-stations/MOD03.A2024162.1045.061.2024162172421.hdf
+            curl -sSfL --retry 3 -m 900 -H "Authorization: Bearer ${EARTHDATA_EDL_TOKEN}" -o "$g_file" "$g_url"
+            curl -sSfL --retry 3 -m 900 -H "Authorization: Bearer ${EARTHDATA_EDL_TOKEN}" -o "$m_file" "$m_url"
+            printf '%s  %s\n' 75beb79695407a58feaf4fa3ea6fc5c90f76c01d06042ac4e9ae27c724802230 "$g_file" | sha256sum -c -
+            printf '%s  %s\n' 48c1881644eadb152b29d252b652f0f229e941646a1b36eeda3ae6012b785bc5 "$m_file" | sha256sum -c -
+            report_source modvolc MOD021KM "$g_url" "$g_file"
+            report_source modvolc MOD03 "$m_url" "$m_file"
+            ./target/release/modvolc_compiler --granule "$g_file" --mod03 "$m_file" \
+              --out build/legacy-stations/modvolc.dat
+            actual=$(sha256sum build/legacy-stations/modvolc.dat | cut -d' ' -f1)
+            case "$actual" in 4be11748*) diff=prefix_matches ;; *) diff=prefix_differs ;; esac
+            printf 'OUTPUT\tmodvolc\ttarget_prefix=4be11748\tmeasured=%s\tdiff=%s\tfile=build/legacy-stations/modvolc.dat\n' \
+              "$actual" "$diff" >> "$REPORT"
+            rm -f "$g_file" "$m_file"
+          else
+            report_note modvolc "source=https://ladsweb.modaps.eosdis.nasa.gov/ access=EARTHDATA_EDL_TOKEN_absent_in_ci_secrets status=not_run; full_target_sha256_absent_in_tree prefix_only=4be11748 MOD03_sha256=48c1881644eadb152b29d252b652f0f229e941646a1b36eeda3ae6012b785bc5"
+          fi
+      - name: Recompile worldclim from the public WorldClim 2.1 tavg zip
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          mkdir -p build/legacy-stations/worldclim/out
+          url=https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_tavg.zip
+          file=build/legacy-stations/wc2.1_10m_tavg.zip
+          curl -sSfL --retry 3 -m 600 -o "$file" "$url"
+          printf '%s  %s\n' \
+            5e567dcfe94379b94229492849ce91078b1c6e5210aaf435fba449fae6b95405 \
+            "$file" | sha256sum -c -
+          report_source worldclim wc2.1_10m_tavg.zip "$url" "$file"
+          ./target/release/worldclim_compiler --body earth --input "$file" \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/worldclim/out
+          report_output worldclim_tavg_10m 7eb68173ca4957d91f46f1c15f04056a9f690080e8be1b2fba819626eb41a998 \
+            build/legacy-stations/worldclim/out/worldclim_tavg_10m.bin
+          rm -f "$file"
+      - name: Recompile its_live from the public STAC response and linked netCDF granules
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          url=https://stac.itslive.cloud/collections/itslive-granules/items
+          file=build/legacy-stations/itslive_items.json
+          curl -sSfL --retry 3 -m 180 -o "$file" "$url"
+          report_source its_live stac_items "$url" "$file"
+          ./target/release/its_live_compiler --items "$file" --body earth \
+            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+            --pck build/legacy-stations/pck00011.tpc \
+            --out build/legacy-stations/its_live_velocity.bin
+          report_output its_live_velocity 82b894c695675ccdae87f55c12a0e8737a0c8db7a7966b8e7914007e0aef358a \
+            build/legacy-stations/its_live_velocity.bin
+      - name: Fetch the public MTG LI catalogue and the keyed BODY product when secrets are present
+        run: |
+          set -euo pipefail
+          source build/legacy-stations/report.sh
+          os_url='https://api.eumetsat.int/data/search-products/1.0.0/os?pi=EO:EUM:DAT:0691&c=1'
+          os_file=build/legacy-stations/mtg_li_search.xml
+          curl -sSfL --retry 3 -m 120 -o "$os_file" "$os_url"
+          report_source mtg_li opensearch "$os_url" "$os_file"
+          ./target/release/eumetsat_mtg_li_fetch --collection EO:EUM:DAT:0691 --count 1 --check || true
+          if [ -n "${EUMETSAT_KEY:-}" ] && [ -n "${EUMETSAT_SECRET:-}" ]; then
+            ./target/release/eumetsat_mtg_li_fetch --collection EO:EUM:DAT:0691 --count 1
+            shopt -s nullglob
+            bodies=(data/api.eumetsat.int/EO%3AEUM%3ADAT%3A0691/*BODY*.nc)
+            if [ ${#bodies[@]} -gt 0 ]; then
+              cp "${bodies[0]}" build/legacy-stations/mtg_li_l2.nc
+              report_output mtg_li d85e7a06daabebd169ddf991f6e4fe70a5d4500ed4c20aa2e0c4e5ef2c1dd679 \
+                build/legacy-stations/mtg_li_l2.nc
+              rm -f "${bodies[0]}"
+            else
+              report_note mtg_li "source=api.eumetsat.int access=secrets_present status=body_file_absent"
+            fi
+          else
+            report_note mtg_li "source=api.eumetsat.int access=EUMETSAT_KEY_EUMETSAT_SECRET_absent_in_ci_secrets status=not_run; target d85e7a06daabebd169ddf991f6e4fe70a5d4500ed4c20aa2e0c4e5ef2c1dd679 is the retired product snapshot"
+          fi
+      - name: Record the complete legacy report
+        if: always()
+        run: |
+          test -f build/legacy-stations/report.tsv && cat build/legacy-stations/report.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-stations-recompile
+          path: |
+            build/legacy-stations/report.tsv
+            build/legacy-stations/**/*.bin
+            build/legacy-stations/*.dat
+            build/legacy-stations/*.sha256

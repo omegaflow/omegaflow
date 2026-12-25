@@ -829,11 +829,7 @@ fn main() {
     );
 
     println!();
-    println!("=== Pre-fix paper row (not comparable to the post-fix surrogate machine) ===");
     println!(
-        "paper n 44: ϖ R 5.83e-2 vs uniform null mean 1.35e-1, threshold 2.770e-1 → still; fam 7.2822e-1 pre-fix, no family above. This row is carried, not re-measured, and is excluded from the max-null."
-    );
-    println!(
-        "today's probe measures the angular threads and the band geometry; it does not rerun the ±400 yr N-body residue/TE (the paper's fam-machine state is pre-fix)."
+        "today's probe measures the angular threads and the band geometry; it does not carry a paper result row and does not rerun the ±400 yr N-body residue/TE."
     );
 }

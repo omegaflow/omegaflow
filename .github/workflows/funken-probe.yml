@@ -47,6 +47,42 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch the EPHS Sun/Earth slice copies and raw NAIF PCK
+        run: |
+          set -euo pipefail
+          mkdir -p build/ephemeris
+          base=https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de
+          extract_sha() {
+            awk -v gen="de440s" -v body="$1" '
+              BEGIN { RS = ""; FS = "\n" }
+              {
+                g = ""; b = ""; h = "";
+                for (i = 1; i <= NF; i++) {
+                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                  if ($i ~ /^body /) {
+                    b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1]
+                  }
+                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                }
+                if (g == gen && b == body) print h
+              }
+            ' phi/ephemerides.φ
+          }
+          for body in sun earth; do
+            expected=$(extract_sha "$body")
+            test -n "$expected"
+            curl -sSfL --retry 5 --retry-all-errors -m 300 \
+              -o "build/ephemeris/ephemeris_de440s_${body}.slice" \
+              "$base/ephemeris_de440s_${body}.slice"
+            printf '%s  %s\n' "$expected" "build/ephemeris/ephemeris_de440s_${body}.slice" >> build/ephemeris/slice_hashes.sha256
+          done
+          sha256sum -c build/ephemeris/slice_hashes.sha256
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/ephemeris/pck00011.tpc \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc
+          printf '%s  %s\n' \
+            3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1 \
+            build/ephemeris/pck00011.tpc | sha256sum -c -
       - name: Run the TDB-Rømer coincidence probe (Funke 5 — calibration pair, equal arrival time at opposite sightlines)
         run: |
           {
@@ -54,6 +90,9 @@ jobs:
             cargo run --release -p omegaflow-measure --bin tdb_coincidence_probe -- \
               --ra1 0 --dec1 0 --t1 60000 \
               --ra2 180 --dec2 0 --t2 60000 \
+              --slice build/ephemeris/ephemeris_de440s_sun.slice \
+              --slice build/ephemeris/ephemeris_de440s_earth.slice \
+              --pck build/ephemeris/pck00011.tpc \
               --window-s "${{ inputs.tdb_window_s }}"
           } > funken-tdb-coincidence.txt
       - uses: actions/upload-artifact@v4

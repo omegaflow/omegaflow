@@ -4569,7 +4569,8 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        if let Some(eph) = parse_ephemeris_binary(&buf) {
+        let name = src.body.as_deref().unwrap_or("");
+        if let Some(eph) = parse_exact_ephemeris_named(&buf, name) {
             return ExtractResult::WithEphemeris(vec![], Box::new(eph));
         }
         return ExtractResult::Measurements(vec![]);
@@ -4675,12 +4676,10 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             return ExtractResult::WithEphemeris(
                 vec![],
                 Box::new(BodyEphemeris {
-                    granules: Vec::new(),
-                    rotation_matrices: Vec::new(),
+                    exact: None,
                     props: None,
                     medium: None,
                     orbit: Some(rec),
-                    granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
                 }),
             );
         }

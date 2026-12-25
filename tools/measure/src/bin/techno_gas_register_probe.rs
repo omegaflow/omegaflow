@@ -629,7 +629,9 @@ fn run(
         "      CFCl3 11.8 um covers {} hosts, CF2Cl2 10.8 um {} hosts, SF6 10.7 um {} hosts — on these hosts the species band lies in an observed spectrum; the absence there is a true null above the band (numeric detection limit per host: pending, published in no source)\n",
         per_species_observable["CFCl3"], per_species_observable["CF2Cl2"], per_species_observable["SF6"]
     ));
-    out.push_str(&"      CF4/NF3: band location not measured in the verdict sources — observability pending; NO2 0.2-0.7 um: edge coverage only from ~0.6 um in NIRSpec spectra, the full visible channel is not observed here — pending\n".to_string());
+    out.push_str(
+        "      CF4/NF3/NO2: band coverage where not measured in the verdict sources stays pending\n",
+    );
     out.push_str(
         "      where neither band coverage nor a numeric detection limit is measured, the absence stays pending — never claimed as \"sub-floor\" (0 honored, no fabrication)\n",
     );
@@ -649,7 +651,7 @@ fn run(
     out.push_str(&sensitivity_hits);
     out.push('\n');
     out.push_str(&format!(
-        "solar F/Cl basis: F/H {:.2e}, Cl/H {:.2e} (Anders-Grevesse 1989; the halogen species floors scale linearly with the F/Cl basis — a 0.2-dex shift changes no verdict)\n",
+        "solar F/Cl basis: F/H {:.2e}, Cl/H {:.2e} (Anders-Grevesse 1989; the halogen species floors scale with this basis)\n",
         solar7[5], solar7[6]
     ));
 

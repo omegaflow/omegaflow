@@ -17,12 +17,52 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch the EPHS Sun/Earth slice copies and raw NAIF PCK
+        run: |
+          set -euo pipefail
+          mkdir -p build/ephemeris tmp
+          base=https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de
+          extract_sha() {
+            awk -v gen="de440s" -v body="$1" '
+              BEGIN { RS = ""; FS = "\n" }
+              {
+                g = ""; b = ""; h = "";
+                for (i = 1; i <= NF; i++) {
+                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                  if ($i ~ /^body /) {
+                    b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1]
+                  }
+                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                }
+                if (g == gen && b == body) print h
+              }
+            ' phi/ephemerides.φ
+          }
+          for body in sun earth; do
+            expected=$(extract_sha "$body")
+            test -n "$expected"
+            curl -sSfL --retry 5 --retry-all-errors -m 300 \
+              -o "build/ephemeris/ephemeris_de440s_${body}.slice" \
+              "$base/ephemeris_de440s_${body}.slice"
+            printf '%s  %s\n' "$expected" "build/ephemeris/ephemeris_de440s_${body}.slice" >> build/ephemeris/slice_hashes.sha256
+          done
+          sha256sum -c build/ephemeris/slice_hashes.sha256
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/ephemeris/pck00011.tpc \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc
+          printf '%s  %s\n' \
+            3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1 \
+            build/ephemeris/pck00011.tpc | sha256sum -c -
       - name: Run the LSST live scan (Fink/LSST anonymous cone) and the RR Lyrae / EB positive-control layer
         run: |
           mkdir -p tmp
           {
             echo "SHA $(git rev-parse HEAD)"
-            cargo run --release -p omegaflow-measure --bin lsst_anomaly_probe -- --cone 148.84,2.55,260,24
+            cargo run --release -p omegaflow-measure --bin lsst_anomaly_probe -- \
+              --sun-slice build/ephemeris/ephemeris_de440s_sun.slice \
+              --earth-slice build/ephemeris/ephemeris_de440s_earth.slice \
+              --pck build/ephemeris/pck00011.tpc \
+              --cone 148.84,2.55,260,24
             BIN=tmp/lsst_lightcurves_cone_148.84000_2.55000_260.bin
             MAP=tmp/lsst_cone_object_map_148.84000_2.55000_260.csv
             if [ -f "$BIN" ] && [ -f "$MAP" ]; then
@@ -30,7 +70,11 @@ jobs:
             else
               echo "lsst_color_coupling_probe: no LSS1 asset produced by the live cone — the positive-control layer stays void (0 honored)"
             fi
-            cargo run --release -p omegaflow-measure --bin lsst_anomaly_probe -- --cone 150.22889,1.39466,260,24
+            cargo run --release -p omegaflow-measure --bin lsst_anomaly_probe -- \
+              --sun-slice build/ephemeris/ephemeris_de440s_sun.slice \
+              --earth-slice build/ephemeris/ephemeris_de440s_earth.slice \
+              --pck build/ephemeris/pck00011.tpc \
+              --cone 150.22889,1.39466,260,24
             CTRL_BIN=tmp/lsst_lightcurves_cone_150.22889_1.39466_260.bin
             CTRL_MAP=tmp/lsst_cone_object_map_150.22889_1.39466_260.csv
             if [ -f "$CTRL_BIN" ] && [ -f "$CTRL_MAP" ]; then

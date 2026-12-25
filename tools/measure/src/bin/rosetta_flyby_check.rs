@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use omegaflow::archivar::geoid::{WGS84_A_M, WGS84_F};
 use omegaflow::archivar::{
     aem, aux, body_barycenter_position, csp, embedded_lsk, gfc, icrs_to_body_geodetic, oem,
-    parse_ephemeris_binary, parse_iso_tdb, parse_iso_tdb_label, srp, tdm,
+    parse_exact_ephemeris, parse_iso_tdb, parse_iso_tdb_label, srp, tdm,
 };
 use omegaflow::mathematikerin::tropo;
 
@@ -210,7 +210,7 @@ fn main() {
         }
     }
     let Some(lsk) = embedded_lsk() else {
-        println!("rosetta-check: leap seconds absent — the time fold has no leap seconds");
+        println!("rosetta-check: leap seconds pending (nicht_gemessen) — the time fold has no leap seconds");
         return;
     };
 
@@ -231,13 +231,13 @@ fn main() {
                     gravity_path.display()
                 ),
             },
-            Err(_) => println!("rosetta-check: {} absent", gravity_path.display()),
+            Err(_) => println!("rosetta-check: {} pending (nicht_gemessen)", gravity_path.display()),
         }
     }
 
     let oem_path = package.join("ros.oem");
     let Ok(oem_text) = std::fs::read_to_string(&oem_path) else {
-        println!("rosetta-check: {} absent", oem_path.display());
+        println!("rosetta-check: {} pending (nicht_gemessen)", oem_path.display());
         return;
     };
     let Some(segments) = oem::parse_oem(&oem_text) else {
@@ -270,7 +270,7 @@ fn main() {
 
     if !earth_bin.as_os_str().is_empty() {
         match std::fs::read(&earth_bin) {
-            Ok(bytes) => match parse_ephemeris_binary(&bytes) {
+            Ok(bytes) => match parse_exact_ephemeris(&bytes) {
                 Some(earth) => {
                     let mut map = std::collections::HashMap::new();
                     map.insert(body.clone(), earth);
@@ -294,7 +294,7 @@ fn main() {
                                         -depth,
                                         (WGS84_A_M * WGS84_F) / 1000.0
                                     ),
-                                    None => println!("rosetta-check: pole test returned absent"),
+                                    None => println!("rosetta-check: pole test returned pending (nicht_gemessen)"),
                                 }
                                 let point = [
                                     centre[0] + position[0] * 1000.0,
@@ -312,12 +312,12 @@ fn main() {
                                         );
                                     }
                                     None => {
-                                        println!("rosetta-check: library path returned absent")
+                                        println!("rosetta-check: library path returned pending (nicht_gemessen)")
                                     }
                                 }
                             }
                             None => {
-                                println!("rosetta-check: earth position absent at {seconds:.1}")
+                                println!("rosetta-check: earth position pending (nicht_gemessen) at {seconds:.1}")
                             }
                         },
                         None => println!("rosetta-check: perigee epoch does not parse"),
@@ -325,7 +325,7 @@ fn main() {
                 }
                 None => println!("rosetta-check: {} is not an ephemeris", earth_bin.display()),
             },
-            Err(_) => println!("rosetta-check: {} absent", earth_bin.display()),
+            Err(_) => println!("rosetta-check: {} pending (nicht_gemessen)", earth_bin.display()),
         }
     }
 
@@ -448,7 +448,7 @@ fn main() {
                 argp_deg - REFERENCE_ARGP_DEG,
                 match v_inf {
                     Some(x) => format!("{x:.7} km/s (delta {:+.7})", x - REFERENCE_VINF_KM_S),
-                    None => "absent — a is not negative".to_string(),
+                    None => "pending (nicht_gemessen) — a is not negative".to_string(),
                 }
             );
         }
@@ -473,7 +473,7 @@ fn main() {
     let reference_tdb = match lsk.unix_to_tdb(reference_unix) {
         Some(t) => t,
         None => {
-            println!("rosetta-check: leap-second fold absent at the reference epoch");
+            println!("rosetta-check: leap-second fold pending (nicht_gemessen) at the reference epoch");
             return;
         }
     };
@@ -554,7 +554,7 @@ fn main() {
         ] {
             let path = aux_dir.join(file);
             let Ok(text) = std::fs::read_to_string(&path) else {
-                println!("rosetta-check: {} absent", path.display());
+                println!("rosetta-check: {} pending (nicht_gemessen)", path.display());
                 continue;
             };
             let Some(parsed) = aux::parse_aux(&text) else {
@@ -938,7 +938,7 @@ fn main() {
             Some(declared) => declared as usize,
             None => {
                 println!(
-                    "rosetta-check: the AEM declares no interpolation degree — the attitude check is absent"
+                    "rosetta-check: the AEM declares no interpolation degree — the attitude check is pending (nicht_gemessen)"
                 );
                 return;
             }
@@ -1010,7 +1010,7 @@ fn main() {
                     delta(*first, enter),
                     delta(*second, exit)
                 ),
-                _ => println!("rosetta-check: -X visibility crossings absent"),
+                _ => println!("rosetta-check: -X visibility crossings pending (nicht_gemessen)"),
             }
             match minus_z.first() {
                 Some(first) => println!(
@@ -1018,7 +1018,7 @@ fn main() {
                     (first - base) / 60.0,
                     delta(*first, z_enter)
                 ),
-                None => println!("rosetta-check: -Z visibility crossing absent"),
+                None => println!("rosetta-check: -Z visibility crossing pending (nicht_gemessen)"),
             }
             let mut worst: f64 = 0.0;
             let mut worst_at = 0.0;
@@ -1095,7 +1095,7 @@ fn main() {
                             "rosetta-check: candidate at the -Z crossing — {name}: {a:.2} deg"
                         ),
                         None => {
-                            println!("rosetta-check: candidate at the -Z crossing — {name}: absent")
+                            println!("rosetta-check: candidate at the -Z crossing — {name}: pending (nicht_gemessen)")
                         }
                     }
                 }
@@ -1162,13 +1162,13 @@ fn main() {
             .iter()
             .filter_map(|(name, present)| (!*present).then_some(*name))
             .collect();
-        let planets_present = planets_dir.join("ephemeris_earth.bin").exists()
+        let planets_present = planets_dir.join("ephemeris_earth.slice").exists()
             || std::fs::read_dir(&planets_dir)
                 .ok()
                 .is_some_and(|mut entries| entries.next().is_some());
         println!(
             "rosetta-check: fit {spec} target passes {passes} — {messages} TDM message(s), {observations} observation(s), planet directory {}",
-            if planets_present { "present" } else { "absent" }
+            if planets_present { "present" } else { "pending (nicht_gemessen)" }
         );
         if !absent.is_empty() || !planets_present {
             let mut names = absent;
@@ -1176,7 +1176,7 @@ fn main() {
                 names.push("--planets");
             }
             println!(
-                "pending: no observation model — fit inputs absent: {}",
+                "pending: no observation model — fit inputs pending (nicht_gemessen): {}",
                 names.join(", ")
             );
         } else {

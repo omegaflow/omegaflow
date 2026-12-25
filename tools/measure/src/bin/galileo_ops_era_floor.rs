@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::spectral::civil_from_days;
 
 const DAY_S: f64 = 86400.0;
@@ -116,9 +116,9 @@ fn median(vals: &[f64]) -> Option<f64> {
 }
 
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin"))
+    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice"))
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| eph.insert(name.to_string(), e))
         .is_some()
 }
@@ -311,7 +311,7 @@ fn main() {
                 .collect();
             let name = if floor { "floor" } else { "strong" };
             if srows.is_empty() {
-                both(&mut rep, format!("  {name}: n = 0 cells (absent)"));
+                both(&mut rep, format!("  {name}: n = 0 cells (pending (nicht_gemessen))"));
                 continue;
             }
             let n_samp: usize = srows.iter().map(|c| c.n).sum();
@@ -375,7 +375,7 @@ fn main() {
                 if sub.is_empty() {
                     file(
                         &mut rep,
-                        format!("  mode {mode} st{st} {wname}: n cells 0 (absent)"),
+                        format!("  mode {mode} st{st} {wname}: n cells 0 (pending (nicht_gemessen))"),
                     );
                 } else {
                     let rms_v: Vec<f64> = sub.iter().map(|c| c.rms).collect();
@@ -420,7 +420,7 @@ fn main() {
     both(&mut rep, String::new());
     both(
         &mut rep,
-        "  same-station floor comparison across the two anchors (mode, station, 1995-11-24 RMS vs 1996-06-26 RMS): a present station on both dates carries two numbers; one present date carries one; absent on both stays absent".to_string(),
+        "  same-station floor comparison across the two anchors (mode, station, 1995-11-24 RMS vs 1996-06-26 RMS): a present station on both dates carries two numbers; one present date carries one; pending (nicht_gemessen) on both stays pending (nicht_gemessen)".to_string(),
     );
     for mode in [1i64, 2] {
         let a_rows: Vec<&Cell> = rows
@@ -468,7 +468,7 @@ fn main() {
     both(
         &mut rep,
         format!(
-            "== bracket test: floor cell-RMS median in [{anchor_before} d before, anchor) vs (anchor, {anchor_after} d after], per (mode, station); sides with no cell are reported absent (0 honored)",
+            "== bracket test: floor cell-RMS median in [{anchor_before} d before, anchor) vs (anchor, {anchor_after} d after], per (mode, station); sides with no cell are reported pending (nicht_gemessen) (0 honored)",
             anchor_before = BRACKET_DAYS,
             anchor_after = BRACKET_DAYS
         ),

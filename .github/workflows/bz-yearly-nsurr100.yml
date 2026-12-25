@@ -11,7 +11,40 @@ permissions:
 env:
   RUSTFLAGS: -D warnings
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build the raw HAPI harvest compilers
+        run: |
+          cargo build --release -p omegaflow-harvest \
+            --bin omni2_compiler --bin intermagnet_dbdt_compiler
+      - name: Compile the OMNI2 and INTERMAGNET hourly series from raw HAPI
+        run: |
+          set -euo pipefail
+          mkdir -p build/raw inputs
+          curl -sSfL --retry 3 --max-time 120 \
+            -o build/raw/naif0012.tls \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+          ./target/release/omni2_compiler \
+            --lsk build/raw/naif0012.tls \
+            --out inputs/omni2_serie_1h.bin \
+            --window-start 2024-01-01 --window-end 2025-12-31 \
+            --decimate-min 60 --jobs 4
+          ./target/release/intermagnet_dbdt_compiler \
+            --station ABK --grain hourly --start 2024 --end 2025 \
+            --out inputs/abk_dbdt_1h.bin
+          ./target/release/intermagnet_dbdt_compiler \
+            --station SOD --grain hourly --start 2024 --end 2025 \
+            --out inputs/sod_dbdt_1h.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs/
   yearly:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 420
     strategy:
@@ -19,20 +52,30 @@ jobs:
       matrix:
         include:
           - point: abk-2024
-            args: --hourly --yearly-round --station ABK
+            args: --hourly --yearly-round --station ABK --hour-start 2024-01-01 --hour-end 2024-12-31
+            dbdt: abk_dbdt_1h.bin
           - point: abk-2025
             args: --hourly --yearly-round --station ABK --hour-start 2025-01-01 --hour-end 2025-12-31
+            dbdt: abk_dbdt_1h.bin
           - point: sod-2024
-            args: --hourly --yearly-round --station SOD
+            args: --hourly --yearly-round --station SOD --hour-start 2024-01-01 --hour-end 2024-12-31
+            dbdt: sod_dbdt_1h.bin
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs
       - name: Run the yearly round at n_surr=100 (six pairs, lag 0/1 h, per-lag rows, 4 threads)
         run: |
           {
             echo "SHA $(git rev-parse HEAD)"
             echo "POINT ${{ matrix.point }}"
-            cargo run --release -p omegaflow-measure --bin bz_retro_probe -- ${{ matrix.args }} --threads 4
+            cargo run --release -p omegaflow-measure --bin bz_retro_probe -- \
+              ${{ matrix.args }} --threads 4 \
+              --omni-bin inputs/omni2_serie_1h.bin \
+              --dbdt-bin inputs/${{ matrix.dbdt }}
           } > "bz-yearly-${{ matrix.point }}.txt"
       - uses: actions/upload-artifact@v4
         if: always()

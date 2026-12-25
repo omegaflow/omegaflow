@@ -1,10 +1,8 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
-use omegaflow::archivar::parse_ephemeris_binary;
-use omegaflow::cdn::{body_url, keep_local};
+use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -700,18 +698,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "the embedded naif0012.tls stays unread — the date→TDB step is unavailable".to_string()
     })?;
 
-    let eph_bytes = match arg_value(args, "--ephemeris") {
-        Some(src) if src.starts_with("http") => {
-            fetch_raw_bytes(&src).ok_or_else(|| format!("{body} ephemeris fetch void ({src})"))?
-        }
-        Some(path) => {
-            std::fs::read(&path).map_err(|e| format!("{body} ephemeris read {path}: {e}"))?
-        }
-        None => fetch_raw_bytes(&body_url(&body))
-            .ok_or_else(|| format!("{body} ephemeris fetch void (CDN)"))?,
-    };
-    let eph_body = parse_ephemeris_binary(&eph_bytes)
-        .ok_or_else(|| format!("the {body} ephemeris binary stays unread — no ICRS frame"))?;
+    let eph_body = omegaflow_harvest::load_exact_body_ephemeris("radnet_compiler", args, &body)?;
     let eph = HashMap::from([(body.clone(), eph_body)]);
 
     let mut tsk = TableSkips::new();

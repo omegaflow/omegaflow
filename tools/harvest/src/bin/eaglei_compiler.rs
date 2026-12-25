@@ -9,7 +9,6 @@ use std::collections::HashMap;
 use std::path::Path;
 
 const NETLOC: &str = "figshare.com";
-const DEFAULT_YEAR: &str = "2014";
 const DEFAULT_URL: &str = "https://ndownloader.figshare.com/files/42547717";
 const GAZETTEER_URL: &str = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_counties_national.zip";
 const COMPILER: &str = "tools/harvest/src/bin/eaglei_compiler.rs";
@@ -122,10 +121,8 @@ fn gazetteer_text(url: &str) -> Result<String, String> {
 fn run(args: &[String]) -> Result<(), String> {
     let lsk = embedded_lsk().ok_or("the embedded naif0012 table stays unread")?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let year = match arg_value(args, "--year") {
-        Some(v) => v,
-        None => DEFAULT_YEAR.to_string(),
-    };
+    let year = arg_value(args, "--year")
+        .ok_or_else(|| "--year <YYYY> absent — the dataset year is named, never defaulted".to_string())?;
     let out = match arg_value(args, "--out") {
         Some(v) => v,
         None => format!("eaglei_{year}.bin"),

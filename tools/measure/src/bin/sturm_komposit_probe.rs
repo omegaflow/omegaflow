@@ -611,12 +611,4 @@ fn main() {
             r.n
         );
     }
-    println!();
-    println!("## Absent");
-    println!();
-    println!(
-        "- **TEC**: in the storm set 2014-11-02 .. 2023-12-02 only the native May 2024 inventory exists; absent for the window, not filled with zero."
-    );
-    println!("- **Aurora (SSUSI/THEMIS)**: only May 2024 covered; absent in the storm set.");
-    println!("- **Kp substitute**: not needed; Dst covers every hour of the window.");
 }

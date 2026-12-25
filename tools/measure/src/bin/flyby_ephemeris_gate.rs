@@ -1,5 +1,6 @@
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, NAIF_LSK_EMBEDDED, body_barycenter_position, parse_ephemeris_binary,
+    BodyEphemeris, J2000_EPOCH, NAIF_LSK_EMBEDDED, body_barycenter_position,
+    exact_ephemeris_coverage_jd, parse_exact_ephemeris,
 };
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use omegaflow::sha256::sha256_hex;
@@ -9,21 +10,21 @@ const SEALED_SHA256: &str = "aeb3c82ff3de672116ff7f8c28592d97ea05c5e78b8f652521d
 const RENEWED_SHA256: &str = "eee376effcb4def668a61d47ab7ea2e6f7b0b7cc3f884ea6634997349d4389b5";
 const PERIGEE_UTC: &str = "2026-09-28T11:45:12Z";
 
-const SEALED_ASSET: &str = "ephemeris_juice_official.bin";
+const SEALED_ASSET: &str = "ephemeris_juice_official.slice";
 const DEFAULT_SOURCES: &str = "phi/measurements.φ";
 
 const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const PERIGEE_UNIX_HMS_S: f64 = 11.0 * HOUR + 45.0 * 60.0 + 12.0;
 
-const DEFAULT_SEALED: &str = "sources/ssd.jpl.nasa.gov/ephemeris_juice.bin";
-const DEFAULT_RENEWED: &str = "sources/ssd.jpl.nasa.gov/ephemeris_juice_renewed.bin";
-const DEFAULT_RECON: &str = "sources/ssd.jpl.nasa.gov/ephemeris_juice_recon.bin";
-const DEFAULT_EARTH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const DEFAULT_SEALED: &str = "sources/ssd.jpl.nasa.gov/ephemeris_juice.slice";
+const DEFAULT_RENEWED: &str = "sources/ssd.jpl.nasa.gov/ephemeris_juice_renewed.slice";
+const DEFAULT_RECON: &str = "sources/ssd.jpl.nasa.gov/ephemeris_juice_recon.slice";
+const DEFAULT_EARTH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.slice";
 const DEFAULT_DE441_JUICE: &str = DEFAULT_SEALED;
-const DEFAULT_DE441_EARTH: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de441_earth.bin";
+const DEFAULT_DE441_EARTH: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de441_earth.slice";
 const DEFAULT_DE442_JUICE: &str = DEFAULT_SEALED;
-const DEFAULT_DE442_EARTH: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de442_earth.bin";
+const DEFAULT_DE442_EARTH: &str = "sources/ssd.jpl.nasa.gov-de/ephemeris_de442_earth.slice";
 const DEFAULT_REGISTER: &str = "sources/flyby2/gate-juice-2026-09-28.json";
 
 fn arg_str(args: &[String], flag: &str) -> Option<String> {
@@ -48,25 +49,25 @@ fn load_line(word: &str, juice_path: &str, earth_path: &str) -> Option<Line> {
     let juice_bytes = match std::fs::read(juice_path) {
         Ok(b) => b,
         Err(_) => {
-            println!("{word}: juice bin absent ({juice_path}) — the line stays pending");
+            println!("{word}: juice bin pending (nicht_gemessen) ({juice_path}) — the line stays pending");
             return None;
         }
     };
     let earth_bytes = match std::fs::read(earth_path) {
         Ok(b) => b,
         Err(_) => {
-            println!("{word}: earth bin absent ({earth_path}) — the line stays pending");
+            println!("{word}: earth bin pending (nicht_gemessen) ({earth_path}) — the line stays pending");
             return None;
         }
     };
-    let juice = match parse_ephemeris_binary(&juice_bytes) {
+    let juice = match parse_exact_ephemeris(&juice_bytes) {
         Some(e) => e,
         None => {
             println!("{word}: juice bin reads but parses void ({juice_path})");
             return None;
         }
     };
-    let earth = match parse_ephemeris_binary(&earth_bytes) {
+    let earth = match parse_exact_ephemeris(&earth_bytes) {
         Some(e) => e,
         None => {
             println!("{word}: earth bin reads but parses void ({earth_path})");
@@ -105,12 +106,11 @@ fn coverage_seconds(map: &HashMap<String, BodyEphemeris>) -> Option<(f64, f64)> 
     let mut hi = f64::INFINITY;
     let mut any = false;
     for e in map.values() {
-        let mut blo = f64::INFINITY;
-        let mut bhi = f64::NEG_INFINITY;
-        for g in &e.granules {
-            blo = blo.min((g.t0_jd - g.dt_jd - J2000_EPOCH) * DAY);
-            bhi = bhi.max((g.t0_jd + g.dt_jd - J2000_EPOCH) * DAY);
-        }
+        let Some((lo_jd, hi_jd)) = exact_ephemeris_coverage_jd(e) else {
+            continue;
+        };
+        let blo = (lo_jd - J2000_EPOCH) * DAY;
+        let bhi = (hi_jd - J2000_EPOCH) * DAY;
         if blo.is_finite() && bhi.is_finite() {
             lo = lo.max(blo);
             hi = hi.min(bhi);

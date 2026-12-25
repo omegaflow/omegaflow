@@ -12,12 +12,6 @@ const DEFAULT_MEMBER_B: &str = "SDSS J1206+4332/SDSS J1206+4332_B.dat";
 const PAPER_DELAY_DAYS: f64 = 111.8;
 const PAPER_DELAY_PLUS: f64 = 2.4;
 const PAPER_DELAY_MINUS: f64 = 2.7;
-const ADOPTED_H0: f64 = 73.3;
-const ADOPTED_H0_PLUS: f64 = 1.7;
-const ADOPTED_H0_MINUS: f64 = 1.8;
-const ADOPTED_DDT_MPC: f64 = 5769.0;
-const ADOPTED_DDT_MINUS: f64 = 471.0;
-const ADOPTED_DDT_PLUS: f64 = 589.0;
 const MIN_PAIRS: usize = 20;
 
 #[derive(Clone, Copy)]
@@ -634,25 +628,7 @@ fn main() {
         "  model: kappa_lambda = lambda*kappa + (1-lambda), gamma_lambda = lambda*gamma; D_dt(lambda) = D_dt/lambda"
     );
     println!(
-        "  adopted H0 (H0LiCOW XIII combined, Wong et al. 2020, MNRAS 498, 1420): {:.1} +{:.1}/-{:.1} km/s/Mpc",
-        ADOPTED_H0, ADOPTED_H0_PLUS, ADOPTED_H0_MINUS
-    );
-    println!(
-        "  adopted D_dt for J1206 (H0LiCOW XIII table): {:.0} -{:.0}/+{:.0} Mpc",
-        ADOPTED_DDT_MPC, ADOPTED_DDT_MINUS, ADOPTED_DDT_PLUS
-    );
-    println!(
-        "  H0(lambda) = lambda * {:.1} km/s/Mpc -> dH0/dlambda = +{:.1} km/s/Mpc per unit lambda ({:.1}% of H0 per unit lambda)",
-        ADOPTED_H0, ADOPTED_H0, ADOPTED_H0
-    );
-    println!(
-        "  D_dt(lambda) = {:.0}/lambda Mpc -> dD_dt/dlambda = -{:.0} Mpc per unit lambda",
-        ADOPTED_DDT_MPC, ADOPTED_DDT_MPC
-    );
-    println!(
-        "  shift per 0.05 in lambda: dH0 = {:+.3} km/s/Mpc, dD_dt = {:+.1} Mpc",
-        0.05 * ADOPTED_H0,
-        -0.05 * ADOPTED_DDT_MPC
+        "  H0(lambda) = lambda * H0, D_dt(lambda) = D_dt/lambda: the lens-model normalisation (H0, D_dt) is not read from the light curves; no adopted external values are carried here"
     );
 
     if let Some(path) = downloaded {

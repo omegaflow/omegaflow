@@ -79,8 +79,9 @@ fn wcs_from_header(h: &FitsHeader, naxis1: usize, naxis2: usize) -> Option<FitsW
     if !(crval1.is_finite() && crval2.is_finite()) {
         return None;
     }
-    let crpix1 = h.f64("CRPIX1").unwrap_or((naxis1 + 1) as f64 / 2.0);
-    let crpix2 = h.f64("CRPIX2").unwrap_or((naxis2 + 1) as f64 / 2.0);
+    let crpix1 = h.f64("CRPIX1")?;
+    let crpix2 = h.f64("CRPIX2")?;
+    let _ = (naxis1, naxis2);
     let cd = match (
         h.f64("CD1_1"),
         h.f64("CD1_2"),
@@ -89,8 +90,8 @@ fn wcs_from_header(h: &FitsHeader, naxis1: usize, naxis2: usize) -> Option<FitsW
     ) {
         (Some(a), Some(b), Some(c), Some(d)) => [[a, b], [c, d]],
         _ => {
-            let cdelt1 = h.f64("CDELT1").unwrap_or(1.0);
-            let cdelt2 = h.f64("CDELT2").unwrap_or(1.0);
+            let cdelt1 = h.f64("CDELT1")?;
+            let cdelt2 = h.f64("CDELT2")?;
             let mut pc = [[1.0, 0.0], [0.0, 1.0]];
             let mut pc_found = false;
             for i in 1..=2 {

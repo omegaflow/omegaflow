@@ -484,17 +484,26 @@ fn main() {
                 Some(pose) => format!("{:.6}", pose.residual_px),
                 None => "null".to_string(),
             };
-            let c1 = pose.map(|p| p.c1).unwrap_or(f.c1);
-            let c2 = pose.map(|p| p.c2).unwrap_or(f.c2);
-            let c3 = pose.map(|p| p.c3).unwrap_or(f.c3);
+            let c1_json = match pose {
+                Some(p) => format!("{:.9}", p.c1),
+                None => "null".to_string(),
+            };
+            let c2_json = match pose {
+                Some(p) => format!("{:.9}", p.c2),
+                None => "null".to_string(),
+            };
+            let c3_json = match pose {
+                Some(p) => format!("{:.9}", p.c3),
+                None => "null".to_string(),
+            };
             let _ = writeln!(
                 json,
-                "{{\"frame_id\":{},\"jd\":{:.9},\"c1\":{:.9},\"c2\":{:.9},\"c3\":{:.9},\"residual_px\":{},\"source\":{},\"encounter\":{},\"split\":{}}}",
+                "{{\"frame_id\":{},\"jd\":{:.9},\"c1\":{},\"c2\":{},\"c3\":{},\"residual_px\":{},\"source\":{},\"encounter\":{},\"split\":{}}}",
                 json_string(&f.fds),
                 f.jd,
-                c1,
-                c2,
-                c3,
+                c1_json,
+                c2_json,
+                c3_json,
                 residual_json,
                 source_json,
                 json_string(&encounter),

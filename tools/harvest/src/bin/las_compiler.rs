@@ -1,8 +1,7 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::motion::body_fixed_to_icrs;
-use omegaflow::archivar::parse_ephemeris_binary;
-use omegaflow::cdn::{body_url, keep_local};
+use omegaflow::cdn::keep_local;
 use omegaflow::las::las_series::{HEADER_BYTES, LasSample, REC_BYTES, parse_series, write_bin};
 use omegaflow::las::{LasCrs, LasHeader, LazDecoder, has_laszip_vlr, projection_crs};
 use std::collections::HashMap;
@@ -404,37 +403,10 @@ fn main() {
         "z carried as delivered (height m); the VDatum MLLW->ellipsoid chain is unbuilt (no GTX reader) and measured absent for Hawaii — no HI tidal grid in vdatum_regional_20250917.zip (844 CD entries) nor vdatum_all_20250917.zip (1912 CD entries), CD range-read 2026-09-17 — so a Hawaii z stays as delivered"
     );
 
-    let eph_bytes = match arg_value(&args, "--ephemeris") {
-        Some(src) if src.starts_with("http") => match fetch_raw_bytes(&src) {
-            Some(b) => b,
-            None => {
-                eprintln!(
-                    "{body} ephemeris: fetch {src} returned void — the ICRS frame stays unreached"
-                );
-                std::process::exit(1);
-            }
-        },
-        Some(path) => match std::fs::read(&path) {
-            Ok(b) => b,
-            Err(e) => {
-                eprintln!(
-                    "{body} ephemeris: read {path} returned void ({e}) — the ICRS frame stays unreached"
-                );
-                std::process::exit(1);
-            }
-        },
-        None => match fetch_raw_bytes(&body_url(&body)) {
-            Some(b) => b,
-            None => {
-                eprintln!("{body} ephemeris: fetch returned void — the ICRS frame stays unreached");
-                std::process::exit(1);
-            }
-        },
-    };
-    let eph_body = match parse_ephemeris_binary(&eph_bytes) {
-        Some(e) => e,
-        None => {
-            eprintln!("{body} ephemeris: binary unread — the ICRS frame stays unreached");
+    let eph_body = match omegaflow_harvest::load_exact_body_ephemeris("las_compiler", &args, &body) {
+        Ok(eph) => eph,
+        Err(msg) => {
+            eprintln!("{body} ephemeris: {msg}");
             std::process::exit(1);
         }
     };

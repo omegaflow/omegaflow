@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, JsonVal, angular_distance_deg, body_barycenter_position,
-    embedded_lsk, parse_ephemeris_binary, parse_json,
+    embedded_lsk, parse_exact_ephemeris, parse_json,
 };
 use omegaflow::dastcom::{AsteroidRec, RECORD_STRIDE, parse_record, state_at};
 use omegaflow::weberin::{
@@ -36,7 +36,7 @@ impl LedgerState {
         match self {
             LedgerState::Zwirn => "zwirn",
             LedgerState::Riss => "riss",
-            LedgerState::Absent => "absent",
+            LedgerState::Absent => "pending (nicht_gemessen)",
         }
     }
 }
@@ -100,7 +100,7 @@ fn borrowed_ledger(
     };
     let broker_val = match broker_class {
         Some(c) if c != FINK_LSST_CLASS_ABSENT => format!("broker class {c}"),
-        _ => "broker class absent".to_string(),
+        _ => "broker class pending (nicht_gemessen)".to_string(),
     };
     let window_val = match simbad {
         Some(o) if simbad_otype_known(Some(o)) => format!("simbad otype {o}"),
@@ -114,7 +114,7 @@ fn borrowed_ledger(
             Some(WiseRead::NoSource) => {
                 format!("allwise no source within {WISE_RADIUS_ARCSEC:.0} arcsec (0 honored)")
             }
-            Some(WiseRead::Pending) | None => "independent window absent".to_string(),
+            Some(WiseRead::Pending) | None => "independent window pending (nicht_gemessen)".to_string(),
         },
     };
     let tail = match gate {
@@ -426,7 +426,7 @@ fn station_match_values(e: &Encounter, dev: f64, tol: Option<f64>) -> String {
     );
     match tol {
         Some(t) if t.is_finite() && t >= 0.0 => format!("{base} tolerance {t:.1} nT"),
-        _ => format!("{base} tolerance absent (sigma windows unmeasured)"),
+        _ => format!("{base} tolerance pending (nicht_gemessen) (sigma windows unmeasured)"),
     }
 }
 
@@ -436,9 +436,9 @@ fn station_ledger_for_match(code: &str, e: &Encounter, dev: f64, tol: Option<f64
 }
 
 fn read_body_spk(eph_dir: &str, name: &str) -> Option<BodyEphemeris> {
-    let path = format!("{eph_dir}/ephemeris_{name}.bin");
+    let path = format!("{eph_dir}/ephemeris_{name}.slice");
     let bytes = std::fs::read(&path).ok()?;
-    parse_ephemeris_binary(&bytes)
+    parse_exact_ephemeris(&bytes)
 }
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -477,12 +477,12 @@ fn usage() {
         "  borrowed-sense pair:     --dia <id> | (--ra <deg> --dec <deg>) [--broker-class <i64>] [--simbad <otype>] [--wise agn|field|nosource]"
     );
     println!(
-        "  defaults: eph-dir data/ssd.jpl.nasa.gov, dastcom data/ssd.jpl.nasa.gov/dastcom_asteroids.bin, epoch = the system TDB, station {DEFAULT_STATION} (a missing input leaves that pair absent — never fabricated)"
+        "  defaults: eph-dir data/ssd.jpl.nasa.gov, dastcom data/ssd.jpl.nasa.gov/dastcom_asteroids.bin, epoch = the system TDB, station {DEFAULT_STATION} (a missing input leaves that pair pending (nicht_gemessen) — never fabricated)"
     );
 }
 
 fn grammar() {
-    println!("=== the riss-knoten ledger grammar (one line per pair, zwirn / riss / absent) ===");
+    println!("=== the riss-knoten ledger grammar (one line per pair, zwirn / riss / pending (nicht_gemessen)) ===");
     println!(
         "{}",
         body_ledger(
@@ -536,7 +536,7 @@ fn grammar() {
         station_ledger(
             "ABK",
             LedgerState::Absent,
-            "ground line unread (--ground cache json absent) — the station carries fewer than two independent matched lines"
+            "ground line unread (--ground cache json pending (nicht_gemessen)) — the station carries fewer than two independent matched lines"
         )
     );
     println!(
@@ -580,7 +580,7 @@ fn main() {
     let jd = epoch_from_args(&args);
 
     let Some(origin) = frame_origin_name() else {
-        println!("riss-knoten: the frame origin is absent from the body table — no sun line");
+        println!("riss-knoten: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
         return;
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
@@ -619,7 +619,7 @@ fn main() {
 
     for (name, num) in body_number_table() {
         n_pairs += 1;
-        let path = format!("{eph_dir}/ephemeris_{name}.bin");
+        let path = format!("{eph_dir}/ephemeris_{name}.slice");
         let rec = recs.get(&num).cloned();
         let (Some(jd_v), Some(tdb)) = (jd, jd.map(|j| (j - J2000_EPOCH) * 86400.0)) else {
             n_absent += 1;
@@ -639,17 +639,17 @@ fn main() {
         let (state, values) = match spk_bary {
             None => (
                 LedgerState::Absent,
-                format!("spk-ephemeris value absent — unread at {path} or outside the granule coverage"),
+                format!("spk-ephemeris value pending (teil_datensatz) — unread at {path} or outside the granule coverage"),
             ),
             Some(spk) => match helio {
                 None => (
                     LedgerState::Absent,
-                    format!("dastcom-keplerian value absent — record {num} unread or not evaluable at jd {jd_v:.5}"),
+                    format!("dastcom-keplerian value pending (nicht_gemessen) — record {num} unread or not evaluable at jd {jd_v:.5}"),
                 ),
                 Some(helio) => match sun_bary {
                     None => (
                         LedgerState::Absent,
-                        "sun spk reference absent — the heliocentric dastcom-keplerian line cannot fold"
+                        "sun spk reference pending (nicht_gemessen) — the heliocentric dastcom-keplerian line cannot fold"
                             .to_string(),
                     ),
                     Some(sun) => {
@@ -687,7 +687,7 @@ fn main() {
         None => station_ledger(
             &station,
             LedgerState::Absent,
-            "station point absent (--lat/--lon not given and no local register read) — the overflight geometry stays unmeasured",
+            "station point pending (nicht_gemessen) (--lat/--lon not given and no local register read) — the overflight geometry stays unmeasured",
         ),
         Some((lat, lon)) => {
             let radius = match arg_f64(&args, "--radius") {
@@ -718,19 +718,19 @@ fn main() {
                 station_ledger(
                     &station,
                     LedgerState::Absent,
-                    "ground line absent (the intermagnet xyzf cache json is unread) — fewer than two independent matched lines at the point",
+                    "ground line pending (nicht_gemessen) (the intermagnet xyzf cache json is unread) — fewer than two independent matched lines at the point",
                 )
             } else if !swarm_present {
                 station_ledger(
                     &station,
                     LedgerState::Absent,
-                    "swarm line absent (the swarm scalar-f cache json is unread) — fewer than two independent matched lines at the point",
+                    "swarm line pending (nicht_gemessen) (the swarm scalar-f cache json is unread) — fewer than two independent matched lines at the point",
                 )
             } else if !swarm_geometry {
                 station_ledger(
                     &station,
                     LedgerState::Absent,
-                    "swarm cache carries time+f only — the overflight geometry is not local (the station point match stays absent)",
+                    "swarm cache carries time+f only — the overflight geometry is not local (the station point match stays pending (nicht_gemessen))",
                 )
             } else {
                 match encounter(&ground_rows, &swarm_rows, lat, lon, radius) {
@@ -787,7 +787,7 @@ fn main() {
     }
     println!("{bline}");
     println!(
-        "riss-knoten tally: {n_pairs} pair(s) — zwirn {n_zwirn} | riss {n_riss} | absent {n_absent} — every refusal stays visible, nothing smoothed"
+        "riss-knoten tally: {n_pairs} pair(s) — zwirn {n_zwirn} | riss {n_riss} | pending (nicht_gemessen) {n_absent} — every refusal stays visible, nothing smoothed"
     );
 }
 
@@ -829,7 +829,7 @@ mod tests {
             LedgerState::Absent,
             "missing dastcom-keplerian (record 4 not in the bin)",
         );
-        assert!(absent.contains("state absent"));
+        assert!(absent.contains("state pending (nicht_gemessen)"));
         assert!(absent.contains("missing dastcom-keplerian"));
     }
 
@@ -914,7 +914,7 @@ mod tests {
     #[test]
     fn the_station_absent_line_names_the_missing_line() {
         let line = station_ledger("ABK", LedgerState::Absent, "ground line unread");
-        assert!(line.contains("state absent"));
+        assert!(line.contains("state pending (nicht_gemessen)"));
         assert!(line.contains("intermagnet-ground(intermagnet-xyzf-best-avail)"));
     }
 
@@ -939,8 +939,8 @@ mod tests {
     #[test]
     fn borrowed_sense_with_a_missing_broker_is_absent() {
         let line = borrowed_ledger("unregistered", None, None, None);
-        assert!(line.contains("state absent"));
-        assert!(line.contains("broker class absent; independent window absent"));
+        assert!(line.contains("state pending (nicht_gemessen)"));
+        assert!(line.contains("broker class pending (nicht_gemessen); independent window pending (nicht_gemessen)"));
     }
 
     #[test]
@@ -951,7 +951,7 @@ mod tests {
             Some(WiseRead::FieldSource),
             Some(FINK_LSST_CLASS_ABSENT),
         );
-        assert!(line.contains("state absent"));
-        assert!(line.contains("broker class absent"));
+        assert!(line.contains("state pending (nicht_gemessen)"));
+        assert!(line.contains("broker class pending (nicht_gemessen)"));
     }
 }

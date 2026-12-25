@@ -692,8 +692,6 @@ impl Weberin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::archivar::motion::{CHEBYSHEV_N, ChebyshevGranule};
-    use std::sync::atomic::AtomicUsize;
 
     fn rec(number: u32) -> AsteroidRec {
         AsteroidRec {
@@ -772,26 +770,9 @@ mod tests {
     }
 
     fn constant_eph(p: [f64; 3], jd: f64) -> BodyEphemeris {
-        let mut cx = [0.0; CHEBYSHEV_N];
-        let mut cy = [0.0; CHEBYSHEV_N];
-        let mut cz = [0.0; CHEBYSHEV_N];
-        cx[0] = p[0];
-        cy[0] = p[1];
-        cz[0] = p[2];
-        BodyEphemeris {
-            granules: vec![ChebyshevGranule {
-                t0_jd: jd,
-                dt_jd: 365.25,
-                cx,
-                cy,
-                cz,
-            }],
-            rotation_matrices: Vec::new(),
-            props: None,
-            medium: None,
-            orbit: None,
-            granule_hint: Arc::new(AtomicUsize::new(0)),
-        }
+        let start = ((jd - 365.25) - J2000_EPOCH) * 86400.0;
+        let end = ((jd + 365.25) - J2000_EPOCH) * 86400.0;
+        crate::archivar::exact_point_body(10, p, start, end, None)
     }
 
     fn map_of(pairs: &[(&str, [f64; 3])]) -> Arc<HashMap<String, BodyEphemeris>> {
@@ -1985,8 +1966,6 @@ impl Weberin {
 mod gaia_tests {
     use super::*;
     use crate::archivar::gaia_sso::GaiaTransit;
-    use crate::archivar::motion::{CHEBYSHEV_N, ChebyshevGranule};
-    use std::sync::atomic::AtomicUsize;
 
     fn mpc_rec(number: u32, epoch_jd: f64, a_au: f64) -> MpcorbRec {
         MpcorbRec {
@@ -2006,26 +1985,9 @@ mod gaia_tests {
     }
 
     fn constant_eph(p: [f64; 3], jd: f64) -> BodyEphemeris {
-        let mut cx = [0.0; CHEBYSHEV_N];
-        let mut cy = [0.0; CHEBYSHEV_N];
-        let mut cz = [0.0; CHEBYSHEV_N];
-        cx[0] = p[0];
-        cy[0] = p[1];
-        cz[0] = p[2];
-        BodyEphemeris {
-            granules: vec![ChebyshevGranule {
-                t0_jd: jd,
-                dt_jd: 365.25,
-                cx,
-                cy,
-                cz,
-            }],
-            rotation_matrices: Vec::new(),
-            props: None,
-            medium: None,
-            orbit: None,
-            granule_hint: Arc::new(AtomicUsize::new(0)),
-        }
+        let start = ((jd - 365.25) - J2000_EPOCH) * 86400.0;
+        let end = ((jd + 365.25) - J2000_EPOCH) * 86400.0;
+        crate::archivar::exact_point_body(10, p, start, end, None)
     }
 
     fn map_of(pairs: &[(&str, [f64; 3])]) -> Arc<HashMap<String, BodyEphemeris>> {

@@ -1,7 +1,7 @@
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, NAIF_LSK_EMBEDDED, SourceConfig, VerdictWord,
     body_barycenter_position, download_ephemeris_batch, fetch_asset_bytes, load_sources,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
@@ -659,13 +659,10 @@ fn load_rtsw_wind(dir: &Option<String>) -> (Vec<RtswWind>, bool) {
 }
 
 fn coverage(eph: &BodyEphemeris) -> (f64, f64) {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &eph.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
+    match omegaflow::archivar::exact_ephemeris_coverage_jd(eph) {
+        Some((lo, hi)) => (lo, hi),
+        None => (f64::INFINITY, f64::NEG_INFINITY),
     }
-    (lo, hi)
 }
 
 fn earth_name() -> String {
@@ -675,7 +672,7 @@ fn earth_name() -> String {
     {
         Some((_, body)) => body.name,
         None => {
-            eprintln!("earth absent from the NAIF table - 0 honored");
+            eprintln!("earth pending (nicht_gemessen) from the NAIF table - 0 honored");
             std::process::exit(2);
         }
     }
@@ -972,9 +969,9 @@ impl TrajectoryLine {
 
     fn default_arc(self) -> &'static str {
         match self {
-            Self::Official => "sources/ssd.jpl.nasa.gov/ephemeris_juice.bin",
-            Self::Renewed => "sources/ssd.jpl.nasa.gov/ephemeris_juice_renewed.bin",
-            Self::Postflight => "sources/ssd.jpl.nasa.gov/ephemeris_juice_postflight.bin",
+            Self::Official => "sources/ssd.jpl.nasa.gov/ephemeris_juice.slice",
+            Self::Renewed => "sources/ssd.jpl.nasa.gov/ephemeris_juice_renewed.slice",
+            Self::Postflight => "sources/ssd.jpl.nasa.gov/ephemeris_juice_postflight.slice",
         }
     }
 
@@ -1037,7 +1034,7 @@ fn main() {
 
     let mut bytes = std::fs::read(&arc_path).ok();
     if bytes.is_none() {
-        bytes = fetch_asset_bytes(&"ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.bin");
+        bytes = fetch_asset_bytes(&"ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.slice");
         if let Some(b) = &bytes {
             std::fs::write(&arc_path, b).ok();
         }
@@ -1045,7 +1042,7 @@ fn main() {
     let Some(bytes) = bytes else {
         eprintln!(
             "juice arc: local and CDN carry no bin ({} and {})",
-            arc_path, "ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.bin"
+            arc_path, "ssd.jpl.nasa.gov-ephemeris/ephemeris_juice.slice"
         );
         std::process::exit(2);
     };
@@ -1084,7 +1081,7 @@ fn main() {
         return;
     }
 
-    let Some(juice) = parse_ephemeris_binary(&bytes) else {
+    let Some(juice) = parse_exact_ephemeris(&bytes) else {
         eprintln!("juice arc: bin parse void");
         std::process::exit(2);
     };
@@ -1099,7 +1096,7 @@ fn main() {
             (
                 idx,
                 s.clone(),
-                "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin".to_string(),
+                "sources/ssd.jpl.nasa.gov/ephemeris_earth.slice".to_string(),
             )
         })
         .collect();
@@ -1107,7 +1104,7 @@ fn main() {
     let Some(earth) = items.iter().find_map(|(_, _, p)| {
         std::fs::read(p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| omegaflow::archivar::parse_exact_ephemeris_named(&d, &earth_name()))
     }) else {
         eprintln!("earth arc: bin parse void");
         std::process::exit(2);

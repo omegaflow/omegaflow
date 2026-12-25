@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use omegaflow::archivar::lsk::days_from_civil;
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris};
 use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{
     conditional_te_stats, surrogate_stats_block_n, surrogate_stats_phase_n,
@@ -98,9 +98,9 @@ fn fmt_cell(te: Option<f64>, thr: Option<f64>) -> String {
 }
 
 fn load_eph(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     match std::fs::read(&p) {
-        Ok(bytes) => parse_ephemeris_binary(&bytes).is_some_and(|e| {
+        Ok(bytes) => parse_exact_ephemeris(&bytes).is_some_and(|e| {
             eph.insert(name.to_string(), e);
             true
         }),

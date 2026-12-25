@@ -7,7 +7,7 @@ use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
     embedded_lsk, light_time_worldline,
     omni2::{COMP_N1800, parse_bin as parse_omni2},
-    parse_ephemeris_binary,
+    parse_exact_ephemeris_named,
 };
 use omegaflow::atdf::parse_bin;
 use omegaflow::doppler::parse_bin as parse_pdpl;
@@ -1036,10 +1036,10 @@ fn main() {
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, SC_BODY] {
-        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.bin");
+        let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");
         match std::fs::read(&p)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, body))
         {
             Some(e) => {
                 eph.insert(body.to_string(), e);
@@ -2558,7 +2558,7 @@ fn main() {
                 .map(|(f, p)| format!("{f:.4} Hz ({:.1}×)", p / floor))
                 .collect();
             eprintln!(
-                "  Spin search (LS scan over {} 1-s samples, irregular grid): peaks {} — a peak near ~71 mHz is absent from the spin signature (0 honored)",
+                "  Spin search (LS scan over {} 1-s samples, irregular grid): peaks {} — a peak near ~71 mHz is pending (nicht_gemessen) from the spin signature (0 honored)",
                 idx1.len(),
                 top.join(", ")
             );
@@ -2580,7 +2580,6 @@ fn main() {
         } else {
             let t1: Vec<f64> = idx1.iter().map(|&i| times[i]).collect();
             let r1: Vec<f64> = idx1.iter().map(|&i| resid_e[i]).collect();
-            let refs17 = [0.0490, 0.0502, 0.0507, 0.05155];
             let g_shape = ls_grid(&t1, &r1, 0.02, 0.07, 0.0001);
             let (f_all, _, ratio_all) = peak_of(&g_shape);
             let g_line: Vec<(f64, f64)> = g_shape
@@ -2622,20 +2621,9 @@ fn main() {
                 let vs: Vec<f64> = idx.iter().map(|&i| resid_e[i]).collect();
                 let g = ls_grid(&ts, &vs, 0.044, 0.056, 0.00005);
                 let (fp, _, ratio) = peak_of(&g);
-                let mut pows2: Vec<f64> = g.iter().map(|(_, p)| *p).collect();
-                pows2.sort_by(f64::total_cmp);
-                let floor2 = pows2[pows2.len() / 2];
-                let ref_parts: Vec<String> = refs17
-                    .iter()
-                    .map(|&fr| {
-                        let p = nearest_power(&g, fr);
-                        format!("{:.1} mHz:{:.1}×", fr * 1000.0, p / floor2)
-                    })
-                    .collect();
                 eprintln!(
-                    "Deduction 17   {label}: n={}, peak {fp:.5} Hz ({ratio:.1}×) — {}",
-                    idx.len(),
-                    ref_parts.join(" ")
+                    "Deduction 17   {label}: n={}, peak {fp:.5} Hz ({ratio:.1}×)",
+                    idx.len()
                 );
             };
             let mut fids: Vec<i64> = idx1.iter().map(|&i| files[i]).collect();
@@ -3099,7 +3087,7 @@ fn main() {
                 .sum();
             if n_ok == 0 {
                 eprintln!(
-                    "Deduction 22 count structure ({} PASF samples): no finite doppler_cnt — the lattice share stays absent (0 honored)",
+                    "Deduction 22 count structure ({} PASF samples): no finite doppler_cnt — the lattice share stays pending (nicht_gemessen) (0 honored)",
                     recs.len()
                 );
             } else {
@@ -5002,9 +4990,9 @@ fn main() {
         std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer11_doppler_clean.bin")
             .ok()
             .and_then(|b| parse_pdpl(&b)),
-        std::fs::read("sources/ssd.jpl.nasa.gov/ephemeris_pioneer11_daily.bin")
+        std::fs::read("sources/ssd.jpl.nasa.gov/ephemeris_pioneer11_daily.slice")
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d)),
+            .and_then(|d| parse_exact_ephemeris_named(&d, "pioneer11_daily")),
     ) {
         let mut eph11: HashMap<String, BodyEphemeris> = HashMap::new();
         eph11.insert(host.to_string(), eph[host].clone());
@@ -5055,7 +5043,7 @@ fn main() {
         }
     } else {
         eprintln!(
-            "NAVIO chain P11: pioneer11_doppler_clean.bin or ephemeris_pioneer11_daily.bin void — empty (0 honored)"
+            "NAVIO chain P11: pioneer11_doppler_clean.bin or ephemeris_pioneer11_daily.slice void — empty (0 honored)"
         );
     }
 }
@@ -5627,7 +5615,7 @@ mod tests {
         );
         assert!(
             plasma_shift(None, Some(2.0e18), f0).is_none(),
-            "absent column → None"
+            "pending (nicht_gemessen) column → None"
         );
     }
 

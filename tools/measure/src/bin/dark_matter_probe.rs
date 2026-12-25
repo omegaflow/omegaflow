@@ -1,6 +1,6 @@
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, SourceConfig, body_barycenter_position, download_ephemeris_batch,
-    fetch_asset_bytes, load_sources, parse_ephemeris_binary,
+    fetch_asset_bytes, load_sources, parse_exact_ephemeris_named,
 };
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow::weberin::{planetary_bodies, woven_major_bodies};
@@ -83,13 +83,10 @@ struct Arrow {
 }
 
 fn coverage(eph: &BodyEphemeris) -> (f64, f64) {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &eph.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
+    match omegaflow::archivar::exact_ephemeris_coverage_jd(eph) {
+        Some((lo, hi)) => (lo, hi),
+        None => (f64::INFINITY, f64::NEG_INFINITY),
     }
-    (lo, hi)
 }
 
 fn acc(
@@ -155,10 +152,10 @@ fn date_of(days: i64) -> String {
 
 fn load_probe_daily(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
     let key = format!("{name}_daily");
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{key}.bin");
+    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{key}.slice");
     if !std::path::Path::new(&path).exists() {
         std::fs::create_dir_all("data").ok();
-        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{key}.bin");
+        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{key}.slice");
         match fetch_asset_bytes(&url) {
             Some(bytes) => {
                 if std::fs::write(&path, &bytes).is_err() {
@@ -174,13 +171,13 @@ fn load_probe_daily(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> boo
     }
     match std::fs::read(&path)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
     {
         Some(e) => {
             let (lo, hi) = coverage(&e);
             eprintln!(
                 "  {key}: span {lo:.2}..{hi:.2} ({} granules)",
-                e.granules.len()
+                e.exact.as_ref().map_or(0, |x| x.slice_count())
             );
             eph.insert(key, e);
             true
@@ -480,10 +477,10 @@ fn log_pair(a: &[f32], b: &[f32]) -> Option<(Vec<f32>, Vec<f32>)> {
 }
 
 fn load_arc(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     if !std::path::Path::new(&path).exists() {
         std::fs::create_dir_all("data").ok();
-        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.slice");
         match fetch_asset_bytes(&url) {
             Some(bytes) => {
                 if std::fs::write(&path, &bytes).is_err() {
@@ -499,7 +496,7 @@ fn load_arc(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
     }
     match std::fs::read(&path)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
     {
         Some(e) => {
             eph.insert(name.to_string(), e);
@@ -771,7 +768,7 @@ fn main() {
                 idx,
                 s.clone(),
                 format!(
-                    "sources/ssd.jpl.nasa.gov/ephemeris_{}.bin",
+                    "sources/ssd.jpl.nasa.gov/ephemeris_{}.slice",
                     s.body.as_deref().unwrap_or("")
                 ),
             )
@@ -786,7 +783,7 @@ fn main() {
         };
         match std::fs::read(path)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, &name))
         {
             Some(e) => {
                 let gm = e.props.as_ref().and_then(|p| p.gm);
@@ -812,7 +809,7 @@ fn main() {
                             radius_m: 0.0,
                         });
                     }
-                    _ => eprintln!("{name}: gm absent — the body does not carry the mass"),
+                    _ => eprintln!("{name}: gm pending (nicht_gemessen) — the body does not carry the mass"),
                 }
             }
             None => eprintln!("{name}: bin parse void"),
@@ -826,7 +823,7 @@ fn main() {
         );
     }
     let Some(host) = omegaflow::odp::dsn_host() else {
-        eprintln!("host declaration void — the reference body of the residue is absent");
+        eprintln!("host declaration void — the reference body of the residue is pending (nicht_gemessen)");
         return;
     };
     let earth_j2 = planets.iter().find(|p| p.name == host).map(|p| p.j2);
@@ -836,7 +833,7 @@ fn main() {
             "model: Sun+8+Moon point masses (moon {moon_in}) + Earth-J2 {earth_j2}, residue a_obs − a_known per daily step"
         ),
         None => println!(
-            "model: Sun+8+Moon point masses (moon {moon_in}), no earth — the Earth-J2 slot stays absent, residue a_obs − a_known per daily step"
+            "model: Sun+8+Moon point masses (moon {moon_in}), no earth — the Earth-J2 slot stays pending (nicht_gemessen), residue a_obs − a_known per daily step"
         ),
     }
 

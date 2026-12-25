@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::env;
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris};
 
 const EPOCH_1966_JD: f64 = 2439126.5;
 const J2000_EPOCH: f64 = 2451545.0;
@@ -17,7 +17,7 @@ fn f32_be(b: &[u8]) -> f32 {
 fn load(path: &str) -> Option<BodyEphemeris> {
     std::fs::read(path)
         .ok()
-        .and_then(|b| parse_ephemeris_binary(&b))
+        .and_then(|b| parse_exact_ephemeris(&b))
 }
 
 fn norm(v: [f64; 3]) -> f64 {

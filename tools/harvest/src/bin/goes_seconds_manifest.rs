@@ -256,11 +256,12 @@ fn harvest_mode(args: &[String]) {
         Some(v) => v,
         None => "goes-seconds".to_string(),
     };
-    let years: Vec<u32> = match arg_value(args, "--years") {
-        Some(v) => v,
-        None => "2013,2014,2015".to_string(),
-    }
-    .split(',')
+    let Some(years_spec) = arg_value(args, "--years") else {
+        eprintln!("--years absent — the year list is named, never defaulted");
+        std::process::exit(2);
+    };
+    let years: Vec<u32> = years_spec
+        .split(',')
     .filter_map(|y| y.trim().parse().ok())
     .collect();
     if years.is_empty() {

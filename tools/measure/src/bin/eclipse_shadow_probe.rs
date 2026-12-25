@@ -1,8 +1,9 @@
 use omegaflow::archivar::astrometry::delta_t_espenak_meeus;
 use omegaflow::archivar::eop::delta_t_unix;
 use omegaflow::archivar::{
-    BodyEphemeris, LeapSeconds, body_barycenter_position, body_fixed_to_icrs_smooth, embedded_lsk,
-    fetch_asset_bytes, light_time_worldline, orientation_angles_at, parse_ephemeris_binary,
+    BodyEphemeris, ExactKernelPaths, LeapSeconds, body_barycenter_position,
+    body_fixed_to_icrs_smooth, body_orientation_angles, embedded_lsk, fetch_asset_bytes,
+    light_time_worldline, parse_exact_ephemeris_bytes_with,
 };
 use std::collections::HashMap;
 use std::path::Path;
@@ -27,37 +28,37 @@ const LINES: [LineSpec; 5] = [
     LineSpec {
         word: "de441",
         netloc: "ssd.jpl.nasa.gov",
-        sun_asset: "ephemeris_sun.bin",
-        moon_asset: "ephemeris_moon.bin",
-        earth_asset: "ephemeris_earth.bin",
+        sun_asset: "ephemeris_sun.slice",
+        moon_asset: "ephemeris_moon.slice",
+        earth_asset: "ephemeris_earth.slice",
     },
     LineSpec {
         word: "de440",
         netloc: "ssd.jpl.nasa.gov",
-        sun_asset: "ephemeris_de440_sun.bin",
-        moon_asset: "ephemeris_de440_moon.bin",
-        earth_asset: "ephemeris_de440_earth.bin",
+        sun_asset: "ephemeris_de440_sun.slice",
+        moon_asset: "ephemeris_de440_moon.slice",
+        earth_asset: "ephemeris_de440_earth.slice",
     },
     LineSpec {
         word: "de442",
         netloc: "ssd.jpl.nasa.gov",
-        sun_asset: "ephemeris_de442_sun.bin",
-        moon_asset: "ephemeris_de442_moon.bin",
-        earth_asset: "ephemeris_de442_earth.bin",
+        sun_asset: "ephemeris_de442_sun.slice",
+        moon_asset: "ephemeris_de442_moon.slice",
+        earth_asset: "ephemeris_de442_earth.slice",
     },
     LineSpec {
         word: "inpop19a",
         netloc: "ftp.imcce.fr",
-        sun_asset: "ephemeris_inpop_sun.bin",
-        moon_asset: "ephemeris_inpop_moon.bin",
-        earth_asset: "ephemeris_inpop_earth.bin",
+        sun_asset: "ephemeris_inpop_sun.slice",
+        moon_asset: "ephemeris_inpop_moon.slice",
+        earth_asset: "ephemeris_inpop_earth.slice",
     },
     LineSpec {
         word: "epm2021",
         netloc: "ftp.iaaras.ru",
-        sun_asset: "ephemeris_epm_sun.bin",
-        moon_asset: "ephemeris_epm_moon.bin",
-        earth_asset: "ephemeris_epm_earth.bin",
+        sun_asset: "ephemeris_epm_sun.slice",
+        moon_asset: "ephemeris_epm_moon.slice",
+        earth_asset: "ephemeris_epm_earth.slice",
     },
 ];
 
@@ -110,7 +111,7 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 }
 
 fn usage() {
-    println!("usage: eclipse_shadow_probe [--eph-dir <data-root>]");
+    println!("usage: eclipse_shadow_probe [--eph-dir <data-root>] [--pck <raw.tpc>] [--gm-pck <raw.tpc>] [--gfc <file.gfc>] [--bpc <file.bpc> --fk <file.tf>] [--sha256 <hex>]");
 }
 
 fn vlen(v: [f64; 3]) -> Option<f64> {
@@ -159,7 +160,7 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn load_line(spec: &LineSpec, eph_dir: &str) -> Option<Line> {
+fn load_line(spec: &LineSpec, eph_dir: &str, kernels: &ExactKernelPaths) -> Option<Line> {
     let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut sun_radius_m = None;
     let mut moon_radius_m = None;
@@ -171,17 +172,17 @@ fn load_line(spec: &LineSpec, eph_dir: &str) -> Option<Line> {
         let path = format!("{eph_dir}/{}/{asset}", spec.netloc);
         let Some(bytes) = ensure_bin(&path, spec.netloc, asset) else {
             println!(
-                "eclipse {}: {path} bin void — absent on disk and the CDN fetch returned non-200 — the line stays unread",
+                "eclipse {}: {path} void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the line stays unread",
                 spec.word
             );
             return None;
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
-            println!(
-                "eclipse {}: {path} reads but does not parse to a BodyEphemeris",
-                spec.word
-            );
-            return None;
+        let eph = match parse_exact_ephemeris_bytes_with(&bytes, asset, kernels, &path) {
+            Ok(e) => e,
+            Err(reason) => {
+                println!("eclipse {}: {path} rejected — {reason}", spec.word);
+                return None;
+            }
         };
         let radius = eph.props.as_ref().and_then(|p| {
             let r = p.radius_m;
@@ -267,27 +268,23 @@ fn jd_year(jd: f64) -> f64 {
 }
 
 fn print_rotation_audit(line: &Line, t_great: f64, pierce_lat: f64) {
-    let Some(props) = line.map.get(line.earth_key).and_then(|e| e.props.as_ref()) else {
-        println!(
-            "eclipse {} rotation audit: the earth bin carries no BodyProperties",
-            line.word
-        );
+    let Some(earth) = line.map.get(line.earth_key) else {
         return;
     };
     let jd_tdb = t_great / 86400.0 + 2451545.0;
     let dt = delta_t_unix((jd_tdb - 2440587.5) * 86400.0)
         .unwrap_or(delta_t_espenak_meeus(jd_year(jd_tdb)));
     let jd_ut1 = jd_tdb - dt / 86400.0;
-    let Some((_, _, w_tdb)) = orientation_angles_at(props, jd_tdb) else {
+    let Some((_, _, w_tdb)) = body_orientation_angles(earth, jd_tdb) else {
         println!(
-            "eclipse {} rotation audit: the earth orientation is absent at jd_tdb {:.6}",
+            "eclipse {} rotation audit: the earth orientation is pending (nicht_gemessen) at jd_tdb {:.6} (pending — pass --pck/--bpc/--fk)",
             line.word, jd_tdb
         );
         return;
     };
-    let Some((_, _, w_ut1)) = orientation_angles_at(props, jd_ut1) else {
+    let Some((_, _, w_ut1)) = body_orientation_angles(earth, jd_ut1) else {
         println!(
-            "eclipse {} rotation audit: the earth orientation is absent at jd_ut1 {:.6}",
+            "eclipse {} rotation audit: the earth orientation is pending (nicht_gemessen) at jd_ut1 {:.6}",
             line.word, jd_ut1
         );
         return;
@@ -689,6 +686,7 @@ fn main() {
         Some(d) => d,
         None => "data".to_string(),
     };
+    let kernels = ExactKernelPaths::from_args(&args);
     let day_unix = match arg_value(&args, "--day-unix").and_then(|w| w.parse::<f64>().ok()) {
         Some(u) if u.is_finite() && u > 0.0 => u,
         _ => EVENT_UNIX,
@@ -720,18 +718,18 @@ fn main() {
 
     let mut loaded: Vec<Line> = Vec::new();
     for spec in &LINES {
-        match load_line(spec, &eph_dir) {
+        match load_line(spec, &eph_dir, &kernels) {
             Some(l) => {
                 if covers_event(&l, day_tdb) {
                     loaded.push(l);
                 } else {
                     println!(
-                        "eclipse {} absent — no granule of the sun/moon/earth line covers the event date",
+                        "eclipse {} pending (teil_datensatz) — no granule of the sun/moon/earth line covers the event date",
                         spec.word
                     );
                 }
             }
-            None => println!("eclipse {} absent — the line is not read", spec.word),
+            None => println!("eclipse {} pending (nicht_gemessen) — the line is not read", spec.word),
         }
     }
 
@@ -792,7 +790,7 @@ fn main() {
     for (word, t, lat, lon, mag) in &results {
         let utc = match lsk.tdb_to_unix(*t) {
             Some(u) => iso_utc(u),
-            None => String::from("absent"),
+            None => String::from("pending (nicht_gemessen)"),
         };
         println!(
             "eclipse {word}: greatest {} lat {lat:.4} lon {lon:.4} magnitude {mag:.4}",
@@ -868,7 +866,7 @@ fn main() {
                         );
                     }
                     None => println!(
-                        "canon delta {word}: the tdb-to-unix conversion reads absent — the delta is not computed"
+                        "canon delta {word}: the tdb-to-unix conversion reads pending (nicht_gemessen) — the delta is not computed"
                     ),
                 }
             }
@@ -990,7 +988,7 @@ mod tests {
             &[spec.sun_asset, spec.moon_asset, spec.earth_asset],
         ) {
             println!(
-                "kalibrier gate: the de441 bins sit absent from data/ — named skip, the gate stays unrun"
+                "kalibrier gate: the de441 bins sit pending (nicht_gemessen) from data/ — named skip, the gate stays unrun"
             );
             return;
         }

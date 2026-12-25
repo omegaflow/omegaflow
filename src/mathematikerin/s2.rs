@@ -632,12 +632,10 @@ mod tests {
             (t1, [1.0e9, 0.0, 0.0], [0.0, 0.0, 0.0]),
         ]);
         let eph = BodyEphemeris {
-            granules: Vec::new(),
-            rotation_matrices: Vec::new(),
+            exact: None,
             props,
             medium: None,
             orbit: Some(std::sync::Arc::new(rec)),
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         };
         let mut map = HashMap::new();
         map.insert(name.to_string(), eph);
@@ -659,8 +657,8 @@ mod tests {
             j4: None,
             radii_b: None,
             radii_c: None,
-            nutation: None,
             omega_g: None,
+            pck: None,
         }
     }
 

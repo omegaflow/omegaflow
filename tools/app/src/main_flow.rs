@@ -3400,58 +3400,67 @@ pub fn main_flow() {
                         return;
                     };
                     let table = omegaflow::ephemeris::body_table();
-                    let fk = omegaflow::fk::FkFile::parse("");
+                    let mut targets = HashSet::new();
                     let mut bodies = 0usize;
                     for seg in spk.segments() {
+                        if !targets.insert(seg.target) {
+                            continue;
+                        }
                         let Some(body) = table.get(&seg.target) else {
                             continue;
                         };
-                        let wgccre =
-                            match pck_bodies.get(&omegaflow::ephemeris::pck_id_of(seg.target)) {
-                                Some(b) => b.clone(),
-                                None => continue,
-                            };
-                        let (granules, rotations, nutation) =
-                            omegaflow::ephemeris::extract_granules(
-                                &spk,
-                                std::slice::from_ref(&spk),
-                                seg.target,
-                                &wgccre,
-                                &[],
-                                &fk,
-                                omegaflow::ephemeris::GRANULE_DAYS,
+                        let Some(pck_body) =
+                            pck_bodies.get(&omegaflow::ephemeris::pck_id_of(seg.target))
+                        else {
+                            eprintln!(
+                                "spk {}: {} pending — PCK body {} absent",
+                                source_name(&url),
+                                body.name,
+                                omegaflow::ephemeris::pck_id_of(seg.target)
                             );
-                        if granules.is_empty() {
                             continue;
+                        };
+                        let props =
+                            omegaflow::archivar::spk_ephemeris::body_properties_from_pck(pck_body);
+                        if props.is_none() {
+                            eprintln!(
+                                "spk {}: {} pending — PCK properties/orientation absent without fit",
+                                source_name(&url),
+                                body.name
+                            );
                         }
-                        let eph_path =
-                            content_cache(&format!("omegaflow_eph_{}_spk.bin", body.name));
-                        if !omegaflow::ephemeris::write_binary(
-                            &eph_path, &body.name, &granules, &rotations, &nutation, &wgccre, None,
+                        match omegaflow::archivar::spk_ephemeris::body_ephemeris_from_spk(
+                            &tmp_path,
+                            &spk,
+                            seg.target,
+                            props,
                         ) {
-                            continue;
+                            Ok(eph) => {
+                                let _ = ftx.send(FetchResult {
+                                    source_idx: src_idx,
+                                    channels: Vec::new(),
+                                    eph_update: Some((body.name.clone(), eph)),
+                                    asteroid_samples: Vec::new(),
+                                    star_samples: Vec::new(),
+                                    curves: None,
+                                    spectral: None,
+                                    fetch_ok: true,
+                                    sample_ttl_override: None,
+                                });
+                                bodies += 1;
+                            }
+                            Err(reason) => {
+                                eprintln!(
+                                    "spk {}: {} {}",
+                                    source_name(&url),
+                                    body.name,
+                                    reason
+                                );
+                            }
                         }
-                        let Ok(bytes) = std::fs::read(&eph_path) else {
-                            continue;
-                        };
-                        let Some(eph) = parse_ephemeris_binary(&bytes) else {
-                            continue;
-                        };
-                        let _ = ftx.send(FetchResult {
-                            source_idx: src_idx,
-                            channels: Vec::new(),
-                            eph_update: Some((body.name.clone(), eph)),
-                            asteroid_samples: Vec::new(),
-                            star_samples: Vec::new(),
-                            curves: None,
-                            spectral: None,
-                            fetch_ok: true,
-                            sample_ttl_override: None,
-                        });
-                        bodies += 1;
                     }
                     eprintln!(
-                        "\r\x1b[Kspk {}: {} body line(s) loaded",
+                        "\r\x1b[Kspk {}: {} body line(s) loaded from raw records",
                         source_name(&url),
                         bodies
                     );

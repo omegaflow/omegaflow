@@ -3,7 +3,7 @@ use omegaflow::archivar::lsk::LeapSeconds;
 use omegaflow::archivar::lsk::parse as parse_lsk;
 use omegaflow::archivar::membrane::NAIF_LSK_EMBEDDED;
 use omegaflow::archivar::motion::{
-    BodyEphemeris, body_fixed_vector_to_icrs, parse_ephemeris_binary,
+    BodyEphemeris, body_fixed_vector_to_icrs,
 };
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
@@ -443,8 +443,7 @@ fn run(args: &[String]) -> Result<(), String> {
         None => fetch_raw_bytes(EPH_DEFAULT)
             .ok_or_else(|| format!("ephemeris fetch void ({EPH_DEFAULT})"))?,
     };
-    let eph_body = parse_ephemeris_binary(&eph_bytes)
-        .ok_or_else(|| format!("the {body} ephemeris binary stays unread — no ICRS frame"))?;
+    let eph_body = omegaflow_harvest::reject_fitted_ephemeris("mars_dust_compiler", &eph_bytes);
     let mut eph = HashMap::new();
     eph.insert(body.clone(), eph_body);
     let (fits, row) = match (

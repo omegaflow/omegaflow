@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use omegaflow::archivar::{BodyEphemeris, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, parse_exact_ephemeris};
 use omegaflow::dastcom::{AsteroidRec, RECORD_STRIDE, parse_record};
 use omegaflow::gaia_sso::{GaiaBody, parse_bin};
 use omegaflow::weberin::{GaiaFold, ReceiverWorldline, Weberin, frame_origin_name};
@@ -30,9 +30,9 @@ fn read_recs(path: &str) -> Option<Vec<AsteroidRec>> {
 }
 
 fn read_eph(dir: &str, name: &str) -> Option<BodyEphemeris> {
-    let path = format!("{dir}/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("{dir}/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     let bytes = std::fs::read(&path).ok()?;
-    parse_ephemeris_binary(&bytes)
+    parse_exact_ephemeris(&bytes)
 }
 
 fn main() {
@@ -177,7 +177,7 @@ fn main() {
             }
             GaiaFold::Absent { line } => {
                 absent += 1;
-                println!("weberin-gaia {} absent sep absent missing {line}", v.name);
+                println!("weberin-gaia {} pending (nicht_gemessen) sep pending (nicht_gemessen) missing {line}", v.name);
             }
             GaiaFold::Unjudgeable { transits } => {
                 unjudgeable += 1;
@@ -189,6 +189,6 @@ fn main() {
         }
     }
     println!(
-        "weberin-gaia tally: {placed} placed | {riss} riss | {absent} absent | {unjudgeable} unjudgeable | {transits_all} Gaia transits held"
+        "weberin-gaia tally: {placed} placed | {riss} riss | {absent} pending (nicht_gemessen) | {unjudgeable} unjudgeable | {transits_all} Gaia transits held"
     );
 }

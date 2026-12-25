@@ -6,9 +6,7 @@ use std::process::Command;
 const NETLOC: &str = "waterqualitydata.us";
 const BASE: &str = "https://www.waterqualitydata.us/data/Result/search";
 const ASSET: &str = "wqp_result.csv.zip";
-const STATE_DEFAULT: &str = "US:19";
-const FROM_DEFAULT: &str = "01-01-2020";
-const TO_DEFAULT: &str = "12-31-2020";
+
 
 const CHARACTERISTICS: [&str; 10] = [
     "Temperature, water",
@@ -70,17 +68,17 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let state = match arg_value(&args, "--state") {
-        Some(v) => v,
-        None => STATE_DEFAULT.to_string(),
+    let Some(state) = arg_value(&args, "--state") else {
+        eprintln!("--state absent — the query window is named, never defaulted");
+        std::process::exit(2);
     };
-    let from = match arg_value(&args, "--from") {
-        Some(v) => v,
-        None => FROM_DEFAULT.to_string(),
+    let Some(from) = arg_value(&args, "--from") else {
+        eprintln!("--from absent — the query window is named, never defaulted");
+        std::process::exit(2);
     };
-    let to = match arg_value(&args, "--to") {
-        Some(v) => v,
-        None => TO_DEFAULT.to_string(),
+    let Some(to) = arg_value(&args, "--to") else {
+        eprintln!("--to absent — the query window is named, never defaulted");
+        std::process::exit(2);
     };
     let out = match arg_value(&args, "--out") {
         Some(v) => v,

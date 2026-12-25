@@ -10,7 +10,27 @@ const MAGIC: [u8; 4] = *b"CLS1";
 const DEFAULT_OUT: &str = "class_xrf.bin";
 const ORIGIN_URL: &str = "https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded";
 const DEFAULT_MEMBER: &str = "data_repository/290520/ch2_cla_scd_all_time_added_20200529T104532257-20200529T104548257_t1.txt";
-const DEFAULT_KEV_PER_CHANNEL: f64 = 0.0135;
+
+fn energy_kev_per_channel(text: &str) -> Option<f64> {
+    for line in text.lines() {
+        let t = line.trim();
+        let Some(rest) = t.strip_prefix(';').or_else(|| t.strip_prefix('#')) else {
+            continue;
+        };
+        let Some((key, value)) = rest.split_once('=') else {
+            continue;
+        };
+        if !key.trim().eq_ignore_ascii_case("ENERGY") {
+            continue;
+        }
+        let token = value.trim().split_whitespace().next()?;
+        let parsed = token.parse::<f64>().ok()?;
+        if parsed.is_finite() && parsed > 0.0 {
+            return Some(parsed);
+        }
+    }
+    None
+}
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -89,11 +109,12 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(v) => v,
         None => DEFAULT_MEMBER.to_string(),
     };
-    let kev_per_channel = match arg_value(args, "--kev-per-channel") {
-        Some(v) => v
-            .parse::<f64>()
-            .map_err(|_| format!("--kev-per-channel {v} is not a number"))?,
-        None => DEFAULT_KEV_PER_CHANNEL,
+    let explicit_kev = match arg_value(args, "--kev-per-channel") {
+        Some(v) => Some(
+            v.parse::<f64>()
+                .map_err(|_| format!("--kev-per-channel {v} is not a number"))?,
+        ),
+        None => None,
     };
     let text = match (arg_value(args, "--local"), arg_value(args, "--zip")) {
         (Some(_), Some(_)) => {
@@ -117,6 +138,14 @@ fn run(args: &[String]) -> Result<(), String> {
                 fetch_raw_bytes(ORIGIN_URL).ok_or_else(|| format!("{ORIGIN_URL}: fetch void"))?;
             member_text(&bytes, &member)?
         }
+    };
+    let kev_per_channel = match explicit_kev {
+        Some(v) => v,
+        None => energy_kev_per_channel(&text).ok_or_else(|| {
+            format!(
+                "{member}: no ENERGY= calibration header and no --kev-per-channel — the energy stays unread"
+            )
+        })?,
     };
     let table = parse_counts(&text, kev_per_channel)
         .ok_or_else(|| format!("{member}: carries no channel/counts rows — refused"))?;

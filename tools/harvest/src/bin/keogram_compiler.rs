@@ -7,7 +7,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const HOST: &str = "space.fmi.fi";
 const BASE: &str = "https://space.fmi.fi/MIRACLE/ASC/ASC_keograms";
-const DEFAULT_STATION: &str = "KIL";
 
 const STATIONS: &[(&str, f64, f64)] = &[
     ("ABK", 68.36, 18.82),
@@ -136,38 +135,31 @@ fn night_rows(day: i64, station: &str) -> Vec<(f64, u32, f64)> {
         }
     };
     let window = night_window(day, station);
-    let axis = window.and_then(|(start, end)| {
+    let Some((start, mins, night_minutes)) = window.and_then(|(start, end)| {
         let night_minutes = (end - start) / 60.0;
         minutes_axis(cols.width, night_minutes).map(|mins| (start, mins, night_minutes))
-    });
-    let t_unix = day as f64 * 86400.0;
+    }) else {
+        eprintln!(
+            "{file}: time axis absent — no sunset/sunrise for {station} on {year:04}-{month:02}-{mday:02}; columns stay unassigned"
+        );
+        return Vec::new();
+    };
     let mut rows = Vec::new();
     for (i, &m) in cols.mean.iter().enumerate() {
         if !m.is_finite() {
             continue;
         }
-        let t = match &axis {
-            Some((start, mins, _)) => start + mins[i] * 60.0,
-            None => t_unix,
-        };
+        let t = start + mins[i] * 60.0;
         rows.push((t, i as u32, m));
     }
     eprintln!(
-        "{file}: {}x{} -> {} columns",
+        "{file}: {}x{} -> {} columns, time axis {:.3} min/column over {:.1} min (sunset→sunrise)",
         cols.width,
         cols.height,
-        rows.len()
+        rows.len(),
+        night_minutes / cols.width as f64,
+        night_minutes
     );
-    match axis {
-        Some((_, _, night_minutes)) => eprintln!(
-            "{file}: time axis {:.3} min/column over {:.1} min (sunset→sunrise)",
-            night_minutes / cols.width as f64,
-            night_minutes
-        ),
-        None => eprintln!(
-            "{file}: time axis absent — no sunset/sunrise for {station} on {year:04}-{month:02}-{mday:02}; columns carry the day start only"
-        ),
-    }
     rows
 }
 
@@ -176,10 +168,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let station = match arg_value(&args, "--station") {
-        Some(s) => s.to_uppercase(),
-        None => {
-            eprintln!("--station absent — defaulting to {DEFAULT_STATION} (2026-active FMI ASC)");
-            DEFAULT_STATION.to_string()
+        Some(s) if !s.is_empty() => s.to_uppercase(),
+        _ => {
+            eprintln!("--station absent — the station is named, never defaulted");
+            std::process::exit(2);
         }
     };
     let (start, stop, start_day, stop_day) =
@@ -223,26 +215,9 @@ fn main() {
         Some(o) => o,
         None => format!("keogram_{station}.bin"),
     };
-    let lookback_days: i64 = arg_value(&args, "--lookback-days")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(400);
-
     let mut rows: Vec<(f64, u32, f64)> = Vec::new();
     for day in start_day..=stop_day {
         rows.extend(night_rows(day, &station));
-    }
-    if rows.is_empty() && lookback_days > 0 {
-        let floor = stop_day.saturating_sub(lookback_days);
-        let mut day = stop_day - 1;
-        while day >= floor {
-            let night = night_rows(day, &station);
-            if !night.is_empty() {
-                eprintln!("no column in {start}..{stop}; the newest available night is {day}");
-                rows = night;
-                break;
-            }
-            day -= 1;
-        }
     }
     rows.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     if rows.is_empty() {

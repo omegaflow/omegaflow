@@ -9,8 +9,6 @@ use std::collections::HashMap;
 const NETLOC: &str = "toar-data.fz-juelich.de";
 const API_BASE: &str = "https://toar-data.fz-juelich.de/api/v2";
 const O3_VARIABLE_ID: u32 = 5;
-const DEFAULT_START_ID: u64 = 1000;
-const DEFAULT_END_ID: u64 = 2000;
 const ALT_MISSING_SENTINEL: f64 = -999.0;
 const ALT_PLAUSIBLE_FLOOR: f64 = -500.0;
 
@@ -321,13 +319,13 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let start_id = match arg_u64(&args, "--start-id") {
-        Some(v) => v,
-        None => DEFAULT_START_ID,
+    let Some(start_id) = arg_u64(&args, "--start-id") else {
+        eprintln!("toar: --start-id absent — the id window is named, never defaulted");
+        std::process::exit(2);
     };
-    let end_id = match arg_u64(&args, "--end-id") {
-        Some(v) => v,
-        None => DEFAULT_END_ID,
+    let Some(end_id) = arg_u64(&args, "--end-id") else {
+        eprintln!("toar: --end-id absent — the id window is named, never defaulted");
+        std::process::exit(2);
     };
     let max_timeseries = arg_u64(&args, "--max-timeseries");
     let lsk = match embedded_lsk() {

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::atdf::parse_resid_bin;
 use omegaflow::odf::parse_podf_bin;
 use omegaflow::odp::dsn_host;
@@ -11,10 +11,10 @@ const EPS_BAND_DEG: f64 = 30.0;
 const MIN_DAYS: usize = 3;
 
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })
@@ -191,7 +191,7 @@ fn main() {
     }
 
     let Ok(odf_bytes) = std::fs::read("sources/pds-ppi.igpp.ucla.edu/galileo_odf.bin") else {
-        println!("== TRK-2-18 ODF == asset absent (0 honored)");
+        println!("== TRK-2-18 ODF == asset pending (nicht_gemessen) (0 honored)");
         return;
     };
     let Some(orecs) = parse_podf_bin(&odf_bytes) else {

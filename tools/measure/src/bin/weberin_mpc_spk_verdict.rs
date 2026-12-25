@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use omegaflow::archivar::mpcorb::{self, MpcorbRec};
 use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, LeapSeconds, body_barycenter_position, embedded_lsk,
-    parse_ephemeris_binary, system_now,
+    parse_exact_ephemeris, system_now,
 };
 use omegaflow::weberin::{
     BodyOutcome, WEBERIN_TOL_M, Weberin, WeberinFeed, body_number_table, frame_origin_name,
@@ -35,9 +35,9 @@ fn load_mpcorb(path: &str) -> Vec<MpcorbRec> {
 }
 
 fn read_eph(dir: &str, name: &str) -> Option<BodyEphemeris> {
-    let path = format!("{dir}/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("{dir}/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     let bytes = std::fs::read(&path).ok()?;
-    parse_ephemeris_binary(&bytes)
+    parse_exact_ephemeris(&bytes)
 }
 
 fn mpc_line(name: &str, number: Option<u32>, outcome: &BodyOutcome) -> String {
@@ -47,13 +47,13 @@ fn mpc_line(name: &str, number: Option<u32>, outcome: &BodyOutcome) -> String {
             format!("weberin-mpc {name} ({num}) state placed sep {sep:e}")
         }
         BodyOutcome::Absent { line } => format!(
-            "weberin-mpc {name} ({num}) state absent sep absent missing {}",
+            "weberin-mpc {name} ({num}) state pending (nicht_gemessen) sep pending (nicht_gemessen) missing {}",
             line.word()
         ),
         BodyOutcome::Riss { sep, knot } => format!(
             "weberin-mpc {name} ({num}) state riss sep {sep:e} knot {}+{}",
-            knot[0].map(|w| w.word()).unwrap_or("absent"),
-            knot[1].map(|w| w.word()).unwrap_or("absent")
+            knot[0].map(|w| w.word()).unwrap_or("pending (nicht_gemessen)"),
+            knot[1].map(|w| w.word()).unwrap_or("pending (nicht_gemessen)")
         ),
     }
 }
@@ -123,7 +123,7 @@ fn main() {
     }
 
     let Some(origin) = frame_origin_name() else {
-        println!("weberin-mpc: the frame origin is absent from the body table — no sun line");
+        println!("weberin-mpc: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
         return;
     };
     let Some(sun_eph) = read_eph(&eph_dir, origin.as_str()) else {
@@ -193,7 +193,7 @@ fn main() {
         println!("{}", mpc_line(&v.name, number, &v.outcome));
     }
     println!(
-        "weberin-mpc tally: {judged} small-body line(s) judged | placed {placed} | absent {absent} | riss {riss}"
+        "weberin-mpc tally: {judged} small-body line(s) judged | placed {placed} | pending (nicht_gemessen) {absent} | riss {riss}"
     );
 }
 
@@ -218,14 +218,14 @@ mod tests {
         };
         assert_eq!(
             mpc_line("vesta", Some(4), &o),
-            "weberin-mpc vesta (4) state absent sep absent missing mpc-keplerian"
+            "weberin-mpc vesta (4) state pending (nicht_gemessen) sep pending (nicht_gemessen) missing mpc-keplerian"
         );
         let o = BodyOutcome::Absent {
             line: BodyLine::Spk,
         };
         assert_eq!(
             mpc_line("pallas", Some(2), &o),
-            "weberin-mpc pallas (2) state absent sep absent missing spk-ephemeris"
+            "weberin-mpc pallas (2) state pending (nicht_gemessen) sep pending (nicht_gemessen) missing spk-ephemeris"
         );
     }
 

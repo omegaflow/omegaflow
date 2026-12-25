@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use omegaflow::archivar::odp::dsn_station;
 use omegaflow::archivar::spectral::civil_from_days;
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odf::parse_p11r_bin;
 use omegaflow::odp::dsn_host;
 
@@ -13,10 +13,10 @@ const J2000_JD: f64 = 2451545.0;
 const MIN_DAY_SAMPLES: usize = 30;
 
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })

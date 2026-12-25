@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, body_barycenter_position, parse_ephemeris_binary,
+    BodyEphemeris, J2000_EPOCH, body_barycenter_position, parse_exact_ephemeris_named,
 };
 
 const DAY_S: f64 = 86400.0;
@@ -33,10 +33,10 @@ fn tdb_of_date(s: &str) -> Option<f64> {
 }
 
 fn load_eph(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     match std::fs::read(&path)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
     {
         Some(e) => {
             eph.insert(name.to_string(), e);

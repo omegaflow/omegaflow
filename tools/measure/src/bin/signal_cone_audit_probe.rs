@@ -4,7 +4,7 @@ use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800, COMP_V1800};
 use omegaflow::archivar::{
-    BodyEphemeris, C_LIGHT, body_barycenter_position, parse_ephemeris_binary, signal_reach,
+    BodyEphemeris, C_LIGHT, body_barycenter_position, parse_exact_ephemeris, signal_reach,
     spectral::SPECTRAL_NO_BAND,
 };
 use omegaflow::te::{permutation_entropy, phase_randomized_surrogate, transfer_entropy_lag};
@@ -17,9 +17,9 @@ const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
 const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
 const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
 const WIND_WAVES_CDN: &str = "spdf.gsfc.nasa.gov/wind_waves.bin";
-const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.bin";
+const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.slice";
 const WIND_ORBIT_CDN: &str = "spdf.gsfc.nasa.gov/wind_orbit.bin";
-const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.slice";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const AU: f64 = 1.495978707e11;
@@ -301,7 +301,12 @@ fn cone_reach(force: u8, advection: f64, tau_s: f64) -> Option<f64> {
 
 fn ephemeris_body(file: &str) -> String {
     file.strip_prefix("ephemeris_")
-        .and_then(|s| s.strip_suffix(".bin"))
+        .and_then(|s| {
+            s.strip_suffix(".slice")
+                .or_else(|| s.strip_suffix(".spk"))
+                .or_else(|| s.strip_suffix(".bsp"))
+                .or_else(|| s.strip_suffix(".bin"))
+        })
         .unwrap_or(file)
         .to_string()
 }
@@ -605,24 +610,24 @@ fn main() {
 
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     let sun_eph = load_bytes(
-        "ephemeris_sun.bin",
+        "ephemeris_sun.slice",
         SUN_EPH_CDN,
-        "ephemeris_sun.bin",
+        "ephemeris_sun.slice",
         arg_value(&args, "--sun-eph"),
     )
-    .and_then(|b| parse_ephemeris_binary(&b));
+    .and_then(|b| parse_exact_ephemeris(&b));
     if let Some(e) = sun_eph {
-        eph.insert(ephemeris_body("ephemeris_sun.bin"), e);
+        eph.insert(ephemeris_body("ephemeris_sun.slice"), e);
     }
     let earth_eph = load_bytes(
-        "ephemeris_earth.bin",
+        "ephemeris_earth.slice",
         EARTH_EPH_CDN,
-        "ephemeris_earth.bin",
+        "ephemeris_earth.slice",
         arg_value(&args, "--earth-eph"),
     )
-    .and_then(|b| parse_ephemeris_binary(&b));
+    .and_then(|b| parse_exact_ephemeris(&b));
     if let Some(e) = earth_eph {
-        eph.insert(ephemeris_body("ephemeris_earth.bin"), e);
+        eph.insert(ephemeris_body("ephemeris_earth.slice"), e);
     }
     let wind_orbit = load_bytes(
         "wind_orbit.bin",
@@ -633,13 +638,13 @@ fn main() {
     .and_then(|b| wind_orbit::parse_bin(&b))
     .map(|records| wind_orbit::orbit_rec(&records));
 
-    let sun_pos = body_barycenter_position(&ephemeris_body("ephemeris_sun.bin"), t_mid, &eph);
+    let sun_pos = body_barycenter_position(&ephemeris_body("ephemeris_sun.slice"), t_mid, &eph);
     let wind_gci = wind_orbit
         .as_ref()
         .and_then(|rec| wind_orbit::position_at(rec, t_mid))
         .map(|(p, _)| p);
     let earth_pos_mid =
-        body_barycenter_position(&ephemeris_body("ephemeris_earth.bin"), t_mid, &eph);
+        body_barycenter_position(&ephemeris_body("ephemeris_earth.slice"), t_mid, &eph);
     let wind_pos = match (wind_gci, earth_pos_mid) {
         (Some(w), Some(e)) => Some([w[0] + e[0], w[1] + e[1], w[2] + e[2]]),
         _ => None,
@@ -659,11 +664,11 @@ fn main() {
     );
     match sun_pos {
         Some(p) => println!(
-            "sun    : [{:.3e}, {:.3e}, {:.3e}] m (ephemeris_sun.bin, Barycenter)",
+            "sun    : [{:.3e}, {:.3e}, {:.3e}] m (ephemeris_sun.slice, Barycenter)",
             p[0], p[1], p[2]
         ),
         None => println!(
-            "sun    : absent — ephemeris_sun.bin carries no contract; Sun pairs stay without cone check"
+            "sun    : pending (nicht_gemessen) — ephemeris_sun.slice carries no contract; Sun pairs stay without cone check"
         ),
     }
     match wind_gci {
@@ -672,7 +677,7 @@ fn main() {
             p[0], p[1], p[2]
         ),
         None => println!(
-            "wind   : absent — wind_orbit.bin carries no contract; L1 pairs stay without cone check"
+            "wind   : pending (nicht_gemessen) — wind_orbit.bin carries no contract; L1 pairs stay without cone check"
         ),
     }
     if let (Some(_), Some(_)) = (wind_gci, earth_pos_mid) {
@@ -682,7 +687,7 @@ fn main() {
     }
     match wind_pos {
         Some(p) => println!("wind-ICRS : [{:.3e}, {:.3e}, {:.3e}] m", p[0], p[1], p[2]),
-        None => println!("wind-ICRS : absent — the earth ephemeris does not carry the offset"),
+        None => println!("wind-ICRS : pending (nicht_gemessen) — the earth ephemeris does not carry the offset"),
     }
     match d_sun_wind {
         Some(d) => println!(
@@ -691,7 +696,7 @@ fn main() {
             d / AU
         ),
         None => println!(
-            "d(sun↔wind) = absent — the cone check of the cross pairs does not stand (0 honored)"
+            "d(sun↔wind) = pending (nicht_gemessen) — the cone check of the cross pairs does not stand (0 honored)"
         ),
     }
     match wind_median_ms {
@@ -699,7 +704,7 @@ fn main() {
             "Vwind median over the window = {:.3e} m/s — the wind velocity of the advective channel (register: rtsw proton_speed advection {} m/s, omni flow_speed 0,0)",
             v, RTSW_WIND_ADVECTION_MS
         ),
-        None => println!("Vwind median = absent — the advective cone carries no v_force (absent)"),
+        None => println!("Vwind median = pending (nicht_gemessen) — the advective cone carries no v_force (pending (nicht_gemessen))"),
     }
 
     let mut pairs: Vec<(usize, usize)> = Vec::new();
@@ -823,11 +828,11 @@ fn main() {
     for v in &verdicts {
         let te_word = match v.te {
             Some(t) => format!("{t:>10.4e}"),
-            None => format!("{:>10}", "absent"),
+            None => format!("{:>10}", "pending (nicht_gemessen)"),
         };
         let thr_word = match v.thr {
             Some(t) => format!("{t:>10.4e}"),
-            None => format!("{:>10}", "absent"),
+            None => format!("{:>10}", "pending (nicht_gemessen)"),
         };
         println!(
             "{:>6} → {:<6} | n {:>5} | lag {:<2} d | TE {} | thr {} | {}",
@@ -867,7 +872,7 @@ fn main() {
             _ => Some(0.0),
         };
         let Some(d) = d else {
-            absent_arrows.push((series[v.from].name, series[v.to].name, "anchor absent"));
+            absent_arrows.push((series[v.from].name, series[v.to].name, "anchor pending (nicht_gemessen)"));
             continue;
         };
         let tau_s = v.best_lag as f64 * DAY;
@@ -875,7 +880,7 @@ fn main() {
             match wind_median_ms {
                 Some(v) => v,
                 None => {
-                    absent_arrows.push((series[v.from].name, series[v.to].name, "v_force absent"));
+                    absent_arrows.push((series[v.from].name, series[v.to].name, "v_force pending (nicht_gemessen)"));
                     continue;
                 }
             }
@@ -915,7 +920,7 @@ fn main() {
             let min_tau = cone_min_tau(series[r.from].force, advection, r.d);
             let min_word = match min_tau {
                 Some(m) => format!("{:.3e} s", m),
-                None => "absent".to_string(),
+                None => "pending (nicht_gemessen)".to_string(),
             };
             println!(
                 "{:>6} → {:<6} | {} | d {:>10.3e} m | {} ({}) | τ {} d | reach(τ) {:>10.3e} m | mindest-τ {} | {} {}",
@@ -1010,7 +1015,7 @@ fn main() {
                         );
                     }
                     None => {
-                        println!("positive control: the em law carries no reach — FAILED (absent)")
+                        println!("positive control: the em law carries no reach — FAILED (pending (nicht_gemessen))")
                     }
                 }
             }
@@ -1019,7 +1024,7 @@ fn main() {
             ),
         }
     } else {
-        println!("positive control: d(sun↔wind) absent — FAILED (no d/c, no cone test)");
+        println!("positive control: d(sun↔wind) pending (nicht_gemessen) — FAILED (no d/c, no cone test)");
     }
 
     println!();
@@ -1058,7 +1063,7 @@ fn main() {
 
     println!();
     println!("=== Funnel cross-check (Nadel Ⅵ, shared) ===");
-    let earth_pos = body_barycenter_position(&ephemeris_body("ephemeris_earth.bin"), t_mid, &eph);
+    let earth_pos = body_barycenter_position(&ephemeris_body("ephemeris_earth.slice"), t_mid, &eph);
     match (sun_pos, earth_pos) {
         (Some(s), Some(e)) => {
             let d_au =
@@ -1069,13 +1074,13 @@ fn main() {
                 d_au / AU
             );
             println!(
-                "Minimum τ against the same cone: em {:.1} s | advective ({:.1e} m/s) {:.1} d | diffusion absent (no declared medium) — no law carries both paths.",
+                "Minimum τ against the same cone: em {:.1} s | advective ({:.1e} m/s) {:.1} d | diffusion pending (nicht_gemessen) (no declared medium) — no law carries both paths.",
                 d_au / C_LIGHT,
                 RTSW_WIND_ADVECTION_MS,
                 d_au / RTSW_WIND_ADVECTION_MS / DAY
             );
         }
-        _ => println!("d(sun↔earth) = absent — the funnel geometry does not stand (0 honored)"),
+        _ => println!("d(sun↔earth) = pending (nicht_gemessen) — the funnel geometry does not stand (0 honored)"),
     }
     println!(
         "The jerk arrows of the Sonden-Front (flyby_probe, fam round): none today — Path 1 + Path 2 are closed, no fam arrow (pre-registration sealed). The cross-check table stays empty (0 honored); future jerk arrows run through the same cone check of this section — shared machine, own table section."

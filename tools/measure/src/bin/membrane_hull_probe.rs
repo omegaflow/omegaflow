@@ -7,7 +7,7 @@ use omegaflow::archivar::{
     C_LIGHT, MembraneCtx, SampleRecord, anchor_uses, body_barycenter_position, body_in_enclosure,
     body_record_epoch, build_asteroid_samples, build_spatial_hash, build_star_samples, cache_fresh,
     catalog_sample_in_enclosure, content_cache, embedded_lsk, enclosure_presences,
-    parse_ephemeris_binary, parse_sources, query_hash,
+    parse_exact_ephemeris, parse_sources, query_hash,
 };
 
 const DEFAULT_DASTCOM_TTL: u64 = 86400;
@@ -136,7 +136,7 @@ fn usage() {
         "  the three ingress paths are driven against one resting presence hull — rho_star = C_LIGHT*(now - star_epoch_min) + pad, the center read from the resting presence slot (enclosure_presences of an empty presence map)"
     );
     println!(
-        "  defaults: eph-dir data/ssd.jpl.nasa.gov, stars data/ssd.jpl.nasa.gov/dr3_stars.bin, dastcom data/ssd.jpl.nasa.gov/dastcom_asteroids.bin, sources phi/measurements.φ, pad 1.0, now = the embedded-LSK system TDB (a missing input leaves that line absent — never fabricated)"
+        "  defaults: eph-dir data/ssd.jpl.nasa.gov, stars data/ssd.jpl.nasa.gov/dr3_stars.bin, dastcom data/ssd.jpl.nasa.gov/dastcom_asteroids.bin, sources phi/measurements.φ, pad 1.0, now = the embedded-LSK system TDB (a missing input leaves that line pending (nicht_gemessen) — never fabricated)"
     );
 }
 
@@ -191,7 +191,7 @@ fn main() {
         Ok(c) => parse_sources(&c),
         Err(_) => {
             eprintln!(
-                "membrane_hull_probe: {} read void — the bootstrap and per-tick classifications stay absent",
+                "membrane_hull_probe: {} read void — the bootstrap and per-tick classifications stay pending (nicht_gemessen)",
                 sources_path
             );
             Vec::new()
@@ -209,10 +209,10 @@ fn main() {
         if eph_map.contains_key(body) {
             continue;
         }
-        let path = format!("{eph_dir}/ephemeris_{body}.bin");
+        let path = format!("{eph_dir}/ephemeris_{body}.slice");
         match std::fs::read(&path)
             .ok()
-            .and_then(|b| parse_ephemeris_binary(&b))
+            .and_then(|b| parse_exact_ephemeris(&b))
         {
             Some(e) => {
                 eph_map.insert(body.to_string(), e);
@@ -250,7 +250,7 @@ fn main() {
     let star_samples = build_star_samples(&star_bytes, star_epoch);
     if star_samples.is_empty() {
         eprintln!(
-            "membrane_hull_probe: {} yields no star samples — the measurement is absent, not zero",
+            "membrane_hull_probe: {} yields no star samples — the measurement is pending (nicht_gemessen), not zero",
             stars_path
         );
         std::process::exit(2);
@@ -307,7 +307,7 @@ fn main() {
         }
         Err(_) => {
             eprintln!(
-                "membrane_hull_probe: {} read void — the dastcom line stays absent",
+                "membrane_hull_probe: {} read void — the dastcom line stays pending (nicht_gemessen)",
                 dastcom_path
             );
         }
@@ -390,7 +390,7 @@ fn main() {
         anchor_uses.len()
     );
     println!(
-        "CORPUS {} ephemeris bin(s) opened in {} | absent: {}",
+        "CORPUS {} ephemeris bin(s) opened in {} | pending (nicht_gemessen): {}",
         eph_map.len(),
         eph_dir,
         if corpus_absent.is_empty() {
@@ -416,9 +416,9 @@ fn main() {
         "BOOTSTRAP anchor admission (measured): the anchor class passes the same enclosure gate as the rest class — no source may pass by default; declared_body 0 in the probe (a main-flow state, not carried by the probe corpus); fresh {boot_fresh} by the cache classification"
     );
 
-    print_path("per-tick", &tick, &format!("absent_refused {tick_absent}"));
+    print_path("per-tick", &tick, &format!("pending_refused {tick_absent}"));
     println!(
-        "PER-TICK absent refusal (measured): in_hull refuses {tick_absent} of {} sources whose corpus ephemeris, properties or position is absent — absence is not a value, no fabricated default",
+        "PER-TICK pending (nicht_gemessen) refusal (measured): in_hull refuses {tick_absent} of {} sources whose corpus ephemeris, properties or position is pending (nicht_gemessen) — a missing value is no value, no fabricated default",
         eph_sources.len()
     );
 

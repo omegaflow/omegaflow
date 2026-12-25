@@ -30,7 +30,41 @@ jobs:
           name: wy-max-t-selftest
           path: wy-max-t-selftest.txt
 
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build the raw HAPI harvest compilers
+        run: |
+          cargo build --release -p omegaflow-harvest \
+            --bin omni2_compiler --bin intermagnet_dbdt_compiler
+      - name: Compile the OMNI2 and INTERMAGNET hourly series from raw HAPI
+        run: |
+          set -euo pipefail
+          mkdir -p build/raw inputs
+          curl -sSfL --retry 3 --max-time 120 \
+            -o build/raw/naif0012.tls \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+          ./target/release/omni2_compiler \
+            --lsk build/raw/naif0012.tls \
+            --out inputs/omni2_serie_1h.bin \
+            --window-start 2024-01-01 --window-end 2025-12-31 \
+            --decimate-min 60 --jobs 4
+          ./target/release/intermagnet_dbdt_compiler \
+            --station ABK --grain hourly --start 2024 --end 2025 \
+            --out inputs/abk_dbdt_1h.bin
+          ./target/release/intermagnet_dbdt_compiler \
+            --station SOD --grain hourly --start 2024 --end 2025 \
+            --out inputs/sod_dbdt_1h.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs/
+
   wy-shards:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -72,19 +106,31 @@ jobs:
         include:
           - point: abk-2024
             args: --station ABK --hour-start 2024-01-01 --hour-end 2024-12-31 --block 24 --threads 4
+            dbdt: abk_dbdt_1h.bin
           - point: abk-2025
             args: --station ABK --hour-start 2025-01-01 --hour-end 2025-12-31 --block 24 --threads 4
+            dbdt: abk_dbdt_1h.bin
           - point: sod-2024
             args: --station SOD --hour-start 2024-01-01 --hour-end 2024-12-31 --block 24 --threads 4
+            dbdt: sod_dbdt_1h.bin
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs
       - name: Run the Westfall-Young max-T shard
         run: |
           {
             echo "SHA $(git rev-parse HEAD)"
             echo "POINT ${{ matrix.point }} SHARD ${{ matrix.shard.id }}"
-            cargo run --release -p omegaflow-measure --bin wy_max_t_probe -- ${{ matrix.args }} --n-perm 9999 --perm-from ${{ matrix.shard.from }} --perm-to ${{ matrix.shard.to }} --out-null "null-${{ matrix.point }}-${{ matrix.shard.id }}.bin"
+            cargo run --release -p omegaflow-measure --bin wy_max_t_probe -- \
+              ${{ matrix.args }} --n-perm 9999 \
+              --omni-bin inputs/omni2_serie_1h.bin \
+              --dbdt-bin inputs/${{ matrix.dbdt }} \
+              --perm-from ${{ matrix.shard.from }} --perm-to ${{ matrix.shard.to }} \
+              --out-null "null-${{ matrix.point }}-${{ matrix.shard.id }}.bin"
           } > "wy-max-t-${{ matrix.point }}-${{ matrix.shard.id }}.txt"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -95,7 +141,7 @@ jobs:
             wy-max-t-${{ matrix.point }}-${{ matrix.shard.id }}.txt
 
   wy-combine:
-    needs: wy-shards
+    needs: [wy-shards, prepare]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -104,13 +150,20 @@ jobs:
         include:
           - point: abk-2024
             args: --station ABK --hour-start 2024-01-01 --hour-end 2024-12-31 --block 24 --threads 4
+            dbdt: abk_dbdt_1h.bin
           - point: abk-2025
             args: --station ABK --hour-start 2025-01-01 --hour-end 2025-12-31 --block 24 --threads 4
+            dbdt: abk_dbdt_1h.bin
           - point: sod-2024
             args: --station SOD --hour-start 2024-01-01 --hour-end 2024-12-31 --block 24 --threads 4
+            dbdt: sod_dbdt_1h.bin
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-inputs
+          path: inputs
       - name: Download the shard null matrices
         uses: actions/download-artifact@v4
         with:
@@ -121,7 +174,11 @@ jobs:
           {
             echo "SHA $(git rev-parse HEAD)"
             echo "POINT ${{ matrix.point }} COMBINE"
-            cargo run --release -p omegaflow-measure --bin wy_max_t_probe -- ${{ matrix.args }} --n-perm 9999 --combine null-${{ matrix.point }}-*.bin
+            cargo run --release -p omegaflow-measure --bin wy_max_t_probe -- \
+              ${{ matrix.args }} --n-perm 9999 \
+              --omni-bin inputs/omni2_serie_1h.bin \
+              --dbdt-bin inputs/${{ matrix.dbdt }} \
+              --combine null-${{ matrix.point }}-*.bin
           } > "wy-max-t-${{ matrix.point }}-combined.txt"
       - uses: actions/upload-artifact@v4
         if: always()

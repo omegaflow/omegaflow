@@ -1,14 +1,14 @@
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, embedded_lsk, fetch_asset_bytes,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 use std::collections::HashMap;
 
 const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
-const JUPITER_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_jupiter.bin";
-const SATURN_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_saturn.bin";
+const JUPITER_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_jupiter.slice";
+const SATURN_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_saturn.slice";
 const GM_J: f64 = 1.26686534e17;
 const GM_S: f64 = 3.7931187e16;
 const DAY: f64 = 86400.0;
@@ -57,7 +57,7 @@ fn load_ephemerides(args: &[String]) -> HashMap<String, BodyEphemeris> {
             None => fetch_asset_bytes(url),
         };
         if let Some(b) = bytes
-            && let Some(e) = parse_ephemeris_binary(&b)
+            && let Some(e) = parse_exact_ephemeris(&b)
         {
             eph.insert(name, e);
         }
@@ -101,18 +101,18 @@ fn main() {
             .collect();
     }
     if f107.is_empty() {
-        eprintln!("{}: F107 absent or carries no F107 contract", f107_path);
+        eprintln!("{}: F107 pending (nicht_gemessen) or carries no F107 contract", f107_path);
         return;
     }
     let eph = load_ephemerides(&args);
     if eph.len() < 2 {
-        eprintln!("ephemerides absent (jupiter + saturn)");
+        eprintln!("ephemerides pending (nicht_gemessen) (jupiter + saturn)");
         return;
     }
     let lsk = match embedded_lsk() {
         Some(l) => l,
         None => {
-            eprintln!("the time base is absent");
+            eprintln!("the time base is pending (nicht_gemessen)");
             return;
         }
     };

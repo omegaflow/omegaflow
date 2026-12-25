@@ -899,23 +899,16 @@ mod station_thread_tests {
             j4: None,
             radii_b: None,
             radii_c: None,
-            nutation: None,
             omega_g: None,
+            pck: None,
         };
-        let eph = BodyEphemeris {
-            granules: vec![ChebyshevGranule {
-                t0_jd: 2_451_544.0,
-                dt_jd: 32.0,
-                cx: [0.0; CHEBYSHEV_N],
-                cy: [0.0; CHEBYSHEV_N],
-                cz: [0.0; CHEBYSHEV_N],
-            }],
-            rotation_matrices: Vec::new(),
-            props: Some(props),
-            medium: None,
-            orbit: None,
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-        };
+        let eph = crate::archivar::exact_point_body(
+            399,
+            [0.0, 0.0, 0.0],
+            (2_451_544.0 - 32.0 - J2000_EPOCH) * 86400.0,
+            (2_451_544.0 + 32.0 - J2000_EPOCH) * 86400.0,
+            Some(props),
+        );
         let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
         map.insert("earth".to_string(), eph);
         let tdb = -43135.81611374784;

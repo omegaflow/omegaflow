@@ -8,8 +8,8 @@ use omegaflow::archivar::ephemeris_slice::{Slice, chain_position, read_container
 use omegaflow::archivar::geoid::{WGS84_A_M, WGS84_F};
 use omegaflow::archivar::{
     BodyEphemeris, LeapSeconds, aem, aux, body_barycenter_position, body_barycenter_velocity,
-    body_fixed_vector_to_icrs, csp, embedded_lsk, gfc, icrs_to_body_fixed, oem,
-    parse_ephemeris_binary, parse_iso_tdb, pck, tdm,
+    body_fixed_vector_to_icrs, csp, embedded_lsk, gfc, icrs_to_body_fixed,
+    load_exact_ephemeris_path, oem, parse_iso_tdb, pck, tdm,
 };
 use omegaflow::odp;
 
@@ -72,10 +72,19 @@ fn load_stations(path: &Path) -> Option<HashMap<String, Station>> {
     (!out.is_empty()).then_some(out)
 }
 
+fn body_name_of_slice_path(path: &Path) -> Option<String> {
+    let stem = path.file_stem()?.to_str()?;
+    let table = omegaflow::ephemeris::body_table();
+    table
+        .values()
+        .map(|body| body.name.as_str())
+        .find(|name| stem == *name || stem.ends_with(&format!("_{name}")))
+        .map(str::to_string)
+}
+
 fn load_ephemeris(path: &Path) -> Option<HashMap<String, BodyEphemeris>> {
-    let bytes = std::fs::read(path).ok()?;
-    let ephemeris = parse_ephemeris_binary(&bytes)?;
-    let name = body_of_ephemeris_asset(path.to_str()?)?;
+    let name = body_name_of_slice_path(path)?;
+    let ephemeris = load_exact_ephemeris_path(path.to_str()?, &name, &Default::default()).ok()?;
     let mut map = HashMap::new();
     map.insert(name, ephemeris);
     Some(map)
@@ -700,25 +709,19 @@ fn check_propagation(package: &Path, earth_path: &Path, planets_dir: &Path) -> O
     let body_name = body_of_ephemeris_asset(earth_path.to_str()?)?;
     let mut eph = ephemerides.clone();
     let mut planets = Vec::new();
-    let mut names: Vec<String> = std::fs::read_dir(planets_dir)
+    let mut files: Vec<PathBuf> = std::fs::read_dir(planets_dir)
         .ok()?
         .filter_map(|entry| entry.ok())
-        .filter_map(|entry| {
-            entry
-                .file_name()
-                .to_str()
-                .and_then(|f| f.strip_prefix("ephemeris_"))
-                .and_then(|f| f.strip_suffix(".bin"))
-                .map(str::to_string)
-        })
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "slice"))
         .collect();
-    names.sort();
-    for name in names {
-        let path = planets_dir.join(format!("ephemeris_{name}.bin"));
-        let Ok(bytes) = std::fs::read(&path) else {
+    files.sort();
+    for path in files {
+        let Some(name) = body_name_of_slice_path(&path) else {
             continue;
         };
-        let Some(parsed) = parse_ephemeris_binary(&bytes) else {
+        let Ok(parsed) = load_exact_ephemeris_path(path.to_str()?, &name, &Default::default())
+        else {
             continue;
         };
         let props = parsed.props.as_ref();

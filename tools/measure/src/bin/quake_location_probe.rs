@@ -1,7 +1,7 @@
 use omegaflow::ak135::p_travel_depth;
 use omegaflow::archivar::{
     BodyEphemeris, body_fixed_to_icrs, content_cache, embedded_lsk, fetch_asset_bytes,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 use omegaflow_measure::miniseed::decode_body;
 use omegaflow_measure::picker;
@@ -14,7 +14,7 @@ const ORIGIN_UNIX: f64 = 1786744701.505;
 const START: &str = "2026-08-14T21:58:21";
 const END: &str = "2026-08-14T22:58:21";
 const ROUTE: &str = "https://service.earthscope.org/fdsnws/dataselect/1/query";
-const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.slice";
 
 const R_EARTH_M: f64 = 6371000.0;
 const PI: f64 = std::f64::consts::PI;
@@ -71,7 +71,7 @@ fn curl_bytes(url: &str) -> (Option<u16>, Vec<u8>) {
     let body = match fs::read(&tmp) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("read: {e} — the body stays absent");
+            eprintln!("read: {e} — the body stays pending (nicht_gemessen)");
             Vec::new()
         }
     };
@@ -309,7 +309,7 @@ fn main() {
             return;
         }
     };
-    let eph = match parse_ephemeris_binary(&earth_b) {
+    let eph = match parse_exact_ephemeris(&earth_b) {
         Some(e) => e,
         None => {
             eprintln!("quake location probe: earth ephemeris unparsed — abort");
@@ -368,7 +368,7 @@ fn main() {
             continue;
         };
         let Some(xyz) = body_fixed_to_icrs(host, *lat, *lon, 0.0, t_ref, &map) else {
-            eprintln!("{} worldline absent — skipped", key);
+            eprintln!("{} worldline pending (nicht_gemessen) — skipped", key);
             skipped.push(key);
             continue;
         };
@@ -441,7 +441,7 @@ fn main() {
     let cand2 = match surface_point(lat2, lon2) {
         Some(p) => p,
         None => {
-            eprintln!("located epicenter worldline absent — abort");
+            eprintln!("located epicenter worldline pending (nicht_gemessen) — abort");
             return;
         }
     };
@@ -488,7 +488,7 @@ fn main() {
             ),
             None => println!(
                 "{:>12} {:>15.3} {:>8.2} {:>10}{}",
-                key, arrival[idx], a, "absent", mark
+                key, arrival[idx], a, "pending (nicht_gemessen)", mark
             ),
         }
     }

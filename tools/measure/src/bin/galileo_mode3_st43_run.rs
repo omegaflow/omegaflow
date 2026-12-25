@@ -14,7 +14,6 @@ const FHI: f64 = 0.070;
 const STEP: f64 = 0.00005;
 const MIR_LO: f64 = 0.044;
 const MIR_HI: f64 = 0.056;
-const ST43_REF_HZ: f64 = 0.05155;
 
 fn unix_day(tdb: f64) -> i64 {
     let jd = 2451545.0 + tdb / DAY_S;
@@ -226,40 +225,20 @@ fn spec_scan(label: &str, ts: &[f64], vs: &[f64]) {
     let (fm, pm) = peak_of(&mir);
     let mir_pows: Vec<f64> = mir.iter().map(|(_, p)| *p).collect();
     let mir_floor = median(&mir_pows).expect("nonempty mirror grid");
-    let p_ref = grid
-        .iter()
-        .min_by(|a, b| {
-            (a.0 - ST43_REF_HZ)
-                .abs()
-                .total_cmp(&(b.0 - ST43_REF_HZ).abs())
-        })
-        .map(|(_, p)| *p);
     let mems = members(&grid, floor, 3.0);
     let mem_txt: Vec<String> = mems
         .iter()
         .map(|(f, r)| format!("{:.3} mHz {:.1}x", f * 1000.0, r))
         .collect();
-    match p_ref {
-        Some(p_ref) => println!(
-            "spec {label}: n_scan {} | LS 30-70 mHz @0.05 mHz | band floor {floor:.3e} | band peak {:.4} mHz {:.1}x floor | 44-56 subwindow peak {:.4} mHz {:.1}x band-floor / {:.1}x subwindow-median | ref 51.55 mHz {:.1}x floor",
-            dts.len(),
-            fp * 1000.0,
-            pp / floor,
-            fm * 1000.0,
-            pm / floor,
-            pm / mir_floor,
-            p_ref / floor
-        ),
-        None => println!(
-            "spec {label}: n_scan {} | LS 30-70 mHz @0.05 mHz | band floor {floor:.3e} | band peak {:.4} mHz {:.1}x floor | 44-56 subwindow peak {:.4} mHz {:.1}x band-floor / {:.1}x subwindow-median | ref 51.55 mHz absent",
-            dts.len(),
-            fp * 1000.0,
-            pp / floor,
-            fm * 1000.0,
-            pm / floor,
-            pm / mir_floor
-        ),
-    }
+    println!(
+        "spec {label}: n_scan {} | LS 30-70 mHz @0.05 mHz | band floor {floor:.3e} | band peak {:.4} mHz {:.1}x floor | 44-56 subwindow peak {:.4} mHz {:.1}x band-floor / {:.1}x subwindow-median",
+        dts.len(),
+        fp * 1000.0,
+        pp / floor,
+        fm * 1000.0,
+        pm / floor,
+        pm / mir_floor
+    );
     println!(
         "  members(>=3x floor): {}",
         if mem_txt.is_empty() {

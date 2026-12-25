@@ -20,14 +20,53 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Anchor the corpus
         run: echo "SHA $(git rev-parse HEAD)" > topocentric-coupling.txt
+      - name: Fetch the EPHS Earth/Moon slice copies and raw NAIF PCK
+        run: |
+          set -euo pipefail
+          mkdir -p build/ephemeris
+          base=https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de
+          extract_sha() {
+            awk -v gen="de440s" -v body="$1" '
+              BEGIN { RS = ""; FS = "\n" }
+              {
+                g = ""; b = ""; h = "";
+                for (i = 1; i <= NF; i++) {
+                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                  if ($i ~ /^body /) {
+                    b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1]
+                  }
+                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                }
+                if (g == gen && b == body) print h
+              }
+            ' phi/ephemerides.φ
+          }
+          for body in earth moon; do
+            expected=$(extract_sha "$body")
+            test -n "$expected"
+            curl -sSfL --retry 5 --retry-all-errors -m 300 \
+              -o "build/ephemeris/ephemeris_de440s_${body}.slice" \
+              "$base/ephemeris_de440s_${body}.slice"
+            printf '%s  %s\n' "$expected" "build/ephemeris/ephemeris_de440s_${body}.slice" >> build/ephemeris/slice_hashes.sha256
+          done
+          sha256sum -c build/ephemeris/slice_hashes.sha256
+          curl -sSfL --retry 5 --retry-all-errors -m 120 \
+            -o build/ephemeris/pck00011.tpc \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc
+          printf '%s  %s\n' \
+            3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1 \
+            build/ephemeris/pck00011.tpc | sha256sum -c -
       - name: Run the topocentric coupling probe — DSN Madrid and Canberra see the Moon
         run: |
           # TDB 863956800 s = JD 2461544.50000 (the riss-knoten grammar reference
           # epoch, (jd - J2000) x 86400). Station 1 defaults to DSN 63 (Madrid),
-          # the declared station 2 to DSN 43 (Canberra), both on earth; the probe
-          # fetches the earth and moon ephemeris bins from the CDN itself.
+          # the declared station 2 to DSN 43 (Canberra), both on earth; positions
+          # come from the EPHS slice copies and the raw NAIF PCK.
           cargo run --release -p omegaflow-measure --bin topocentric_coupling_probe -- \
             --tdb 863956800 --station2 --target-body moon \
+            --slice build/ephemeris/ephemeris_de440s_earth.slice \
+            --slice build/ephemeris/ephemeris_de440s_moon.slice \
+            --pck build/ephemeris/pck00011.tpc \
             >> topocentric-coupling.txt 2>&1
       - uses: actions/upload-artifact@v4
         if: always()

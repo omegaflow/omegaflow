@@ -1505,8 +1505,12 @@ fn firms_section() {
             if cols.len() < 13 {
                 continue;
             }
-            let lat: f64 = cols[0].parse().unwrap_or(999.0);
-            let lon: f64 = cols[1].parse().unwrap_or(999.0);
+            let (Ok(lat), Ok(lon)) = (cols[0].parse::<f64>(), cols[1].parse::<f64>()) else {
+                continue;
+            };
+            if !lat.is_finite() || !lon.is_finite() {
+                continue;
+            }
             if (lat - TONGA_LAT).abs() > 0.5 || (lon - TONGA_LON).abs() > 0.5 {
                 continue;
             }

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odf::parse_p11r_bin;
 
 const DAY_S: f64 = 86400.0;
@@ -102,7 +102,7 @@ fn subhz_drift(name: &str, ts: &[f64], r2: &[f64]) {
             );
         }
         _ => eprintln!(
-            "{name}: model resid RMS — linear {rms_lin:.3e}; ∝t² and RTG-exp fits absent (degenerate regressor)"
+            "{name}: model resid RMS — linear {rms_lin:.3e}; ∝t² and RTG-exp fits pending (nicht_gemessen) (degenerate regressor)"
         ),
     }
     eprintln!(
@@ -280,10 +280,10 @@ fn report(name: &str, ts: &[f64], resid: &[f64], rx: &[i64], out_path: Option<&s
 }
 
 fn load_ephemeris(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })

@@ -1,19 +1,4 @@
 use super::*;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-pub const CHEBYSHEV_N: usize = 18;
-const GRANULE_TAU_EPS: f64 = 1e-6;
-
-pub fn chebyshev_evaluate(coeffs: &[f64; CHEBYSHEV_N], tau: f64) -> f64 {
-    let mut b0 = 0.0;
-    let mut b1 = 0.0;
-    for i in (0..CHEBYSHEV_N).rev() {
-        let b2 = b1;
-        b1 = b0;
-        b0 = 2.0 * tau * b1 - b2 + coeffs[i];
-    }
-    b0 - tau * b1
-}
 
 pub fn chebyshev_eval_slice(coeffs: &[f64], tau: f64) -> f64 {
     let mut b0 = 0.0;
@@ -26,70 +11,29 @@ pub fn chebyshev_eval_slice(coeffs: &[f64], tau: f64) -> f64 {
     b0 - tau * b1
 }
 
-pub fn chebyshev_evaluate_deriv(coeffs: &[f64; CHEBYSHEV_N], tau: f64) -> f64 {
-    let mut dc = [0.0_f64; CHEBYSHEV_N];
-    for k in (1..CHEBYSHEV_N).rev() {
-        if k + 2 < CHEBYSHEV_N {
-            dc[k] += dc[k + 2];
-        }
-        if k + 1 < CHEBYSHEV_N {
-            dc[k] += 2.0 * (k as f64 + 1.0) * coeffs[k + 1];
-        }
-    }
-    dc[0] += coeffs[1];
-    if CHEBYSHEV_N >= 3 {
-        dc[0] += 0.5 * dc[2];
-    }
-    chebyshev_evaluate(&dc, tau)
-}
-
-pub fn nutation_deltas_at(props: &BodyProperties, jd: f64) -> Option<(f64, f64, f64)> {
-    let records = props.nutation.as_ref()?;
-    let rec = records
-        .iter()
-        .find(|r| (jd - r.mid_jd).abs() <= r.half_jd)?;
-    let tau = ((jd - rec.mid_jd) / rec.half_jd).clamp(-1.0, 1.0);
-    Some((
-        chebyshev_eval_slice(&rec.ra, tau),
-        chebyshev_eval_slice(&rec.dec, tau),
-        chebyshev_eval_slice(&rec.pm, tau),
-    ))
-}
-
 pub fn orientation_angles_at(bp: &BodyProperties, jd: f64) -> Option<(f64, f64, f64)> {
+    if let Some(pck) = &bp.pck {
+        let tc = (jd - J2000_EPOCH) / 36525.0;
+        return Some((
+            pck.pole_ra_at(tc)?,
+            pck.pole_dec_at(tc)?,
+            pck.pm_at(jd - J2000_EPOCH)?,
+        ));
+    }
     let tc = (jd - J2000_EPOCH) / 36525.0;
-    let (d_ra, d_dec, d_pm) = match nutation_deltas_at(bp, jd) {
-        Some(d) => d,
-        None if bp.nutation.is_some() => return None,
-        None => (0.0, 0.0, 0.0),
-    };
-    let ra = bp.alpha0_deg + bp.dalpha0_dt_deg_per_century * tc + d_ra;
-    let dec = bp.delta0_deg + bp.ddelta0_dt_deg_per_century * tc + d_dec;
-    let pm = bp.w0_deg + bp.dw_dt_deg_per_day * (jd - J2000_EPOCH) + d_pm;
+    let ra = bp.alpha0_deg + bp.dalpha0_dt_deg_per_century * tc;
+    let dec = bp.delta0_deg + bp.ddelta0_dt_deg_per_century * tc;
+    let pm = bp.w0_deg + bp.dw_dt_deg_per_day * (jd - J2000_EPOCH);
     Some((ra, dec, pm))
-}
-pub fn granule_lo(e: &BodyEphemeris, jd: f64) -> Option<usize> {
-    let n = e.granules.len();
-    if n == 0 {
-        return None;
-    }
-    let mut idx = e.granule_hint.load(Ordering::Relaxed).min(n - 1);
-    while idx + 1 < n && e.granules[idx + 1].t0_jd < jd {
-        idx += 1;
-    }
-    while idx > 0 && e.granules[idx].t0_jd >= jd {
-        idx -= 1;
-    }
-    e.granule_hint.store(idx, Ordering::Relaxed);
-    Some(idx)
 }
 
 pub fn body_record_epoch(e: &BodyEphemeris) -> Option<f64> {
-    if let Some(orbit) = &e.orbit {
-        return orbit.times.first().copied();
+    if let Some(exact) = &e.exact {
+        return exact.span_et().map(|(lo, _)| lo);
     }
-    let g = e.granules.first()?;
-    Some((g.t0_jd - J2000_EPOCH) * 86400.0)
+    e.orbit
+        .as_ref()
+        .and_then(|orbit| orbit.times.first().copied())
 }
 
 pub fn body_barycenter_position(
@@ -98,26 +42,12 @@ pub fn body_barycenter_position(
     eph: &HashMap<String, BodyEphemeris>,
 ) -> Option<[f64; 3]> {
     let e = eph.get(name)?;
-    if let Some(orbit) = &e.orbit {
-        return crate::wind_orbit::position_at(orbit, tdb).map(|(p, _)| p);
+    if let Some(exact) = &e.exact {
+        let s = exact.state_ssb_m(tdb)?;
+        return Some([s[0], s[1], s[2]]);
     }
-    let jd = tdb / 86400.0 + J2000_EPOCH;
-    let idx = granule_lo(e, jd)?;
-    for i in [idx, idx + 1] {
-        if i >= e.granules.len() {
-            continue;
-        }
-        let g = &e.granules[i];
-        let tau = (jd - g.t0_jd) / g.dt_jd;
-        if (-1.0 - GRANULE_TAU_EPS..=1.0 + GRANULE_TAU_EPS).contains(&tau) {
-            return Some([
-                chebyshev_evaluate(&g.cx, tau),
-                chebyshev_evaluate(&g.cy, tau),
-                chebyshev_evaluate(&g.cz, tau),
-            ]);
-        }
-    }
-    None
+    let orbit = e.orbit.as_ref()?;
+    crate::wind_orbit::position_at(orbit, tdb).map(|(p, _)| p)
 }
 
 pub fn body_barycenter_velocity(
@@ -126,24 +56,9 @@ pub fn body_barycenter_velocity(
     eph: &HashMap<String, BodyEphemeris>,
 ) -> Option<[f64; 3]> {
     let e = eph.get(name)?;
-    let jd = tdb / 86400.0 + J2000_EPOCH;
-    let idx = granule_lo(e, jd)?;
-    for i in [idx, idx + 1] {
-        if i >= e.granules.len() {
-            continue;
-        }
-        let g = &e.granules[i];
-        let tau = (jd - g.t0_jd) / g.dt_jd;
-        if (-1.0 - GRANULE_TAU_EPS..=1.0 + GRANULE_TAU_EPS).contains(&tau) {
-            let scale = 1.0 / (g.dt_jd * 86400.0);
-            return Some([
-                chebyshev_evaluate_deriv(&g.cx, tau) * scale,
-                chebyshev_evaluate_deriv(&g.cy, tau) * scale,
-                chebyshev_evaluate_deriv(&g.cz, tau) * scale,
-            ]);
-        }
-    }
-    None
+    let exact = e.exact.as_ref()?;
+    let s = exact.state_ssb_m(tdb)?;
+    Some([s[3], s[4], s[5]])
 }
 
 fn vec3_sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -205,7 +120,7 @@ fn geodetic_to_body_fixed(bp: &BodyProperties, lat: f64, lon: f64, alt: f64) -> 
 
 const RECEIVER_MODELS: &str = include_str!("kernels/receiver_models.tsv");
 
-pub const RECEIVER_ABSENCE_CONVENTION: &str = "a declared IAU receiver without an EOP row for its epoch is absent, not zero: the series is produced continuously, so a missing row is pending, not measured (bindend/messzustaende.md, rule 2), never 0.0; body_fixed_to_icrs returns None and the caller decides whether the class may exist at all";
+pub const RECEIVER_ABSENCE_CONVENTION: &str = "a declared IAU receiver without an EOP row for its epoch is pending (nicht_gemessen), not zero: the series is produced continuously, so a missing row is pending, not measured (bindend/messzustaende.md, rule 2), never 0.0; body_fixed_to_icrs returns None and the caller decides whether the class may exist at all";
 
 pub fn receiver_model(name: &str) -> Option<&'static str> {
     RECEIVER_MODELS
@@ -257,8 +172,17 @@ fn iau_icrs_to_receiver(name: &str, xyz_m: [f64; 3], tdb: f64) -> Option<[f64; 3
     ])
 }
 
-fn iau_rotate_to_icrs(bp: &BodyProperties, xyz: [f64; 3], jd: f64) -> Option<[f64; 3]> {
-    let (ra, dec, pm) = orientation_angles_at(bp, jd)?;
+pub fn body_orientation_angles(e: &BodyEphemeris, jd: f64) -> Option<(f64, f64, f64)> {
+    if let Some(exact) = &e.exact
+        && let Some(orientation) = &exact.orientation
+    {
+        return orientation.angles_at(jd);
+    }
+    let bp = e.props.as_ref()?;
+    orientation_angles_at(bp, jd)
+}
+
+fn rotate_angles_to_icrs(ra: f64, dec: f64, pm: f64, xyz: [f64; 3]) -> [f64; 3] {
     let a = (90.0 + ra).to_radians();
     let d = (90.0 - dec).to_radians();
     let w = pm.to_radians();
@@ -268,25 +192,13 @@ fn iau_rotate_to_icrs(bp: &BodyProperties, xyz: [f64; 3], jd: f64) -> Option<[f6
     let xt = xyz[0] * cw - xyz[1] * sw;
     let yt = xyz[0] * sw + xyz[1] * cw;
     let yp = yt * cd - xyz[2] * sd;
-    Some([xt * ca - yp * sa, xt * sa + yp * ca, yt * sd + xyz[2] * cd])
+    [xt * ca - yp * sa, xt * sa + yp * ca, yt * sd + xyz[2] * cd]
 }
 
-fn rotate_about_pole(m: &[f64; 9], mt: f64, jd: f64, rate_deg_day: f64, v: [f64; 3]) -> [f64; 3] {
-    let angle = rate_deg_day.to_radians() * (jd - mt);
-    let (sa, ca) = angle.sin_cos();
-    let (ax, ay, az) = (m[2], m[5], m[8]);
-    let omc = 1.0 - ca;
-    let dot = ax * v[0] + ay * v[1] + az * v[2];
-    let cross = [
-        ay * v[2] - az * v[1],
-        az * v[0] - ax * v[2],
-        ax * v[1] - ay * v[0],
-    ];
-    [
-        v[0] * ca + ax * dot * omc + cross[0] * sa,
-        v[1] * ca + ay * dot * omc + cross[1] * sa,
-        v[2] * ca + az * dot * omc + cross[2] * sa,
-    ]
+#[cfg(test)]
+fn iau_rotate_to_icrs(bp: &BodyProperties, xyz: [f64; 3], jd: f64) -> Option<[f64; 3]> {
+    let (ra, dec, pm) = orientation_angles_at(bp, jd)?;
+    Some(rotate_angles_to_icrs(ra, dec, pm, xyz))
 }
 
 pub fn body_fixed_to_icrs(
@@ -310,7 +222,6 @@ pub fn body_fixed_direction_to_icrs(
     eph: &HashMap<String, BodyEphemeris>,
 ) -> Option<[f64; 3]> {
     let e = eph.get(name)?;
-    let bp = e.props.as_ref()?;
     let [xb, yb, zb] = xyz_body_fixed;
     let jd = tdb / 86400.0 + J2000_EPOCH;
     if let Some(v) = iau_receiver_to_icrs(name, [xb, yb, zb], tdb) {
@@ -319,41 +230,13 @@ pub fn body_fixed_direction_to_icrs(
     if receiver_model(name).is_some() {
         return None;
     }
-    if bp.nutation.is_some()
-        && let Some(v) = iau_rotate_to_icrs(bp, [xb, yb, zb], jd)
-    {
-        return Some(v);
-    }
-    if !e.rotation_matrices.is_empty() {
-        let idx = e.rotation_matrices.partition_point(|(t, _)| *t < jd);
-        let mut best: Option<(&[f64; 9], f64)> = None;
-        let mut best_d = f64::INFINITY;
-        let lo = idx.saturating_sub(2);
-        let hi = (idx + 2).min(e.rotation_matrices.len().saturating_sub(1));
-        for i in lo..=hi {
-            let (t, m) = &e.rotation_matrices[i];
-            if !t.is_finite() {
-                continue;
-            }
-            let d = (jd - t).abs();
-            if d < best_d {
-                best_d = d;
-                best = Some((m, *t));
-            }
-        }
-        let (rot_m, mt) = best?;
-        let xi0 = rot_m[0] * xb + rot_m[1] * yb + rot_m[2] * zb;
-        let yi0 = rot_m[3] * xb + rot_m[4] * yb + rot_m[5] * zb;
-        let zi0 = rot_m[6] * xb + rot_m[7] * yb + rot_m[8] * zb;
-        return Some(rotate_about_pole(
-            rot_m,
-            mt,
-            jd,
-            bp.dw_dt_deg_per_day,
-            [xi0, yi0, zi0],
-        ));
-    }
-    iau_rotate_to_icrs(bp, [xb, yb, zb], jd)
+    let angles = body_orientation_angles(e, jd)?;
+    Some(rotate_angles_to_icrs(
+        angles.0,
+        angles.1,
+        angles.2,
+        [xb, yb, zb],
+    ))
 }
 
 pub fn body_fixed_vector_to_icrs(
@@ -386,12 +269,17 @@ pub fn body_fixed_to_icrs_smooth(
         return None;
     }
     let jd = tdb / 86400.0 + J2000_EPOCH;
-    let [xi, yi, zi] = iau_rotate_to_icrs(bp, [xb, yb, zb], jd)?;
+    let (ra, dec, pm) = body_orientation_angles(e, jd)?;
+    let [xi, yi, zi] = rotate_angles_to_icrs(ra, dec, pm, [xb, yb, zb]);
     Some([xi + bx, yi + by, zi + bz])
 }
 
 pub fn rotate_icrs_to_body_frame(bp: &BodyProperties, r: [f64; 3], jd: f64) -> Option<[f64; 3]> {
     let (ra, dec, pm) = orientation_angles_at(bp, jd)?;
+    Some(rotate_angles_icrs_to_body(ra, dec, pm, r))
+}
+
+fn rotate_angles_icrs_to_body(ra: f64, dec: f64, pm: f64, r: [f64; 3]) -> [f64; 3] {
     let a = (90.0 + ra).to_radians();
     let d = (90.0 - dec).to_radians();
     let w = pm.to_radians();
@@ -404,7 +292,7 @@ pub fn rotate_icrs_to_body_frame(bp: &BodyProperties, r: [f64; 3], jd: f64) -> O
     let z2 = -y1 * sd + r[2] * cd;
     let xb = x1 * cw + y2 * sw;
     let yb = -x1 * sw + y2 * cw;
-    Some([xb, yb, z2])
+    [xb, yb, z2]
 }
 
 pub fn icrs_to_body_fixed(
@@ -426,26 +314,10 @@ pub fn icrs_to_body_fixed(
     if receiver_model(body_name).is_some() {
         return None;
     }
-    if !e.rotation_matrices.is_empty() {
-        let bp = e.props.as_ref()?;
-        let jd = tdb_secs / 86400.0 + J2000_EPOCH;
-        let (rot_m, mt) = e
-            .rotation_matrices
-            .iter()
-            .filter(|(t, _)| t.is_finite())
-            .min_by(|a, b| (jd - a.0).abs().total_cmp(&(jd - b.0).abs()))
-            .map(|(t, m)| (m, *t))?;
-        let [ux, uy, uz] = rotate_about_pole(rot_m, mt, jd, -bp.dw_dt_deg_per_day, [rx, ry, rz]);
-        let xt = rot_m[0] * ux + rot_m[3] * uy + rot_m[6] * uz;
-        let yt = rot_m[1] * ux + rot_m[4] * uy + rot_m[7] * uz;
-        let zt = rot_m[2] * ux + rot_m[5] * uy + rot_m[8] * uz;
-        Some((xt, yt, zt))
-    } else {
-        let bp = e.props.as_ref()?;
-        let jd = tdb_secs / 86400.0 + J2000_EPOCH;
-        let [xb, yb, z2] = rotate_icrs_to_body_frame(bp, [rx, ry, rz], jd)?;
-        Some((xb, yb, z2))
-    }
+    let jd = tdb_secs / 86400.0 + J2000_EPOCH;
+    let (ra, dec, pm) = body_orientation_angles(e, jd)?;
+    let [xb, yb, z2] = rotate_angles_icrs_to_body(ra, dec, pm, [rx, ry, rz]);
+    Some((xb, yb, z2))
 }
 
 pub fn icrs_to_body_surface(
@@ -587,8 +459,8 @@ pub struct BodyProperties {
     pub j4: Option<f64>,
     pub radii_b: Option<f64>,
     pub radii_c: Option<f64>,
-    pub nutation: Option<Vec<NutationRecord>>,
     pub omega_g: Option<(f64, f64)>,
+    pub pck: Option<std::sync::Arc<crate::pck::PckBody>>,
 }
 
 pub fn mean_radius_m(props: &BodyProperties) -> Option<f64> {
@@ -603,264 +475,13 @@ pub fn mean_radius_m(props: &BodyProperties) -> Option<f64> {
 }
 
 #[derive(Clone)]
-pub struct NutationRecord {
-    pub mid_jd: f64,
-    pub half_jd: f64,
-    pub ra: Vec<f64>,
-    pub dec: Vec<f64>,
-    pub pm: Vec<f64>,
-}
-
-#[derive(Clone)]
-pub struct ChebyshevGranule {
-    pub t0_jd: f64,
-    pub dt_jd: f64,
-    pub cx: [f64; CHEBYSHEV_N],
-    pub cy: [f64; CHEBYSHEV_N],
-    pub cz: [f64; CHEBYSHEV_N],
-}
-
-#[derive(Clone)]
 pub struct BodyEphemeris {
-    pub granules: Vec<ChebyshevGranule>,
-    pub rotation_matrices: Vec<(f64, [f64; 9])>,
+    pub exact: Option<std::sync::Arc<crate::archivar::spk_ephemeris::ExactEphemeris>>,
     pub props: Option<BodyProperties>,
     pub medium: Option<crate::media::MediumParams>,
     pub orbit: Option<std::sync::Arc<crate::wind_orbit::OrbitRec>>,
-    pub granule_hint: std::sync::Arc<AtomicUsize>,
 }
 
-pub fn parse_ephemeris_binary(data: &[u8]) -> Option<BodyEphemeris> {
-    if data.len() < 24 || data[0] != 0xCF || data[1] != 0x86 || (data[2] != 0x01 && data[2] != 0x02)
-    {
-        return None;
-    }
-    let version = data[2];
-    let section_count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    let mut pos = 8usize;
-    let mut granules = Vec::new();
-    let mut rotation_matrices = Vec::new();
-    let mut props = None;
-    let mut medium = None;
-    for _ in 0..section_count {
-        if pos + 24 > data.len() {
-            return None;
-        }
-        let stype = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?);
-        pos += 4;
-        let gcount = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?) as usize;
-        pos += 4;
-        let degree = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?) as usize;
-        pos += 4;
-        pos += 4;
-        if stype == 1 {
-            if pos + 96 > data.len() {
-                return None;
-            }
-            let f = |i: usize| -> f64 {
-                let mut buf = [0u8; 8];
-                buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
-                f64::from_le_bytes(buf)
-            };
-            if gcount != 12 {
-                return None;
-            }
-            let mask: u16 = if version == 0x02 {
-                if pos + 96 + 2 > data.len() {
-                    return None;
-                }
-                u16::from_le_bytes(data[pos + 96..pos + 98].try_into().ok()?)
-            } else {
-                0xFFFF
-            };
-            let slot = |v: f64, bit: usize| -> Option<f64> {
-                if version == 0x02 {
-                    if mask & (1u16 << (bit as u16)) != 0 {
-                        Some(v)
-                    } else {
-                        None
-                    }
-                } else if v != 0.0 {
-                    Some(v)
-                } else {
-                    None
-                }
-            };
-            let radius_m = f(6);
-            let radii_b = slot(f(7), 7);
-            let radii_c = slot(f(8), 8);
-            props = Some(BodyProperties {
-                alpha0_deg: f(0),
-                dalpha0_dt_deg_per_century: f(1),
-                delta0_deg: f(2),
-                ddelta0_dt_deg_per_century: f(3),
-                w0_deg: f(4),
-                dw_dt_deg_per_day: f(5),
-                radius_m,
-                flattening: match radii_c {
-                    Some(c) if radius_m > 0.0 => Some((radius_m - c) / radius_m),
-                    _ => None,
-                },
-                gm: slot(f(11), 11),
-                j2: slot(f(9), 9),
-                j4: slot(f(10), 10),
-                radii_b,
-                radii_c,
-                nutation: None,
-                omega_g: None,
-            });
-            pos += if version == 0x02 { 104 } else { 96 };
-            continue;
-        }
-        if stype == 7 {
-            let n = degree + 1;
-            let gs = 2 + 3 * n;
-            for _ in 0..gcount {
-                if pos + gs * 8 > data.len() {
-                    return None;
-                }
-                let f = |i: usize| -> f64 {
-                    let mut buf = [0u8; 8];
-                    buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
-                    f64::from_le_bytes(buf)
-                };
-                let value = f(0);
-                let sigma = f(1);
-                if value > 0.0
-                    && value.is_finite()
-                    && sigma.is_finite()
-                    && let Some(ref mut p) = props
-                {
-                    p.omega_g = Some((value, sigma));
-                }
-                pos += gs * 8;
-            }
-            continue;
-        }
-        if stype == 2 {
-            if pos + 40 > data.len() {
-                return None;
-            }
-            let f = |i: usize| -> f64 {
-                let mut buf = [0u8; 8];
-                buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
-                f64::from_le_bytes(buf)
-            };
-            let slot = |v: f64| (v.is_finite() && v > 0.0).then_some(v);
-            medium = Some(crate::media::MediumParams {
-                sound_speed_m_s: slot(f(0)),
-                p_wave_m_s: slot(f(1)),
-                s_wave_m_s: slot(f(2)),
-                thermal_diffusivity_m2_s: slot(f(3)),
-                molecular_diffusivity_m2_s: slot(f(4)),
-            });
-            pos += 5 * 8;
-            continue;
-        }
-        if stype == 3 {
-            for _ in 0..gcount {
-                if pos + 80 > data.len() {
-                    return None;
-                }
-                let f = |i: usize| -> f64 {
-                    let mut buf = [0u8; 8];
-                    buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
-                    f64::from_le_bytes(buf)
-                };
-                let t0_jd = f(0);
-                let m: [f64; 9] = [f(1), f(2), f(3), f(4), f(5), f(6), f(7), f(8), f(9)];
-                rotation_matrices.push((t0_jd, m));
-                pos += 80;
-            }
-            continue;
-        }
-        if stype == 4 {
-            let n = degree + 1;
-            let gs = 2 + 3 * n;
-            let mut records = Vec::new();
-            for _ in 0..gcount {
-                if pos + gs * 8 > data.len() {
-                    return None;
-                }
-                let f = |i: usize| -> f64 {
-                    let mut buf = [0u8; 8];
-                    buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
-                    f64::from_le_bytes(buf)
-                };
-                let mid_jd = f(0);
-                let half_jd = f(1);
-                let mut ra = Vec::with_capacity(n);
-                let mut dec = Vec::with_capacity(n);
-                let mut pm = Vec::with_capacity(n);
-                for k in 0..n {
-                    ra.push(f(2 + k));
-                    dec.push(f(2 + n + k));
-                    pm.push(f(2 + 2 * n + k));
-                }
-                records.push(NutationRecord {
-                    mid_jd,
-                    half_jd,
-                    ra,
-                    dec,
-                    pm,
-                });
-                pos += gs * 8;
-            }
-            if let Some(ref mut p) = props {
-                p.nutation = Some(records);
-            }
-            continue;
-        }
-        if stype != 0 {
-            let skip = gcount * (2 + 3 * (degree + 1)) * 8;
-            if pos + skip > data.len() {
-                return None;
-            }
-            pos += skip;
-            continue;
-        }
-        let n = degree + 1;
-        let gs = 2 + 3 * n;
-        for _ in 0..gcount {
-            if pos + gs * 8 > data.len() {
-                return None;
-            }
-            let f = |i: usize| -> f64 {
-                let mut buf = [0u8; 8];
-                buf.copy_from_slice(&data[pos + i * 8..pos + i * 8 + 8]);
-                f64::from_le_bytes(buf)
-            };
-            let mut cx = [0f64; CHEBYSHEV_N];
-            let mut cy = [0f64; CHEBYSHEV_N];
-            let mut cz = [0f64; CHEBYSHEV_N];
-            for k in 0..n.min(CHEBYSHEV_N) {
-                cx[k] = f(2 + k);
-                cy[k] = f(2 + n + k);
-                cz[k] = f(2 + 2 * n + k);
-            }
-            granules.push(ChebyshevGranule {
-                t0_jd: f(0),
-                dt_jd: f(1),
-                cx,
-                cy,
-                cz,
-            });
-            pos += gs * 8;
-        }
-    }
-    if granules.is_empty() {
-        None
-    } else {
-        Some(BodyEphemeris {
-            granules,
-            rotation_matrices,
-            props,
-            medium,
-            orbit: None,
-            granule_hint: std::sync::Arc::new(AtomicUsize::new(0)),
-        })
-    }
-}
 pub fn load_gestalt_surface_threads(path: &str, body_name: &str) -> Option<Vec<Motion>> {
     let bytes = std::fs::read(path).ok()?;
     let recs = crate::geo::parse_gbco(&bytes)?;
@@ -886,26 +507,19 @@ mod tests {
             j4: None,
             radii_b: None,
             radii_c: None,
-            nutation: None,
             omega_g: None,
+            pck: None,
         }
     }
 
     fn zero_eph(props: BodyProperties) -> BodyEphemeris {
-        BodyEphemeris {
-            granules: vec![ChebyshevGranule {
-                t0_jd: 2461041.0,
-                dt_jd: 2000.0,
-                cx: [0.0; CHEBYSHEV_N],
-                cy: [0.0; CHEBYSHEV_N],
-                cz: [0.0; CHEBYSHEV_N],
-            }],
-            rotation_matrices: Vec::new(),
-            props: Some(props),
-            medium: None,
-            orbit: None,
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-        }
+        crate::archivar::exact_point_body(
+            399,
+            [0.0, 0.0, 0.0],
+            ((2461041.0 - 2000.0) - J2000_EPOCH) * 86400.0,
+            ((2461041.0 + 2000.0) - J2000_EPOCH) * 86400.0,
+            Some(props),
+        )
     }
 
     #[test]
@@ -915,7 +529,7 @@ mod tests {
     }
 
     #[test]
-    fn a_declared_receiver_without_an_eop_row_is_absent() {
+    fn a_declared_receiver_without_an_eop_row_is_pending() {
         let props = earth_props();
         let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
         map.insert("earth".to_string(), zero_eph(props));
@@ -950,20 +564,13 @@ mod tests {
         let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
         map.insert(
             "earth".to_string(),
-            BodyEphemeris {
-                granules: vec![ChebyshevGranule {
-                    t0_jd: 2_451_544.0,
-                    dt_jd: 32.0,
-                    cx: [0.0; CHEBYSHEV_N],
-                    cy: [0.0; CHEBYSHEV_N],
-                    cz: [0.0; CHEBYSHEV_N],
-                }],
-                rotation_matrices: Vec::new(),
-                props: Some(props),
-                medium: None,
-                orbit: None,
-                granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-            },
+            crate::archivar::exact_point_body(
+                399,
+                [0.0, 0.0, 0.0],
+                ((2_451_544.0 - 32.0) - J2000_EPOCH) * 86400.0,
+                ((2_451_544.0 + 32.0) - J2000_EPOCH) * 86400.0,
+                Some(props),
+            ),
         );
         map
     }
@@ -1052,8 +659,8 @@ mod tests {
             j4: None,
             radii_b: None,
             radii_c: None,
-            nutation: None,
             omega_g: None,
+            pck: None,
         };
         let body_p = [2_000_000.0, -1_000_000.0, 1_500_000.0];
         let want_icrs = [
@@ -1074,20 +681,13 @@ mod tests {
         let mut map: HashMap<String, BodyEphemeris> = HashMap::new();
         map.insert(
             "mars".to_string(),
-            BodyEphemeris {
-                granules: vec![ChebyshevGranule {
-                    t0_jd: 2_461_041.0,
-                    dt_jd: 32.0,
-                    cx: [0.0; CHEBYSHEV_N],
-                    cy: [0.0; CHEBYSHEV_N],
-                    cz: [0.0; CHEBYSHEV_N],
-                }],
-                rotation_matrices: Vec::new(),
-                props: Some(props),
-                medium: None,
-                orbit: None,
-                granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-            },
+            crate::archivar::exact_point_body(
+                499,
+                [0.0, 0.0, 0.0],
+                ((2_461_041.0 - 32.0) - J2000_EPOCH) * 86400.0,
+                ((2_461_041.0 + 32.0) - J2000_EPOCH) * 86400.0,
+                Some(props),
+            ),
         );
         let tdb = (jd - J2000_EPOCH) * 86400.0;
         let got_icrs = body_fixed_vector_to_icrs("mars", body_p, tdb, &map)

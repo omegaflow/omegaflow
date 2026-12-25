@@ -8,7 +8,7 @@ use omegaflow::archivar::astrometry::{
 use omegaflow::archivar::eop::delta_t_unix;
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs,
-    light_time_worldline, parse_ephemeris_binary,
+    light_time_worldline, parse_exact_ephemeris,
 };
 use omegaflow::odp::dsn_host;
 
@@ -454,7 +454,7 @@ fn ensure_bin(path: &str, netloc: &str, asset: &str) -> Option<Vec<u8>> {
 
 fn load(name: &str) -> Option<BodyEphemeris> {
     let path = format!("sources/ssd.jpl.nasa.gov/{name}");
-    ensure_bin(&path, "ssd.jpl.nasa.gov", name).and_then(|bytes| parse_ephemeris_binary(&bytes))
+    ensure_bin(&path, "ssd.jpl.nasa.gov", name).and_then(|bytes| parse_exact_ephemeris(&bytes))
 }
 
 struct Series {
@@ -476,18 +476,18 @@ fn main() {
         "Neptune apparent-place chain — the 7289 App rows and the Nikolaiev B1950 rows reduced against the wide DE441 Neptune center."
     );
 
-    let Some(neptune_eph) = load("ephemeris_neptune_c.bin") else {
+    let Some(neptune_eph) = load("ephemeris_neptune_c.slice") else {
         eprintln!(
-            "neptune-apparent-chain: ephemeris_neptune_c.bin void — the center line is absent"
+            "neptune-apparent-chain: ephemeris_neptune_c.slice void — the center line is pending (nicht_gemessen)"
         );
         return;
     };
     let Some(host) = dsn_host() else {
-        eprintln!("neptune-apparent-chain: host declaration void — the observer body is absent");
+        eprintln!("neptune-apparent-chain: host declaration void — the observer body is pending (nicht_gemessen)");
         return;
     };
-    let Some(earth) = load(&format!("ephemeris_{host}.bin")) else {
-        eprintln!("neptune-apparent-chain: ephemeris {host} void — the geocenter is absent");
+    let Some(earth) = load(&format!("ephemeris_{host}.slice")) else {
+        eprintln!("neptune-apparent-chain: ephemeris {host} void — the geocenter is pending (nicht_gemessen)");
         return;
     };
     let mut neptune_map = HashMap::new();
@@ -503,7 +503,7 @@ fn main() {
         Some(b) => String::from_utf8_lossy(&b).to_string(),
         None => {
             eprintln!(
-                "neptune-apparent-chain: apdb_obslist.opt reads void — local cache and CDN asset both absent"
+                "neptune-apparent-chain: apdb_obslist.opt reads void — local cache and CDN asset both pending (nicht_gemessen)"
             );
             return;
         }
@@ -616,13 +616,13 @@ fn main() {
             }
         };
         let Some(bytes) = ensure_bin(s.path, "geoazur.fr", asset) else {
-            println!("{:<18} absent", s.name);
+            println!("{:<18} pending (nicht_gemessen)", s.name);
             continue;
         };
         let text = match String::from_utf8(bytes) {
             Ok(t) => t,
             Err(_) => {
-                println!("{:<18} absent", s.name);
+                println!("{:<18} pending (nicht_gemessen)", s.name);
                 continue;
             }
         };
@@ -748,7 +748,7 @@ fn main() {
         let md_ra = median(&dra);
         let md_dec = if n_dec > 0 { median(&ddec) } else { f64::NAN };
         println!(
-            "{:<18} {} rows, dec-absent {}, reduced {} RA / {} Dec, mean ΔRA·cosδ {:+.1}, mean ΔDec {:+.1}, median {:+.1} / {:+.1}, RMS {:+.1} / {:+.1}",
+            "{:<18} {} rows, dec-pending (nicht_gemessen) {}, reduced {} RA / {} Dec, mean ΔRA·cosδ {:+.1}, mean ΔDec {:+.1}, median {:+.1} / {:+.1}, RMS {:+.1} / {:+.1}",
             s.name,
             obs.len(),
             dec_absent,
@@ -845,7 +845,7 @@ fn main() {
         }
     };
     println!(
-        "TOTAL: {} parsed, {} dec-absent, {} skipped | mean ΔRA·cosδ {:+.1} mas, mean ΔDec {:+.1} mas, median {:+.1} / {:+.1} mas, RMS {:+.1} / {:+.1} mas",
+        "TOTAL: {} parsed, {} dec-pending (nicht_gemessen), {} skipped | mean ΔRA·cosδ {:+.1} mas, mean ΔDec {:+.1} mas, median {:+.1} / {:+.1} mas, RMS {:+.1} / {:+.1} mas",
         total_parsed,
         total_dec_absent,
         total_skipped,

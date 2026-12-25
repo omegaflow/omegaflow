@@ -1,9 +1,7 @@
 use omegaflow::archivar::ephemeris::body_table;
 use omegaflow::archivar::ephemeris_slice::{Slice, chain_position, slice_kernel};
 use omegaflow::archivar::{
-    BodyEphemeris, C_LIGHT, J2000_EPOCH, SourceConfig, body_barycenter_position,
-    body_barycenter_velocity, download_ephemeris_batch, fetch_asset_bytes, fetch_raw,
-    fetch_raw_bytes, load_sources, parse_ephemeris_binary,
+    C_LIGHT, J2000_EPOCH, fetch_raw, fetch_raw_bytes, load_sources,
 };
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::kbo::{FAM_CLASSICAL, KboRec, family_name, rec_from_row, state_at};
@@ -24,35 +22,131 @@ struct Planet {
     gm: f64,
 }
 
-fn coverage(eph: &BodyEphemeris) -> (f64, f64) {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &eph.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
+
+struct RawTable {
+    jd: Vec<f64>,
+    pos_m: Vec<[f64; 3]>,
+}
+
+impl RawTable {
+    fn parse(text: &str) -> Option<Self> {
+        let mut jd = Vec::new();
+        let mut pos_m = Vec::new();
+        let mut in_block = false;
+        let mut current_jd: Option<f64> = None;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.starts_with("$$SOE") {
+                in_block = true;
+                continue;
+            }
+            if line.starts_with("$$EOE") {
+                break;
+            }
+            if !in_block || line.is_empty() {
+                continue;
+            }
+            if line.starts_with("VX=") || line.starts_with("LT=") {
+                continue;
+            }
+            if let Some(eq_pos) = line.find('=')
+                && let Ok(parsed) = line[..eq_pos].trim().parse::<f64>()
+            {
+                current_jd = Some(parsed);
+            }
+            let Some(t) = current_jd else {
+                continue;
+            };
+            if !(line.contains("X =") && line.contains("Y =") && line.contains("Z =")) {
+                continue;
+            }
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            let mut x = None;
+            let mut y = None;
+            let mut z = None;
+            for (i, p) in parts.iter().enumerate() {
+                let val = if *p == "X" || *p == "Y" || *p == "Z" {
+                    if i + 1 < parts.len() && parts[i + 1].starts_with('=') {
+                        let v = &parts[i + 1][1..];
+                        if v.is_empty() && i + 2 < parts.len() {
+                            parts[i + 2].parse::<f64>().ok()
+                        } else {
+                            v.parse::<f64>().ok()
+                        }
+                    } else if i + 2 < parts.len() && parts[i + 1] == "=" {
+                        parts[i + 2].parse::<f64>().ok()
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                match *p {
+                    "X" => x = val,
+                    "Y" => y = val,
+                    "Z" => z = val,
+                    _ => {}
+                }
+            }
+            if let (Some(x), Some(y), Some(z)) = (x, y, z) {
+                jd.push(t);
+                pos_m.push([x * 1000.0, y * 1000.0, z * 1000.0]);
+            }
+        }
+        if jd.len() < 2 {
+            return None;
+        }
+        Some(Self { jd, pos_m })
     }
-    (lo, hi)
+
+    fn span(&self) -> (f64, f64) {
+        (self.jd[0], self.jd[self.jd.len() - 1])
+    }
+
+    fn position_m(&self, tdb: f64) -> Option<[f64; 3]> {
+        let t = tdb / 86400.0 + J2000_EPOCH;
+        let n = self.jd.len();
+        if t < self.jd[0] || t > self.jd[n - 1] {
+            return None;
+        }
+        let idx = self.jd.partition_point(|&x| x < t);
+        if idx == 0 {
+            return Some(self.pos_m[0]);
+        }
+        if idx >= n {
+            return Some(self.pos_m[n - 1]);
+        }
+        let t0 = self.jd[idx - 1];
+        let t1 = self.jd[idx];
+        let frac = if t1 > t0 { (t - t0) / (t1 - t0) } else { 0.0 };
+        let a = self.pos_m[idx - 1];
+        let b = self.pos_m[idx];
+        Some([
+            a[0] + frac * (b[0] - a[0]),
+            a[1] + frac * (b[1] - a[1]),
+            a[2] + frac * (b[2] - a[2]),
+        ])
+    }
 }
 
 struct EphStore {
-    bins: HashMap<String, BodyEphemeris>,
     slice_origins: Vec<(String, Arc<Vec<Slice>>, (f64, f64))>,
     slice_pos: HashMap<String, (usize, i32, (f64, f64))>,
+    raw: HashMap<String, RawTable>,
     gms: HashMap<String, f64>,
 }
 
 impl EphStore {
     fn coverage(&self, name: &str) -> Option<(f64, f64)> {
-        if let Some(eph) = self.bins.get(name) {
-            let (lo, hi) = coverage(eph);
-            return Some((lo, hi));
+        if let Some(table) = self.raw.get(name) {
+            return Some(table.span());
         }
         self.slice_pos.get(name).map(|(_, _, span)| *span)
     }
 
     fn position(&self, name: &str, tdb: f64) -> Option<[f64; 3]> {
-        if self.bins.contains_key(name) {
-            return body_barycenter_position(name, tdb, &self.bins);
+        if let Some(table) = self.raw.get(name) {
+            return table.position_m(tdb);
         }
         let (origin, target, _) = self.slice_pos.get(name)?;
         let (_, slices, _) = self.slice_origins.get(*origin)?;
@@ -60,9 +154,6 @@ impl EphStore {
     }
 
     fn velocity(&self, name: &str, tdb: f64) -> Option<[f64; 3]> {
-        if self.bins.contains_key(name) {
-            return body_barycenter_velocity(name, tdb, &self.bins);
-        }
         let before = self.position(name, tdb - 1.0)?;
         let after = self.position(name, tdb + 1.0)?;
         Some([
@@ -241,7 +332,7 @@ fn load_ephemeris_slices(store: &mut EphStore, planets: &[String], probes: &[&st
     }
 
     for planet in planets {
-        if store.slice_pos.contains_key(planet) || store.bins.contains_key(planet) {
+        if store.slice_pos.contains_key(planet) || store.raw.contains_key(planet) {
             continue;
         }
         let ids: Vec<i32> = table
@@ -407,7 +498,7 @@ fn load_kbo_asset(bin: &str) -> Vec<KboRec> {
                 fetch_raw(&s.url, None, &[]),
                 format!("sources.tsv {}", s.url),
             ),
-            None => (None, "block absent".to_string()),
+            None => (None, "block pending (nicht_gemessen)".to_string()),
         }
     };
     let Some(text) = text else {
@@ -614,14 +705,14 @@ fn family_verdict(
     } else if thr.is_some() {
         "still"
     } else {
-        "surrogate threshold absent — no verdict"
+        "surrogate threshold pending (nicht_gemessen) — no verdict"
     };
     match thr {
         Some(thr) => println!(
             "{label:<22} n {n:<5} te {forward:.4e} ({dir}, lag {lag}) thr {thr:.4e} fam {fam:.4e} | {word}"
         ),
         None => println!(
-            "{label:<22} n {n:<5} te {forward:.4e} ({dir}, lag {lag}) thr absent fam {fam:.4e} | {word}"
+            "{label:<22} n {n:<5} te {forward:.4e} ({dir}, lag {lag}) thr pending (nicht_gemessen) fam {fam:.4e} | {word}"
         ),
     }
     (forward, lag, thr)
@@ -636,8 +727,8 @@ fn main() {
     let mut samples = 256usize;
     let mut dt_d = DT_DAYS;
     let mut check_only = false;
-    let mut offline = false;
     let mut cluster_only = false;
+    let mut probe_paths: HashMap<String, String> = HashMap::new();
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -665,12 +756,18 @@ fn main() {
                 i += 1;
                 dt_d = args.get(i).and_then(|s| s.parse().ok()).unwrap_or(dt_d);
             }
-            "--offline" => offline = true,
+            "--probe-voyager1" | "--probe-voyager2" | "--probe-new-horizons" => {
+                let key = args[i].trim_start_matches("--probe-").to_string();
+                i += 1;
+                if let Some(path) = args.get(i) {
+                    probe_paths.insert(key, path.clone());
+                }
+            }
             "--cluster-only" => cluster_only = true,
             "--check-bins" => check_only = true,
             _ => {
                 eprintln!(
-                    "usage: kbo_residue_probe [--bin <f>] [--limit N] [--family F] [--lag-max M] [--samples S] [--dt-d D] [--offline] [--check-bins]"
+                    "usage: kbo_residue_probe [--bin <f>] [--limit N] [--family F] [--lag-max M] [--samples S] [--dt-d D] [--probe-<name> <raw-Horizons-vectors>] [--check-bins]"
                 );
                 return;
             }
@@ -679,61 +776,13 @@ fn main() {
     }
 
     let planet_bodies = planetary_bodies();
-    let sources = load_sources();
-    let items: Vec<(usize, SourceConfig, String)> = sources
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| {
-            let body = s.body.as_deref().unwrap_or("");
-            s.format == "ephemeris_binary"
-                && (planet_bodies.iter().any(|p| p == body) || PROBES.contains(&body))
-        })
-        .map(|(idx, s)| {
-            (
-                idx,
-                s.clone(),
-                format!("ephemeris_{}.bin", s.body.as_deref().unwrap_or("")),
-            )
-        })
-        .collect();
-    if offline {
-        eprintln!("offline: {} bins aus dem cache", items.len());
-    } else {
-        download_ephemeris_batch(&items);
-    }
     let mut eph = EphStore {
-        bins: HashMap::new(),
         slice_origins: Vec::new(),
         slice_pos: HashMap::new(),
+        raw: HashMap::new(),
         gms: HashMap::new(),
     };
     let mut planets: Vec<Planet> = Vec::new();
-    for (_, s, path) in &items {
-        let Some(name) = s.body.clone() else {
-            eprintln!("body absent — ephemeris skipped");
-            continue;
-        };
-        match std::fs::read(path)
-            .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
-        {
-            Some(e) => {
-                let gm = e.props.as_ref().and_then(|p| p.gm);
-                let (lo, hi) = coverage(&e);
-                eprintln!("{name:<9} gm {gm:?} span {lo:.2}..{hi:.2}");
-                eph.bins.insert(name.clone(), e);
-                if planet_bodies.iter().any(|p| p == &name) {
-                    match gm {
-                        Some(gm) if gm.is_finite() && gm > 0.0 => {
-                            planets.push(Planet { name, gm });
-                        }
-                        _ => eprintln!("{name}: gm absent — the body does not carry the mass"),
-                    }
-                }
-            }
-            None => eprintln!("{name}: bin parse void"),
-        }
-    }
     load_ephemeris_slices(&mut eph, &planet_bodies, &PROBES);
     for name in &planet_bodies {
         if planets.iter().any(|p| &p.name == name) {
@@ -751,7 +800,7 @@ fn main() {
             }
             (_, None) => {}
             (None, Some(_)) => {
-                eprintln!("{name}: gm absent from gm_de440 — the body does not carry the mass")
+                eprintln!("{name}: gm pending (nicht_gemessen) from gm_de440 — the body does not carry the mass")
             }
             (Some(_), Some(_)) => {
                 eprintln!("{name}: gm is not a finite positive mass — body skipped")
@@ -898,39 +947,30 @@ fn main() {
     let mut probes_out: Vec<(String, Vec<f32>, Vec<f32>, f64, f64)> = Vec::new();
     for name in ["voyager1", "voyager2", "new_horizons"] {
         let long = format!("{name}_long");
-        let path = format!("kernels/ephemeris_{long}.bin");
-        if !std::path::Path::new(&path).exists() {
-            std::fs::create_dir_all("kernels").ok();
-            let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{long}.bin");
-            match fetch_asset_bytes(&url) {
-                Some(bytes) => {
-                    if std::fs::write(&path, &bytes).is_err() {
-                        println!("probe {name:<12} long-bin write void");
-                        continue;
-                    }
-                }
-                None => {
-                    println!("probe {name:<12} long-bin fetch void (CDN)");
-                    continue;
-                }
+        let Some(path) = probe_paths.get(name) else {
+            println!("probe {name:<12} raw Horizons vectors pending (nicht_gemessen) (--probe-{name} <file>) — pending");
+            continue;
+        };
+        let Some(text) = std::fs::read_to_string(path).ok() else {
+            println!("probe {name:<12} raw Horizons vectors read void ({path}) — pending");
+            continue;
+        };
+        let Some(table) = RawTable::parse(&text) else {
+            println!("probe {name:<12} raw Horizons vectors parse void ({path}) — pending");
+            continue;
+        };
+        let (lo, hi) = table.span();
+        eprintln!(
+            "{long:<18} raw Horizons vectors: {} samples, span {lo:.2}..{hi:.2} (linear between raw samples)",
+            table.jd.len()
+        );
+        eph.raw.insert(long.clone(), table);
+        println!("probe {name:<12} raw Horizons vectors: linear interpolation between the raw 2 d samples (no fit)");
+        match probe_series(&long, &planets, &eph, dt_d, samples) {
+            Some((rs, ws, max_r, window_days)) => {
+                probes_out.push((name.to_string(), rs, ws, max_r, window_days))
             }
-        }
-        match std::fs::read(&path)
-            .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
-        {
-            Some(e) => {
-                let (lo, hi) = coverage(&e);
-                eprintln!("{long:<18} span {lo:.2}..{hi:.2}");
-                eph.bins.insert(long.clone(), e);
-                match probe_series(&long, &planets, &eph, dt_d, samples) {
-                    Some((rs, ws, max_r, window_days)) => {
-                        probes_out.push((name.to_string(), rs, ws, max_r, window_days))
-                    }
-                    None => println!("probe {name:<12} series void — coverage or window too short"),
-                }
-            }
-            None => println!("probe {name:<12} long-bin parse void"),
+            None => println!("probe {name:<12} series void — coverage or window too short"),
         }
     }
 
@@ -998,7 +1038,7 @@ fn main() {
             Some((_, _, t)) => t,
             None => {
                 println!(
-                    "probe {name:<12} te {te:.4e} ({dir}, lag {lag}) thr absent — surrogate null not computable"
+                    "probe {name:<12} te {te:.4e} ({dir}, lag {lag}) thr pending (nicht_gemessen) — surrogate null not computable"
                 );
                 continue;
             }

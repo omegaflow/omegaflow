@@ -51,8 +51,10 @@ pub fn receiver_body_for_compiler(bin: &str) -> Option<String> {
 
 pub fn receiver_ellipsoid_for_compiler(bin: &str) -> Option<(f64, f64)> {
     let body = receiver_body_for_compiler(bin)?;
-    let bytes = fetch_asset_bytes(&format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{body}.bin"))?;
-    let eph = parse_ephemeris_binary(&bytes)?;
+    let bytes = fetch_asset_bytes(&format!(
+        "ssd.jpl.nasa.gov-ephemeris/ephemeris_{body}.slice"
+    ))?;
+    let eph = parse_exact_ephemeris_named(&bytes, &body)?;
     body_ellipsoid_of(&eph)
 }
 

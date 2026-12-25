@@ -40,6 +40,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Checkout the work register with the measured cgm_lat rows
+        uses: actions/checkout@v7
+        with:
+          repository: omegaflow/omegaflow-work
+          ref: main
+          token: ${{ secrets.OMEGAFLOW_TOKEN }}
+          path: work-register
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            phi/sources.tsv
       - name: Build the two harvest compilers and field_te_query
         run: |
           cargo build --release -p omegaflow-harvest \
@@ -113,17 +123,28 @@ jobs:
           ]
           text = "\n\n".join(blocks) + "\n"
 
-          # Measured cgm_lat rows for ABK and AAE are in the work register
-          # (phi/sources.tsv, from 2026-10-07-gic-cgm-lat.tsv) but not yet in the
-          # release phi/measurements.φ. Insert the measured values only at the
-          # measured anchor; fail if the anchor is absent.
-          for code, value in (("abk", "65.83"), ("aae", "0.77")):
+          # Measured cgm_lat rows come from the work register (phi/sources.tsv),
+          # not from literals in this workflow. Insert each measured value only at
+          # its station anchor; fail if a required anchor or row is absent.
+          register_text = (repo / "work-register/phi/sources.tsv").read_text()
+          register_cgm = {}
+          for block in register_text.split("\n\n"):
+              fm = re.search(r"^featureOfInterest station iaga:(\w+)\b", block, re.M)
+              cm = re.search(r"^cgm_lat\s+([^\s]+)", block, re.M)
+              if fm and cm:
+                  register_cgm[fm.group(1)] = cm.group(1)
+          for code in ("abk", "aae", "sod"):
+              if code not in register_cgm:
+                  raise SystemExit(f"cgm_lat measured row for {code} absent from work register")
+          for code, value in sorted(register_cgm.items()):
               pat = re.compile(
                   r"featureOfInterest station iaga:" + code + r"\b[^\n]*\n"
               )
               matches = list(pat.finditer(text))
               if not matches:
-                  raise SystemExit(f"cgm_lat anchor for {code} absent")
+                  if code in ("abk", "aae", "sod"):
+                      raise SystemExit(f"cgm_lat anchor for {code} absent")
+                  continue
               out = []
               last = 0
               for m in matches:
@@ -172,8 +193,8 @@ jobs:
           temporalResolution 3600
           license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html"""
 
-          abk = station_block("ABK", "68.358 18.823 380", "65.83", os.environ["ABK_SHA"])
-          sod = station_block("SOD", "67.37 26.63 178", "64.60", os.environ["SOD_SHA"])
+          abk = station_block("ABK", "68.358 18.823 380", register_cgm["abk"], os.environ["ABK_SHA"])
+          sod = station_block("SOD", "67.37 26.63 178", register_cgm["sod"], os.environ["SOD_SHA"])
           text = text.rstrip("\n") + "\n\n" + "\n\n".join([omni_block, abk, sod]) + "\n"
           (run / "phi/sources.tsv").write_text(text)
           PY

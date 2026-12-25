@@ -1,5 +1,5 @@
 use omegaflow::archivar::{
-    BodyEphemeris, C_LIGHT, body_barycenter_position, embedded_lsk, parse_ephemeris_binary,
+    BodyEphemeris, C_LIGHT, body_barycenter_position, embedded_lsk, parse_exact_ephemeris,
 };
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::odp::dsn_host;
@@ -18,8 +18,8 @@ const AIA_DIR: &str = "data/jsoc.stanford.edu";
 const GOES13_DIR: &str = "sources/ncei.noaa.gov/goes15_2013";
 const GOES14_DIR: &str = "sources/ncei.noaa.gov/goes15";
 const GOES15_DIR: &str = "sources/ncei.noaa.gov/goes15_2015";
-const SUN_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.bin";
-const EARTH_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.bin";
+const SUN_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_sun.slice";
+const EARTH_EPH: &str = "sources/ssd.jpl.nasa.gov/ephemeris_earth.slice";
 const FLARE_THRESH: f64 = 5e-6;
 const REFRACTORY: usize = 75;
 const WINDOW_CELLS: usize = 100;
@@ -565,7 +565,7 @@ fn main() {
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     match std::fs::read(&sun_eph_path) {
-        Ok(bytes) => match parse_ephemeris_binary(&bytes) {
+        Ok(bytes) => match parse_exact_ephemeris(&bytes) {
             Some(e) => {
                 eph.insert(origin, e);
             }
@@ -574,7 +574,7 @@ fn main() {
         Err(_) => eprintln!("{} reads void", sun_eph_path),
     }
     match std::fs::read(&earth_eph_path) {
-        Ok(bytes) => match parse_ephemeris_binary(&bytes) {
+        Ok(bytes) => match parse_exact_ephemeris(&bytes) {
             Some(e) => {
                 eph.insert(host.to_string(), e);
             }

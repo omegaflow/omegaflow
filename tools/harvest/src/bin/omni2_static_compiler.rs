@@ -134,12 +134,15 @@ fn main() {
             .to_string_lossy()
             .into_owned(),
     };
-    let start_year: i64 = arg_value(&args, "--window-start")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(1995);
-    let end_year: i64 = arg_value(&args, "--window-end")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2026);
+    let Some(start_year) = arg_value(&args, "--window-start").and_then(|v| v.parse::<i64>().ok())
+    else {
+        eprintln!("--window-start <year> absent — the window is named, never defaulted");
+        std::process::exit(2);
+    };
+    let Some(end_year) = arg_value(&args, "--window-end").and_then(|v| v.parse::<i64>().ok()) else {
+        eprintln!("--window-end <year> absent — the window is named, never defaulted");
+        std::process::exit(2);
+    };
     let symh = args.iter().any(|a| a == "--symh");
     if start_year > end_year || start_year < 1963 {
         eprintln!("--window-start/--window-end carry no valid span");

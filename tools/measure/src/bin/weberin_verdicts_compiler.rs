@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex};
 use omegaflow::archivar::{
     BodyEphemeris, ExtractResult, J2000_EPOCH, LeapSeconds, SourceConfig, VerdictLine, VerdictWord,
     embedded_lsk, encode_weberin_verdicts, extract, fetch_asset_bytes, load_sources,
-    parse_ephemeris_binary, system_now,
+    parse_exact_ephemeris, system_now,
 };
+use omegaflow::cdn::keep_local;
 use omegaflow::dastcom::{
     AsteroidRec, COMET_RECORD_BYTES, CometRec, RECORD_STRIDE, parse_comet_record, parse_record,
 };
@@ -178,7 +179,7 @@ fn main() {
         Some(b) => b,
         None => {
             eprintln!(
-                "weberin-verdicts: {dastcom_path} bin void — absent on disk and the CDN fetch returned non-200 — the second body line stays unread"
+                "weberin-verdicts: {dastcom_path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the second body line stays unread"
             );
             return;
         }
@@ -202,7 +203,7 @@ fn main() {
             .collect(),
         None => {
             println!(
-                "weberin-verdicts: {dcom5_path} bin void — absent on disk and the CDN fetch returned non-200 — the comet second line stays unread"
+                "weberin-verdicts: {dcom5_path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the comet second line stays unread"
             );
             Vec::new()
         }
@@ -229,7 +230,7 @@ fn main() {
         return;
     };
     let Some(origin) = omegaflow::weberin::frame_origin_name() else {
-        println!("weberin-verdicts: the frame origin is absent from the body table — no sun line");
+        println!("weberin-verdicts: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
         return;
     };
     let mut sun_map: HashMap<String, BodyEphemeris> = HashMap::new();
@@ -246,7 +247,7 @@ fn main() {
         let path = format!("{eph_dir}/{netloc}/{asset}");
         if ensure_bin(&path, &netloc, &asset).is_none() {
             println!(
-                "weberin-verdicts {name} bin void {path} — absent on disk and the CDN fetch returned non-200"
+                "weberin-verdicts {name} bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             continue;
         }
@@ -274,15 +275,15 @@ fn main() {
     let mut inpop_map: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut opened_inpop = 0usize;
     for name in woven_major_bodies() {
-        let asset = format!("ephemeris_inpop_{}.bin", name);
+        let asset = format!("ephemeris_inpop_{}.slice", name);
         let path = format!("{eph_dir}/{INPOP_NETLOC}/{asset}");
         let Some(bytes) = ensure_bin(&path, INPOP_NETLOC, &asset) else {
             println!(
-                "weberin-verdicts {name} inpop bin void {path} — absent on disk and the CDN fetch returned non-200 — the INPOP line stays unread"
+                "weberin-verdicts {name} inpop bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the INPOP line stays unread"
             );
             continue;
         };
-        match parse_ephemeris_binary(&bytes) {
+        match parse_exact_ephemeris(&bytes) {
             Some(e) => {
                 inpop_map.insert(name.clone(), e);
                 opened_inpop += 1;
@@ -297,15 +298,15 @@ fn main() {
     let mut epm_map: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut opened_epm = 0usize;
     for name in woven_major_bodies() {
-        let asset = format!("ephemeris_epm_{}.bin", name);
+        let asset = format!("ephemeris_epm_{}.slice", name);
         let path = format!("{eph_dir}/{EPM_NETLOC}/{asset}");
         let Some(bytes) = ensure_bin(&path, EPM_NETLOC, &asset) else {
             println!(
-                "weberin-verdicts {name} epm bin void {path} — absent on disk and the CDN fetch returned non-200 — the EPM line stays unread"
+                "weberin-verdicts {name} epm bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the EPM line stays unread"
             );
             continue;
         };
-        match parse_ephemeris_binary(&bytes) {
+        match parse_exact_ephemeris(&bytes) {
             Some(e) => {
                 epm_map.insert(name.clone(), e);
                 opened_epm += 1;
@@ -378,7 +379,7 @@ fn main() {
         return;
     }
     println!(
-        "weberin_verdicts: {} lines ({riss} riss, {absent} absent, {placed} placed) -> {out}",
+        "weberin_verdicts: {} lines ({riss} riss, {absent} pending (nicht_gemessen), {placed} placed) -> {out}",
         lines.len()
     );
     if ci_mode && !keep_local("ssd.jpl.nasa.gov-weberin", &out) {

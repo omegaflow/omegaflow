@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::odp::dsn_host;
 use omegaflow::spectral::civil_from_days;
 use omegaflow_measure::absent;
@@ -118,9 +118,9 @@ fn spearman(x: &[f64], y: &[f64]) -> Option<f64> {
 }
 
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin"))
+    std::fs::read(format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice"))
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| eph.insert(name.to_string(), e))
         .is_some()
 }
@@ -556,7 +556,7 @@ fn main() {
                     let nd = runs[k + 1].first().unwrap().day;
                     let gap = nd - d1 - 1;
                     push(format!(
-                        "      gap to next run: {} days ({} absent)",
+                        "      gap to next run: {} days ({} pending (nicht_gemessen))",
                         gap, gap
                     ));
                 }
@@ -569,7 +569,7 @@ fn main() {
         "== ops-anchor segmentation, floor, stations 14/43/63, window +/- {ANCHOR_WIN_D} d =="
     ));
     push(format!(
-        "  each anchor: floor day cells before (A-W .. A) and after (A .. A+W); med RMS, mean log10 RMS, loud frac; a side below {MIN_WIN_N} cells stays absent"
+        "  each anchor: floor day cells before (A-W .. A) and after (A .. A+W); med RMS, mean log10 RMS, loud frac; a side below {MIN_WIN_N} cells stays pending (nicht_gemessen)"
     ));
     for (name, a) in &anchors {
         for mode in [1i64, 2] {
@@ -597,7 +597,7 @@ fn main() {
                             .unwrap_or("-".to_string())
                     )
                 } else {
-                    format!("n {} absent", pre.len())
+                    format!("n {} pending (nicht_gemessen)", pre.len())
                 };
                 let post_s = if post.len() >= MIN_WIN_N {
                     format!(
@@ -609,7 +609,7 @@ fn main() {
                             .unwrap_or("-".to_string())
                     )
                 } else {
-                    format!("n {} absent", post.len())
+                    format!("n {} pending (nicht_gemessen)", post.len())
                 };
                 push(format!(
                     "  [{name}] mode {mode} st{st}: pre {pre_s} | post {post_s}"

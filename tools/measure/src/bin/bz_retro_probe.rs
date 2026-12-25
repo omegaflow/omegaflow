@@ -1,5 +1,5 @@
 use omegaflow::archivar::omni2::{COMP_BX, COMP_BY, COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
-use omegaflow::archivar::{JsonVal, fetch_asset_bytes, fetch_raw, parse_json, scalar_of};
+use omegaflow::archivar::{JsonVal, fetch_raw, parse_json, scalar_of};
 use omegaflow::mathematikerin::wy_max_t;
 use omegaflow::te::{
     PcmciParams, TeEstimator, TeNull, kde_n_eff, pcmci_links, phase_randomized_surrogate,
@@ -24,12 +24,7 @@ const FILL_NT: f64 = 99999.0;
 const MINUTE: f64 = 60.0;
 const HOUR: f64 = 3600.0;
 const DAY: f64 = 86400.0;
-const OMNI2_BIN: &str = "omni2_serie.bin";
-const OMNI2_CDN_BASE: &str = "ssd.jpl.nasa.gov";
 const FIRST_YEAR: i64 = 1994;
-const DEFAULT_STATION: &str = "ABK";
-const DEFAULT_HOUR_START: &str = "2024-01-01";
-const DEFAULT_HOUR_END: &str = "2024-12-31";
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 
 fn now_unix() -> Option<f64> {
@@ -178,31 +173,14 @@ fn read_null_matrix(path: &str, m_expected: usize) -> Option<Vec<Vec<f64>>> {
 }
 
 fn load_omni2(path: &str) -> Vec<(f64, f64, u32)> {
-    if let Ok(bytes) = std::fs::read(path) {
-        if let Some(recs) = parse_bin(&bytes) {
-            return recs;
-        }
-        eprintln!("{path} parses void — fetching the CDN asset");
-    } else {
-        eprintln!("{path} reads void — fetching the CDN asset");
-    }
-    let name = match std::path::Path::new(path).file_name() {
-        Some(n) => n.to_string_lossy().into_owned(),
-        None => {
-            eprintln!("{path} carries no asset name — the CDN fetch stays pending");
-            return Vec::new();
-        }
-    };
-    let url = format!("{OMNI2_CDN_BASE}/{name}");
-    let Some(bytes) = fetch_asset_bytes(&url) else {
-        eprintln!("{url} fetch stays pending — the top series stays unmeasured");
+    let Ok(bytes) = std::fs::read(path) else {
+        eprintln!("{path} reads void — the top series stays pending (raw input required)");
         return Vec::new();
     };
-    let _ = std::fs::write(path, &bytes);
     match parse_bin(&bytes) {
         Some(recs) => recs,
         None => {
-            eprintln!("{path} parses void after fetch — the top series stays unmeasured");
+            eprintln!("{path} parses void — the top series stays pending");
             Vec::new()
         }
     }
@@ -218,21 +196,8 @@ fn disk_cache(name: &str) -> String {
         .into_owned()
 }
 
-const IMAG_CDN_BASE: &str = "imag-data.bgs.ac.uk";
-
-fn load_cdn_station_dbdt(station: &str) -> Option<Vec<(f64, f64)>> {
-    let asset = format!("{}_dbdt_1h.bin", station.to_lowercase());
-    let local = disk_cache(&asset);
-    let bytes = std::fs::read(&local).ok().or_else(|| {
-        let url = format!("{IMAG_CDN_BASE}/{asset}");
-        match fetch_asset_bytes(&url) {
-            Some(b) => {
-                let _ = std::fs::write(&local, &b);
-                Some(b)
-            }
-            None => None,
-        }
-    })?;
+fn load_dbdt_bin(path: &str) -> Option<Vec<(f64, f64)>> {
+    let bytes = std::fs::read(path).ok()?;
     let recs = omegaflow::intermagnet::parse_bin(&bytes)?;
     Some(recs.into_iter().map(|(t, v, _)| (t, v)).collect())
 }
@@ -818,6 +783,8 @@ fn run_hourly(
     station: &str,
     hour_start: &str,
     hour_end: &str,
+    omni_bin: &str,
+    dbdt_bin: Option<&str>,
     harvest_only: bool,
     force_harvest: bool,
     yearly_round: bool,
@@ -830,20 +797,19 @@ fn run_hourly(
     out_null: Option<&str>,
     combine_paths: &[String],
 ) {
-    let sy: i64 = hour_start
-        .get(..4)
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2024);
-    let ey: i64 = hour_end
-        .get(..4)
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2026);
+    let Some(sy) = hour_start.get(..4).and_then(|v| v.parse::<i64>().ok()) else {
+        println!("hour-start {hour_start} carries no civil year — no measurement");
+        return;
+    };
+    let Some(ey) = hour_end.get(..4).and_then(|v| v.parse::<i64>().ok()) else {
+        println!("hour-end {hour_end} carries no civil year — no measurement");
+        return;
+    };
     let cache_1h = disk_cache(&format!("abk_dbdt_1h_{station}_{sy}.tsv"));
-    let omni2_1h = disk_cache("omni2_serie_1h.bin").to_string();
     let h_start = iso_to_unix(&format!("{hour_start}T00:00:00Z"));
     let h_end = iso_to_unix(&format!("{hour_end}T00:00:00Z"));
 
-    let omni = load_omni2(&omni2_1h);
+    let omni = load_omni2(omni_bin);
     let omni_bz: Vec<(f64, f64)> = omni
         .iter()
         .filter(|(_, _, c)| *c == COMP_BZ)
@@ -882,23 +848,24 @@ fn run_hourly(
 
     let mut dbdt_1h: Vec<(f64, f64)> = Vec::new();
     if !force_harvest {
-        if let Some(recs) = load_cdn_station_dbdt(station) {
-            if !recs.is_empty() {
-                eprintln!(
-                    "CDN {}_dbdt_1h.bin: {} hours (flat series, imag-data.bgs.ac.uk)",
-                    station.to_lowercase(),
-                    recs.len()
-                );
-                dbdt_1h = recs;
+        if let Some(path) = dbdt_bin {
+            if let Some(recs) = load_dbdt_bin(path) {
+                if !recs.is_empty() {
+                    eprintln!(
+                        "raw-compiled {}: {} hours from {path}",
+                        station.to_lowercase(),
+                        recs.len()
+                    );
+                    dbdt_1h = recs;
+                }
+            } else {
+                eprintln!("{path} reads or parses void — the station series falls to raw harvest");
             }
         }
         if dbdt_1h.is_empty() {
             match load_cache(&cache_1h) {
                 Some(c) if !c.is_empty() => {
-                    eprintln!(
-                        "cache {cache_1h}: {} hours loaded — the CDN asset is not local",
-                        c.len()
-                    );
+                    eprintln!("cache {cache_1h}: {} raw-harvested hours loaded", c.len());
                     dbdt_1h = c;
                 }
                 _ => {}
@@ -1317,17 +1284,17 @@ fn main() {
     let force_harvest = args.iter().any(|a| a == "--force-harvest");
     let hourly = args.iter().any(|a| a == "--hourly");
     let yearly_round = args.iter().any(|a| a == "--yearly-round");
-    let station = match arg_after(&args, "--station") {
-        Some(v) => v.to_string(),
-        None => DEFAULT_STATION.to_string(),
+    let Some(station) = arg_after(&args, "--station").map(|v| v.to_string()) else {
+        println!("--station absent — no measurement (0 honored)");
+        return;
     };
-    let hour_start = match arg_after(&args, "--hour-start") {
-        Some(v) => v.to_string(),
-        None => DEFAULT_HOUR_START.to_string(),
+    let Some(hour_start) = arg_after(&args, "--hour-start").map(|v| v.to_string()) else {
+        println!("--hour-start absent — no measurement (0 honored)");
+        return;
     };
-    let hour_end = match arg_after(&args, "--hour-end") {
-        Some(v) => v.to_string(),
-        None => DEFAULT_HOUR_END.to_string(),
+    let Some(hour_end) = arg_after(&args, "--hour-end").map(|v| v.to_string()) else {
+        println!("--hour-end absent — no measurement (0 honored)");
+        return;
     };
     let stride = match arg_after(&args, "--stride").and_then(|v| v.parse::<usize>().ok()) {
         Some(s) if s > 0 => s,
@@ -1385,11 +1352,18 @@ fn main() {
         );
     }
 
+    let Some(omni_bin) = arg_after(&args, "--omni-bin") else {
+        println!("--omni-bin <raw-compiled OMNI2 bin> absent — the top series stays pending");
+        return;
+    };
+    let dbdt_bin = arg_after(&args, "--dbdt-bin");
     if hourly {
         run_hourly(
             &station,
             &hour_start,
             &hour_end,
+            omni_bin,
+            dbdt_bin,
             harvest_only,
             force_harvest,
             yearly_round,
@@ -1405,7 +1379,7 @@ fn main() {
         return;
     }
 
-    let omni = load_omni2(&disk_cache(OMNI2_BIN));
+    let omni = load_omni2(omni_bin);
     let omni_bz: Vec<(f64, f64)> = omni
         .iter()
         .filter(|(_, _, c)| *c == COMP_BZ)

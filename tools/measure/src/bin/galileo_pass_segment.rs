@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_ephemeris_binary};
+use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::atdf::parse_resid_bin;
 use omegaflow::spectral::civil_from_days;
 
@@ -84,10 +84,10 @@ impl Cell {
 }
 
 fn load(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     std::fs::read(&p)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
         .map(|e| {
             eph.insert(name.to_string(), e);
         })
@@ -669,7 +669,7 @@ fn main() {
         }
         out.push(String::new());
     } else {
-        out.push("D/E skipped — ephemeris bins absent (geometry unmeasured)".to_string());
+        out.push("D/E skipped — ephemeris bins pending (nicht_gemessen) (geometry unmeasured)".to_string());
         out.push(String::new());
     }
 
@@ -684,7 +684,7 @@ fn main() {
             jd_date(b as f64 * DAY_S)
         )),
         (a, b) => eprintln!(
-            "span: first day {a:?} or last day {b:?} is absent — the records carry no day"
+            "span: first day {a:?} or last day {b:?} is pending (teil_datensatz) — the records carry no day"
         ),
     }
 

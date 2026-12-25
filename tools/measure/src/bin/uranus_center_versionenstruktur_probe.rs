@@ -5,7 +5,7 @@ use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, body_barycenter_position, body_fixed_to_icrs,
     body_fixed_to_icrs_smooth, embedded_lsk, fetch_asset_bytes, light_time_worldline,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris,
 };
 
 const OBS_LAT_DEG: f64 = -22.534444444;
@@ -312,11 +312,11 @@ fn load_line(
         let path = format!("{eph_dir}/{netloc}/{asset}");
         let Some(bytes) = ensure_bin(&path, netloc, asset) else {
             println!(
-                "uranus-center-versions {word}: {path} bin void — absent on disk and the CDN fetch returned non-200"
+                "uranus-center-versions {word}: {path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             return Line { word, map: None };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             println!(
                 "uranus-center-versions {word}: {path} reads but does not parse to a BodyEphemeris"
             );
@@ -333,7 +333,7 @@ fn load_line(
 fn load_center(netloc: &str, asset: &str, eph_dir: &str) -> Option<HashMap<String, BodyEphemeris>> {
     let path = format!("{eph_dir}/{netloc}/{asset}");
     let bytes = ensure_bin(&path, netloc, asset)?;
-    let eph = parse_ephemeris_binary(&bytes)?;
+    let eph = parse_exact_ephemeris(&bytes)?;
     let mut map = HashMap::new();
     map.insert("uranus_c".to_string(), eph);
     Some(map)
@@ -428,31 +428,31 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
 
-    let center_map = match load_center("ssd.jpl.nasa.gov", "ephemeris_uranus_c.bin", &eph_dir) {
+    let center_map = match load_center("ssd.jpl.nasa.gov", "ephemeris_uranus_c.slice", &eph_dir) {
         Some(m) => Some(m),
         None => {
             eprintln!(
-                "uranus-center-versions: ephemeris_uranus_c.bin absent — the DE441 planet line composes from the barycenter + (799−7) offset"
+                "uranus-center-versions: ephemeris_uranus_c.slice pending (nicht_gemessen) — the DE441 planet line composes from the barycenter + (799−7) offset"
             );
             None
         }
@@ -621,7 +621,7 @@ fn main() {
             "Observation uncertainty ⟨σ⟩ = {s:.1} mas ({} rows) — the noise the structure must exceed\n\n",
             sigmas.len()
         )),
-        None => report.push_str("Observation uncertainty absent — no finite positive error rows\n\n"),
+        None => report.push_str("Observation uncertainty pending (nicht_gemessen) — no finite positive error rows\n\n"),
     }
 
     let names = ["de441", "inpop19a", "epm2021"];
@@ -695,7 +695,7 @@ fn main() {
             let n = pair_vec[a][b].len();
             if n == 0 {
                 report.push_str(&format!(
-                    "  {} − {} : absent (no complete epochs)\n",
+                    "  {} − {} : pending (nicht_gemessen) (no complete epochs)\n",
                     names[a], names[b]
                 ));
                 continue;

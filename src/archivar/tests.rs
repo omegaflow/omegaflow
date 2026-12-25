@@ -3703,8 +3703,6 @@ fn test_raw_presence_gate_admits_within_reach_and_refuses_fieldless_source() {
     let slot = std::sync::Arc::new(std::sync::RwLock::new(
         crate::archivar::PresenceState::rest(),
     ));
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 0.0;
     let sun_props = super::BodyProperties {
         alpha0_deg: 0.0,
         dalpha0_dt_deg_per_century: 0.0,
@@ -3719,23 +3717,16 @@ fn test_raw_presence_gate_admits_within_reach_and_refuses_fieldless_source() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let eph = super::BodyEphemeris {
-        granules: vec![super::ChebyshevGranule {
-            t0_jd: super::J2000_EPOCH + now / 86400.0,
-            dt_jd: 1.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        }],
-        rotation_matrices: vec![],
-        props: Some(sun_props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::atomic::AtomicUsize::new(0).into(),
-    };
+    let eph = super::exact_point_body(
+        10,
+        [0.0, 0.0, 0.0],
+        now - 86400.0,
+        now + 86400.0,
+        Some(sun_props),
+    );
     let mut eph_map: HashMap<String, BodyEphemeris> = HashMap::new();
     eph_map.insert("sun".to_string(), eph);
     let src = source_fixture(
@@ -4637,8 +4628,6 @@ fn test_build_netcdf_channels() {
     let expected_epoch = lsk
         .unix_to_tdb((27965.773125022904f64 - 7305.0) * 86400.0)
         .unwrap();
-    let mut earth_cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    earth_cx[0] = 1.5e9;
     let earth_props = super::BodyProperties {
         alpha0_deg: 0.0,
         dalpha0_dt_deg_per_century: 0.0,
@@ -4653,23 +4642,16 @@ fn test_build_netcdf_channels() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let earth_eph = super::BodyEphemeris {
-        granules: vec![super::ChebyshevGranule {
-            t0_jd: super::J2000_EPOCH + expected_epoch / 86400.0,
-            dt_jd: 1.0,
-            cx: earth_cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        }],
-        rotation_matrices: vec![],
-        props: Some(earth_props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::atomic::AtomicUsize::new(0).into(),
-    };
+    let earth_eph = super::exact_point_body(
+        399,
+        [1.5e9, 0.0, 0.0],
+        expected_epoch - 86400.0,
+        expected_epoch + 86400.0,
+        Some(earth_props),
+    );
     let mut eph_map = HashMap::new();
     eph_map.insert("earth".to_string(), earth_eph);
     let presence_p = super::body_fixed_to_icrs(
@@ -5014,8 +4996,6 @@ fn test_load_gate_clips_records_outside_enclosure() {
 fn test_wind_waves_loader_respects_load_gate() {
     use std::collections::HashMap;
     let now = 8.0e8;
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
     let props = super::BodyProperties {
         alpha0_deg: 0.0,
         dalpha0_dt_deg_per_century: 0.0,
@@ -5030,23 +5010,16 @@ fn test_wind_waves_loader_respects_load_gate() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let eph = super::BodyEphemeris {
-        granules: vec![super::ChebyshevGranule {
-            t0_jd: super::J2000_EPOCH + now / 86400.0,
-            dt_jd: 1.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        }],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::atomic::AtomicUsize::new(0).into(),
-    };
+    let eph = super::exact_point_body(
+        399,
+        [1.5e9, 0.0, 0.0],
+        now - 86400.0,
+        now + 86400.0,
+        Some(props),
+    );
     let mut map = HashMap::new();
     map.insert("earth".to_string(), eph);
     let frame = super::Frame::Barycenter {
@@ -5706,8 +5679,6 @@ fn test_universal_auto_detect_terrestrial() {
 fn test_wgccre_roundtrip() {
     use std::collections::HashMap;
     let tdb = 3.0 * 86400.0;
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
     let props = super::BodyProperties {
         alpha0_deg: 317.68143,
         dalpha0_dt_deg_per_century: -0.1061,
@@ -5722,24 +5693,16 @@ fn test_wgccre_roundtrip() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH,
-        dt_jd: 32.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let eph = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
+    let eph = super::exact_point_body(
+        499,
+        [1.5e9, 0.0, 0.0],
+        -32.0 * 86400.0,
+        32.0 * 86400.0,
+        Some(props),
+    );
     let mut map = HashMap::new();
     map.insert("mars".to_string(), eph);
     let cases = [
@@ -5772,8 +5735,6 @@ fn test_earth_zenith_geometry() {
     use std::collections::HashMap;
     let jd = 2448782.70138981;
     let tdb = (jd - super::J2000_EPOCH) * 86400.0;
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
     let props = super::BodyProperties {
         alpha0_deg: 0.0,
         dalpha0_dt_deg_per_century: 0.0,
@@ -5788,24 +5749,16 @@ fn test_earth_zenith_geometry() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH - 0.0,
-        dt_jd: 5000.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let eph = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::atomic::AtomicUsize::new(0).into(),
-    };
+    let eph = super::exact_point_body(
+        399,
+        [1.5e9, 0.0, 0.0],
+        -5000.0 * 86400.0,
+        5000.0 * 86400.0,
+        Some(props),
+    );
     let mut map = HashMap::new();
     map.insert("earth".to_string(), eph);
     let p = super::body_fixed_to_icrs("earth", -22.534444444, -45.5825, 1810.7, tdb, &map).unwrap();
@@ -5829,226 +5782,10 @@ fn test_earth_zenith_geometry() {
     );
 }
 
-#[test]
-fn test_rotation_matrix_roundtrip() {
-    use std::collections::HashMap;
-    let tdb = 3.0 * 86400.0;
-    let jd = super::J2000_EPOCH + 3.0;
-    let tc = (jd - super::J2000_EPOCH) / 36525.0;
-    let m: [f64; 9] = super::ephemeris::rotation_matrix_from_angles(
-        317.68143 - 0.1061 * tc,
-        52.88650 - 0.0609 * tc,
-        176.630 + 350.89198226 * (jd - super::J2000_EPOCH),
-    );
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
-    let props = super::BodyProperties {
-        alpha0_deg: 317.68143,
-        dalpha0_dt_deg_per_century: -0.1061,
-        delta0_deg: 52.88650,
-        ddelta0_dt_deg_per_century: -0.0609,
-        w0_deg: 176.630,
-        dw_dt_deg_per_day: 350.89198226,
-        radius_m: 3389500.0,
-        flattening: Some(0.00589),
-        gm: None,
-        j2: None,
-        j4: None,
-        radii_b: None,
-        radii_c: None,
-        nutation: None,
-        omega_g: None,
-    };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH,
-        dt_jd: 32.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let eph = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![(jd, m)],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    let mut map = HashMap::new();
-    map.insert("mars".to_string(), eph);
-    let cases = [
-        (35.0, -15.0, 0.0),
-        (0.0, 90.0, 0.0),
-        (89.9, 45.0, 0.0),
-        (-60.0, 170.0, 5000.0),
-    ];
-    for (lat, lon, alt) in cases {
-        let p = super::body_fixed_to_icrs("mars", lat, lon, alt, tdb, &map).unwrap();
-        let (lat2, lon2) =
-            super::icrs_to_body_surface(p[0], p[1], p[2], tdb, "mars", &map).unwrap();
-        assert!((lat2 - lat).abs() < 1e-6, "lat {} vs {}", lat2, lat);
-        assert!((lon2 - lon).abs() < 1e-6, "lon {} vs {}", lon2, lon);
-    }
-}
-
-#[test]
-fn test_matrix_vs_wgccre_agreement() {
-    use std::collections::HashMap;
-    let tdb = 3.0 * 86400.0;
-    let jd = super::J2000_EPOCH + 3.0;
-    let tc = (jd - super::J2000_EPOCH) / 36525.0;
-    let m: [f64; 9] = super::ephemeris::rotation_matrix_from_angles(
-        317.68143 - 0.1061 * tc,
-        52.88650 - 0.0609 * tc,
-        176.630 + 350.89198226 * (jd - super::J2000_EPOCH),
-    );
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
-    let props = super::BodyProperties {
-        alpha0_deg: 317.68143,
-        dalpha0_dt_deg_per_century: -0.1061,
-        delta0_deg: 52.88650,
-        ddelta0_dt_deg_per_century: -0.0609,
-        w0_deg: 176.630,
-        dw_dt_deg_per_day: 350.89198226,
-        radius_m: 3389500.0,
-        flattening: Some(0.00589),
-        gm: None,
-        j2: None,
-        j4: None,
-        radii_b: None,
-        radii_c: None,
-        nutation: None,
-        omega_g: None,
-    };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH,
-        dt_jd: 32.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let eph_matrix = super::BodyEphemeris {
-        granules: vec![granule.clone()],
-        rotation_matrices: vec![(jd, m)],
-        props: Some(props.clone()),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    let eph_test = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    let mut map_matrix = HashMap::new();
-    map_matrix.insert("mars".to_string(), eph_matrix);
-    let mut map_props = HashMap::new();
-    map_props.insert("mars".to_string(), eph_test);
-    let cases = [(35.0, -15.0, 0.0), (0.0, 90.0, 0.0), (-60.0, 170.0, 5000.0)];
-    for (lat, lon, alt) in cases {
-        let pm = super::body_fixed_to_icrs("mars", lat, lon, alt, tdb, &map_matrix).unwrap();
-        let pf = super::body_fixed_to_icrs("mars", lat, lon, alt, tdb, &map_props).unwrap();
-        let d2 = (pm[0] - pf[0]).powi(2) + (pm[1] - pf[1]).powi(2) + (pm[2] - pf[2]).powi(2);
-        assert!(
-            d2 < 1.0,
-            "matrix vs wgccre disagree at ({}, {}): d2={}",
-            lat,
-            lon,
-            d2
-        );
-    }
-}
-
-#[test]
-fn test_matrix_path_matches_analytic_across_bodies_and_epochs() {
-    use std::collections::HashMap;
-    let bodies: [(f64, f64, f64, f64); 4] = [
-        (317.68143, 52.88650, 176.630, 350.89198226),
-        (0.0, 90.0, 280.46, 360.9856),
-        (123.45, -17.5, 200.0, 100.0),
-        (40.66, 83.54, 200.39, -6.52),
-    ];
-    let jd0 = super::J2000_EPOCH + 5.0;
-    let lat_lon = [(35.0, -15.0, 0.0), (0.0, 90.0, 0.0), (-60.0, 170.0, 5000.0)];
-    for (a0, d0, w0, rate) in bodies {
-        let props = super::BodyProperties {
-            alpha0_deg: a0,
-            dalpha0_dt_deg_per_century: 0.0,
-            delta0_deg: d0,
-            ddelta0_dt_deg_per_century: 0.0,
-            w0_deg: w0,
-            dw_dt_deg_per_day: rate,
-            radius_m: 3.0e6,
-            flattening: Some(0.0),
-            gm: None,
-            j2: None,
-            j4: None,
-            radii_b: None,
-            radii_c: None,
-            nutation: None,
-            omega_g: None,
-        };
-        let w_mt = w0 + rate * (jd0 - super::J2000_EPOCH);
-        let m = super::ephemeris::rotation_matrix_from_angles(a0, d0, w_mt);
-        let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-        cx[0] = 1.5e9;
-        let granule = super::ChebyshevGranule {
-            t0_jd: super::J2000_EPOCH,
-            dt_jd: 32.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        };
-        let hint = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let eph_matrix = super::BodyEphemeris {
-            granules: vec![granule.clone()],
-            rotation_matrices: vec![(jd0, m)],
-            props: Some(props.clone()),
-            medium: None,
-            orbit: None,
-            granule_hint: hint.clone(),
-        };
-        let eph_analytic = super::BodyEphemeris {
-            granules: vec![granule],
-            rotation_matrices: vec![],
-            props: Some(props),
-            medium: None,
-            orbit: None,
-            granule_hint: hint,
-        };
-        let mut map_matrix = HashMap::new();
-        map_matrix.insert("body".to_string(), eph_matrix);
-        let mut map_analytic = HashMap::new();
-        map_analytic.insert("body".to_string(), eph_analytic);
-        for offset_d in [0.0, 0.25, 0.5, 1.0] {
-            let jd = jd0 + offset_d;
-            let tdb = (jd - super::J2000_EPOCH) * 86400.0;
-            for (lat, lon, alt) in lat_lon {
-                let pm =
-                    super::body_fixed_to_icrs("body", lat, lon, alt, tdb, &map_matrix).unwrap();
-                let pf =
-                    super::body_fixed_to_icrs("body", lat, lon, alt, tdb, &map_analytic).unwrap();
-                let d2 =
-                    (pm[0] - pf[0]).powi(2) + (pm[1] - pf[1]).powi(2) + (pm[2] - pf[2]).powi(2);
-                assert!(
-                    d2 < 1.0,
-                    "matrix vs analytic disagree (a0={a0} d0={d0} w0={w0} rate={rate} off={offset_d} lat={lat} lon={lon}): d2={d2}"
-                );
-            }
-        }
-    }
-}
-
-#[test]
+ #[test]
 fn test_rotation_matrix_empty_props() {
     use std::collections::HashMap;
     let tdb = 3.0 * 86400.0;
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
     let props = super::BodyProperties {
         alpha0_deg: 317.68143,
         dalpha0_dt_deg_per_century: -0.1061,
@@ -6063,24 +5800,16 @@ fn test_rotation_matrix_empty_props() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH,
-        dt_jd: 32.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let eph = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
+    let eph = super::exact_point_body(
+        499,
+        [1.5e9, 0.0, 0.0],
+        -32.0 * 86400.0,
+        32.0 * 86400.0,
+        Some(props),
+    );
     let mut map = HashMap::new();
     map.insert("mars".to_string(), eph);
     let p = super::body_fixed_to_icrs("mars", 35.0, -15.0, 0.0, tdb, &map).unwrap();
@@ -6321,8 +6050,6 @@ fn test_anchor_body_agnostic() {
         fold: None,
         aperture: super::Aperture::None,
     };
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
     let props = super::BodyProperties {
         alpha0_deg: 317.68143,
         dalpha0_dt_deg_per_century: -0.1061,
@@ -6337,24 +6064,16 @@ fn test_anchor_body_agnostic() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH,
-        dt_jd: 32.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let mars_eph = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
+    let mars_eph = super::exact_point_body(
+        499,
+        [1.5e9, 0.0, 0.0],
+        -32.0 * 86400.0,
+        32.0 * 86400.0,
+        Some(props),
+    );
     let mut eph = HashMap::new();
     eph.insert("mars".to_string(), mars_eph);
     let mut origin_state = super::OriginState {
@@ -6482,8 +6201,6 @@ fn test_anchor_applies_declared_unit() {
         fold: None,
         aperture: super::Aperture::None,
     };
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.5e9;
     let props = super::BodyProperties {
         alpha0_deg: 317.68143,
         dalpha0_dt_deg_per_century: -0.1061,
@@ -6498,24 +6215,16 @@ fn test_anchor_applies_declared_unit() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let granule = super::ChebyshevGranule {
-        t0_jd: super::J2000_EPOCH,
-        dt_jd: 32.0,
-        cx,
-        cy: [0.0; super::CHEBYSHEV_N],
-        cz: [0.0; super::CHEBYSHEV_N],
-    };
-    let mars_eph = super::BodyEphemeris {
-        granules: vec![granule],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
+    let mars_eph = super::exact_point_body(
+        499,
+        [1.5e9, 0.0, 0.0],
+        -32.0 * 86400.0,
+        32.0 * 86400.0,
+        Some(props),
+    );
     let mut eph = HashMap::new();
     eph.insert("mars".to_string(), mars_eph);
     let mut origin_state = super::OriginState {
@@ -6908,204 +6617,7 @@ fn test_sense_membrane_delivers_sun_sample_with_zero_floor() {
     assert_eq!(records[0].3, 4.0e16);
 }
 
-#[test]
-fn test_parse_ephemeris_binary_v2() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x01, 0x00]);
-    buf.extend_from_slice(&4u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&12u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    let params: [f64; 12] = [
-        270.0,
-        0.003,
-        66.54,
-        0.013,
-        38.31,
-        14460.0,
-        6378136.6,
-        6378136.6,
-        6356751.9,
-        1.08262668e-3,
-        -1.6196e-6,
-        3.986_004_354_360_96e14,
-    ];
-    for p in params {
-        buf.extend_from_slice(&p.to_le_bytes());
-    }
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..5 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&4u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&2451545.0_f64.to_le_bytes());
-    buf.extend_from_slice(&16.0_f64.to_le_bytes());
-    for c in [1.0_f64, 0.5, 2.0, 0.25, 0.5, 0.125] {
-        buf.extend_from_slice(&c.to_le_bytes());
-    }
-    let eph = super::parse_ephemeris_binary(&buf).unwrap();
-    let props = eph.props.unwrap();
-    assert_eq!(props.gm, Some(3.986_004_354_360_96e14));
-    assert_eq!(props.j2, Some(1.08262668e-3));
-    assert_eq!(props.j4, Some(-1.6196e-6));
-    assert_eq!(props.radii_b, Some(6378136.6));
-    assert_eq!(props.radii_c, Some(6356751.9));
-    assert!((props.flattening.unwrap() - (6378136.6 - 6356751.9) / 6378136.6).abs() < 1e-15);
-    assert_eq!(eph.granules.len(), 1);
-    let deltas = super::nutation_deltas_at(&props, 2451545.0).unwrap();
-    assert!((deltas.0 - 1.0).abs() < 1e-12);
-    assert!((deltas.1 - 2.0).abs() < 1e-12);
-    assert!((deltas.2 - 0.5).abs() < 1e-12);
-}
-
-#[test]
-fn test_parse_ephemeris_binary_v3_mask() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x02, 0x00]);
-    buf.extend_from_slice(&3u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&12u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    let mut params: [f64; 12] = [
-        270.0,
-        0.003,
-        66.54,
-        0.013,
-        38.31,
-        14460.0,
-        6378136.6,
-        6378136.6,
-        6356751.9,
-        1.08262668e-3,
-        -1.6196e-6,
-        3.986_004_354_360_96e14,
-    ];
-    let mask: u16 = 0xFFFF ^ (1 << 9);
-    params[9] = 0.0;
-    for p in params {
-        buf.extend_from_slice(&p.to_le_bytes());
-    }
-    buf.extend_from_slice(&mask.to_le_bytes());
-    buf.extend_from_slice(&[0u8; 6]);
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..5 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    let eph = super::parse_ephemeris_binary(&buf).unwrap();
-    let props = eph.props.unwrap();
-    assert_eq!(props.gm, Some(3.986_004_354_360_96e14));
-    assert_eq!(props.j2, None);
-    assert_eq!(props.j4, Some(-1.6196e-6));
-    assert_eq!(props.radii_c, Some(6356751.9));
-    assert!((props.flattening.unwrap() - (6378136.6 - 6356751.9) / 6378136.6).abs() < 1e-15);
-    assert_eq!(eph.granules.len(), 1);
-}
-
-#[test]
-fn test_parse_ephemeris_binary_stype2_medium_constants() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x01, 0x00]);
-    buf.extend_from_slice(&3u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&12u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..12 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for p in [340.2_f64, 5950.0, 3630.0, 2.18e-5, 2.00e-5] {
-        buf.extend_from_slice(&p.to_le_bytes());
-    }
-    let eph = super::parse_ephemeris_binary(&buf).unwrap();
-    let m = eph.medium.expect("stype2 medium section");
-    assert_eq!(m.sound_speed_m_s, Some(340.2));
-    assert_eq!(m.p_wave_m_s, Some(5950.0));
-    assert_eq!(m.s_wave_m_s, Some(3630.0));
-    assert_eq!(m.thermal_diffusivity_m2_s, Some(2.18e-5));
-    assert_eq!(m.molecular_diffusivity_m2_s, Some(2.00e-5));
-}
-
-#[test]
-fn test_parse_ephemeris_binary_stype7_omega_g() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x02, 0x00]);
-    buf.extend_from_slice(&4u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&12u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..12 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&(0xFFFFu16).to_le_bytes());
-    buf.extend_from_slice(&[0u8; 6]);
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..5 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&7u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1.277e-6_f64.to_le_bytes());
-    buf.extend_from_slice(&2.0e-8_f64.to_le_bytes());
-    buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    let eph = super::parse_ephemeris_binary(&buf).unwrap();
-    let props = eph.props.unwrap();
-    let (omega_g, sigma) = props.omega_g.unwrap();
-    assert!((omega_g - 1.277e-6).abs() < 1e-18);
-    assert!((sigma - 2.0e-8).abs() < 1e-18);
-}
-
-#[test]
+ #[test]
 fn test_fetch_dispatch_gate_admits_em_source() {
     let fc = FieldConfig {
         key: "flux".into(),
@@ -7297,111 +6809,7 @@ fn test_fetch_duration_ring_median_and_wrap() {
     assert!(super::median_fetch_duration(&ring, len).is_some());
 }
 
-#[test]
-fn test_chebyshev_evaluate_deriv_matches_basis_slopes() {
-    let mut c1 = [0.0_f64; super::CHEBYSHEV_N];
-    c1[1] = 1.0;
-    for tau in [-0.9, -0.3, 0.0, 0.5, 0.9] {
-        let d = super::chebyshev_evaluate_deriv(&c1, tau);
-        assert!((d - 1.0).abs() < 1e-12, "T1 = tau derives to 1, was {d}");
-    }
-    let mut c2 = [0.0_f64; super::CHEBYSHEV_N];
-    c2[2] = 1.0;
-    for tau in [-0.9, -0.3, 0.0, 0.5, 0.9] {
-        let d = super::chebyshev_evaluate_deriv(&c2, tau);
-        assert!(
-            (d - 4.0 * tau).abs() < 1e-12,
-            "T2 = 2tau^2-1 derives to 4tau, was {d}"
-        );
-    }
-}
-
-#[test]
-fn test_body_barycenter_position_at_granule_boundary() {
-    for i in 0..32 {
-        let t0_jd = 2459000.0 + i as f64 * 0.7;
-        let dt_jd = 0.03 + i as f64 * 0.013;
-        let boundary_jd = t0_jd + dt_jd;
-        let mut eph = super::BodyEphemeris {
-            granules: Vec::new(),
-            rotation_matrices: Vec::new(),
-            props: None,
-            medium: None,
-            orbit: None,
-            granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-        };
-        let mut left = [0.0_f64; super::CHEBYSHEV_N];
-        left[0] = 1.0e9;
-        let mut right = [0.0_f64; super::CHEBYSHEV_N];
-        right[0] = 2.0e9;
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd,
-            dt_jd,
-            cx: left,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd: boundary_jd + dt_jd,
-            dt_jd,
-            cx: right,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-        let mut map = std::collections::HashMap::new();
-        map.insert("boundary".to_string(), eph);
-        let tdb = (boundary_jd - super::J2000_EPOCH) * 86400.0;
-        let p = match super::body_barycenter_position("boundary", tdb, &map) {
-            Some(p) => p,
-            None => panic!("boundary {boundary_jd} (t0 {t0_jd}, dt {dt_jd}) uncovered"),
-        };
-        assert_eq!(p[0], 1.0e9);
-        let v = match super::body_barycenter_velocity("boundary", tdb, &map) {
-            Some(v) => v,
-            None => panic!("boundary {boundary_jd} uncovered by the velocity lookup"),
-        };
-        assert!(v[0].is_finite());
-    }
-}
-
-#[test]
-fn test_body_barycenter_velocity_linear_granule() {
-    let now = 834235200.0;
-    let jd_now = super::J2000_EPOCH + now / 86400.0;
-    let mut eph = super::BodyEphemeris {
-        granules: Vec::new(),
-        rotation_matrices: Vec::new(),
-        props: None,
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    for i in -1..=1 {
-        let t0 = jd_now + i as f64 * 16.0;
-        let mut cx = [0.0_f64; super::CHEBYSHEV_N];
-        cx[1] = 1.0e6;
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd: t0,
-            dt_jd: 16.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-    }
-    let mut eph_map = std::collections::HashMap::new();
-    eph_map.insert("earth".to_string(), eph);
-    let v = super::body_barycenter_velocity("earth", now, &eph_map).expect("earth velocity");
-    let expect = 1.0e6 / (16.0 * 86400.0);
-    assert!(
-        (v[0] - expect).abs() < 1e-6,
-        "a linear granule (cx[1] = 1e6 m per half-width) moves at 1e6/(16*86400) m/s, was {}",
-        v[0]
-    );
-    assert_eq!(v[1], 0.0);
-    assert_eq!(v[2], 0.0);
-}
-
-#[test]
+  #[test]
 fn test_fetch_dispatch_gate_forceless_field_refused() {
     let fc = FieldConfig {
         key: "x".into(),
@@ -8404,7 +7812,6 @@ fn test_gracefo_l1b_tar_gz_yaml_source_parses() {
 #[test]
 fn test_query_admits_surface_sample_within_window() {
     let now = 834235200.0;
-    let jd_now = super::J2000_EPOCH + now / 86400.0;
     let props = super::BodyProperties {
         alpha0_deg: 270.0,
         dalpha0_dt_deg_per_century: 0.003,
@@ -8419,35 +7826,23 @@ fn test_query_admits_surface_sample_within_window() {
         j4: Some(-1.619e-6),
         radii_b: Some(6378136.6),
         radii_c: Some(6356751.9),
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let mut eph = super::BodyEphemeris {
-        granules: Vec::new(),
-        rotation_matrices: Vec::new(),
-        props: Some(props),
-        medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: Some(340.2),
-            p_wave_m_s: Some(5950.0),
-            s_wave_m_s: Some(3630.0),
-            thermal_diffusivity_m2_s: Some(2.18e-5),
-            molecular_diffusivity_m2_s: Some(2.00e-5),
-        }),
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    for i in -1..=1 {
-        let t0 = jd_now + i as f64 * 16.0;
-        let mut cx = [0.0_f64; super::CHEBYSHEV_N];
-        cx[0] = 1.5e11;
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd: t0,
-            dt_jd: 16.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-    }
+    let mut eph = super::exact_point_body(
+        399,
+        [1.5e11, 0.0, 0.0],
+        now - 32.0 * 86400.0,
+        now + 32.0 * 86400.0,
+        Some(props),
+    );
+    eph.medium = Some(crate::media::MediumParams {
+        sound_speed_m_s: Some(340.2),
+        p_wave_m_s: Some(5950.0),
+        s_wave_m_s: Some(3630.0),
+        thermal_diffusivity_m2_s: Some(2.18e-5),
+        molecular_diffusivity_m2_s: Some(2.00e-5),
+    });
     let mut eph_map = std::collections::HashMap::new();
     eph_map.insert("earth".to_string(), eph);
     let pos = super::body_barycenter_position("earth", now, &eph_map).expect("earth pos");
@@ -8553,12 +7948,10 @@ fn test_wind_orbit_bin_positions_when_present() {
     assert!(records.len() >= 144);
     let rec = std::sync::Arc::new(crate::wind_orbit::orbit_rec(&records));
     let eph = super::BodyEphemeris {
-        granules: Vec::new(),
-        rotation_matrices: Vec::new(),
+        exact: None,
         props: None,
         medium: None,
         orbit: Some(rec),
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
     };
     let mut map = std::collections::HashMap::new();
     map.insert("wind".to_string(), eph);
@@ -8580,66 +7973,7 @@ fn test_wind_orbit_bin_positions_when_present() {
     assert!(super::body_barycenter_position("wind", records[0].0 - 1.0e8, &map).is_none());
 }
 
-#[test]
-fn test_parse_ephemeris_binary_rejects_non_v2_props() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x01, 0x00]);
-    buf.extend_from_slice(&3u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..8 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    assert!(super::parse_ephemeris_binary(&buf).is_none());
-}
-
-#[test]
-fn test_parse_ephemeris_binary_rejects_truncated_granules() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x01, 0x00]);
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    assert!(super::parse_ephemeris_binary(&buf).is_none());
-}
-
-#[test]
-fn test_parse_ephemeris_binary_rejects_truncated_props() {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(&[0xCF, 0x86, 0x01, 0x00]);
-    buf.extend_from_slice(&2u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..56 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    buf.extend_from_slice(&1u32.to_le_bytes());
-    buf.extend_from_slice(&12u32.to_le_bytes());
-    buf.extend_from_slice(&17u32.to_le_bytes());
-    buf.extend_from_slice(&0u32.to_le_bytes());
-    for _ in 0..6 {
-        buf.extend_from_slice(&0.0_f64.to_le_bytes());
-    }
-    assert!(super::parse_ephemeris_binary(&buf).is_none());
-}
-
-#[test]
+ #[test]
 #[ignore = "live network sweep (curl -m 2048s, up to 600 sources); run via the live gate"]
 fn test_live_sources_extract() {
     let srcs = super::load_sources();
@@ -11146,36 +10480,23 @@ fn gbco_station_thread_projects_to_icrs_through_motion_surface() {
         j4: Some(-1.619e-6),
         radii_b: Some(6378136.6),
         radii_c: Some(6356751.9),
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let jd_now = super::J2000_EPOCH + now / 86400.0;
-    let mut eph = super::BodyEphemeris {
-        granules: Vec::new(),
-        rotation_matrices: Vec::new(),
-        props: Some(props),
-        medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: Some(340.2),
-            p_wave_m_s: Some(5950.0),
-            s_wave_m_s: Some(3630.0),
-            thermal_diffusivity_m2_s: Some(2.18e-5),
-            molecular_diffusivity_m2_s: Some(2.00e-5),
-        }),
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    for i in -1..=1 {
-        let t0 = jd_now + i as f64 * 16.0;
-        let mut cx = [0.0_f64; super::CHEBYSHEV_N];
-        cx[0] = 1.5e11;
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd: t0,
-            dt_jd: 16.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-    }
+    let mut eph = super::exact_point_body(
+        399,
+        [1.5e11, 0.0, 0.0],
+        now - 32.0 * 86400.0,
+        now + 32.0 * 86400.0,
+        Some(props),
+    );
+    eph.medium = Some(crate::media::MediumParams {
+        sound_speed_m_s: Some(340.2),
+        p_wave_m_s: Some(5950.0),
+        s_wave_m_s: Some(3630.0),
+        thermal_diffusivity_m2_s: Some(2.18e-5),
+        molecular_diffusivity_m2_s: Some(2.00e-5),
+    });
     let mut eph_map = std::collections::HashMap::new();
     eph_map.insert("earth".to_string(), eph);
     let icrs = threads[0]
@@ -11221,36 +10542,23 @@ fn gestalt_surface_threads_roundtrip_projects_to_icrs_finite() {
         j4: Some(-1.619e-6),
         radii_b: Some(6378136.6),
         radii_c: Some(6356751.9),
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let jd_now = super::J2000_EPOCH + now / 86400.0;
-    let mut eph = super::BodyEphemeris {
-        granules: Vec::new(),
-        rotation_matrices: Vec::new(),
-        props: Some(props),
-        medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: Some(340.2),
-            p_wave_m_s: Some(5950.0),
-            s_wave_m_s: Some(3630.0),
-            thermal_diffusivity_m2_s: Some(2.18e-5),
-            molecular_diffusivity_m2_s: Some(2.00e-5),
-        }),
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    for i in -1..=1 {
-        let t0 = jd_now + i as f64 * 16.0;
-        let mut cx = [0.0_f64; super::CHEBYSHEV_N];
-        cx[0] = 1.5e11;
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd: t0,
-            dt_jd: 16.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-    }
+    let mut eph = super::exact_point_body(
+        399,
+        [1.5e11, 0.0, 0.0],
+        now - 32.0 * 86400.0,
+        now + 32.0 * 86400.0,
+        Some(props),
+    );
+    eph.medium = Some(crate::media::MediumParams {
+        sound_speed_m_s: Some(340.2),
+        p_wave_m_s: Some(5950.0),
+        s_wave_m_s: Some(3630.0),
+        thermal_diffusivity_m2_s: Some(2.18e-5),
+        molecular_diffusivity_m2_s: Some(2.00e-5),
+    });
     let mut eph_map = std::collections::HashMap::new();
     eph_map.insert("earth".to_string(), eph);
     let motions = gestalt_surface_threads(&parsed, "earth");
@@ -11344,36 +10652,23 @@ fn gbco_asset_load_holds_gestalt_surface_threads_that_project() {
         j4: Some(-1.619e-6),
         radii_b: Some(6378136.6),
         radii_c: Some(6356751.9),
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let jd_now = super::J2000_EPOCH + now / 86400.0;
-    let mut eph = super::BodyEphemeris {
-        granules: Vec::new(),
-        rotation_matrices: Vec::new(),
-        props: Some(props),
-        medium: Some(crate::media::MediumParams {
-            sound_speed_m_s: Some(340.2),
-            p_wave_m_s: Some(5950.0),
-            s_wave_m_s: Some(3630.0),
-            thermal_diffusivity_m2_s: Some(2.18e-5),
-            molecular_diffusivity_m2_s: Some(2.00e-5),
-        }),
-        orbit: None,
-        granule_hint: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-    };
-    for i in -1..=1 {
-        let t0 = jd_now + i as f64 * 16.0;
-        let mut cx = [0.0_f64; super::CHEBYSHEV_N];
-        cx[0] = 1.5e11;
-        eph.granules.push(super::ChebyshevGranule {
-            t0_jd: t0,
-            dt_jd: 16.0,
-            cx,
-            cy: [0.0; super::CHEBYSHEV_N],
-            cz: [0.0; super::CHEBYSHEV_N],
-        });
-    }
+    let mut eph = super::exact_point_body(
+        399,
+        [1.5e11, 0.0, 0.0],
+        now - 32.0 * 86400.0,
+        now + 32.0 * 86400.0,
+        Some(props),
+    );
+    eph.medium = Some(crate::media::MediumParams {
+        sound_speed_m_s: Some(340.2),
+        p_wave_m_s: Some(5950.0),
+        s_wave_m_s: Some(3630.0),
+        thermal_diffusivity_m2_s: Some(2.18e-5),
+        molecular_diffusivity_m2_s: Some(2.00e-5),
+    });
     let mut eph_map = std::collections::HashMap::new();
     eph_map.insert("earth".to_string(), eph);
     for (m, rec) in held.iter().zip(recs.iter()) {
@@ -14211,8 +13506,6 @@ fn epncore_extract_skips_rows_without_a_measured_region() {
 #[test]
 fn body_anchor_carries_measured_props_and_own_granule_span() {
     let now = 8.0e8;
-    let mut cx: [f64; super::CHEBYSHEV_N] = [0.0; super::CHEBYSHEV_N];
-    cx[0] = 1.0;
     let props = super::BodyProperties {
         alpha0_deg: 0.0,
         dalpha0_dt_deg_per_century: 0.0,
@@ -14227,32 +13520,16 @@ fn body_anchor_carries_measured_props_and_own_granule_span() {
         j4: None,
         radii_b: None,
         radii_c: None,
-        nutation: None,
         omega_g: None,
+        pck: None,
     };
-    let eph = super::BodyEphemeris {
-        granules: vec![
-            super::ChebyshevGranule {
-                t0_jd: super::J2000_EPOCH + now / 86400.0,
-                dt_jd: 1.0,
-                cx,
-                cy: [0.0; super::CHEBYSHEV_N],
-                cz: [0.0; super::CHEBYSHEV_N],
-            },
-            super::ChebyshevGranule {
-                t0_jd: super::J2000_EPOCH + now / 86400.0 + 32.0,
-                dt_jd: 1.0,
-                cx,
-                cy: [0.0; super::CHEBYSHEV_N],
-                cz: [0.0; super::CHEBYSHEV_N],
-            },
-        ],
-        rotation_matrices: vec![],
-        props: Some(props),
-        medium: None,
-        orbit: None,
-        granule_hint: std::sync::atomic::AtomicUsize::new(0).into(),
-    };
+    let eph = super::exact_point_body(
+        399,
+        [1.0, 0.0, 0.0],
+        now - 86400.0,
+        now + 33.0 * 86400.0,
+        Some(props),
+    );
     let mut map = HashMap::new();
     map.insert("earth".to_string(), eph);
     let samples = super::body_anchor_samples("earth", &map, now);

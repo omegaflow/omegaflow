@@ -26,7 +26,6 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let d_end = now;
     let fmt = |u: i64| {
         let days = u / 86400;
         let (y, m, d) = civil_from_days(days);
@@ -43,16 +42,30 @@ fn main() {
             }
         },
         None => {
+            let time_start = match arg_value(&args, "--time-start") {
+                Some(v) => v,
+                None => {
+                    eprintln!("tao_wnd_compiler: --time-start missing — pending (nicht_gemessen)");
+                    std::process::exit(2);
+                }
+            };
+            let time_stop = match arg_value(&args, "--time-stop") {
+                Some(v) => v,
+                None => {
+                    eprintln!("tao_wnd_compiler: --time-stop missing — pending (nicht_gemessen)");
+                    std::process::exit(2);
+                }
+            };
             let url = ERDDAP_URL
-                .replace("{d_start}", SOURCE_START)
-                .replace("{d_end}", &fmt(d_end));
+                .replace("{d_start}", &time_start)
+                .replace("{d_end}", &time_stop);
             let cw = COASTWATCH_URL
-                .replace("{d_start}", SOURCE_START)
-                .replace("{d_end}", &fmt(d_end));
+                .replace("{d_start}", &time_start)
+                .replace("{d_end}", &time_stop);
             match omegaflow::archivar::fetch_raw(&url, None, &[]) {
                 Some(b) => b,
                 None => {
-                    eprintln!("tao wind direct fetch void — falling back to the CoastWatch mirror");
+                    eprintln!("tao wind direct fetch void — requesting the CoastWatch mirror");
                     match omegaflow::archivar::fetch_raw(&cw, None, &[]) {
                         Some(b) => b,
                         None => {

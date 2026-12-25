@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use omegaflow::archivar::{
     BodyEphemeris, ExtractResult, J2000_EPOCH, LeapSeconds, SourceConfig, body_barycenter_position,
-    embedded_lsk, extract, fetch_asset_bytes, load_sources, parse_ephemeris_binary, system_now,
+    embedded_lsk, extract, fetch_asset_bytes, load_sources, parse_exact_ephemeris, system_now,
 };
 use omegaflow::cometels::parse_catalog;
 use omegaflow::dastcom::{
@@ -64,14 +64,14 @@ fn verdict_line(name: &str, outcome: &BodyOutcome) -> String {
         BodyOutcome::Placed { sep } => format!("weberin {name} state placed sep {sep:e}"),
         BodyOutcome::Absent { line } => {
             format!(
-                "weberin {name} state absent sep absent missing {}",
+                "weberin {name} state pending (nicht_gemessen) sep pending (nicht_gemessen) missing {}",
                 line.word()
             )
         }
         BodyOutcome::Riss { sep, knot } => format!(
             "weberin {name} state riss sep {sep:e} knot {}+{}",
-            knot[0].map(|w| w.word()).unwrap_or("absent"),
-            knot[1].map(|w| w.word()).unwrap_or("absent")
+            knot[0].map(|w| w.word()).unwrap_or("pending (nicht_gemessen)"),
+            knot[1].map(|w| w.word()).unwrap_or("pending (nicht_gemessen)")
         ),
     }
 }
@@ -82,7 +82,7 @@ fn cometels_line(name: &str, outcome: &CometelsOutcome) -> String {
             format!("weberin-cometels {name} state placed sep {sep:e}")
         }
         CometelsOutcome::Absent { line } => format!(
-            "weberin-cometels {name} state absent sep absent missing {}",
+            "weberin-cometels {name} state pending (nicht_gemessen) sep pending (nicht_gemessen) missing {}",
             match line {
                 CometelsLine::Spk => "spk-ephemeris",
                 CometelsLine::Cometels => "cometels-keplerian",
@@ -199,7 +199,7 @@ fn main() {
         Some(b) => b,
         None => {
             eprintln!(
-                "weberin: {dastcom_path} bin void — absent on disk and the CDN fetch returned non-200 — the second body line stays unread"
+                "weberin: {dastcom_path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the second body line stays unread"
             );
             return;
         }
@@ -223,7 +223,7 @@ fn main() {
             .collect(),
         None => {
             println!(
-                "weberin: {dcom5_path} bin void — absent on disk and the CDN fetch returned non-200 — the comet second line stays unread"
+                "weberin: {dcom5_path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the comet second line stays unread"
             );
             Vec::new()
         }
@@ -243,7 +243,7 @@ fn main() {
         Some(b) => parse_catalog(&b),
         None => {
             println!(
-                "weberin: {cometels_path} bin void — absent on disk and the CDN fetch returned non-200 — the cometels second line stays unread"
+                "weberin: {cometels_path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the cometels second line stays unread"
             );
             Vec::new()
         }
@@ -285,7 +285,7 @@ fn main() {
         return;
     };
     let Some(origin) = frame_origin_name() else {
-        println!("weberin: the frame origin is absent from the body table — no sun line");
+        println!("weberin: the frame origin is pending (nicht_gemessen) from the body table — no sun line");
         return;
     };
     let mut sun_map: HashMap<String, BodyEphemeris> = HashMap::new();
@@ -302,7 +302,7 @@ fn main() {
         let path = format!("{eph_dir}/{netloc}/{asset}");
         if ensure_bin(&path, &netloc, &asset).is_none() {
             println!(
-                "weberin {name} bin void {path} — absent on disk and the CDN fetch returned non-200"
+                "weberin {name} bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             continue;
         }
@@ -328,15 +328,15 @@ fn main() {
     let mut inpop_map: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut opened_inpop = 0usize;
     for name in woven_major_bodies() {
-        let asset = format!("ephemeris_inpop_{}.bin", name);
+        let asset = format!("ephemeris_inpop_{}.slice", name);
         let path = format!("{eph_dir}/{INPOP_NETLOC}/{asset}");
         let Some(bytes) = ensure_bin(&path, INPOP_NETLOC, &asset) else {
             println!(
-                "weberin {name} inpop bin void {path} — absent on disk and the CDN fetch returned non-200 — the INPOP line stays unread"
+                "weberin {name} inpop bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the INPOP line stays unread"
             );
             continue;
         };
-        match parse_ephemeris_binary(&bytes) {
+        match parse_exact_ephemeris(&bytes) {
             Some(e) => {
                 inpop_map.insert(name.clone(), e);
                 opened_inpop += 1;
@@ -349,15 +349,15 @@ fn main() {
     let mut epm_map: HashMap<String, BodyEphemeris> = HashMap::new();
     let mut opened_epm = 0usize;
     for name in woven_major_bodies() {
-        let asset = format!("ephemeris_epm_{}.bin", name);
+        let asset = format!("ephemeris_epm_{}.slice", name);
         let path = format!("{eph_dir}/{EPM_NETLOC}/{asset}");
         let Some(bytes) = ensure_bin(&path, EPM_NETLOC, &asset) else {
             println!(
-                "weberin {name} epm bin void {path} — absent on disk and the CDN fetch returned non-200 — the EPM line stays unread"
+                "weberin {name} epm bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the EPM line stays unread"
             );
             continue;
         };
-        match parse_ephemeris_binary(&bytes) {
+        match parse_exact_ephemeris(&bytes) {
             Some(e) => {
                 epm_map.insert(name.clone(), e);
                 opened_epm += 1;
@@ -368,33 +368,33 @@ fn main() {
 
     let mut sun_inpop: HashMap<String, BodyEphemeris> = HashMap::new();
     {
-        const SUN_ASSET: &str = "ephemeris_inpop_sun.bin";
+        const SUN_ASSET: &str = "ephemeris_inpop_sun.slice";
         let path = format!("{eph_dir}/{INPOP_NETLOC}/{SUN_ASSET}");
         match ensure_bin(&path, INPOP_NETLOC, SUN_ASSET) {
-            Some(bytes) => match parse_ephemeris_binary(&bytes) {
+            Some(bytes) => match parse_exact_ephemeris(&bytes) {
                 Some(e) => {
                     sun_inpop.insert(origin.clone(), e);
                 }
                 None => println!("weberin sun: {path} reads but does not parse to a BodyEphemeris"),
             },
             None => println!(
-                "weberin sun inpop bin void {path} — absent on disk and the CDN fetch returned non-200 — the INPOP sun line stays unread"
+                "weberin sun inpop bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the INPOP sun line stays unread"
             ),
         }
     }
     let mut sun_epm: HashMap<String, BodyEphemeris> = HashMap::new();
     {
-        const SUN_ASSET: &str = "ephemeris_epm_sun.bin";
+        const SUN_ASSET: &str = "ephemeris_epm_sun.slice";
         let path = format!("{eph_dir}/{EPM_NETLOC}/{SUN_ASSET}");
         match ensure_bin(&path, EPM_NETLOC, SUN_ASSET) {
-            Some(bytes) => match parse_ephemeris_binary(&bytes) {
+            Some(bytes) => match parse_exact_ephemeris(&bytes) {
                 Some(e) => {
                     sun_epm.insert(origin.clone(), e);
                 }
                 None => println!("weberin sun: {path} reads but does not parse to a BodyEphemeris"),
             },
             None => println!(
-                "weberin sun epm bin void {path} — absent on disk and the CDN fetch returned non-200 — the EPM sun line stays unread"
+                "weberin sun epm bin void {path} — pending (nicht_gemessen) on disk and the CDN fetch returned non-200 — the EPM sun line stays unread"
             ),
         }
     }
@@ -422,7 +422,7 @@ fn main() {
             );
         }
         _ => println!(
-            "weberin-3way sun absent — DE441 sun read {} of 1, INPOP sun read {} of 1, EPM sun read {} of 1",
+            "weberin-3way sun pending (nicht_gemessen) — DE441 sun read {} of 1, INPOP sun read {} of 1, EPM sun read {} of 1",
             if de_sun.is_some() { 1 } else { 0 },
             if inpop_sun.is_some() { 1 } else { 0 },
             if epm_sun.is_some() { 1 } else { 0 }
@@ -474,7 +474,7 @@ fn main() {
         println!("{}", cometels_line(&v.name, &v.outcome));
     }
     println!(
-        "weberin tally: {opened}/{} registered body bin(s) opened | {opened_inpop}/{} INPOP body bin(s) opened | {opened_epm}/{} EPM body bin(s) opened | {} body line(s) judged | placed {placed} | absent {absent} | riss {riss} | cometels {cometels_placed} placed {cometels_absent} absent {cometels_riss} riss of {} line(s)",
+        "weberin tally: {opened}/{} registered body bin(s) opened | {opened_inpop}/{} INPOP body bin(s) opened | {opened_epm}/{} EPM body bin(s) opened | {} body line(s) judged | placed {placed} | pending (nicht_gemessen) {absent} | riss {riss} | cometels {cometels_placed} placed {cometels_absent} pending (nicht_gemessen) {cometels_riss} riss of {} line(s)",
         bodies.len(),
         woven_major_bodies().len(),
         woven_major_bodies().len(),
@@ -504,14 +504,14 @@ mod tests {
         };
         assert_eq!(
             verdict_line("vesta", &o),
-            "weberin vesta state absent sep absent missing dastcom-keplerian"
+            "weberin vesta state pending (nicht_gemessen) sep pending (nicht_gemessen) missing dastcom-keplerian"
         );
         let o = BodyOutcome::Absent {
             line: BodyLine::Spk,
         };
         assert_eq!(
             verdict_line("pluto", &o),
-            "weberin pluto state absent sep absent missing spk-ephemeris"
+            "weberin pluto state pending (nicht_gemessen) sep pending (nicht_gemessen) missing spk-ephemeris"
         );
     }
 
@@ -537,7 +537,7 @@ mod tests {
         };
         assert_eq!(
             verdict_line("uranus", &o),
-            "weberin uranus state absent sep absent missing inpop-ephemeris"
+            "weberin uranus state pending (nicht_gemessen) sep pending (nicht_gemessen) missing inpop-ephemeris"
         );
     }
 
@@ -599,7 +599,7 @@ mod tests {
         };
         assert_eq!(
             cometels_line("encke", &absent),
-            "weberin-cometels encke state absent sep absent missing cometels-keplerian"
+            "weberin-cometels encke state pending (nicht_gemessen) sep pending (nicht_gemessen) missing cometels-keplerian"
         );
         let riss = CometelsOutcome::Riss {
             sep: 3.1e6,

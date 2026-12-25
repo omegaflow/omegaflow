@@ -26171,8 +26171,8 @@ checksum 12dcb9c05bccbefcdfbfb362e0f53c9e512e52126661c4ec00cd70742ebcb4ef
 format ephemeris_inpop
 procedure INPOP19a
 wasQuotedFrom procedure INPOP19a 2026-12-19 "https://ftp.imcce.fr/pub/ephem/planets/inpop19a/ — This directory contains the data of the current release of the INPOP19 ephemeris : INPOP19A"
-wasGeneratedBy tools/harvest/src/bin/inpop_compiler.rs
-harvest tools/harvest/src/bin/inpop_compiler.rs
+wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
+harvest tools/harvest/src/bin/url_fetch_compiler.rs --url https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz --out data/ftp.imcce.fr/inpop19a_TDB_m100_p100_spice.tar.gz --format raw
 no-sampling
 observedProperty ucd:pos.barycenter inpop_barycentre km
 wasQuotedFrom observedProperty ucd:pos.barycenter inpop_barycentre km 2026-12-10 "https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/spk.html — the geometric state of the body at that epoch (x, y, z, dx/dt, dy/dt, dz/dt, in kilometers and kilometers per second)"

@@ -315,7 +315,7 @@ mod matrix_record_tests {
 mod matrix_rebuild_tests {
     use crate::machines::*;
     use omegaflow::archivar::{
-        BodyEphemeris, BodyProperties, Buffer, ChebyshevGranule, body_fixed_to_icrs,
+        BodyEphemeris, BodyProperties, Buffer, body_fixed_to_icrs, exact_point_body,
     };
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -335,26 +335,16 @@ mod matrix_rebuild_tests {
             j4: None,
             radii_b: None,
             radii_c: None,
-            nutation: None,
             omega_g: None,
+            pck: None,
         };
-        let mut cx = [0.0_f64; omegaflow::archivar::CHEBYSHEV_N];
-        cx[0] = x_m;
-        let granule = ChebyshevGranule {
-            t0_jd: omegaflow::archivar::J2000_EPOCH,
-            dt_jd: 64.0,
-            cx,
-            cy: [0.0; omegaflow::archivar::CHEBYSHEV_N],
-            cz: [0.0; omegaflow::archivar::CHEBYSHEV_N],
-        };
-        BodyEphemeris {
-            granules: vec![granule],
-            rotation_matrices: vec![],
-            props: Some(props),
-            medium: None,
-            orbit: None,
-            granule_hint: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
-        }
+        exact_point_body(
+            399,
+            [x_m, 0.0, 0.0],
+            -64.0 * 86400.0,
+            64.0 * 86400.0,
+            Some(props),
+        )
     }
 
     fn frame_earth() -> omegaflow::archivar::Frame {

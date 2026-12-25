@@ -1,12 +1,9 @@
-use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::omni2::{
     COMP_AE, COMP_BX, COMP_BY, COMP_BZ, COMP_DST, COMP_N1800, COMP_SYMH, COMP_V1800, parse_bin,
 };
 use omegaflow::lsk::days_from_civil;
 use omegaflow::te::{PcmciParams, TeEstimator, TeNull, benjamini_hochberg, pcmci_links};
 
-const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
-const OMNI2_INDICES_CDN: &str = "ssd.jpl.nasa.gov/omni2_indices.bin";
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 
@@ -21,31 +18,12 @@ fn year_epoch(y: i64) -> Option<f64> {
     days_from_civil(y, 1, 1).map(|d| d as f64 * 86400.0)
 }
 
-fn load_solar_wind() -> Option<Vec<(f64, f64, u32)>> {
-    let cache = omegaflow::archivar::content_dir()
-        .join("omni2_serie_1h.bin")
-        .to_string_lossy()
-        .into_owned();
-    let bytes = match std::fs::read(&cache) {
+fn load_bin(path: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(_) => {
-            eprintln!("omni2_serie_1h.bin absent locally — fetching the CDN asset");
-            fetch_asset_bytes(OMNI2_1H_CDN)?
-        }
-    };
-    parse_bin(&bytes)
-}
-
-fn load_indices() -> Option<Vec<(f64, f64, u32)>> {
-    let cache = omegaflow::archivar::content_dir()
-        .join("omni2_indices.bin")
-        .to_string_lossy()
-        .into_owned();
-    let bytes = match std::fs::read(&cache) {
-        Ok(b) => b,
-        Err(_) => {
-            eprintln!("omni2_indices.bin absent locally — fetching the CDN asset");
-            fetch_asset_bytes(OMNI2_INDICES_CDN)?
+            eprintln!("{path} reads void — pending (raw input required)");
+            return None;
         }
     };
     parse_bin(&bytes)
@@ -89,21 +67,37 @@ fn bin_cells(series: &[(f64, f64)], t0: f64, dt: f64, n: usize) -> Vec<Option<f3
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let start_year: i64 = arg_value(&args, "--window-start")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2015);
-    let end_year: i64 = arg_value(&args, "--window-end")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2026);
-    let max_lag: usize = arg_value(&args, "--max-lag")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2);
-    let null_lag: usize = arg_value(&args, "--null-lag")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(12);
-    let bins: usize = arg_value(&args, "--bins")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(4);
+    let Some(start_year) = arg_value(&args, "--window-start").and_then(|v| v.parse::<i64>().ok())
+    else {
+        eprintln!("--window-start absent — no measurement (0 honored)");
+        return;
+    };
+    let Some(end_year) = arg_value(&args, "--window-end").and_then(|v| v.parse::<i64>().ok())
+    else {
+        eprintln!("--window-end absent — no measurement (0 honored)");
+        return;
+    };
+    let Some(max_lag) = arg_value(&args, "--max-lag").and_then(|v| v.parse::<usize>().ok()) else {
+        eprintln!("--max-lag absent — no measurement (0 honored)");
+        return;
+    };
+    let Some(null_lag) = arg_value(&args, "--null-lag").and_then(|v| v.parse::<usize>().ok())
+    else {
+        eprintln!("--null-lag absent — no measurement (0 honored)");
+        return;
+    };
+    let Some(bins) = arg_value(&args, "--bins").and_then(|v| v.parse::<usize>().ok()) else {
+        eprintln!("--bins absent — no measurement (0 honored)");
+        return;
+    };
+    let Some(omni_bin) = arg_value(&args, "--omni-bin") else {
+        eprintln!("--omni-bin <raw-compiled OMNI2 bin> absent — the solar wind stays pending");
+        return;
+    };
+    let Some(indices_bin) = arg_value(&args, "--indices-bin") else {
+        eprintln!("--indices-bin <raw-compiled OMNI2 indices bin> absent — the indices stay pending");
+        return;
+    };
     if start_year >= end_year {
         eprintln!("--window-start/--window-end carry no valid span");
         return;
@@ -129,11 +123,11 @@ fn main() {
         start_year, end_year, max_lag, null_lag, bins
     );
 
-    let Some(sw) = load_solar_wind() else {
+    let Some(sw) = load_bin(&omni_bin) else {
         eprintln!("solar wind carries no records — the run stays unmeasured");
         return;
     };
-    let Some(idx) = load_indices() else {
+    let Some(idx) = load_bin(&indices_bin) else {
         eprintln!("indices carry no records — the run stays unmeasured");
         return;
     };

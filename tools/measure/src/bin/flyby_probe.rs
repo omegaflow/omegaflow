@@ -1,7 +1,7 @@
 use omegaflow::archivar::{
     BodyEphemeris, NAIF_LSK_EMBEDDED, SourceConfig, body_barycenter_position,
     body_barycenter_velocity, download_ephemeris_batch, fetch_asset_bytes, load_sources,
-    parse_ephemeris_binary,
+    parse_exact_ephemeris_named,
 };
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use omegaflow::odp::{PointMass, dsn_host, integrate_leg};
@@ -134,20 +134,17 @@ fn keep_kp(v: f64) -> bool {
 }
 
 fn coverage(eph: &BodyEphemeris) -> (f64, f64) {
-    let mut lo = f64::INFINITY;
-    let mut hi = f64::NEG_INFINITY;
-    for g in &eph.granules {
-        lo = lo.min(g.t0_jd - g.dt_jd);
-        hi = hi.max(g.t0_jd + g.dt_jd);
+    match omegaflow::archivar::exact_ephemeris_coverage_jd(eph) {
+        Some((lo, hi)) => (lo, hi),
+        None => (f64::INFINITY, f64::NEG_INFINITY),
     }
-    (lo, hi)
 }
 
 fn load_flyby_arc(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     if !std::path::Path::new(&path).exists() {
         std::fs::create_dir_all("data").ok();
-        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.bin");
+        let url = format!("ssd.jpl.nasa.gov-ephemeris/ephemeris_{name}.slice");
         match fetch_asset_bytes(&url) {
             Some(bytes) => {
                 if std::fs::write(&path, &bytes).is_err() {
@@ -163,13 +160,13 @@ fn load_flyby_arc(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool 
     }
     match std::fs::read(&path)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
     {
         Some(e) => {
             let (lo, hi) = coverage(&e);
             eprintln!(
                 "  {name}: arc span {lo:.2}..{hi:.2} ({} granules)",
-                e.granules.len()
+                e.exact.as_ref().map_or(0, |x| x.slice_count())
             );
             eph.insert(name.to_string(), e);
             true
@@ -421,7 +418,7 @@ fn verdict_row(
         None => {
             let word = if te > fam { "fam-carrying" } else { "still" };
             println!(
-                "{from:>10} → {to:<10} | lag {lag} h | TE {te:>10.4e} | thr absent | fam {fam:.4e} | {word}"
+                "{from:>10} → {to:<10} | lag {lag} h | TE {te:>10.4e} | thr pending (nicht_gemessen) | fam {fam:.4e} | {word}"
             );
             (te, word.to_string())
         }
@@ -704,7 +701,7 @@ fn main() {
                 idx,
                 s.clone(),
                 format!(
-                    "sources/ssd.jpl.nasa.gov/ephemeris_{}.bin",
+                    "sources/ssd.jpl.nasa.gov/ephemeris_{}.slice",
                     s.body.as_deref().unwrap_or("")
                 ),
             )
@@ -719,7 +716,7 @@ fn main() {
         };
         match std::fs::read(path)
             .ok()
-            .and_then(|d| parse_ephemeris_binary(&d))
+            .and_then(|d| parse_exact_ephemeris_named(&d, &name))
         {
             Some(e) => {
                 let gm = e.props.as_ref().and_then(|p| p.gm);
@@ -745,7 +742,7 @@ fn main() {
                             radius_m: None,
                         });
                     }
-                    _ => eprintln!("{name}: gm absent — the body does not carry the mass"),
+                    _ => eprintln!("{name}: gm pending (nicht_gemessen) — the body does not carry the mass"),
                 }
             }
             None => eprintln!("{name}: bin parse void"),
@@ -759,7 +756,7 @@ fn main() {
         );
     }
     let Some(host) = dsn_host() else {
-        eprintln!("host declaration void — the flyby reference body is absent");
+        eprintln!("host declaration void — the flyby reference body is pending (nicht_gemessen)");
         return;
     };
     let earth_j2 = planets.iter().find(|p| p.name == host).and_then(|p| p.j2);
@@ -769,7 +766,7 @@ fn main() {
             "model: Sun+8+Moon point masses (moon {moon_in}) + Earth-J2 {earth_j2} (from the ephemeris-bins), Leapfrog {MODEL_DT_S:.0} s"
         ),
         None => println!(
-            "model: Sun+8+Moon point masses (moon {moon_in}), no earth — the Earth-J2 slot stays absent, Leapfrog {MODEL_DT_S:.0} s"
+            "model: Sun+8+Moon point masses (moon {moon_in}), no earth — the Earth-J2 slot stays pending (nicht_gemessen), Leapfrog {MODEL_DT_S:.0} s"
         ),
     }
 

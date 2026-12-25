@@ -18,19 +18,19 @@ fn main() {
         Some(v) => v,
         None => "d20_thermocline.csv".to_string(),
     };
-    let now = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(d) => d.as_secs() as i64,
-        Err(_) => {
-            eprintln!("system clock before UNIX_EPOCH — no d20 window computable");
-            std::process::exit(1);
+    let time_start = match arg_value(&args, "--time-start") {
+        Some(v) => v,
+        None => {
+            eprintln!("--time-start <ISO UTC> absent — the d20 window is named, never defaulted");
+            std::process::exit(2);
         }
     };
-    let d_end = now - 7 * 86400;
-    let d_start = d_end - 120 * 86400;
-    let fmt = |u: i64| {
-        let days = u / 86400;
-        let (y, m, d) = civil_from_days(days);
-        format!("{:04}-{:02}-{:02}T00:00:00Z", y, m, d)
+    let time_stop = match arg_value(&args, "--time-stop") {
+        Some(v) => v,
+        None => {
+            eprintln!("--time-stop <ISO UTC> absent — the d20 window is named, never defaulted");
+            std::process::exit(2);
+        }
     };
     let body = match arg_value(&args, "--input") {
         Some(path) => match std::fs::read_to_string(&path) {
@@ -42,11 +42,11 @@ fn main() {
         },
         None => {
             let url = ERDDAP_URL
-                .replace("{d_start}", &fmt(d_start))
-                .replace("{d_end}", &fmt(d_end));
+                .replace("{d_start}", &time_start)
+                .replace("{d_end}", &time_stop);
             let cw = COASTWATCH_URL
-                .replace("{d_start}", &fmt(d_start))
-                .replace("{d_end}", &fmt(d_end));
+                .replace("{d_start}", &time_start)
+                .replace("{d_end}", &time_stop);
             match omegaflow::archivar::fetch_raw(&url, None, &[]) {
                 Some(b) => b,
                 None => {
@@ -127,17 +127,4 @@ fn main() {
         eprintln!("keep_local for {} returned void", out);
         std::process::exit(1);
     }
-}
-
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
-    let z = z + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = z - era * 146097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }, m, d)
 }

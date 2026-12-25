@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use omegaflow::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, embedded_lsk,
-    fetch_asset_bytes, light_time_worldline, parse_ephemeris_binary,
+    fetch_asset_bytes, light_time_worldline, parse_exact_ephemeris,
 };
 
 const OBS_LAT_DEG: f64 = -22.534444444;
@@ -157,11 +157,11 @@ fn load_line(
         let path = format!("{eph_dir}/{netloc}/{asset}");
         let Some(bytes) = ensure_bin(&path, netloc, asset) else {
             println!(
-                "uranus-riss {word}: {path} bin void — absent on disk and the CDN fetch returned non-200"
+                "uranus-riss {word}: {path} bin void — pending (nicht_gemessen) on disk and the CDN fetch returned non-200"
             );
             return Line { word, map: None };
         };
-        let Some(eph) = parse_ephemeris_binary(&bytes) else {
+        let Some(eph) = parse_exact_ephemeris(&bytes) else {
             println!("uranus-riss {word}: {path} reads but does not parse to a BodyEphemeris");
             return Line { word, map: None };
         };
@@ -310,22 +310,22 @@ fn main() {
     let de = load_line(
         "de441",
         "ssd.jpl.nasa.gov",
-        "ephemeris_earth.bin",
-        "ephemeris_uranus.bin",
+        "ephemeris_earth.slice",
+        "ephemeris_uranus.slice",
         &eph_dir,
     );
     let inpop = load_line(
         "inpop19a",
         "ftp.imcce.fr",
-        "ephemeris_inpop_earth.bin",
-        "ephemeris_inpop_uranus.bin",
+        "ephemeris_inpop_earth.slice",
+        "ephemeris_inpop_uranus.slice",
         &eph_dir,
     );
     let epm = load_line(
         "epm2021",
         "ftp.iaaras.ru",
-        "ephemeris_epm_earth.bin",
-        "ephemeris_epm_uranus.bin",
+        "ephemeris_epm_earth.slice",
+        "ephemeris_epm_uranus.slice",
         &eph_dir,
     );
     let lines = [de, inpop, epm];
@@ -483,7 +483,7 @@ fn main() {
                     None => "na".to_string(),
                 };
                 report.push_str(&format!(
-                    "  {} : sep {:.1} | ΔRA·cosδ {} | ΔDec {} | along {} | cross {} ({} epochs, {} absent)\n",
+                    "  {} : sep {:.1} | ΔRA·cosδ {} | ΔDec {} | along {} | cross {} ({} epochs, {} pending (nicht_gemessen))\n",
                     line.word,
                     r,
                     d(r_dra),
@@ -496,7 +496,7 @@ fn main() {
             }
             None => {
                 report.push_str(&format!(
-                    "  {} : absent — no epoch carried a prediction\n",
+                    "  {} : pending (nicht_gemessen) — no epoch carried a prediction\n",
                     line.word
                 ));
             }
@@ -540,7 +540,7 @@ fn main() {
             }
         }
         _ => {
-            report.push_str("Verdict: absent — fewer than three ephemeris lines carried an RMS\n");
+            report.push_str("Verdict: pending (nicht_gemessen) — fewer than three ephemeris lines carried an RMS\n");
         }
     }
 

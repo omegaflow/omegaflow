@@ -1,5 +1,5 @@
 use omegaflow::archivar::{
-    BodyEphemeris, J2000_EPOCH, body_barycenter_position, parse_ephemeris_binary,
+    BodyEphemeris, J2000_EPOCH, body_barycenter_position, parse_exact_ephemeris_named,
 };
 use omegaflow::doppler::parse_bin;
 use omegaflow::odp::dsn_host;
@@ -10,10 +10,10 @@ const DAY: f64 = 86400.0;
 const PIONEER_ANOMALY: f64 = 8.74e-10;
 
 fn load_eph(name: &str, eph: &mut HashMap<String, BodyEphemeris>) -> bool {
-    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.bin");
+    let path = format!("sources/ssd.jpl.nasa.gov/ephemeris_{name}.slice");
     match std::fs::read(&path)
         .ok()
-        .and_then(|d| parse_ephemeris_binary(&d))
+        .and_then(|d| parse_exact_ephemeris_named(&d, name))
     {
         Some(e) => {
             eph.insert(name.to_string(), e);
@@ -60,7 +60,7 @@ fn lin_fit(xs: &[f64], ys: &[f64]) -> (f64, f64) {
 
 fn run(name: &str, eph: &HashMap<String, BodyEphemeris>, clean: bool) {
     let Some(host) = dsn_host() else {
-        eprintln!("{name}: host declaration void — the receiver body is absent");
+        eprintln!("{name}: host declaration void — the receiver body is pending (nicht_gemessen)");
         return;
     };
     let doppler_path = if clean {
@@ -78,7 +78,7 @@ fn run(name: &str, eph: &HashMap<String, BodyEphemeris>, clean: bool) {
     };
     let sc_key = format!("{name}_daily");
     if !eph.contains_key(&sc_key) || !eph.contains_key(host) {
-        eprintln!("{name}: daily/earth bin absent");
+        eprintln!("{name}: daily/earth bin pending (nicht_gemessen)");
         return;
     }
     let obs = daily_median(&records);
@@ -168,7 +168,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let clean = args.iter().any(|a| a == "--clean");
     let Some(host) = dsn_host() else {
-        eprintln!("pioneer: host declaration void — the receiver body is absent");
+        eprintln!("pioneer: host declaration void — the receiver body is pending (nicht_gemessen)");
         return;
     };
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
