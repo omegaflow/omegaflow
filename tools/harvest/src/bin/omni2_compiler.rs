@@ -163,7 +163,9 @@ fn harvest_low_res(
             (22usize, COMP_T1800, |v| keep_positive(v, FILL_T, RANGE_T)),
             (23usize, COMP_N1800, |v| keep_positive(v, FILL_B, RANGE_N)),
             (24usize, COMP_V1800, |v| keep_positive(v, FILL_V, RANGE_V)),
-            (28usize, COMP_PRESSURE, |v| keep_positive(v, FILL_P, RANGE_P)),
+            (28usize, COMP_PRESSURE, |v| {
+                keep_positive(v, FILL_P, RANGE_P)
+            }),
         ];
         for (col, comp, keep) in keepers {
             if let Ok(v) = parts[col].parse::<f64>() {
@@ -205,13 +207,7 @@ fn harvest_window(
     if source == "low-res" {
         let (year, _, _) = civil_from_days(start_day);
         harvest_low_res(
-            start_day,
-            end_day,
-            year,
-            decimate_s,
-            buckets,
-            year_rows,
-            year_fills,
+            start_day, end_day, year, decimate_s, buckets, year_rows, year_fills,
         );
         return;
     }
