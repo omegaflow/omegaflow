@@ -44,3 +44,12 @@ tdb_window	reference	ERFA eraDtdb January 2020 (tdb_window_reproduces_the_erfa_d
 teme_to_icrs	reference	ERFA eraGmst06/eraNut80/eraPmat76/eraNutm80 (teme_to_icrs_reproduces_the_erfa_rotation_reference)
 exact_radius	reference	WGS84/NIMA TR8350.2 ellipsoid radii (exact_radius_reproduces_the_wgs84_ellipsoid)
 unix_to_tdb	reference	ERFA eraDtdb at 2020-01-01 UTC (unix_to_tdb_and_tdb_to_unix_reproduce_the_erfa_dtdb_reference)
+exact_point_body	pending	raw Type-2/3/20 record tests only; no independent external vector yet
+parse_exact_ephemeris_bytes_with	pending	raw SPK/EPHS header rejection tests only; no independent external vector yet
+parse_exact_ephemeris_bytes	pending	raw SPK/EPHS header rejection tests only; no independent external vector yet
+load_exact_ephemeris_path	pending	raw SPK/EPHS container load tests only; no independent external vector yet
+load_exact_ephemeris	pending	raw SPK/EPHS container load tests only; no independent external vector yet
+load_exact_ephemeris_paths	pending	raw SPK/EPHS multi-kernel chain tests only; no independent external vector yet
+parse_exact_ephemeris_named	pending	raw SPK/EPHS container load tests only; no independent external vector yet
+parse_exact_ephemeris	pending	raw SPK/EPHS container load tests only; no independent external vector yet
+exact_ephemeris_coverage_jd	pending	raw SPK/EPHS segment span tests only; no independent external vector yet

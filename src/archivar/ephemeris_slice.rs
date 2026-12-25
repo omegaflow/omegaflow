@@ -407,7 +407,7 @@ pub fn chain_state6(slices: &[Slice], target: i32, et: f64) -> Option<[f64; 6]> 
         if !seen.insert(cur) {
             return None;
         }
-        let mut chosen: Option<(i32, [f64; 6])> = None;
+        let mut chosen: Option<(i32, [f64; 6], f64, bool)> = None;
         for slice in slices.iter() {
             if slice.target != cur || !slice.covers(et) {
                 continue;
@@ -415,15 +415,18 @@ pub fn chain_state6(slices: &[Slice], target: i32, et: f64) -> Option<[f64; 6]> 
             let Some(state) = slice.state6(et) else {
                 continue;
             };
-            if slice.center == 0 {
-                chosen = Some((0, state));
-                break;
-            }
-            if chosen.is_none() {
-                chosen = Some((slice.center, state));
+            let direct = slice.center == 0;
+            let better = match chosen {
+                None => true,
+                Some((_, _, start, was_direct)) => {
+                    slice.start_et > start || (slice.start_et == start && direct && !was_direct)
+                }
+            };
+            if better {
+                chosen = Some((slice.center, state, slice.start_et, direct));
             }
         }
-        let (center, state) = chosen?;
+        let (center, state, _, _) = chosen?;
         for axis in 0..6 {
             total[axis] += state[axis];
         }
