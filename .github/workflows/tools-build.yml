@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: tools-build-${{ github.sha }}
+  group: tools-build
   cancel-in-progress: false
 jobs:
   build:
@@ -166,4 +166,7 @@ jobs:
         for s in tools.manifest.sig sbom.cdx.json.sig; do
           if [ -f "$s" ]; then SIGS="$SIGS $s"; fi
         done
-        gh release upload tools-latest $ARGS tools.manifest $SIGS sbom.cdx.json --clobber --repo omegaflow/omegaflow
+        for name in $(gh release view tools-latest --repo omegaflow/omegaflow --json assets --jq '.assets[].name'); do
+          gh release delete-asset tools-latest "$name" --yes --repo omegaflow/omegaflow || true
+        done
+        gh release upload tools-latest $ARGS tools.manifest $SIGS sbom.cdx.json --repo omegaflow/omegaflow
