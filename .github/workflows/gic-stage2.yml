@@ -309,8 +309,8 @@ jobs:
             --null-dir "$RUN_DIR/nulls" \
             > "$RUN_DIR/stage2-result.txt" 2> "$RUN_DIR/stage2-stderr.txt"
           sed -n '1,$p' "$RUN_DIR/stage2-result.txt"
-          sed -n '/=== stage2 family/p' "$RUN_DIR/stage2-result.txt" | sed -n '1p' | read -r _
-          sed -n '/stations with a declared cgm_lat: 154/p' "$RUN_DIR/stage2-result.txt" | sed -n '1p' | read -r _
+          grep -q "=== stage2 family" "$RUN_DIR/stage2-result.txt"
+          grep -q "stations with a declared cgm_lat: 154" "$RUN_DIR/stage2-result.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
