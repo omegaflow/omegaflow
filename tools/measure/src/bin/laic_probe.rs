@@ -8,7 +8,6 @@ use omegaflow_measure::miniseed::decode_body;
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const LAIC_TAG: &str = "ssd.jpl.nasa.gov-laic";
 const NO_EVENT_LIMIT: usize = 0;
 const ZERO_SECONDS: f64 = 0.0;
 const ERA_START_S: f64 = 1388534400.0;
@@ -2073,8 +2072,7 @@ fn main() {
             Some(a) => a,
             None => "laic".to_string(),
         };
-        let ci_mode = args.iter().any(|a| a == "--ci-mode");
-        compile_main(&dir, &asset, ci_mode);
+        compile_main(&dir, &asset);
         return;
     }
     if arg_value(&args, "--analyze").is_some() {
@@ -2286,7 +2284,7 @@ fn unpack_bin(b: &[u8]) -> Option<BinPayload> {
     })
 }
 
-fn compile_main(dir: &str, asset: &str, ci_mode: bool) {
+fn compile_main(dir: &str, asset: &str) {
     let load = |prefix: &str, i: usize| -> Option<WindowData> {
         let body = std::fs::read_to_string(format!("{dir}/{prefix}{i:04}.json")).ok()?;
         parse_window_file(&body)
@@ -2333,9 +2331,6 @@ fn compile_main(dir: &str, asset: &str, ci_mode: bool) {
         bytes.len(),
         gr = global_rate.len()
     );
-    if ci_mode {
-        keep_local("ssd.jpl.nasa.gov-laic", &path);
-    }
 }
 
 fn rebuild_manifest(dir: &str) {
@@ -3090,25 +3085,11 @@ fn analyze_main(args: &[String]) {
         Some(v) => v,
         None => NO_EVENT_LIMIT,
     };
-    let bin_path: Option<String> = match arg_value(args, "--cdn") {
-        Some(name) => {
-            let url = format!("{}/{}/{}.bin", CDN_BASE, LAIC_TAG, name);
-            match fetch_asset_bytes(&url) {
-                Some(bytes) => {
-                    let path = format!("tmp/{name}.bin");
-                    std::fs::write(&path, &bytes).ok();
-                    Some(path)
-                }
-                None => {
-                    println!(
-                        "CDN asset {name}.bin void — the analysis stays unmeasured (0 honored)"
-                    );
-                    return;
-                }
-            }
-        }
-        None => arg_value(args, "--bin"),
-    };
+    if let Some(name) = arg_value(args, "--cdn") {
+        eprintln!("--cdn {name}: CDN input is not read — pass --bin <raw input>; pending");
+        std::process::exit(2);
+    }
+    let bin_path: Option<String> = arg_value(args, "--bin");
     let cell_s = cell_min * 60.0;
     let n_cells = (WINDOW_S / cell_s) as usize;
     let cells_per_lag = (3600.0 / cell_s).max(1.0) as usize;

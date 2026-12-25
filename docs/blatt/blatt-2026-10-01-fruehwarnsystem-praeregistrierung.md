@@ -2,52 +2,49 @@
   title: FRÜHWARNSYSTEM — Präregistrierung der Vorhersage-Zelle
   class: sheet
   date: 2026-10-01
-  sha256: 813443033c3b46fbf9c99eeeaee3f412dd083b4aa824e2036b7367ea2f3acdb1
-  status: unsealed
+  sha256: 5a75dee7bd7df4c3e531e807fa6cc8ce5f365afe950ad6f46814960f5040e443
+  status: live
+  seal: sealed
   see-also: docs/paper/gic-causal-driver.md broken-null-control
 -->
 # FRÜHWARNSYSTEM — Präregistrierung der Vorhersage-Zelle
 
-**Datum:** 2026-10-01 · **Axiom:** A = A
-**Ordnung:** 0 honored — kein Wert erfunden; jede noch nicht messbare Zelle
-bleibt `nicht versiegelt`. Dieses Blatt ist **nicht versiegelt** (`status: unsealed`):
-die Vorhersage-Zelle steht als Form, ihre Zahlen bleiben nicht versiegelt, bis die
-kalibrierte Null gelandet ist.
+**Datum:** 2026-10-01 · **Versiegelt:** 2026-12-25 · **Axiom:** A = A
+**Ordnung:** 0 honored — kein Wert erfunden; jede noch fehlende Messung bleibt
+`pending` (`nicht_gemessen`/`teil_datensatz`). Dieses Blatt ist mit
+Operator-Wort vom 2026-12-25 **versiegelt** (`seal: sealed`).
 
 ## Die Vorhersage-Zelle
 
     Bz-Schwelle → dB/dt an Station X → Verzögerung Z
 
-- **Bz-Schwelle** — der Wert des southward IMF-Bz am L1, dessen Unterschreiten
-  die Vorhersage auslöst. Der Kandidat steht gemessen: Bz ist der führende
-  sub-daily-Treiber (`docs/paper/gic-causal-driver.md:17`, Abstract). Der
-  Schwellenwert selbst ist `nicht versiegelt` — die kalibrierte Familien-Schranke
-  existiert noch nicht, und ein Wert ohne sie wäre fabriziert.
-- **dB/dt an Station X** — der gemessene Boden-Proxy (**1-min-dB/dt an X**;
-  stündliche/tägliche Maxima bleiben der Ausgangszeuge — der Lag-0/1-Rand-Bin
-  trägt die Verzögerung nicht, `docs/paper/gic-causal-driver.md` §3.1/§5).
-  **X ist ein benannter, nicht versiegelter Slot.** Die
-  gemessenen Stationen des Papiers sind Abisko (68.36° N) und Sodankylä; welche
-  Station die Zelle führt, wird vor der Versiegelung benannt, nicht gesetzt.
-- **Verzögerung Z** — die Zeit zwischen Bz-Schwellenübertritt und dB/dt-Übertritt
-  an X. **Z ist ein benannter, nicht versiegelter Slot.** Das Papier trägt den Grund: am
-  jährlichen Rund-Zeugen liegt der Bz→dB/dt-Pfeil bei Abisko 2024/2025 und
-  Sodankylä 2024 über der Familien-Schranke, aber der Pfeil sitzt am Lag-0/1-
-  Rand-Bin, die Verzögerung ist nicht aufgelöst (`docs/paper/gic-causal-driver.md:17`,
-  §3.1, §5). Am stündlichen Korn verweigern zwei Zeugen die Konvergenz. Der
-  nicht versiegelter Stunden-Wert wird als nicht versiegelt getragen, nicht interpoliert.
+- **Bz-Schwelle** — **−10 nT** GSM am L1 (südwärts), bestätigt durch
+  mindestens **5 aufeinanderfolgende 1-Minuten-Werte** ≤ −10 nT. Der
+  Triggerzeitpunkt `t0` ist die erste Minute der Unterschreitung; die
+  Vorhersage wird nach der 5-Minuten-Bestätigung ausgegeben. Ein neuer Trigger
+  entsteht erst wieder, nachdem Bz über −10 nT zurückgekehrt ist.
+- **dB/dt an Station X** — **1-min-|dB/dt| an Abisko (ABK)** aus den
+  INTERMAGNET-1-min-X/Y/Z-Werten (Δt 60 ± 2 s; Füllwert 99999,0 nT
+  übersprungen); Stufen **10 / 35 / 100 nT/min**. Sodankylä (SOD) bleibt eine
+  getrennte Replikation, nie verschmolzen.
+- **Verzögerung Z** — **30–180 Minuten** nach `t0`, einschließlich der Grenzen.
+  Ein Triggerfenster ist nur gültig, wenn alle erwarteten 1-Minuten-Werte des
+  Fensters vorliegen; sonst bleibt das Ergebnis `pending` (`teil_datensatz`).
+- **α-Ebene** — **0,05** ist die versiegelte operative Warnschwelle; **0,01**
+  bleibt eine bestätigende Ebene und braucht ein eigenes vorregistriertes
+  Dokument.
 
 ## Der gemessene Stand der Zelle
 
-- **Richtung:** Bz führt sub-daily; kein familien-durchlassender Stundentreiber
-  ist etabliert (`docs/paper/gic-causal-driver.md:17`). Der Pfeil steht als
-  führender Kandidat, nicht als gesicherter Treiber.
-- **Verzögerung:** nicht versiegelt. Der Rand-Bin (Lag 0/1) trägt keine auflösbare Stunde
-  (§3.1, §5).
-- **Familien-Schranke:** die jetzige Plug-in-`fam` kontrolliert auf Ordnung
-  10⁻¹, nicht 10⁻² (`docs/paper/gic-causal-driver.md:157-158`). Eine
-  kalibrierte Null-Verteilung des Rund-Maximums ist die nicht versiegelte Konstruktion;
-  die studentisierte Westfall–Young-max-T-Form ist benannt (`:159-166`).
+- **Richtung:** Bz ist der führende sub-daily-Treiber
+  (`docs/paper/gic-causal-driver.md:17`); an den drei Station-Jahren ist
+  Bz→dB/dt Familienmaximum und liegt über der kalibrierten max-T-Schranke.
+- **Verzögerung:** das Fenster ist mit **30–180 min** versiegelt; der
+  deskriptive ABK-Punkt 142 min (2024) bleibt als Punktwert benannt, nicht als
+  Ersatz für die Fensterregel.
+- **Familien-Schranke:** die kalibrierte Westfall–Young-max-T-Null kontrolliert
+  die Familie auf beiden Ebenen (α = 0,05 und α = 0,01); die Zwei-Ebenen-Lesung
+  bleibt getrennt.
 
 ## Das Fehlschlag-Kriterium
 
@@ -64,7 +61,7 @@ Widerlegung ist ein voller Befund, keine Null: Stille trägt die Antwort. Ein
 Treffer ist die Bestätigung beider Zellen zugleich; ein Teiltreffer (Richtung
 trägt, Z fällt) wird als solcher benannt, nie zu einem Treffer geglättet.
 
-## Status: unsealed
+## Versiegelt (2026-12-25)
 
 Die kalibrierte Westfall–Young-max-T-Null ist **gelandet** (neun Shards à 1111
 Replikate, B = 9999, K = 6 distinkte Statistiken, gemeinsame saisonale
@@ -91,9 +88,10 @@ Punkte. Der gemessene Stand:
   der Rückkanal dB/dt→Bz liegt tiefer (6.091 / 5.684 / 2.324).
 
 Die α-Ebene ist damit für **alle drei Punkte** bei α = 0.05 und α = 0.01 aus der
-kalibrierten Null lesbar. Die zwei Ebenen sind
-distinkt und werden nicht gemittelt; welche Ebene das Siegel trägt, benennt das
-Operator-Wort. **Gegen eine unkontrollierte
+kalibrierten Null lesbar. Die zwei Ebenen sind distinkt und werden nicht
+gemittelt; **Operator-Wort 2026-12-25:** α = 0,05 trägt das Siegel als operative
+Warnschwelle, α = 0,01 bleibt bestätigend und braucht ein eigenes
+vorregistriertes Dokument. **Gegen eine unkontrollierte
 Familien-Schranke (Ordnung 10⁻¹) zu siegeln bleibt verboten.** Die
 Intervall-Konstruktion des Punktschätzers ist benannt (Rat + UI + Open-Weight,
 2026-10-12, `state/rat/2026-10-12_river-bca-z-rat.md`): **kein „BCa"** —
@@ -110,30 +108,50 @@ Sampling-Verteilung von `θ̂`). Der Riss ist benannt, nicht geglättet: das Pap
 nennt BCa (`docs/paper/gic-causal-driver.md:171`), die ehrliche Form ist ein
 studentisiertes Block-Verfahren.
 
-Nicht versiegelte Slots:
+Versiegelte Slots:
 
 | Feld | Zustand |
 |---|---|
-| α-Ebene | alle drei Station-Jahre **gelesen** (α = 0.05: Quantile 2.4831/2.4467/2.4433; α = 0.01: 3.0964/3.0490/3.0036). **Operator-Wort 2026-10-20** (Weisung: die Maschine trägt die Rat-Synthese ein, R-2026-10-19-c): **0,05 ist die deklarierte operative Warnschwelle; 0,01 ist bestätigend erst nach eigener Vorregistrierung des Richtungskriteriums — bis dahin ebenfalls operativ, das Siegel bleibt nicht versiegelt. Zwei getrennte Dokumente. Die Zwei-Ebenen-Lesung ist als Post-hoc-Abweichung benannt (Commit `1da082eb0`, 2026-10-05).** |
-| Station X | `nicht versiegelt` (benannter Slot; das Papier trägt Abisko und Sodankylä) |
-| Verzögerung Z | `nicht versiegelt` (benannter Slot; am 1-min-Korn auflösbar — Rats-Verdikt 2026-10-05: zulässige Präzisierung (b), kein neues α, kein neues Fehlschlag-Kriterium). Deskriptiv gemessen 2026-10-05 (`bz_dbdt_delay_probe`, ABK 2024): Z = 142 min, r = 0.0223, n = 251048 — ohne kalibrierte Minute-Null, nicht gesiegelt |
-| Bz-Schwellenwert | `nicht versiegelt` (braucht X und α) |
-| Sturm-Trigger | extern `wartend` (erster Sturm nach dem Siegel) |
-| Verdikt | `unsealed` |
-| Riss | geschlossen: beide Stationen tragen eine kalibrierte Null auf beiden Ebenen (α = 0.05 und α = 0.01) — die Ebenen bleiben getrennt, kein stiller Mittelwert |
+| α-Ebene | **0,05 versiegelt** (operative Warnschwelle; Quantile 2.4831/2.4467/2.4433). α = 0,01 (Quantile 3.0964/3.0490/3.0036) bleibt bestätigend und braucht ein eigenes vorregistriertes Dokument. Die Zwei-Ebenen-Lesung ist als Post-hoc-Abweichung benannt (Commit `1da082eb0`, 2026-10-05). |
+| Station X | **ABK (Abisko)**; SOD bleibt getrennte Replikation |
+| Verzögerung Z | **30–180 Minuten** nach `t0`; deskriptiver ABK-Punkt 142 min (2024) bleibt benannt, ersetzt die Fensterregel nicht |
+| Bz-Schwellenwert | **−10 nT GSM am L1 für mindestens 5 aufeinanderfolgende Minuten**; `t0` = erste Minute der Unterschreitung |
+| dB/dt-Stufen | **10 / 35 / 100 nT/min** an ABK (1-min-|dB/dt|) |
+| Sturm-Trigger | prospektiver Live-Lauf ab 2026-12-25; `trigger`- und `outcome`-Zeilen append-only |
+| Verdikt | `sealed` (2026-12-25) |
+| Riss | geschlossen: beide Stationen tragen eine kalibrierte Null auf beiden Ebenen (α = 0,05 und α = 0,01) — die Ebenen bleiben getrennt, kein stiller Mittelwert |
 
-## Der Weg zur Versiegelung
+## Echtzeit-Vorhersageprüfung (versiegelt 2026-12-25)
 
-1. **Trigger:** Lauf-Ende der kalibrierten Null (`wy-max-t 37187464365` und
-   `bz-yearly-maxt 37187466569`) — **eingetroffen** (2026-10-04/05).
-2. Danach: α-Ebene aus der kalibrierten Null lesen (alle drei Punkte auf beiden
-   Ebenen gelesen), dann X, Z und die Bz-Schwelle benennen.
-3. **Das Siegel setzt der Operator** — kein Siegel ohne Operator-Wort; die
-   Maschine bereitet bis zur Kante vor und trägt die Form, sie schließt nicht.
+- **Quelle L1:** NOAA SWPC RTSW `rtsw_mag_1m.json`, aktiver Datensatz, Feld
+  `bz_gsm`; nur `active: true` und endliche Werte zählen.
+- **Quelle Boden:** INTERMAGNET/BGS HAPI `abk/best-avail/PT1M/xyzf`
+  (1-min X/Y/Z; `|dB/dt|` wie im Hausdeskriptor, Δt 60 ± 2 s, Füllwert
+  99999,0 nT übersprungen).
+- **Trigger:** `t0` = erste Minute mit `bz_gsm ≤ −10 nT`; Bestätigung nach
+  5 aufeinanderfolgenden Minuten; Vorhersagefenster `[t0+30 min, t0+180 min]`.
+  Ein neuer Trigger erst nach Rückkehr über −10 nT.
+- **Ergebnis:** Treffer je dB/dt-Stufe, wenn das Maximum im Fenster die Stufe
+  erreicht; Vorwarnzeit = erste Minute des Überschreitens minus `t0`. Das
+  Fenster zählt nur bei vollständiger 1-min-Abdeckung aller erwarteten Minuten;
+  sonst bleibt es `pending` (`teil_datensatz`). Keine Null, keine Interpolation.
+- **Protokoll:** append-only JSONL; je Trigger Ausgabezeit, `t0`, Bz-Wert,
+  Regelversion und Blatt-SHA-256; je Ergebnis Datenquelle, Abdeckung, Maximum,
+  Treffer und Vorwarnzeit. Keine nachträgliche Änderung einer Prognose.
+- **Auswertung:** alle Trigger des Laufs zählen; Trefferquote, Fehlalarmquote
+  und Vorwarnzeit je Stufe; getrennte Auswertung für ABK und eine spätere
+  SOD-Replikation. Mindestens **30 gültige Triggerfenster** (bei weniger wird
+  die Laufzeit verlängert); geplantes Laufzeitende **2027-12-25**, vorher keine
+  Bestätigungsaussage. Ein Riss im Protokoll oder eine Regeländerung startet
+  einen neuen Lauf mit neuem Blatt.
+- **Fehlschlag:** die Zelle ist im prospektiven Lauf widerlegt, wenn nach
+  mindestens 30 gültigen Fenstern keine der drei dB/dt-Stufen im 30–180-min-
+  Fenster erreicht wird oder die leitende Quelle/Abdeckung nicht belegt ist.
+  Widerlegung ist ein voller Befund, keine Null.
 
 ---
 
-*Nicht versiegelt 2026-10-01. Die kalibrierte Null liegt für alle drei
-Station-Jahre auf beiden Ebenen (α = 0.05 und α = 0.01); X, Z und die Bz-Schwelle
-bleiben benannte nicht versiegelte Slots — der Schwellenwert ohne versiegelte α-Ebene wäre
-fabriziert (0 honored).*
+*Versiegelt 2026-12-25 mit X = ABK, Bz ≤ −10 nT (≥ 5 min), Z = 30–180 min,
+dB/dt = 10/35/100 nT/min, α = 0,05. Die kalibrierte Null liegt für alle drei
+Station-Jahre auf beiden Ebenen (α = 0,05 und α = 0,01); die Ebenen bleiben
+getrennt, kein stiller Mittelwert.*

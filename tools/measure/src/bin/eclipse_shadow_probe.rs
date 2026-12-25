@@ -111,7 +111,9 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 }
 
 fn usage() {
-    println!("usage: eclipse_shadow_probe [--eph-dir <data-root>] [--pck <raw.tpc>] [--gm-pck <raw.tpc>] [--gfc <file.gfc>] [--bpc <file.bpc> --fk <file.tf>] [--sha256 <hex>]");
+    println!(
+        "usage: eclipse_shadow_probe [--eph-dir <data-root>] [--pck <raw.tpc>] [--gm-pck <raw.tpc>] [--gfc <file.gfc>] [--bpc <file.bpc> --fk <file.tf>] [--sha256 <hex>]"
+    );
 }
 
 fn vlen(v: [f64; 3]) -> Option<f64> {
@@ -729,7 +731,10 @@ fn main() {
                     );
                 }
             }
-            None => println!("eclipse {} pending (nicht_gemessen) — the line is not read", spec.word),
+            None => println!(
+                "eclipse {} pending (nicht_gemessen) — the line is not read",
+                spec.word
+            ),
         }
     }
 
@@ -992,7 +997,7 @@ mod tests {
             );
             return;
         }
-        let Some(line) = load_line(spec, &eph_dir) else {
+        let Some(line) = load_line(spec, &eph_dir, &ExactKernelPaths::default()) else {
             println!(
                 "kalibrier gate: the de441 line is not read — named skip, the gate stays unrun"
             );
