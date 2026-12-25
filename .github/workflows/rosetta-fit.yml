@@ -16,19 +16,42 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Fetch and verify the public DE441 kernels and GM table
+        run: |
+          set -euo pipefail
+          data="$RUNNER_TEMP/rosetta-ephemeris"
+          mkdir -p "$data"
+          curl -sSfL --retry 5 --retry-all-errors --max-time 3600 \
+            -o "$data/de441_part-1.bsp" \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp &
+          part1=$!
+          curl -sSfL --retry 5 --retry-all-errors --max-time 3600 \
+            -o "$data/de441_part-2.bsp" \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp &
+          part2=$!
+          wait "$part1"
+          wait "$part2"
+          printf '%s  %s\n' "13757827f5db41b835a24bbd637488636ce79a8ca754062fed17844f7d5b618e" "$data/de441_part-1.bsp" | sha256sum -c -
+          printf '%s  %s\n' "3abb17dae2d78dd34880377544aacb54892104a0d4462b322cb9f4454d4887f6" "$data/de441_part-2.bsp" | sha256sum -c -
+          gm="$data/gm_de440.tpc"
+          curl -sSfL --retry 5 --retry-all-errors --max-time 900 \
+            -o "$gm" https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc
+          printf '%s  %s\n' "924ddf4fb9ead9fe8a1aa55780bcabde40b09d00065d58226e24b68d8092f140" "$gm" | sha256sum -c -
       - name: Run the Rosetta 39-pass fit
         run: |
+          set -euo pipefail
           pkg="$HOME/projects/omegaflow-work/build/rosetta_pkg"
-          data="$HOME/projects/nebra-data/de441-full"
+          data="$RUNNER_TEMP/rosetta-ephemeris"
           mkdir -p build
           {
             echo "SHA $(git rev-parse HEAD)"
             cargo run --release -p omegaflow-measure --bin rosetta_od -- \
               --package "$pkg/ROSETTA_EARTH-FLYBY_DATAPACKAGE" \
-              --earth "$data/ephemeris_earth.bin" \
+              --spk "$data/de441_part-1.bsp" \
+              --spk "$data/de441_part-2.bsp" \
+              --gm-pck "$data/gm_de440.tpc" \
               --stations "$pkg/stations_rosetta.tsv" \
               --gravity "$pkg/EIGEN-6C.gfc" \
-              --planets "$data" \
               --fit 39-passes \
               --transponder-delay-x 2.152e-6 \
               --transponder-delay-s 2.217e-6

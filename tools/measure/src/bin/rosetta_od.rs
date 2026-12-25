@@ -1,18 +1,15 @@
 use std::collections::{HashMap, HashSet};
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
 
-use omegaflow::archivar::ephemeris::{body_of_ephemeris_asset, body_table};
+use omegaflow::archivar::bsp_reader::spk::SpkFile;
+use omegaflow::archivar::ephemeris::{body_of_ephemeris_asset, body_table, state_ssb_multi};
+use omegaflow::archivar::ephemeris_slice::{Slice, chain_position, read_container};
 use omegaflow::archivar::geoid::{WGS84_A_M, WGS84_F};
-use omegaflow::archivar::motion::{
-    BodyProperties, CHEBYSHEV_N, ChebyshevGranule, body_fixed_direction_to_icrs,
-};
 use omegaflow::archivar::{
     BodyEphemeris, LeapSeconds, aem, aux, body_barycenter_position, body_barycenter_velocity,
     body_fixed_vector_to_icrs, csp, embedded_lsk, gfc, icrs_to_body_fixed, oem,
-    parse_ephemeris_binary, parse_iso_tdb, tdm,
+    parse_ephemeris_binary, parse_iso_tdb, pck, tdm,
 };
 use omegaflow::odp;
 
@@ -1399,15 +1396,6 @@ impl AntennaModel {
     }
 }
 
-fn rotate_body_vector_to_icrs(
-    body: &str,
-    vector: [f64; 3],
-    tdb: f64,
-    ephemerides: &HashMap<String, BodyEphemeris>,
-) -> Option<[f64; 3]> {
-    body_fixed_direction_to_icrs(body, vector, tdb, ephemerides)
-}
-
 #[derive(Clone, Copy)]
 enum FitKind {
     Range {
@@ -1784,38 +1772,6 @@ struct FitContext<'a> {
     tx: &'a [TxSeries],
 }
 
-fn station_zenith_icrs(
-    station: &Station,
-    tdb: f64,
-    ephemerides: &HashMap<String, BodyEphemeris>,
-) -> Option<[f64; 3]> {
-    let years = tdb / 86_400.0 / 365.25 + 2000.0;
-    let dt = years - station.epoch_year;
-    let x = station.x_m + station.vx_m_per_year * dt;
-    let y = station.y_m + station.vy_m_per_year * dt;
-    let z = station.z_m + station.vz_m_per_year * dt;
-    let e2 = 2.0 * WGS84_F - WGS84_F * WGS84_F;
-    let p = (x * x + y * y).sqrt();
-    if !p.is_finite() || p <= 0.0 {
-        return None;
-    }
-    let mut lat = z.atan2(p * (1.0 - e2));
-    for _ in 0..6 {
-        let sl = lat.sin();
-        let radius = WGS84_A_M / (1.0 - e2 * sl * sl).sqrt();
-        let height = p / lat.cos() - radius;
-        lat = z.atan2(p * (1.0 - e2 * radius / (radius + height)));
-    }
-    let lon = y.atan2(x);
-    let up_itrf = [lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin()];
-    let rotated = rotate_body_vector_to_icrs(&station.body, up_itrf, tdb, ephemerides)?;
-    let norm = (rotated[0] * rotated[0] + rotated[1] * rotated[1] + rotated[2] * rotated[2]).sqrt();
-    if !norm.is_finite() || norm <= 0.0 {
-        return None;
-    }
-    Some([rotated[0] / norm, rotated[1] / norm, rotated[2] / norm])
-}
-
 struct StationTrack {
     start: f64,
     step: f64,
@@ -1874,7 +1830,8 @@ impl StationTrack {
 
 fn build_station_tracks(
     stations: &HashMap<String, Station>,
-    ephemerides: &HashMap<String, BodyEphemeris>,
+    ephemeris: &FitEphemeris,
+    center_id: i32,
     t_start: f64,
     t_end: f64,
     step: f64,
@@ -1891,13 +1848,13 @@ fn build_station_tracks(
                     let mut zenith = Vec::with_capacity(count);
                     for index in 0..count {
                         let t = t_start + index as f64 * step;
-                        let position = station_position(station, t, ephemerides)?;
+                        let position = fit_station_position(station, t, ephemeris, center_id)?;
                         positions_km.push([
                             position[0] / 1000.0,
                             position[1] / 1000.0,
                             position[2] / 1000.0,
                         ]);
-                        zenith.push(station_zenith_icrs(station, t, ephemerides)?);
+                        zenith.push(fit_station_zenith(station, t)?);
                     }
                     Some((
                         name.to_string(),
@@ -1975,28 +1932,30 @@ fn media_delays_for_observation(
 }
 
 struct FitDynamics<'a> {
-    center_body: &'a str,
-    ephemerides: &'a HashMap<String, BodyEphemeris>,
-    bodies: &'a [(String, f64)],
+    ephemeris: &'a FitEphemeris,
+    center_id: i32,
+    bodies: &'a [(i32, f64)],
     gravity: &'a gfc::GfcModel,
     srp: &'a AuxRows,
     albedo: &'a AuxRows,
     attitude: &'a AntennaModel,
-    sun_name: &'a str,
+    sun_id: i32,
     albedo_outside: std::sync::atomic::AtomicUsize,
     absence: std::cell::Cell<u8>,
 }
 
 impl FitDynamics<'_> {
     fn acceleration(&self, t: f64, r_m: [f64; 3]) -> Option<[f64; 3]> {
-        let Some((bx, by, bz)) = icrs_to_body_fixed(
-            r_m[0],
-            r_m[1],
-            r_m[2],
-            t,
-            self.center_body,
-            self.ephemerides,
-        ) else {
+        let Some(earth_pos) = self.ephemeris.position_m(self.center_id, t) else {
+            self.absence.set(1);
+            return None;
+        };
+        let relative = [
+            r_m[0] - earth_pos[0],
+            r_m[1] - earth_pos[1],
+            r_m[2] - earth_pos[2],
+        ];
+        let Some([bx, by, bz]) = earth_icrs_to_itrf_m(relative, t) else {
             self.absence.set(1);
             return None;
         };
@@ -2011,17 +1970,16 @@ impl FitDynamics<'_> {
             self.absence.set(3);
             return None;
         };
-        let Some(a_rot) = rotate_body_vector_to_icrs(self.center_body, a_body, t, self.ephemerides)
-        else {
+        let Some(a_rot) = earth_itrf_to_icrs_m(a_body, t) else {
             self.absence.set(4);
             return None;
         };
         let mut a = [a_rot[0], a_rot[1], a_rot[2]];
-        for (name, gm) in self.bodies {
-            if name == self.center_body {
+        for &(id, gm) in self.bodies {
+            if id == self.center_id {
                 continue;
             }
-            let Some(body_pos) = body_barycenter_position(name, t, self.ephemerides) else {
+            let Some(body_pos) = self.ephemeris.position_m(id, t) else {
                 self.absence.set(5);
                 return None;
             };
@@ -2043,7 +2001,7 @@ impl FitDynamics<'_> {
             self.absence.set(7);
             return None;
         };
-        let Some(sun_pos) = body_barycenter_position(self.sun_name, t, self.ephemerides) else {
+        let Some(sun_pos) = self.ephemeris.position_m(self.sun_id, t) else {
             self.absence.set(8);
             return None;
         };
@@ -2598,269 +2556,321 @@ fn invert_matrix(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     Some(out)
 }
 
-fn read_f64_at(buf: &[u8], offset: usize) -> Option<f64> {
-    let bytes: [u8; 8] = buf.get(offset..offset + 8)?.try_into().ok()?;
-    Some(f64::from_le_bytes(bytes))
+struct FitEphemeris {
+    slices: Option<Vec<Slice>>,
+    spk: Option<Vec<SpkFile>>,
 }
 
-fn read_u32_at(buf: &[u8], offset: usize) -> Option<u32> {
-    let bytes: [u8; 4] = buf.get(offset..offset + 4)?.try_into().ok()?;
-    Some(u32::from_le_bytes(bytes))
-}
-
-fn read_granule_span(
-    file: &mut std::fs::File,
-    data_start: u64,
-    record_bytes: u64,
-    index: u64,
-) -> Option<(f64, f64)> {
-    file.seek(SeekFrom::Start(data_start + index * record_bytes))
-        .ok()?;
-    let mut head = [0u8; 16];
-    file.read_exact(&mut head).ok()?;
-    let t0 = f64::from_le_bytes(head[0..8].try_into().ok()?);
-    let dt = f64::from_le_bytes(head[8..16].try_into().ok()?);
-    Some((t0, dt))
-}
-
-fn load_ephemeris_window(path: &Path, jd_min: f64, jd_max: f64) -> Option<BodyEphemeris> {
-    let mut file = std::fs::File::open(path).ok()?;
-    let mut header = [0u8; 8];
-    file.read_exact(&mut header).ok()?;
-    if header[0] != 0xCF || header[1] != 0x86 || (header[2] != 0x01 && header[2] != 0x02) {
-        return None;
-    }
-    let version = header[2];
-    let section_count = read_u32_at(&header, 4)? as usize;
-    let mut granules = Vec::new();
-    let mut props = None;
-    for _ in 0..section_count {
-        let mut section = [0u8; 16];
-        file.read_exact(&mut section).ok()?;
-        let stype = read_u32_at(&section, 0)?;
-        let gcount = read_u32_at(&section, 4)? as u64;
-        let degree = read_u32_at(&section, 8)?;
-        let data_start = file.stream_position().ok()?;
-        match stype {
-            0 => {
-                let n = degree as usize + 1;
-                let record_bytes = (2 + 3 * n) as u64 * 8;
-                let low_jd = jd_min - 2.0;
-                let high_jd = jd_max + 2.0;
-                let mut lo = 0u64;
-                let mut hi = gcount;
-                while lo < hi {
-                    let mid = (lo + hi) / 2;
-                    let (t0, dt) = read_granule_span(&mut file, data_start, record_bytes, mid)?;
-                    if t0 + dt < low_jd {
-                        lo = mid + 1;
-                    } else {
-                        hi = mid;
-                    }
-                }
-                let first = lo;
-                let mut lo = first;
-                let mut hi = gcount;
-                while lo < hi {
-                    let mid = (lo + hi) / 2;
-                    let (t0, dt) = read_granule_span(&mut file, data_start, record_bytes, mid)?;
-                    if t0 - dt <= high_jd {
-                        lo = mid + 1;
-                    } else {
-                        hi = mid;
-                    }
-                }
-                let last = lo;
-                if first < last {
-                    file.seek(SeekFrom::Start(data_start + first * record_bytes))
-                        .ok()?;
-                    let count = (last - first) as usize;
-                    let mut buf = vec![0u8; count * record_bytes as usize];
-                    file.read_exact(&mut buf).ok()?;
-                    for k in 0..count {
-                        let base = k * record_bytes as usize;
-                        let t0_jd = read_f64_at(&buf, base)?;
-                        let dt_jd = read_f64_at(&buf, base + 8)?;
-                        let mut cx = [0.0f64; CHEBYSHEV_N];
-                        let mut cy = [0.0f64; CHEBYSHEV_N];
-                        let mut cz = [0.0f64; CHEBYSHEV_N];
-                        for j in 0..n.min(CHEBYSHEV_N) {
-                            cx[j] = read_f64_at(&buf, base + (2 + j) * 8)?;
-                            cy[j] = read_f64_at(&buf, base + (2 + n + j) * 8)?;
-                            cz[j] = read_f64_at(&buf, base + (2 + 2 * n + j) * 8)?;
-                        }
-                        granules.push(ChebyshevGranule {
-                            t0_jd,
-                            dt_jd,
-                            cx,
-                            cy,
-                            cz,
-                        });
-                    }
-                }
-                file.seek(SeekFrom::Start(data_start + gcount * record_bytes))
-                    .ok()?;
-            }
-            1 => {
-                if gcount != 12 {
-                    return None;
-                }
-                let len = if version == 0x02 { 104usize } else { 96usize };
-                let mut buf = vec![0u8; len];
-                file.read_exact(&mut buf).ok()?;
-                let mut values = [0.0f64; 12];
-                for (index, slot) in values.iter_mut().enumerate() {
-                    *slot = read_f64_at(&buf, index * 8)?;
-                }
-                let mask = if version == 0x02 {
-                    u16::from_le_bytes(buf[96..98].try_into().ok()?)
-                } else {
-                    0xFFFF
-                };
-                let slot = |value: f64, bit: usize| -> Option<f64> {
-                    if version == 0x02 {
-                        if mask & (1u16 << (bit as u32)) != 0 {
-                            Some(value)
-                        } else {
-                            None
-                        }
-                    } else if value != 0.0 {
-                        Some(value)
-                    } else {
-                        None
-                    }
-                };
-                let radius_m = values[6];
-                let radii_b = slot(values[7], 7);
-                let radii_c = slot(values[8], 8);
-                props = Some(BodyProperties {
-                    alpha0_deg: values[0],
-                    dalpha0_dt_deg_per_century: values[1],
-                    delta0_deg: values[2],
-                    ddelta0_dt_deg_per_century: values[3],
-                    w0_deg: values[4],
-                    dw_dt_deg_per_day: values[5],
-                    radius_m,
-                    flattening: match radii_c {
-                        Some(c) if radius_m > 0.0 => Some((radius_m - c) / radius_m),
-                        _ => None,
-                    },
-                    gm: slot(values[11], 11),
-                    j2: slot(values[9], 9),
-                    j4: slot(values[10], 10),
-                    radii_b,
-                    radii_c,
-                    nutation: None,
-                    omega_g: None,
-                });
-            }
-            2 => {
-                file.seek(SeekFrom::Start(data_start + 40)).ok()?;
-            }
-            3 => {
-                file.seek(SeekFrom::Start(data_start + gcount * 80)).ok()?;
-            }
-            _ => {
-                let record_bytes = (2 + 3 * (degree as u64 + 1)) * 8;
-                file.seek(SeekFrom::Start(data_start + gcount * record_bytes))
-                    .ok()?;
-            }
+impl FitEphemeris {
+    fn position_m(&self, target: i32, et: f64) -> Option<[f64; 3]> {
+        if let Some(slices) = &self.slices {
+            let position = chain_position(slices, target, et)?;
+            Some([
+                position[0] * 1000.0,
+                position[1] * 1000.0,
+                position[2] * 1000.0,
+            ])
+        } else if let Some(kernels) = &self.spk {
+            let state = state_ssb_multi(kernels, target, et)?;
+            Some([state[0] * 1000.0, state[1] * 1000.0, state[2] * 1000.0])
+        } else {
+            None
         }
     }
-    if granules.is_empty() {
+
+    fn velocity_m_s(&self, target: i32, et: f64) -> Option<[f64; 3]> {
+        if let Some(kernels) = &self.spk {
+            let state = state_ssb_multi(kernels, target, et)?;
+            Some([state[3] * 1000.0, state[4] * 1000.0, state[5] * 1000.0])
+        } else {
+            let step = 1.0;
+            let before = self.position_m(target, et - step)?;
+            let after = self.position_m(target, et + step)?;
+            Some([
+                (after[0] - before[0]) / (2.0 * step),
+                (after[1] - before[1]) / (2.0 * step),
+                (after[2] - before[2]) / (2.0 * step),
+            ])
+        }
+    }
+}
+
+fn trim_slice(slice: Slice, t_start: f64, t_end: f64) -> Option<Slice> {
+    if slice.data_type == 20 {
+        return Some(slice);
+    }
+    let record = slice.record_len();
+    if record == 0 || slice.words.len() < 4 {
         return None;
     }
-    Some(BodyEphemeris {
-        granules,
-        rotation_matrices: Vec::new(),
-        props,
-        medium: None,
-        orbit: None,
-        granule_hint: Arc::new(AtomicUsize::new(0)),
+    let count_f = slice.words[slice.words.len() - 1];
+    if !(count_f.is_finite() && count_f >= 1.0) {
+        return None;
+    }
+    let count = count_f as usize;
+    if slice.words.len() < 4 + count * record {
+        return None;
+    }
+    let low = t_start - 2.0 * 86_400.0;
+    let high = t_end + 2.0 * 86_400.0;
+    let mut first: Option<usize> = None;
+    let mut last: Option<usize> = None;
+    for index in 0..count {
+        let base = index * record;
+        let mid = slice.words[base];
+        let radius = slice.words[base + 1];
+        if !mid.is_finite() || !radius.is_finite() || radius <= 0.0 {
+            continue;
+        }
+        if mid + radius < low || mid - radius > high {
+            continue;
+        }
+        if first.is_none() {
+            first = Some(index);
+        }
+        last = Some(index);
+    }
+    let (first, last) = (first?, last?);
+    let start_et = slice.words[first * record] - slice.words[first * record + 1];
+    let end_et = slice.words[last * record] + slice.words[last * record + 1];
+    let words = slice.words[first * record..(last + 1) * record].to_vec();
+    Some(Slice {
+        target: slice.target,
+        center: slice.center,
+        data_type: slice.data_type,
+        start_et,
+        end_et,
+        words,
+        degree: slice.degree,
+        axes: slice.axes,
     })
 }
 
-fn load_fit_dynamics_inputs<'a>(
-    earth_path: &Path,
-    planets_dir: &Path,
-    ephemerides: &'a mut HashMap<String, BodyEphemeris>,
-    jd_min: f64,
-    jd_max: f64,
-) -> Option<(String, String, Vec<(String, f64)>)> {
-    let earth = load_ephemeris_window(earth_path, jd_min, jd_max)?;
-    let center_body = body_of_ephemeris_asset(earth_path.to_str()?)?;
-    ephemerides.insert(center_body.clone(), earth);
+fn planet_group(id: i32) -> Option<i32> {
+    if (1..=9).contains(&id) {
+        Some(id)
+    } else if (100..=999).contains(&id) && id % 100 == 99 {
+        Some(id / 100)
+    } else {
+        None
+    }
+}
+
+fn load_fit_raw_inputs(
+    spks: &[PathBuf],
+    slices_dir: Option<&Path>,
+    gm_pck: &Path,
+    t_start: f64,
+    t_end: f64,
+) -> Option<(FitEphemeris, Vec<(i32, f64)>, i32, i32)> {
+    let gm_text = std::fs::read_to_string(gm_pck).ok()?;
+    let gm_bodies = pck::parse(Some(&gm_text), None);
     let table = body_table();
-    let known: HashSet<String> = table.values().map(|body| body.name.clone()).collect();
-    let sun_token = table
-        .iter()
-        .find(|(id, _)| **id == 10)
-        .map(|(_, body)| body.name.clone())?;
-    let mut candidates: Vec<(String, usize, String, PathBuf)> = Vec::new();
-    if let Ok(entries) = std::fs::read_dir(planets_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            let Some(stem) = file_name.strip_prefix("ephemeris_") else {
-                continue;
-            };
-            let Some(stem) = stem.strip_suffix(".bin") else {
-                continue;
-            };
-            let tokens: Vec<&str> = stem.split('_').collect();
-            let Some(token) = tokens
-                .iter()
-                .find(|token| known.contains(**token))
-                .map(|token| (*token).to_string())
-            else {
-                continue;
-            };
-            let rank = if stem == token { 0 } else { 1 + stem.len() };
-            candidates.push((token, rank, stem.to_string(), path));
+    let sun_id: i32 = 10;
+    let center_id: i32 = 399;
+    let moon_id: i32 = 301;
+    if !table.contains_key(&sun_id)
+        || !table.contains_key(&center_id)
+        || !table.contains_key(&moon_id)
+    {
+        return None;
+    }
+    let mut present: HashSet<i32> = HashSet::new();
+    let ephemeris = if let Some(directory) = slices_dir {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(directory)
+            .ok()?
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "slice"))
+            .collect();
+        paths.sort();
+        if paths.is_empty() {
+            return None;
         }
-    }
-    candidates.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
-    let mut chosen: HashMap<String, (String, PathBuf)> = HashMap::new();
-    for (token, _rank, stem, path) in candidates {
-        chosen.entry(token).or_insert((stem, path));
-    }
+        let mut slices = Vec::new();
+        for path in paths {
+            let container = read_container(path.to_str()?).ok()?;
+            for slice in container {
+                if let Some(trimmed) = trim_slice(slice, t_start, t_end) {
+                    present.insert(trimmed.target);
+                    slices.push(trimmed);
+                }
+            }
+        }
+        FitEphemeris {
+            slices: Some(slices),
+            spk: None,
+        }
+    } else if !spks.is_empty() {
+        let mut kernels = Vec::new();
+        for path in spks {
+            let kernel = SpkFile::open(path).ok()?;
+            for segment in kernel.segments() {
+                if matches!(segment.data_type, 1 | 2 | 3 | 8 | 9 | 13 | 20) {
+                    present.insert(segment.target);
+                }
+            }
+            kernels.push(kernel);
+        }
+        FitEphemeris {
+            slices: None,
+            spk: Some(kernels),
+        }
+    } else {
+        return None;
+    };
     let mut bodies = Vec::new();
-    let mut sun_name = None;
-    for (token, (name, path)) in chosen {
-        if token == center_body {
+    let mut planet_choice: HashMap<i32, (usize, i32, f64)> = HashMap::new();
+    let mut sun_present = false;
+    for &id in &present {
+        if id == sun_id {
+            sun_present = true;
             continue;
         }
-        let Some(parsed) = load_ephemeris_window(&path, jd_min, jd_max) else {
+        if id == center_id {
+            continue;
+        }
+        let Some(gm) = gm_bodies
+            .get(&id)
+            .and_then(|body| body.gm_m3_s2)
+            .filter(|value| value.is_finite() && *value > 0.0)
+        else {
             continue;
         };
-        let gm = parsed
-            .props
-            .as_ref()
-            .and_then(|props| props.gm)
-            .filter(|value| value.is_finite() && *value > 0.0);
-        let gm = match gm {
-            Some(value) => value,
-            None if token == sun_token => omegaflow::archivar::odp::SUN_MU,
-            None => continue,
-        };
-        if token == sun_token {
-            sun_name = Some(name.clone());
+        if id == moon_id {
+            bodies.push((id, gm));
+            continue;
         }
-        ephemerides.insert(name.clone(), parsed);
-        bodies.push((name, gm));
+        let Some(info) = table.get(&id) else {
+            continue;
+        };
+        if info.parent != Some(sun_id) {
+            continue;
+        }
+        let Some(group) = planet_group(id) else {
+            continue;
+        };
+        let rank = if id < 100 { 0usize } else { 1usize };
+        let replace = match planet_choice.get(&group) {
+            Some(&(best, _, _)) => rank < best,
+            None => true,
+        };
+        if replace {
+            planet_choice.insert(group, (rank, id, gm));
+        }
     }
-    let sun_name = sun_name?;
-    Some((center_body, sun_name, bodies))
+    for (_, (_, id, gm)) in planet_choice {
+        bodies.push((id, gm));
+    }
+    bodies.sort_by_key(|(id, _)| *id);
+    let sun_gm = gm_bodies
+        .get(&sun_id)
+        .and_then(|body| body.gm_m3_s2)
+        .filter(|value| value.is_finite() && *value > 0.0)?;
+    if !sun_present {
+        return None;
+    }
+    bodies.push((sun_id, sun_gm));
+    for probe in [t_start, t_end] {
+        ephemeris.position_m(sun_id, probe)?;
+        ephemeris.position_m(center_id, probe)?;
+        ephemeris.position_m(moon_id, probe)?;
+        for &(id, _) in &bodies {
+            ephemeris.position_m(id, probe)?;
+        }
+    }
+    Some((ephemeris, bodies, center_id, sun_id))
+}
+
+fn earth_itrf_to_icrs_m(xyz_m: [f64; 3], tdb: f64) -> Option<[f64; 3]> {
+    let tdb_jd = tdb / 86_400.0 + 2_451_545.0;
+    let lsk = embedded_lsk()?;
+    let unix_utc = lsk.tdb_to_unix(tdb)?;
+    let mjd_utc = unix_utc / 86_400.0 + 40_587.0;
+    let eop = omegaflow::archivar::eop::kernel().and_then(|series| series.at(mjd_utc))?;
+    let ut1_jd = (unix_utc + eop.ut1_utc_s) / 86_400.0 + 2_440_587.5;
+    let km = [xyz_m[0] / 1000.0, xyz_m[1] / 1000.0, xyz_m[2] / 1000.0];
+    let icrs_km = omegaflow::mathematikerin::receiver::itrf_to_icrs(km, ut1_jd, tdb_jd, &eop)?;
+    Some([
+        icrs_km[0] * 1000.0,
+        icrs_km[1] * 1000.0,
+        icrs_km[2] * 1000.0,
+    ])
+}
+
+fn earth_icrs_to_itrf_m(xyz_m: [f64; 3], tdb: f64) -> Option<[f64; 3]> {
+    let tdb_jd = tdb / 86_400.0 + 2_451_545.0;
+    let lsk = embedded_lsk()?;
+    let unix_utc = lsk.tdb_to_unix(tdb)?;
+    let mjd_utc = unix_utc / 86_400.0 + 40_587.0;
+    let eop = omegaflow::archivar::eop::kernel().and_then(|series| series.at(mjd_utc))?;
+    let ut1_jd = (unix_utc + eop.ut1_utc_s) / 86_400.0 + 2_440_587.5;
+    let km = [xyz_m[0] / 1000.0, xyz_m[1] / 1000.0, xyz_m[2] / 1000.0];
+    let itrf_km = omegaflow::mathematikerin::receiver::icrs_to_itrf(km, ut1_jd, tdb_jd, &eop)?;
+    Some([
+        itrf_km[0] * 1000.0,
+        itrf_km[1] * 1000.0,
+        itrf_km[2] * 1000.0,
+    ])
+}
+
+fn fit_station_position(
+    station: &Station,
+    tdb: f64,
+    ephemeris: &FitEphemeris,
+    center_id: i32,
+) -> Option<[f64; 3]> {
+    let years = tdb / 86_400.0 / 365.25 + 2000.0;
+    let dt = years - station.epoch_year;
+    let itrf_m = [
+        station.x_m + station.vx_m_per_year * dt,
+        station.y_m + station.vy_m_per_year * dt,
+        station.z_m + station.vz_m_per_year * dt,
+    ];
+    let rotated = earth_itrf_to_icrs_m(itrf_m, tdb)?;
+    let earth = ephemeris.position_m(center_id, tdb)?;
+    Some([
+        rotated[0] + earth[0],
+        rotated[1] + earth[1],
+        rotated[2] + earth[2],
+    ])
+}
+
+fn fit_station_zenith(station: &Station, tdb: f64) -> Option<[f64; 3]> {
+    let years = tdb / 86_400.0 / 365.25 + 2000.0;
+    let dt = years - station.epoch_year;
+    let x = station.x_m + station.vx_m_per_year * dt;
+    let y = station.y_m + station.vy_m_per_year * dt;
+    let z = station.z_m + station.vz_m_per_year * dt;
+    let e2 = 2.0 * WGS84_F - WGS84_F * WGS84_F;
+    let p = (x * x + y * y).sqrt();
+    if !p.is_finite() || p <= 0.0 {
+        return None;
+    }
+    let mut lat = z.atan2(p * (1.0 - e2));
+    for _ in 0..6 {
+        let sl = lat.sin();
+        let radius = WGS84_A_M / (1.0 - e2 * sl * sl).sqrt();
+        let height = p / lat.cos() - radius;
+        lat = z.atan2(p * (1.0 - e2 * radius / (radius + height)));
+    }
+    let lon = y.atan2(x);
+    let up_itrf = [lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin()];
+    let rotated = earth_itrf_to_icrs_m(up_itrf, tdb)?;
+    let norm = (rotated[0] * rotated[0] + rotated[1] * rotated[1] + rotated[2] * rotated[2]).sqrt();
+    if !norm.is_finite() || norm <= 0.0 {
+        return None;
+    }
+    Some([rotated[0] / norm, rotated[1] / norm, rotated[2] / norm])
 }
 
 fn fit_rosetta(
     package: &Path,
-    earth_path: Option<&Path>,
     stations_path: Option<&Path>,
     gravity_path: &Path,
-    planets_dir: &Path,
+    spks: &[PathBuf],
+    slices_dir: Option<&Path>,
+    gm_pck: &Path,
     lga_f: Option<[f64; 3]>,
     lga_r: Option<[f64; 3]>,
     hga_override: Option<[f64; 3]>,
@@ -2869,11 +2879,13 @@ fn fit_rosetta(
     trans_s: Option<f64>,
     step_s: f64,
 ) -> Option<()> {
-    let earth_path = earth_path?;
     let stations_path = stations_path?;
-    if gravity_path.as_os_str().is_empty() || !planets_dir.is_dir() {
+    if gravity_path.as_os_str().is_empty()
+        || gm_pck.as_os_str().is_empty()
+        || (spks.is_empty() && slices_dir.is_none())
+    {
         println!(
-            "rosetta_od: fit pending — --gravity and --planets name the field and the third-body set"
+            "rosetta_od: fit pending — --gravity, --gm-pck and --spk or --planets-slices name the field and ephemerides"
         );
         return None;
     }
@@ -2986,30 +2998,27 @@ fn fit_rosetta(
         }
     };
     let t0 = first.seconds;
-    let jd_min = t0 / 86_400.0 + 2_451_545.0;
-    let jd_max = t_end / 86_400.0 + 2_451_545.0;
-    let mut ephemerides = HashMap::new();
-    let Some((center_body, sun_name, bodies)) =
-        load_fit_dynamics_inputs(earth_path, planets_dir, &mut ephemerides, jd_min, jd_max)
+    let Some((ephemeris, bodies, center_id, sun_id)) =
+        load_fit_raw_inputs(spks, slices_dir, gm_pck, t0, t_end)
     else {
         println!(
-            "rosetta_od: fit pending — the body ephemerides do not carry the central body, the sun and the third bodies"
+            "rosetta_od: fit pending — the raw ephemeris source carries no complete Sun/Earth/Moon/planet set at the fit span"
         );
         return None;
     };
     println!(
-        "rosetta_od: fit ephemerides loaded: center {center_body}, sun {sun_name}, bodies {}",
+        "rosetta_od: fit ephemerides loaded: raw source, center NAIF {center_id}, sun NAIF {sun_id}, bodies {}",
         bodies.len()
     );
     let dynamics = FitDynamics {
-        center_body: &center_body,
-        ephemerides: &ephemerides,
+        ephemeris: &ephemeris,
+        center_id,
         bodies: &bodies,
         gravity: &gravity,
         srp: &srp,
         albedo: &albedo,
         attitude: &antenna,
-        sun_name: &sun_name,
+        sun_id,
         albedo_outside: std::sync::atomic::AtomicUsize::new(0),
         absence: std::cell::Cell::new(0),
     };
@@ -3023,8 +3032,8 @@ fn fit_rosetta(
             first.velocity_km_s[2] * 1000.0,
         ]
     } else {
-        let earth_pos = body_barycenter_position(&center_body, t0, &ephemerides)?;
-        let earth_vel = body_barycenter_velocity(&center_body, t0, &ephemerides)?;
+        let earth_pos = ephemeris.position_m(center_id, t0)?;
+        let earth_vel = ephemeris.velocity_m_s(center_id, t0)?;
         [
             first.position_km[0] * 1000.0 + earth_pos[0],
             first.position_km[1] * 1000.0 + earth_pos[1],
@@ -3034,7 +3043,8 @@ fn fit_rosetta(
             first.velocity_km_s[2] * 1000.0 + earth_vel[2],
         ]
     };
-    let earth_center = center_body.to_ascii_uppercase();
+    let center_body_name = stations.values().next()?.body.clone();
+    let earth_center = center_body_name.to_ascii_uppercase();
     let earth_points = oem::positions_in_center(&oem_segments, &earth_center);
     let perigee_point = match earth_points
         .iter()
@@ -3057,7 +3067,14 @@ fn fit_rosetta(
         perigee_point.velocity_km_s[1] / v_norm,
         perigee_point.velocity_km_s[2] / v_norm,
     ];
-    let tracks = build_station_tracks(&stations, &ephemerides, t0 - 3600.0, t_end + 3600.0, 60.0);
+    let tracks = build_station_tracks(
+        &stations,
+        &ephemeris,
+        center_id,
+        t0 - 3600.0,
+        t_end + 3600.0,
+        60.0,
+    );
     if tracks.len() != stations.len() {
         println!(
             "rosetta_od: fit pending — station tracks cover {} of {} stations",
@@ -3555,6 +3572,9 @@ fn main() {
     let mut stations = PathBuf::new();
     let mut gravity = PathBuf::new();
     let mut planets_dir = PathBuf::from("sources/ssd.jpl.nasa.gov");
+    let mut spks: Vec<PathBuf> = Vec::new();
+    let mut slices_dir: Option<PathBuf> = None;
+    let mut gm_pck = PathBuf::new();
     let mut transponder: Option<f64> = None;
     let mut transponder_x: Option<f64> = None;
     let mut transponder_s: Option<f64> = None;
@@ -3679,6 +3699,24 @@ fn main() {
                 }
                 i += 2;
             }
+            "--spk" => {
+                if let Some(value) = args.get(i + 1) {
+                    spks.push(PathBuf::from(value));
+                }
+                i += 2;
+            }
+            "--planets-slices" => {
+                if let Some(value) = args.get(i + 1) {
+                    slices_dir = Some(PathBuf::from(value));
+                }
+                i += 2;
+            }
+            "--gm-pck" => {
+                if let Some(value) = args.get(i + 1) {
+                    gm_pck = PathBuf::from(value);
+                }
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -3695,17 +3733,17 @@ fn main() {
     if let Some(spec) = fit {
         let passes = spec.trim_end_matches("-passes").trim();
         let mut absent = Vec::new();
-        if earth_arg.is_none() {
-            absent.push("--earth");
+        if spks.is_empty() && slices_dir.is_none() {
+            absent.push("--spk or --planets-slices");
+        }
+        if gm_pck.as_os_str().is_empty() {
+            absent.push("--gm-pck");
         }
         if stations_arg.is_none() {
             absent.push("--stations");
         }
         if gravity.as_os_str().is_empty() {
             absent.push("--gravity");
-        }
-        if !planets_dir.is_dir() {
-            absent.push("--planets");
         }
         let tdm_count = tdm_files(&package).len();
         println!(
@@ -3723,10 +3761,11 @@ fn main() {
             };
             if fit_rosetta(
                 &package,
-                earth_arg,
                 stations_arg,
                 &gravity,
-                &planets_dir,
+                &spks,
+                slices_dir.as_deref(),
+                &gm_pck,
                 lga_f,
                 lga_r,
                 hga_phase,
