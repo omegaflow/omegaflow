@@ -326,7 +326,6 @@ wasQuotedFrom format openaq - -
 wasGeneratedBy tools/harvest/src/bin/openaq_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/openaq_compiler.rs - -
 harvest tools/harvest/src/bin/openaq_compiler.rs --station {station} --yesterday {yesterday} --out openaq.bin
-Dataset sha256:393725938302a9304ccd7cb5337702a0e55dd1fd5c12c8a5756ece8bafcc93ac
 title api.openaq.org/v3/sensors/%7Bstation%7D/measurements?limit=1&datetime_from={yesterday}T00:00:00Z
 accessURL https://openaq-data-archive.s3.amazonaws.com/
 wasQuotedFrom accessURL https://api.openaq.org/v3/sensors/{station}/measurements?limit=1&datetime_from={yesterday}T00:00:00Z - -
@@ -347,12 +346,11 @@ wasQuotedFrom format opensensemap_temperatur - -
 wasGeneratedBy tools/harvest/src/bin/opensensemap_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/opensensemap_compiler.rs - -
 harvest tools/harvest/src/bin/opensensemap_compiler.rs --out opensensemap_temperatur.bin
-Dataset sha256:be2f6c768be60924cd8645f0a6ae8c7f287cae0a9ed510e4b827843ec58d4d3d
-title api.opensensemap.org/opensensemap_temperatur.bin
+title api.opensensemap.org/opensensemap_temperatur.json
 accessURL https://api.opensensemap.org/boxes/data?bbox=7.5,47.5,8.5,48.5&phenomenon=Temperatur&from=2026-12-20T00:00:00Z&to=2026-12-21T00:00:00Z&format=json
 publisher https://api.opensensemap.org/
 license PDDL-1.0 https://sensebox.de/de/opensensemap.html
-mediaType application/octet-stream
+mediaType application/json
 
 observedProperty qudt:Depth hypocenter_depth_km km
 wasQuotedFrom observedProperty qudt:Depth hypocenter_depth_km km 2026-12-19 "https://www.p2pquake.net/swagger-ui/specification.yaml — 深さ(km)。「ごく浅い」は0、震源情報が存在しない場合は-1となります。"
@@ -694,14 +692,13 @@ format swot_l2_lr_ssh
 wasQuotedFrom format swot_l2_lr_ssh - -
 wasGeneratedBy tools/harvest/src/bin/swot_l2_lr_ssh_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/swot_l2_lr_ssh_compiler.rs - -
-harvest tools/harvest/src/bin/swot_l2_lr_ssh_compiler.rs --granule SWOT_L2_LR_SSH_D/SWOT_L2_LR_SSH_WindWave_060_468_20261219T221912_20261219T231041_PID2_01.nc --protected --out data/archive.podaac.earthdata.nasa.gov/swot_l2_lr_ssh.bin
-Dataset sha256:cbfce18fcde1d1c5ad343ae8a42d961e7e9b8593a8d1bc1dcbb86e71bc867b35
-title archive.podaac.earthdata.nasa.gov/swot_l2_lr_ssh.bin
+harvest tools/harvest/src/bin/swot_l2_lr_ssh_compiler.rs --granule SWOT_L2_LR_SSH_D/SWOT_L2_LR_SSH_WindWave_060_468_20261219T221912_20261219T231041_PID2_01.nc --protected --out data/archive.podaac.earthdata.nasa.gov/swot_l2_lr_ssh.csv
+title archive.podaac.earthdata.nasa.gov/swot_l2_lr_ssh.csv
 accessURL https://archive.swot.podaac.earthdata.nasa.gov/podaac-swot-ops-cumulus-protected/SWOT_L2_LR_SSH_D/SWOT_L2_LR_SSH_WindWave_060_468_20261219T221912_20261219T231041_PID2_01.nc
 publisher https://archive.podaac.earthdata.nasa.go/
 wasQuotedFrom publisher https://archive.podaac.earthdata.nasa.gov - -
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/csv
 checksum 4be6c5d730bf6956311784b433826a41bce512e4aaf3e7c694d9442809b6badb
 
 observedProperty ucd:phot.flux.density;em.IR.FIR herschel_pacs_070_flux_mjy 10*-29.W/m2/Hz
@@ -5634,14 +5631,13 @@ format radnet
 wasQuotedFrom format radnet - -
 wasGeneratedBy tools/harvest/src/bin/radnet_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/radnet_compiler.rs - -
-harvest tools/harvest/src/bin/radnet_compiler.rs --body earth --out radnet.bin
-Dataset sha256:a57bb4dfb140f60a7bcc3b23381bd74a8304fb3d2594122e6ef957aa710a43e1
-title data.epa.gov/radnet.bin
+harvest tools/harvest/src/bin/radnet_compiler.rs --body earth --out radnet.tsv
+title data.epa.gov/radnet.tsv
 accessURL https://data.epa.gov/efservice/ERM_RESULT/rows/0:3/json
 checksum 1d74fb276422e16f843dafc2be38bb3f2cd24c7e17d696f56df6d891a4610636
 publisher https://data.epa.gov/
 license LicenseRef-PD https://www.epa.gov/outdoor-air-quality-data/do-i-need-request-permission-use-monitoring-data-and-graphics-airdata
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:surface_altitude lidarhd_mnt_m m
 wasQuotedFrom observedProperty cf:surface_altitude lidarhd_mnt_m m 2026-12-03 "'<IGNF_LIDAR-HD_METADONNEE:url_mnt>https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93'"
@@ -5767,13 +5763,12 @@ wasQuotedFrom format impc_roti - -
 wasGeneratedBy tools/harvest/src/bin/impc_roti_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/impc_roti_compiler.rs - -
 harvest tools/harvest/src/bin/impc_roti_compiler.rs --url https://data.impc.dlr.de/roti/DLR_GNSS_GCG_L3_ROTI-MAX_NC_GLOBAL/latest/DLR_GNSS_GCG_L3_ROTI-MAX_NC_GLOBAL_latest_D.json --out data/data.impc.dlr.de/impc_roti.bin
-Dataset sha256:95f495add55c42f34b41e13974c5094f9cd110e79a00f2206d9b7d050aa6bc37
 title data.impc.dlr.de/impc_roti.bin
 accessURL https://data.impc.dlr.de/roti/DLR_GNSS_GCG_L3_ROTI-MAX_NC_GLOBAL/latest/DLR_GNSS_GCG_L3_ROTI-MAX_NC_GLOBAL_latest_D.json
 publisher https://data.impc.dlr.de/
 wasQuotedFrom publisher https://data.impc.dlr.de/roti/DLR_GNSS_GCG_L3_ROTI-MAX_NC_GLOBAL/latest/DLR_GNSS_GCG_L3_ROTI-MAX_NC_GLOBAL_latest_D.json - -
 license LicenseRef-dlr-license https://data.impc.dlr.de/service/license-agreement
-mediaType application/octet-stream
+mediaType application/json
 checksum 254206bd803c088c38155fcbb47274c2eae9c336feaca4702afed0a305209658
 
 observedProperty cf:surface_temperature lst_day_cmg_8day K
@@ -5843,14 +5838,13 @@ format gedi_l2a
 wasQuotedFrom format gedi_l2a - -
 wasGeneratedBy tools/harvest/src/bin/gedi_l2a_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gedi_l2a_compiler.rs - -
-harvest harvest tools/harvest/src/bin/gedi_l2a_compiler.rs --cmr --version 002 --out data/data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.bin
-Dataset sha256:c08b69bbd482de525c419e949bb217c2e7231661850fbbc2f4ab825038e72eff
-title data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.bin
+harvest tools/harvest/src/bin/gedi_l2a_compiler.rs --cmr --version 002 --out data/data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.csv
+title data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.csv
 accessURL https://gedi.umd.edu/dataproducts/download/
 publisher https://s3.us-west-2.amazonaws.com/
 wasQuotedFrom publisher https://s3.us-west-2.amazonaws.com/lp-prod-protected - -
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty ucd:phot.count counts {count}
 wasQuotedFrom observedProperty ucd:phot.count counts {count} 2026-12-19 "https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded — CHANNEL vs COUNTS"
@@ -5877,13 +5871,12 @@ format class_xrf
 wasQuotedFrom format class_xrf - -
 wasGeneratedBy tools/harvest/src/bin/class_xrf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/class_xrf_compiler.rs - -
-harvest tools/harvest/src/bin/class_xrf_compiler.rs --zip https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded --out class_xrf.bin --origin https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded
-Dataset sha256:e063f2369b4fbd705f3093901a22c5d5728f51028cdba5a010f06637b4c844a4
-title data.mendeley.com/class_xrf.bin
+harvest tools/harvest/src/bin/class_xrf_compiler.rs --zip https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded --out class_xrf.txt --origin https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded
+title data.mendeley.com/class_xrf.txt
 accessURL https://prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com/ab605f35-46ae-40f8-8a30-77f27856dd18
 publisher https://data.mendeley.com/
 license CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
-mediaType application/octet-stream
+mediaType text/plain
 wasQuotedFrom license CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ 2026-12-03 "Donate today! close Attribution 4.0 International CC BY 4.0 Deed Canonical URL https://creativecommons.org/licenses/by/4.0/ See the legal code You are free to: Share — copy and redistribute the material in any medium or format for any purpose, even commercially."
 
 observedProperty cf:air_temperature neracoos_air_temperature_c Cel
@@ -5930,15 +5923,14 @@ format icesat2_atl03
 wasQuotedFrom format icesat2_atl03 - -
 wasGeneratedBy tools/harvest/src/bin/icesat2_atl03_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/icesat2_atl03_compiler.rs - -
-harvest tools/harvest/src/bin/icesat2_atl03_compiler.rs --cmr --day 2026.09.24 --version 007 --skip 0 --out data/data.nsidc.earthdatacloud.nasa.gov/icesat2_atl03.bin
-Dataset sha256:464060b438b743b7976fdcb7c0461d2851fcd8fd5e9ea412c963699e648882f2
-title data.nsidc.earthdatacloud.nasa.gov/icesat2_atl03.bin
+harvest tools/harvest/src/bin/icesat2_atl03_compiler.rs --cmr --day 2026.09.24 --version 007 --skip 0 --out data/data.nsidc.earthdatacloud.nasa.gov/icesat2_atl03.csv
+title data.nsidc.earthdatacloud.nasa.gov/icesat2_atl03.csv
 accessURL https://openaltimetry.earthdatacloud.nasa.gov/data/api/icesat2/atl03?date=2026-09-24&trackId=185&minx=126&miny=-79.4&maxx=126.9&maxy=-79&sampling=false&outputFormat=json
 accessURL https://data.nsidc.earthdatacloud.nasa.gov/nsidc-cumulus-prod-protected/ATLAS/ATL03/007/2026/09/24/ATL03_20260924234847_01853311_007_01.h5
 publisher https://s3.us-west-2.amazonaws.com/
 wasQuotedFrom publisher https://s3.us-west-2.amazonaws.com/nsidc-cumulus-prod-protected - -
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty ucd:time.duration grid_outage_duration_h h
 wasQuotedFrom observedProperty ucd:time.duration grid_outage_duration_h h 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Interval of time describing the duration of a generic event or phenomenon"
@@ -6848,13 +6840,12 @@ wasQuotedFrom format ecad - -
 wasGeneratedBy tools/harvest/src/bin/ecad_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ecad_compiler.rs - -
 harvest tools/harvest/src/bin/ecad_compiler.rs --body earth --lat 56.86666666666667 --lon 14.8 --alt 166 --out data/ecad.eu --zip https://knmi-ecad-assets-prd.s3.amazonaws.com/download/ECA_blend_tx.zip --member TX_STAID000001.txt
-Dataset sha256:a4d99e9b7cda6a574fe8097cd4e2cec75eee5d3ca63e97c0470d6281e2084a92
-title ecad.eu/ecad_eca_tx_TX_STAID000001.bin
+title ecad.eu/ecad_eca_tx_TX_STAID000001.tsv
 accessURL https://knmi-ecad-assets-prd.s3.amazonaws.com/download/ECA_blend_tx.zip#TX_STAID000001.txt
 checksum c7e1f157d76b1dcff2469e05d82566a4c37e864ce42322e94dad601acd3965ed
 publisher https://knmi-ecad-assets-prd.s3.amazonaws.com/
 license CC-BY-NC-4.0 https://knmi-ecad-assets-prd.s3.amazonaws.com/documents/ECAD_datapolicy.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:mass_concentration_of_pm10_ambient_aerosol_particles_in_air eea_aq_pm10_hourly_ug_m3 ug/m3
 wasQuotedFrom observedProperty cf:mass_concentration_of_pm10_ambient_aerosol_particles_in_air eea_aq_pm10_hourly_ug_m3 ug/m3 2026-12-06 "https://cfconventions.org/Data/cf-standard-names/95/build/cf-standard-name-table.html — "Mass concentration means mass per unit volume and is used in the construction mass_concentration_of_X_in_Y, where X is a material constituent of Y.""
@@ -6939,9 +6930,8 @@ format ooi_pco2
 procedure CO2-Pro
 wasQuotedFrom procedure CO2-Pro 2026-12-19 "https://oceanobservatories.org/instrument-class/pco2a/ — The Pro-Oceanus CO2-Pro Atmosphere instrument is comprised of a CO2-Pro that mounts beneath a buoy for water measurements"
 wasGeneratedBy tools/harvest/src/bin/ooi_pco2_compiler.rs
-harvest tools/harvest/src/bin/ooi_pco2_compiler.rs --url https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-ga01sumo-sbd12-04-pco2aa000.csv?time,sea_surface_temperature,surface_partial_pressure_of_carbon_dioxide_in_sea_water --out data/erddap.dataexplorer.oceanobservatories.org/ooi_pco2.bin
-Dataset sha256:7c0b45494d1a8856b069fa5917230390bd9483a6fd45749b7ea66229fe14e221
-title erddap.dataexplorer.oceanobservatories.org/ooi_pco2.bin
+harvest tools/harvest/src/bin/ooi_pco2_compiler.rs --url https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-ga01sumo-sbd12-04-pco2aa000.csv?time,sea_surface_temperature,surface_partial_pressure_of_carbon_dioxide_in_sea_water --out data/erddap.dataexplorer.oceanobservatories.org/ooi_pco2.csv
+title erddap.dataexplorer.oceanobservatories.org/ooi_pco2.csv
 featureOfInterest on earth frame=body lat=46.05 lon=-125.0 alt=0 datum=sea_surface
 frequency 3600
 wasQuotedFrom frequency 3600 2026-12-19 "https://oceanobservatories.org/wp-content/uploads/2024/01/1102-00200_Observation_and_Sampling_Approach_OOI_2022-01-26_Ver_1-09.pdf — PCO2A Buoy In Air, 1 4h 6s 2s 1h 48 s 2s 100"
@@ -7166,15 +7156,14 @@ format exofop_toi
 wasQuotedFrom format exofop_toi - -
 wasGeneratedBy tools/harvest/src/bin/exofop_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/exofop_compiler.rs - -
-harvest tools/harvest/src/bin/exofop_compiler.rs --out data/exofop.ipac.caltech.edu/exofop_toi.bin
-Dataset sha256:e4383fb0a9bcddb0679ca2d1b8ad9e5fdb85997783906de6d045eb6d8bfb80f0
-title exofop.ipac.caltech.edu/exofop_toi.bin
+harvest tools/harvest/src/bin/exofop_compiler.rs --out data/exofop.ipac.caltech.edu/exofop_toi.csv
+title exofop.ipac.caltech.edu/exofop_toi.csv
 accessURL https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+*+from+toi&format=csv
 checksum 4e2ee4f114d3200bb373dd59a6ee426bb4fd4f36871737e884f393b9e5aebdbf
 publisher https://exoplanetarchive.ipac.caltech.edu/
 wasQuotedFrom publisher https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+*+from+toi&format=csv - -
 license LicenseRef-PD-USGov https://exofop.ipac.caltech.edu/tess/pcp.php
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty qudt:Period magnetar_period_s s
 wasQuotedFrom observedProperty qudt:Period magnetar_period_s s 2026-12-08 "https://iopscience.iop.org/article/10.1088/0067-0049/212/1/6 — Table 2. Magnetar Timing Properties Name P Epoch Range Method a B τ c References (s) (MJD)"
@@ -7217,9 +7206,8 @@ format lightcurve
 wasQuotedFrom format lightcurve - -
 wasGeneratedBy tools/harvest/src/bin/tess_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/tess_compiler.rs - -
-harvest tools/harvest/src/bin/tess_compiler.rs
-Dataset sha256:8a0ee3991876e47abf3abc26d9aadfa10778872a250779bde60fa439b820ced2
-title exofop.ipac.caltech.edu/tess_lightcurves.bin
+harvest tools/harvest/src/bin/tess_compiler.rs --out data/exofop.ipac.caltech.edu/tess_lightcurves.csv
+title exofop.ipac.caltech.edu/tess_lightcurves.csv
 accessURL https://exoplanetarchive.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+pl_name%2Chostname%2Ctic_id%2Cra%2Cdec%2Csy_dist+FROM+pscomppars+WHERE+pl_tranmid+IS+NOT+NULL+AND+tic_id+IS+NOT+NULL+AND+disc_facility+%3D+%27Transiting+Exoplanet+Survey+Satellite+%28TESS%29%27
 accessURL https://mast.stsci.edu/api/v0/invoke
 wasQuotedFrom accessURL https://exoplanetarchive.ipac.caltech.edu/TAP/sync - -
@@ -7227,7 +7215,7 @@ wasQuotedFrom accessURL https://mast.stsci.edu/api/v0/invoke - -
 publisher https://exoplanetarchive.ipac.caltech.edu/TAP/sync + https://mast.stsci.edu/api/v0/invoke
 wasQuotedFrom publisher https://exoplanetarchive.ipac.caltech.edu/TAP/sync + https://mast.stsci.edu/api/v0/invoke - -
 license LicenseRef-PD-USGov https://exofop.ipac.caltech.edu/tess/pcp.php
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty ucd:phys.temperature.effective exo_stellarhost_teff_k K
 wasQuotedFrom observedProperty ucd:phys.temperature.effective exo_stellarhost_teff_k K 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Effective temperature"
@@ -7701,14 +7689,13 @@ format superdarn_rawacf
 wasQuotedFrom format superdarn_rawacf - -
 wasGeneratedBy tools/harvest/src/bin/superdarn_rawacf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/superdarn_rawacf_compiler.rs - -
-harvest tools/harvest/src/bin/superdarn_rawacf_compiler.rs --url https://www.frdr-dfdr.ca/repo/files/7/published/publication_1302/submitted_data/2023/01/20230101.0000.00.fir.a.rawacf.bz2 --body earth --radar fir --date 20230101 --out-bin superdarn_rawacf.bin --origin https://raw.githubusercontent.com/SuperDARN/rst/main/tables/superdarn/hdw/hdw.dat.
-Dataset sha256:f2a535cd9acbcff0bc93367ebf518b64ba4cfc1d7291897a1c553ba1330543b4
-title frdr-dfdr.ca/superdarn_rawacf.bin
+harvest tools/harvest/src/bin/superdarn_rawacf_compiler.rs --url https://www.frdr-dfdr.ca/repo/files/7/published/publication_1302/submitted_data/2023/01/20230101.0000.00.fir.a.rawacf.bz2 --body earth --radar fir --date 20230101 --out superdarn_rawacf.rawacf.bz2 --origin https://raw.githubusercontent.com/SuperDARN/rst/main/tables/superdarn/hdw/hdw.dat.
+title frdr-dfdr.ca/superdarn_rawacf.rawacf.bz2
 accessURL https://www.frdr-dfdr.ca/repo/files/7/published/publication_1302/submitted_data/2023/01/20230101.0000.00.fir.a.rawacf.bz2
 checksum 68d90ae3410be63bae251bf0e1eceb29f207d48f7c0b54c071a45fde01fae623
 publisher https://www.frdr-dfdr.ca/
 license CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
-mediaType application/octet-stream
+mediaType application/x-bzip2
 wasQuotedFrom license CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/ 2026-12-03 "Donate today! close Attribution 4.0 International CC BY 4.0 Deed Canonical URL https://creativecommons.org/licenses/by/4.0/ See the legal code You are free to: Share — copy and redistribute the material in any medium or format for any purpose, even commercially."
 
 first data.0.observations.value frost_air_temperature_c C
@@ -8057,13 +8044,12 @@ wasQuotedFrom format worldclim - -
 wasGeneratedBy tools/harvest/src/bin/worldclim_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/worldclim_compiler.rs - -
 harvest tools/harvest/src/bin/worldclim_compiler.rs --body earth --url https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_tavg.zip --out data/geodata.ucdavis.edu
-Dataset sha256:7eb68173ca4957d91f46f1c15f04056a9f690080e8be1b2fba819626eb41a998
-title geodata.ucdavis.edu/worldclim_tavg_10m.bin
+title geodata.ucdavis.edu/worldclim_tavg_10m.tsv
 accessURL https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_tavg.zip
 checksum 5e567dcfe94379b94229492849ce91078b1c6e5210aaf435fba449fae6b95405
 publisher https://geodata.ucdavis.edu/
 license CC-BY-NC-4.0 https://www.worldclim.org/about.html
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty ucd:pos.cartesian.x ngl_arda_east_m m
 wasQuotedFrom observedProperty ucd:pos.cartesian.x ngl_arda_east_m m 2026-12-08 "https://geodesy.unr.edu/gps_timeseries/IGS14/tenv3/IGS14/ARDA.tenv3 — __east(m)"
@@ -8118,14 +8104,13 @@ format glm_l1b
 wasQuotedFrom format glm_l1b - -
 wasGeneratedBy tools/harvest/src/bin/glm_l1b_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/glm_l1b_compiler.rs - -
-harvest tools/harvest/src/bin/glm_l1b_compiler.rs --granule https://data.ghrc.earthdata.nasa.gov/ghrcw-protected/glml1bflash__1/OR_I_GLM-L1b-Event_G16_s20210750000000_e20210750000205_c20210750000225.nc --out glm_l1b.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --origin https://data.ghrc.earthdata.nasa.gov/ghrcw-protected/glml1bflash__1/OR_I_GLM-L1b-Event_G16_s20210750000000_e20210750000205_c20210750000225.nc
-Dataset sha256:99d3340ca542c25cb912f656307ed7f2db1ef104525d58a6963b290a7edaec82
-title ghrc.nasa.gov/glm_l1b.bin
+harvest tools/harvest/src/bin/glm_l1b_compiler.rs --granule https://data.ghrc.earthdata.nasa.gov/ghrcw-protected/glml1bflash__1/OR_I_GLM-L1b-Event_G16_s20210750000000_e20210750000205_c20210750000225.nc --out glm_l1b.nc --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --origin https://data.ghrc.earthdata.nasa.gov/ghrcw-protected/glml1bflash__1/OR_I_GLM-L1b-Event_G16_s20210750000000_e20210750000205_c20210750000225.nc
+title ghrc.nasa.gov/glm_l1b.nc
 header Authorization Bearer {EARTHDATA_EDL_TOKEN}
 accessURL https://data.ghrc.earthdata.nasa.gov/ghrcw-protected/glml1bflash__1/OR_I_GLM-L1b-Event_G16_s20210750000000_e20210750000205_c20210750000225.nc
 publisher https://data.ghrc.earthdata.nasa.gov/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType application/x-netcdf
 
 observedProperty ucd:phot.flux.density;em.gamma.hard vtscat_flux m-2.s-1.TeV-1
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.gamma.hard vtscat_flux m-2.s-1.TeV-1 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — "Flux density (per wl/freq/energy interval)""
@@ -8319,13 +8304,12 @@ wasQuotedFrom format surfrad - -
 wasGeneratedBy tools/harvest/src/bin/surfrad_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/surfrad_compiler.rs - -
 harvest tools/harvest/src/bin/surfrad_compiler.rs --station tbl --year 2024 --doy 001 --body earth --out data/gml.noaa.gov
-Dataset sha256:15b907b4b91fe9c958910bd8f2786dc4bdaf4073dbeff79d813541f733bd6529
-title gml.noaa.gov/surfrad_tbl_2024001_surfrad_direct_normal.bin
+title gml.noaa.gov/surfrad_tbl_2024001_surfrad_direct_normal.tsv
 accessURL https://gml.noaa.gov/aftp/data/radiation/surfrad/tbl/2024/tbl24001.dat
 checksum 12fc28e9a4e575bfa580359e48ec0ea671a88ec59371f3a0ff6962528d8eae20
 publisher https://gml.noaa.gov/
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:surface_downwelling_shortwave_flux_in_air surfrad_shortwave_down W/m2
 wasQuotedFrom observedProperty cf:surface_downwelling_shortwave_flux_in_air surfrad_shortwave_down W/m2 2026-12-06 "https://gml.noaa.gov/grad/surfrad/overview.html — Total downwelling (global) solar radiation is measured on the main platform by an upward looking broadband pyranometer."
@@ -8340,13 +8324,12 @@ wasQuotedFrom format surfrad - -
 wasGeneratedBy tools/harvest/src/bin/surfrad_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/surfrad_compiler.rs - -
 harvest tools/harvest/src/bin/surfrad_compiler.rs --station tbl --year 2024 --doy 001 --body earth --out data/gml.noaa.gov
-Dataset sha256:26866a7cba4af6c65b72bcd7e2ff6ceeeffbd398567ef9ec0556db783c406760
-title gml.noaa.gov/surfrad_tbl_2024001_surfrad_shortwave_down.bin
+title gml.noaa.gov/surfrad_tbl_2024001_surfrad_shortwave_down.tsv
 accessURL https://gml.noaa.gov/aftp/data/radiation/surfrad/tbl/2024/tbl24001.dat
 checksum 12fc28e9a4e575bfa580359e48ec0ea671a88ec59371f3a0ff6962528d8eae20
 publisher https://gml.noaa.gov/
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 last average atmosphere_ch4_ppb_global ppb
 last trend atmosphere_ch4_trend_ppb ppb
@@ -8481,14 +8464,13 @@ format gmrt_bathymetry
 wasQuotedFrom format gmrt_bathymetry - -
 wasGeneratedBy tools/harvest/src/bin/gmrt_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gmrt_compiler.rs - -
-harvest tools/harvest/src/bin/gmrt_compiler.rs --minlongitude -10 --maxlongitude -9 --minlatitude 40 --maxlatitude 41 --out data/gmrt.org/gmrt_bathymetry.bin
-Dataset sha256:032ff023350fb6793b6a93b2ea3c9c67691f68e585459e3e2048fd6d4edd3390
-title gmrt.org/gmrt_bathymetry.bin
+harvest tools/harvest/src/bin/gmrt_compiler.rs --minlongitude -10 --maxlongitude -9 --minlatitude 40 --maxlatitude 41
+title gmrt.org/gmrt_bathymetry.tif
 accessURL https://www.gmrt.org/services/GridServer?minlongitude=-10&maxlongitude=-9&minlatitude=40&maxlatitude=41&format=geotiff
 checksum f26f41a3ff71131c15d58f8b518143263d5e11da376f3867d9caee0a8311492e
 publisher https://www.gmrt.org/
 license CC-BY-4.0 https://www.gmrt.org/about/terms_of_use.php
-mediaType application/octet-stream
+mediaType image/tiff
 
 observedProperty cf:surface_altitude gmrt_elevation_m m
 wasQuotedFrom observedProperty cf:surface_altitude gmrt_elevation_m m 2026-12-10 "https://www.gmrt.org/services/GridServer?north=1&west=1&east=2&south=0&format=netcdf&resolution=default — units = Elevation (m)"
@@ -8517,8 +8499,7 @@ format gmrt_bathymetry
 wasQuotedFrom format gmrt_bathymetry - -
 wasGeneratedBy tools/harvest/src/bin/gmrt_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gmrt_compiler.rs - -
-harvest tools/harvest/src/bin/gmrt_compiler.rs --minlongitude -10 --maxlongitude -9 --minlatitude 40 --maxlatitude 41 --out data/gmrt.org/gmrt_bathymetry.bin
-Dataset sha256:032ff023350fb6793b6a93b2ea3c9c67691f68e585459e3e2048fd6d4edd3390
+harvest tools/harvest/src/bin/gmrt_compiler.rs --minlongitude -10 --maxlongitude -9 --minlatitude 40 --maxlatitude 41
 title gmrt.org/services/GridServer?minlongitude=-10&maxlongitude=-9&minlatitude=40&maxlatitude=41&format=geotiff
 accessURL https://www.gmrt.org/services/GridServer?minlongitude=-10&maxlongitude=-9&minlatitude=40&maxlatitude=41&format=geotiff
 wasQuotedFrom accessURL https://www.gmrt.org/services/GridServer?minlongitude=-10&maxlongitude=-9&minlatitude=40&maxlatitude=41&format=geotiff - -
@@ -8652,7 +8633,6 @@ no-sampling
 wasGeneratedBy tools/harvest/src/bin/gaia_alerts_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gaia_alerts_compiler.rs - -
 harvest tools/harvest/src/bin/gaia_alerts_compiler.rs --input https://gsaweb.ast.cam.ac.uk/alerts/alertsindex --out gaia_alerts.bin
-Dataset sha256:6637c65b17d88f046c70dd222a810ef525b591e09179fbf417e2dd85a000f8e9
 title gsaweb.ast.cam.ac.uk/alerts/alertsindex
 accessURL https://gsaweb.ast.cam.ac.uk/alerts/alertsindex
 publisher https://gsaweb.ast.cam.ac.uk/alerts/alertsindex
@@ -20509,9 +20489,8 @@ format edgar_v81_so2_emission
 wasQuotedFrom format edgar_v81_so2_emission - -
 wasGeneratedBy tools/harvest/src/bin/edgar_so2_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/edgar_so2_compiler.rs - -
-harvest tools/harvest/src/bin/edgar_so2_compiler.rs --url https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v81_FT2022_AP_new/SO2/TOTALS/flx_nc/v8.1_FT2022_AP_SO2_2022_TOTALS_flx_nc.zip --out data/jeodpp.jrc.ec.europa.eu/edgar_v81_so2_emission.bin --netloc jeodpp.jrc.ec.europa.eu
-Dataset sha256:c315d9be63d4a5e5f7f88857ed88d7fc46d84bccbaa0531adef4d4303cbc412d
-title jeodpp.jrc.ec.europa.eu/edgar_v81_so2_emission.bin
+harvest tools/harvest/src/bin/edgar_so2_compiler.rs --url https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/v81_FT2022_AP_new/SO2/TOTALS/flx_nc/v8.1_FT2022_AP_SO2_2022_TOTALS_flx_nc.zip --netloc jeodpp.jrc.ec.europa.eu
+title jeodpp.jrc.ec.europa.eu/edgar_v81_so2_emission.zip
 no-sampling
 featureOfInterest at earth
 observedProperty cf:tendency_of_atmosphere_mass_content_of_sulfur_dioxide_due_to_emission edgar_v81_so2_emission_kg_m2_s kg/m2/s
@@ -20535,14 +20514,13 @@ format ghsl_built_s
 wasQuotedFrom format ghsl_built_s - -
 wasGeneratedBy tools/harvest/src/bin/ghsl_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ghsl_compiler.rs - -
-harvest tools/harvest/src/bin/ghsl_compiler.rs https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss/V1-0/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss_V1_0.zip --stride 1 --out data/jeodpp.jrc.ec.europa.eu/ghsl_built_s.bin
-Dataset sha256:643e4bbd9914e3e536604817e29af07117ab23e22379da1298d76b82bad0d104
-title jeodpp.jrc.ec.europa.eu/ghsl_built_s.bin
+harvest tools/harvest/src/bin/ghsl_compiler.rs https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss/V1-0/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss_V1_0.zip --stride 1
+title jeodpp.jrc.ec.europa.eu/ghsl_built_s.zip
 accessURL https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss/V1-0/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss_V1_0.zip
 publisher https://jeodpp.jrc.ec.europa.eu/
 wasQuotedFrom publisher https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss/V1-0/GHS_BUILT_S_E2020_GLOBE_R2023A_4326_3ss_V1_0.zip - -
 license CC-BY-4.0 https://jeodpp.jrc.ec.europa.eu/
-mediaType application/octet-stream
+mediaType application/zip
 
 observedProperty qudt:EarthquakeMagnitude jma_magnitude 1
 wasQuotedFrom observedProperty qudt:EarthquakeMagnitude jma_magnitude 1 2026-12-19 "https://www.jma.go.jp/jma/en/Activities/earthquake.html — hypocenter, magnitude and observed seismic intensity."
@@ -20812,8 +20790,7 @@ format lasair_ztf
 wasQuotedFrom format lasair_ztf - -
 wasGeneratedBy tools/harvest/src/bin/lasair_ztf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/lasair_ztf_compiler.rs - -
-harvest tools/harvest/src/bin/lasair_ztf_compiler.rs --out lasair_ztf.bin
-Dataset sha256:54f2284a2612af7bc6b57ff64f5a68f14597c18b0322cf570f4ffda6bb08540d
+harvest tools/harvest/src/bin/lasair_ztf_compiler.rs --out lasair_ztf.csv
 title lasair-ztf.lsst.ac.uk/api/query/?selected=objectId,ramean,decmean,gmag&tables=objects&conditions=jdmax%3E{jd_start}&limit=1000&token={LASAIR_TOKEN}
 accessURL https://lasair-ztf.lsst.ac.uk/
 wasQuotedFrom accessURL https://lasair-ztf.lsst.ac.uk/api/query/?selected=objectId,ramean,decmean,gmag&tables=objects&conditions=jdmax%3E{jd_start}&limit=1000&token={LASAIR_TOKEN} - -
@@ -21249,14 +21226,13 @@ format hadisst_sst
 wasQuotedFrom format hadisst_sst - -
 wasGeneratedBy tools/harvest/src/bin/hadisst_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/hadisst_compiler.rs - -
-harvest tools/harvest/src/bin/hadisst_compiler.rs --url https://www.metoffice.gov.uk/hadobs/hadisst/data/HadISST_sst.nc.gz --out data/metoffice.gov.uk/hadisst_sst.bin
-Dataset sha256:6330bb69646279e484fcb7520bed7751f7275dd25f5097c617bcd144761bd7ce
-title metoffice.gov.uk/hadisst_sst.bin
+harvest tools/harvest/src/bin/hadisst_compiler.rs --url https://www.metoffice.gov.uk/hadobs/hadisst/data/HadISST_sst.nc.gz --out data/metoffice.gov.uk
+title metoffice.gov.uk/hadisst_sst.nc.gz
 accessURL https://www.metoffice.gov.uk/hadobs/hadisst/data/HadISST_sst.nc.gz
 checksum 8d57b740e25cbe2dc6e576b1defb0c3f96625e65542988ea36f46d0c2cc536b8
 publisher https://www.metoffice.gov.uk/
 license LicenseRef-non-commercial-government-licence-2.0 https://www.metoffice.gov.uk/hadobs/hadisst/
-mediaType application/octet-stream
+mediaType application/gzip
 
 procedure thermometer
 wasQuotedFrom procedure thermometer 2026-12-19 "https://en.wikipedia.org/wiki/Thermometer — is a device that measures temperature"
@@ -24453,12 +24429,11 @@ wasQuotedFrom format kpvt_synoptic_grid - -
 wasGeneratedBy tools/harvest/src/bin/kpvt_synoptic_grid_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/kpvt_synoptic_grid_compiler.rs - -
 harvest tools/harvest/src/bin/kpvt_synoptic_grid_compiler.rs --url https://nispdata.nso.edu/ftp/kpvt/synoptic/mag/m1625f.fits
-Dataset sha256:9bc9a756b3522d3ae3cb49fee8f5d1b17a319f0ca0d514acc93dd89c49c4d257
-title nispdata.nso.edu/kpvt_synoptic_grid.bin
+title nispdata.nso.edu/kpvt_synoptic_grid.fits
 accessURL https://nispdata.nso.edu/ftp/kpvt/synoptic/mag/m1625f.fits
 publisher https://nispdata.nso.edu/
 license LicenseRef-nso-open https://nispdata.nso.edu/ftp/kpvt/synoptic/README
-mediaType application/octet-stream
+mediaType application/fits
 
 observedProperty qudt:DimensionlessRatio oulu_neutron_corr_for_eff %
 wasQuotedFrom observedProperty qudt:DimensionlessRatio oulu_neutron_corr_for_eff % 2026-12-06 "https://www.nmdb.eu/nest/draw_graph.php?wget=1&stations%5B%5D=OULU&output=ascii&tabchoice=ori&dtype=corr_for_efficiency&date_choice=last&last_days=7&tresolution=60&yunits=0 — DATA TYPE: corr_for_efficiency(MCORR_E)"
@@ -24888,13 +24863,12 @@ format himawari_hsd
 wasQuotedFrom format himawari_hsd - -
 wasGeneratedBy tools/harvest/src/bin/himawari_hsd_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/himawari_hsd_compiler.rs - -
-harvest tools/harvest/src/bin/himawari_hsd_compiler.rs --url https://noaa-himawari9.s3.amazonaws.com/AHI-L1b-FLDK/2022/11/04/1550/HS_H09_20221104_1550_B01_FLDK_R10_S0310.DAT.bz2 --out himawari_ahi_counts.bin
-Dataset sha256:8b9713f8a8108d1930a311771c647815f63c85f93381246b94d4ba8c4bbc9e2f
-title noaa-himawari9.s3.amazonaws.com/himawari_ahi_counts.bin
+harvest tools/harvest/src/bin/himawari_hsd_compiler.rs --url https://noaa-himawari9.s3.amazonaws.com/AHI-L1b-FLDK/2022/11/04/1550/HS_H09_20221104_1550_B01_FLDK_R10_S0310.DAT.bz2 --out himawari_ahi_counts.DAT.bz2
+title noaa-himawari9.s3.amazonaws.com/himawari_ahi_counts.DAT.bz2
 accessURL https://noaa-himawari9.s3.amazonaws.com/AHI-L1b-FLDK/2022/11/04/1550/HS_H09_20221104_1550_B01_FLDK_R10_S0310.DAT.bz2
 publisher https://noaa-himawari9.s3.amazonaws.com/
 license LicenseRef-noaa-nodd-open https://registry.opendata.aws/noaa-himawari/
-mediaType application/octet-stream
+mediaType application/x-bzip2
 
 observedProperty cf:sea_surface_temperature gdp_drifter_sst_k K
 wasQuotedFrom observedProperty cf:sea_surface_temperature gdp_drifter_sst_k K 2026-12-19 "https://www.aoml.noaa.gov/phod/gdp/faq.php — All drifters measure sea surface temperature and location; the locations are used to calculate ocean current velocities."
@@ -25098,14 +25072,13 @@ format las
 wasQuotedFrom format las - -
 wasGeneratedBy tools/harvest/src/bin/open_lidar_data_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/open_lidar_data_compiler.rs - -
-harvest tools/harvest/src/bin/open_lidar_data_compiler.rs --url https://open-lidar-data.s3.amazonaws.com/data/BE/EODaS/LiDAR_DHMV_II-2013-2015/copc/LiDAR_DHMV_2_P1_ATL12104_ES_52500_217000.copc.laz --body earth --out data/open-lidar-data.s3.amazonaws.com/open_lidar_data_be_dhmv2.bin
-Dataset sha256:897977d495e9ebc441c493ce711a571405d6c9eb44b2b80fc1f0a9210b85c928
-title open-lidar-data.s3.amazonaws.com/open_lidar_data_be_dhmv2.bin
+harvest tools/harvest/src/bin/open_lidar_data_compiler.rs --url https://open-lidar-data.s3.amazonaws.com/data/BE/EODaS/LiDAR_DHMV_II-2013-2015/copc/LiDAR_DHMV_2_P1_ATL12104_ES_52500_217000.copc.laz --body earth --out data/open-lidar-data.s3.amazonaws.com/open_lidar_data_be_dhmv2.tsv
+title open-lidar-data.s3.amazonaws.com/open_lidar_data_be_dhmv2.tsv
 accessURL https://open-lidar-data.s3.amazonaws.com/data/BE/EODaS/LiDAR_DHMV_II-2013-2015/copc/LiDAR_DHMV_2_P1_ATL12104_ES_52500_217000.copc.laz
 publisher https://open-lidar-data.s3.amazonaws.com/
 wasQuotedFrom publisher https://open-lidar-data.s3.amazonaws.com/data/BE/EODaS/LiDAR_DHMV_II-2013-2015/copc/ - -
 license CC-BY-3.0 https://assets.vlaanderen.be/image/upload/v1679331485/GratisopendatalicentieVlaanderenv12_bqxu2t.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:air_temperature dwd_air_temperature_max Cel
 wasQuotedFrom observedProperty cf:air_temperature dwd_air_temperature_max Cel 2026-12-08 "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/extreme_temperature/DESCRIPTION_obsgermany_climate_10min_extreme_temperature_en.pdf — [\maximum of air temperature at 2 m height during the last 10 minutes\, \missing_value=-999\] °C NUMBER 990.0"
@@ -25122,13 +25095,12 @@ wasQuotedFrom format dwd_cdc - -
 wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs - -
 harvest tools/harvest/src/bin/dwd_cdc_compiler.rs --body earth --station 00044 --out data/opendata.dwd.de
-Dataset sha256:699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02
-title opendata.dwd.de/dwd_cdc_00044_dwd_air_temperature_max.bin
+title opendata.dwd.de/dwd_cdc_00044_dwd_air_temperature_max.tsv
 accessURL https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
 checksum 758a9eeadfa5deeb58868a852f4b56bfd01e03d2933f644f8c0f9efb63e5203c
 publisher https://opendata.dwd.de/
 license CC-BY-4.0 https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:air_temperature dwd_air_temperature_mean Cel
 wasQuotedFrom observedProperty cf:air_temperature dwd_air_temperature_mean Cel 2026-12-08 "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/air_temperature/DESCRIPTION_obsgermany_climate_10min_air_temperature_en.pdf — TT_10 [\air temperature 2 m above ground\, \instant\,\missing_value=-999\] °C NUMBER 990.0"
@@ -25143,13 +25115,12 @@ wasQuotedFrom format dwd_cdc - -
 wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs - -
 harvest tools/harvest/src/bin/dwd_cdc_compiler.rs --body earth --station 00044 --out data/opendata.dwd.de
-Dataset sha256:699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02
-title opendata.dwd.de/dwd_cdc_00044_dwd_air_temperature_mean.bin
+title opendata.dwd.de/dwd_cdc_00044_dwd_air_temperature_mean.tsv
 accessURL https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
 checksum 758a9eeadfa5deeb58868a852f4b56bfd01e03d2933f644f8c0f9efb63e5203c
 publisher https://opendata.dwd.de/
 license CC-BY-4.0 https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:air_temperature dwd_air_temperature_min Cel
 wasQuotedFrom observedProperty cf:air_temperature dwd_air_temperature_min Cel 2026-12-21 "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/extreme_temperature/DESCRIPTION_obsgermany_climate_10min_extreme_temperature_en.pdf — [\minimum of air temperature at 2 m height during the last 10 minutes\, \missing_value=-999\] °C NUMBER 990.0"
@@ -25166,13 +25137,12 @@ wasQuotedFrom format dwd_cdc - -
 wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs - -
 harvest tools/harvest/src/bin/dwd_cdc_compiler.rs --body earth --station 00044 --out data/opendata.dwd.de
-Dataset sha256:699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02
-title opendata.dwd.de/dwd_cdc_00044_dwd_air_temperature_min.bin
+title opendata.dwd.de/dwd_cdc_00044_dwd_air_temperature_min.tsv
 accessURL https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
 checksum 758a9eeadfa5deeb58868a852f4b56bfd01e03d2933f644f8c0f9efb63e5203c
 publisher https://opendata.dwd.de/
 license CC-BY-4.0 https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:precipitation_amount dwd_precipitation_height mm
 wasQuotedFrom observedProperty cf:precipitation_amount dwd_precipitation_height mm 2026-12-08 "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/precipitation/DESCRIPTION_obsgermany-climate-10min-precipitation_en.pdf — RWS_10 [\Sum of the precipitation height of the previous 10 minutes\,\missing_value=999\] mm NUMBER 9990.90"
@@ -25187,13 +25157,12 @@ wasQuotedFrom format dwd_cdc - -
 wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs - -
 harvest tools/harvest/src/bin/dwd_cdc_compiler.rs --body earth --station 00044 --out data/opendata.dwd.de
-Dataset sha256:5494e7ce8253424a8d97608512a9dc58a5f115e1ac4eb395f3d260f087ab338c
-title opendata.dwd.de/dwd_cdc_00044_dwd_precipitation_height.bin
+title opendata.dwd.de/dwd_cdc_00044_dwd_precipitation_height.tsv
 accessURL https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
 checksum 758a9eeadfa5deeb58868a852f4b56bfd01e03d2933f644f8c0f9efb63e5203c
 publisher https://opendata.dwd.de/
 license CC-BY-4.0 https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:relative_humidity dwd_relative_humidity %
 wasQuotedFrom observedProperty cf:relative_humidity dwd_relative_humidity % 2026-12-08 "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/air_temperature/DESCRIPTION_obsgermany_climate_10min_air_temperature_en.pdf — RF_10 [\relative humidity\,\missing_value=999\] % NUMBER 990.0"
@@ -25208,13 +25177,12 @@ wasQuotedFrom format dwd_cdc - -
 wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs - -
 harvest tools/harvest/src/bin/dwd_cdc_compiler.rs --body earth --station 00044 --out data/opendata.dwd.de
-Dataset sha256:28a8c7926806dc347083b9a097bb8a0b7aef88583feb8894988d0df04405af84
-title opendata.dwd.de/dwd_cdc_00044_dwd_relative_humidity.bin
+title opendata.dwd.de/dwd_cdc_00044_dwd_relative_humidity.tsv
 accessURL https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
 checksum 758a9eeadfa5deeb58868a852f4b56bfd01e03d2933f644f8c0f9efb63e5203c
 publisher https://opendata.dwd.de/
 license CC-BY-4.0 https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty qudt:VaporPressure dwd_vapour_pressure hPa
 wasQuotedFrom observedProperty qudt:VaporPressure dwd_vapour_pressure hPa 2026-12-08 "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/moisture/DESCRIPTION_obsgermany_climate_hourly_moisture_en.pdf — VP_STD [\computed hourly value of vapour pressure\,\missing value = -999 \] hPa NUMBER 999.0"
@@ -25229,13 +25197,12 @@ wasQuotedFrom format dwd_cdc - -
 wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dwd_cdc_compiler.rs - -
 harvest tools/harvest/src/bin/dwd_cdc_compiler.rs --body earth --station 00044 --out data/opendata.dwd.de
-Dataset sha256:6db67bc71f6cc74ece62af515ce2f8d7efbf7557eea58f5ead64e128c43d7bac
-title opendata.dwd.de/dwd_cdc_00044_dwd_vapour_pressure.bin
+title opendata.dwd.de/dwd_cdc_00044_dwd_vapour_pressure.tsv
 accessURL https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/recent/tageswerte_KL_00044_akt.zip
 checksum 758a9eeadfa5deeb58868a852f4b56bfd01e03d2933f644f8c0f9efb63e5203c
 publisher https://opendata.dwd.de/
 license CC-BY-4.0 https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty qudt:ElectricPotential veog_b_r uV
 wasQuotedFrom observedProperty qudt:ElectricPotential veog_b_r uV 2026-12-17 "https://s3.amazonaws.com/openneuro.org/ds007471/sub-01/eeg/sub-01_task-jointaction_eeg.vhdr — Ch1=VEOG_b_R,,0.5,µV"
@@ -40654,9 +40621,8 @@ format galileo_ionocal
 wasQuotedFrom format galileo_ionocal - -
 wasGeneratedBy tools/harvest/src/bin/gll_ionocal_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gll_ionocal_compiler.rs - -
-harvest tools/harvest/src/bin/gll_ionocal_compiler.rs --origin https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk223_ionocal/
-Dataset sha256:8c744c2988828d9fdca07f9be7a354fbbef8d7cd9f5865ff39a218e65acc8b37
-title pds-rings.seti.org/galileo_ionocal.bin
+harvest tools/harvest/src/bin/gll_ionocal_compiler.rs --out sources/pds-rings.seti.org/galileo_ionocal
+title pds-rings.seti.org/galileo_ionocal
 accessURL https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk223_ionocal/gll_rss_1989292t0321_dssmm_ion.txt
 accessURL https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk223_ionocal/gll_rss_1994001t0430_dssmm_ion.txt
 accessURL https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk223_ionocal/gll_rss_1998001t1009_dssmm_ion.txt
@@ -40671,7 +40637,7 @@ accessURL https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk22
 accessURL https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk223_ionocal/gll_rss_2003244t0513_dssmm_ion.txt
 publisher https://pds-rings.seti.org/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.count galileo_odr_ad1_count {count}
 wasQuotedFrom observedProperty ucd:phot.count galileo_odr_ad1_count {count} 2026-12-06 "https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_rsc_11_11_odr/c3/gll_rss_1996313t1033_dss43_odr.xml — 8-bit sample from AD 1."
@@ -46550,14 +46516,13 @@ format s1_sar
 wasQuotedFrom format s1_sar - -
 wasGeneratedBy tools/harvest/src/bin/s1_sar_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/s1_sar_compiler.rs - -
-harvest tools/harvest/src/bin/s1_sar_compiler.rs --out s1_sar_diff.bin
-Dataset sha256:1901c229862f601d3ecf04d84dd141dfb90449b3fcecbe1486b858d254df7b2a
-title sentinel1euwest.blob.core.windows.net/s1_sar_diff.bin
+harvest tools/harvest/src/bin/s1_sar_compiler.rs --out s1_sar_diff.csv
+title sentinel1euwest.blob.core.windows.net/s1_sar_diff.csv
 accessURL https://planetarycomputer.microsoft.com/api/stac/v1
 checksum a0265890c2b3884ecf0770a04b0c9d9175e53ede9d357a5db3c21c7a77405b0c
 publisher https://planetarycomputer.microsoft.com/
 license LicenseRef-copernicus-sentinel https://www.copernicus.eu/en/access-data/copyright-and-licences
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty ucd:pos.angDistance mariner10_camera_c1_deg deg
 wasQuotedFrom observedProperty ucd:pos.angDistance mariner10_camera_c1_deg deg 2026-12-06 "https://ser.im-ldi.com/M10/TXT/angles.html — The third line contains the camera pointing angles."
@@ -47094,14 +47059,13 @@ wasQuotedFrom format swpc_radio_bursts - -
 wasGeneratedBy tools/harvest/src/bin/swpc_radio_bursts_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/swpc_radio_bursts_compiler.rs - -
 harvest tools/harvest/src/bin/swpc_radio_bursts_compiler.rs
-Dataset sha256:f4da0f3c0eba1af5a358660fe61097863eb420dc19d7cc7c156943717850025d
-title services.swpc.noaa.gov/swpc_radio_bursts.bin
+title services.swpc.noaa.gov/swpc_radio_bursts.json
 accessURL https://services.swpc.noaa.gov/json/edited_events.json
 checksum 6f21be09c22b8e248ff57e1622ae3a57e758887b456c63d3052dc523c146d1d2
 publisher https://services.swpc.noaa.gov/
 temporal 2026-09-24T17:26:36.000Z..2026-10-10T20:40:24.000Z
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
-mediaType application/octet-stream
+mediaType application/json
 
 observedProperty qudt:Velocity mwo_dp_vlos_km_s km/s
 wasQuotedFrom observedProperty qudt:Velocity mwo_dp_vlos_km_s km/s 2026-12-08 "http://sha.stanford.edu/mwo/msmtest4/data_2008.05/data/DP00_5237052_00_1080501_1497.fits — BUNIT   = 'KM/SEC'"
@@ -47117,13 +47081,12 @@ format mwo_mag_dp
 wasQuotedFrom format mwo_mag_dp - -
 wasGeneratedBy tools/harvest/src/bin/mwo_mag_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/mwo_mag_compiler.rs - -
-harvest tools/harvest/src/bin/mwo_mag_compiler.rs --origin http://sha.stanford.edu/mwo/msmtest4/data_2008.05/data/DP00_5237052_00_1080501_1497.fits
-Dataset sha256:79608e957832b147d39cc9472dd7d644b7c4ca743f6c877a7cc3527daa37cfa8
-title sha.stanford.edu/mwo_mag_dp.bin
+harvest tools/harvest/src/bin/mwo_mag_compiler.rs --kind dp --url http://sha.stanford.edu/mwo/msmtest4/data_2008.05/data/DP00_5237052_00_1080501_1497.fits
+title sha.stanford.edu/mwo_mag_dp.fits
 accessURL https://dataverse.harvard.edu/api/access/datafile/7273662
 publisher http://sha.stanford.edu/
 license CC0-1.0 https://doi.org/10.7910/DVN/VQK56Z
-mediaType application/octet-stream
+mediaType application/fits
 
 observedProperty qudt:MagneticFluxDensity mwo_mp_blos_g G
 wasQuotedFrom observedProperty qudt:MagneticFluxDensity mwo_mp_blos_g G 2026-12-19 "https://dataverse.harvard.edu/api/access/datafile/7273037 — BUNIT = 'GAUSS'"
@@ -47137,13 +47100,12 @@ format mwo_mag_mp
 wasQuotedFrom format mwo_mag_mp - -
 wasGeneratedBy tools/harvest/src/bin/mwo_mag_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/mwo_mag_compiler.rs - -
-harvest tools/harvest/src/bin/mwo_mag_compiler.rs
-Dataset sha256:ff27555485bb484a37d93559c1caf2ad6bc5c1a69bbbdd833f85fa2c04ef1943
-title sha.stanford.edu/mwo_mag_mp.bin
+harvest tools/harvest/src/bin/mwo_mag_compiler.rs --kind mp --url https://dataverse.harvard.edu/api/access/datafile/7273662
+title sha.stanford.edu/mwo_mag_mp.fits
 accessURL https://dataverse.harvard.edu/api/access/datafile/7273662
 publisher http://sha.stanford.edu/
 license CC0-1.0 https://doi.org/10.7910/DVN/VQK56Z
-mediaType application/octet-stream
+mediaType application/fits
 
 observedProperty ucd:phot.mag ogle_magnitude mag
 wasQuotedFrom observedProperty ucd:phot.mag ogle_magnitude mag 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Photometric magnitude"
@@ -56255,8 +56217,7 @@ wasQuotedFrom format voyager1_merged - -
 wasGeneratedBy tools/harvest/src/bin/voyager_merged_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/voyager_merged_compiler.rs - -
 harvest tools/harvest/src/bin/voyager_merged_compiler.rs
-Dataset sha256:392dcd84917978c4062b5410df232197b478f5ad153654650e4d3df55b130e89
-title spdf.gsfc.nasa.gov/voyager1_merged.bin
+title spdf.gsfc.nasa.gov/voyager1_merged.asc
 observedProperty istp:b voyager1_b_avg_nt nT
 wasQuotedFrom observedProperty istp:b voyager1_b_avg_nt nT 2026-12-10 "https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/merged/vy1mgd.txt — Magnitude of Average Field sqrt(Bx^2+By^2+Bz^2), nT"
 observedProperty istp:b voyager1_br_nt nT
@@ -56316,7 +56277,7 @@ checksum b3804c2795861bc02f635491e6f1d716cf10bee883f1d7243dd75a2094eed106
 publisher https://spdf.gsfc.nasa.gov/
 temporal 1977-09-07T00:00:00.001Z..2025-06-29T23:59:59.999Z
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager1/merged/voyager1_daily.asc
 
 observedProperty istp:b voyager2_b_nt nT
@@ -56399,14 +56360,13 @@ wasQuotedFrom format voyager2_merged - -
 wasGeneratedBy tools/harvest/src/bin/voyager_merged_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/voyager_merged_compiler.rs - -
 harvest tools/harvest/src/bin/voyager_merged_compiler.rs
-Dataset sha256:7da3b62ecb6a8596fc4cd9bf5f0b3a0d9fc520089543afb9cbc9cf5352c8a089
-title spdf.gsfc.nasa.gov/voyager2_merged.bin
+title spdf.gsfc.nasa.gov/voyager2_merged.asc
 accessURL https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager2/merged/voyager2_daily.asc
 checksum 2b7963fc16e390cfb74f87d71fd69fd3ce8041c544954a5ded8840d08a186c75
 publisher https://spdf.gsfc.nasa.gov/
 temporal 1977-08-24T00:00:00.001Z..2024-12-31T00:00:00.000Z
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://spdf.gsfc.nasa.gov/pub/data/voyager/voyager2/merged/voyager2_daily.asc
 
 procedure radio
@@ -66455,13 +66415,12 @@ wasQuotedFrom format sb_radar - -
 wasGeneratedBy tools/harvest/src/bin/sb_radar_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/sb_radar_compiler.rs - -
 harvest tools/harvest/src/bin/sb_radar_compiler.rs --emit delay
-Dataset sha256:8ce92a940a376d76e8e23c47327c5203a35fb7b9a087aad06f2065025b08531a
 title ssd-api.jpl.nasa.gov/sb_radar.bin
 accessURL https://ssd-api.jpl.nasa.gov/sb_radar.api
 checksum 72edd482e598ec420c031ddd097f4fc5fcfa49d60cf7ed999b18637b0ed52258
 publisher https://ssd-api.jpl.nasa.gov/
 license LicenseRef-PD-USGov https://science.data.nasa.gov/about/license
-mediaType application/octet-stream
+mediaType application/json
 
 observedProperty ucd:phys.magAbs comet_h_mag mag
 wasQuotedFrom observedProperty ucd:phys.magAbs comet_h_mag mag 2026-12-06 "http://migall.fastmail.fm/astronomy/solar_system/small_bodies/hale_bop/jpl/define.htm — absolute magnitude (Ho) The brightness of a comet when it is at 1 AU from both the Earth and Sun."
@@ -67732,7 +67691,6 @@ wasQuotedFrom at earth - -
 wasGeneratedBy tools/harvest/src/bin/its_live_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/its_live_compiler.rs - -
 harvest tools/harvest/src/bin/its_live_compiler.rs --body earth --out data/its_live_velocity.bin --origin https://stac.itslive.cloud/collections/itslive-granules/items
-Dataset sha256:82b894c695675ccdae87f55c12a0e8737a0c8db7a7966b8e7914007e0aef358a
 title stac.itslive.cloud/
 accessURL https://stac.itslive.cloud/collections/itslive-granules/items
 checksum 85ea32a8dc00de4b84a1f5c7aed72455ab017d4e99f82d42121dab8474b3b07d
@@ -67757,14 +67715,13 @@ format its_live_velocity
 wasQuotedFrom format its_live_velocity - -
 wasGeneratedBy tools/harvest/src/bin/its_live_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/its_live_compiler.rs - -
-harvest tools/harvest/src/bin/its_live_compiler.rs --body earth --out data/its_live_velocity.bin --origin https://stac.itslive.cloud/collections/itslive-granules/items
-Dataset sha256:82b894c695675ccdae87f55c12a0e8737a0c8db7a7966b8e7914007e0aef358a
-title stac.itslive.cloud/its_live_velocity.bin
+harvest tools/harvest/src/bin/its_live_compiler.rs --body earth --out data/its_live_velocity.tsv --origin https://stac.itslive.cloud/collections/itslive-granules/items
+title stac.itslive.cloud/its_live_velocity.tsv
 accessURL https://stac.itslive.cloud/collections/itslive-granules/items
 checksum 8cc939fa21a6086d305cd895aac4e36b0d6c8611a6509a8b67d86abd81884f4d
 publisher https://stac.itslive.cloud/
 license CC-BY-4.0 https://its-live.jpl.nasa.gov/
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty ucd:phot.count stereo_euvi_171_mean 1
 wasQuotedFrom observedProperty ucd:phot.count stereo_euvi_171_mean 1 2026-12-09 "https://hesperia.gsfc.nasa.gov/ssw/stereo/secchi/doc/euvi_prep.html — The photometric correction for EUVI converts the images values from digital number (DN) to the physical units of normalized detected photons."
@@ -69464,9 +69421,8 @@ wasQuotedFrom procedure gnss_receiver 2026-12-19 "https://www.haystack.mit.edu/g
 featureOfInterest query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC
 format swarm_tec
 wasGeneratedBy tools/harvest/src/bin/swarm_tec_compiler.rs
-harvest tools/harvest/src/bin/swarm_tec_compiler.rs --url https://swarm-diss.eo.esa.int/?do=download&file=swarm/Level2daily/Entire_mission_data/TEC/TMS/Sat_A/SW_OPER_TECATMS_2F_20131125T000000_20131125T235959_0502.ZIP --out data/swarm-diss.eo.esa.int/swarm_tec.bin
-Dataset sha256:549289ea843e27e392728a88d693122e8fe6e128305bc4306b615c1f8a8cd981
-title swarm-diss.eo.esa.int/swarm_tec.bin
+harvest tools/harvest/src/bin/swarm_tec_compiler.rs --url https://swarm-diss.eo.esa.int/?do=download&file=swarm/Level2daily/Entire_mission_data/TEC/TMS/Sat_A/SW_OPER_TECATMS_2F_20131125T000000_20131125T235959_0502.ZIP
+title swarm-diss.eo.esa.int/swarm_tec.zip
 accessURL https://vires.services/hapi/data?id=SW_OPER_TECATMS_2F&time.min=2013-11-25T10:59:54Z&time.max=2013-11-25T23:59:59Z&format=json
 checksum 8a94f1fd9b996272a757c1bc5faf04717dc2c6244767f95c07f956928319e6de
 temporal 2013-11-25T10:59:00Z..2013-11-25T23:59:00Z
@@ -69891,14 +69847,13 @@ format catalog_charm2
 wasQuotedFrom format catalog_charm2 - -
 wasGeneratedBy tools/harvest/src/bin/charm2_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/charm2_compiler.rs - -
-harvest tools/harvest/src/bin/charm2_compiler.rs --out charm2_gaia.bin --origin https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync
-Dataset sha256:690c79e8076dbf43e3fbb8e4d318fdb8740c87fce1d000361a327685f81dc64c
-title tapvizier.cds.unistra.fr/charm2_gaia.bin
+harvest tools/harvest/src/bin/charm2_compiler.rs --out charm2_gaia.tsv --origin https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync
+title tapvizier.cds.unistra.fr/charm2_gaia.tsv
 accessURL https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=J/A+A/431/773/charm2&-out.max=unlimited
 publisher https://tapvizier.cds.unistra.fr/
 wasQuotedFrom publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync - -
 license LicenseRef-vizier-scientific-free https://cds.unistra.fr/vizier-org/licences_vizier.html
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty ucd:phot.mag;em.opt.V corot_vmag mag
 wasQuotedFrom observedProperty ucd:phot.mag;em.opt.V corot_vmag mag 2026-12-08 "https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/B/corot?format=html&tex=true — (magnit_v) Visual magnitude of the target"
@@ -70642,12 +70597,11 @@ wasQuotedFrom format aodn - -
 wasGeneratedBy tools/harvest/src/bin/aodn_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/aodn_compiler.rs - -
 harvest tools/harvest/src/bin/aodn_compiler.rs --var TEMP --body earth --url https://thredds.aodn.org.au/thredds/fileServer/IMOS/ANMN/NRS/NRSMAI/aggregated_timeseries/IMOS_ANMN-NRS_TZ_20080411_NRSMAI_FV01_TEMP-aggregated-timeseries_END-20260421_C-20260919.nc --start 0 --count 64 --out data/thredds.aodn.org.au
-Dataset sha256:325437a0dcac8678febd76bab0375da2990ac695779be559c289c59dd84f2a6a
-title thredds.aodn.org.au/aodn_temp_0_64.bin
+title thredds.aodn.org.au/aodn_temp_0_64.tsv
 accessURL https://thredds.aodn.org.au/thredds/fileServer/IMOS/ANMN/NRS/NRSMAI/aggregated_timeseries/IMOS_ANMN-NRS_TZ_20080411_NRSMAI_FV01_TEMP-aggregated-timeseries_END-20260421_C-20260919.nc
 publisher https://thredds.aodn.org.au/
 license CC-BY-4.0 https://imos.org.au/conditions-of-use
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:surface_altitude srtm15_elevation_m m
 wasQuotedFrom observedProperty cf:surface_altitude srtm15_elevation_m m 2026-12-06 "https://cfconventions.org/Data/cf-standard-names/95/build/cf-standard-name-table.html — "Altitude is the (geometric) height above the geoid""
@@ -70800,14 +70754,13 @@ format las
 wasQuotedFrom format las - -
 wasGeneratedBy tools/harvest/src/bin/las_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/las_compiler.rs - -
-harvest tools/harvest/src/bin/las_compiler.rs --body earth --url https://usgs-lidar-public.s3.amazonaws.com/AK_BrooksCamp_2012/ept-data/0-0-0-0.laz --out las_brooks_camp_2012.bin
-Dataset sha256:e44661ce9a75b1519e4f30e13ed103817cc4695790aaa4ae339a3a5b90be90b6
-title usgs-lidar-public.s3.amazonaws.com/las_brooks_camp_2012.bin
+harvest tools/harvest/src/bin/las_compiler.rs --body earth --url https://usgs-lidar-public.s3.amazonaws.com/AK_BrooksCamp_2012/ept-data/0-0-0-0.laz --out las_brooks_camp_2012.tsv
+title usgs-lidar-public.s3.amazonaws.com/las_brooks_camp_2012.tsv
 accessURL https://usgs-lidar-public.s3.amazonaws.com/AK_BrooksCamp_2012/ept-data/0-0-0-0.laz
 publisher https://usgs-lidar-public.s3.amazonaws.com/
 wasQuotedFrom publisher https://usgs-lidar-public.s3.amazonaws.com/AK_BrooksCamp_2012/ept-data/0-0-0-0.laz - -
 license LicenseRef-PD-USGov https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 checksum bda94e290319eb03f2cccc35edb52da2f739d971d424d4c2bf09d6a4250471c2
 
 observedProperty qudt:MassDensity density kg/m3
@@ -78308,13 +78261,12 @@ wasQuotedFrom format chime_frb_cat2 - -
 wasGeneratedBy tools/harvest/src/bin/chime_frb_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/chime_frb_compiler.rs - -
 harvest tools/harvest/src/bin/chime_frb_compiler.rs
-Dataset sha256:d7b0191869f0ac32abccaad971ba7976a381cd8b8bb115ac10a616bfdc83378d
-title www.canfar.net/chime_frb_cat2.bin
+title www.canfar.net/chime_frb_cat2.csv
 accessURL https://www.canfar.net/storage/vault/file/AstroDataCitationDOI/CISTI.CANFAR/25.0066/data/table/chimefrbcat2.csv
 checksum 5108ada779d279a2547d9f9e73ae25bfdd40d8496d6ba7255ec29c6629057a48
 publisher https://www.canfar.net/
 license CC-BY-4.0 https://www.canfar.net/storage/vault/file/AstroDataCitationDOI/CISTI.CANFAR/25.0066/
-mediaType application/octet-stream
+mediaType text/csv
 
 format sky_plate
 wasQuotedFrom format sky_plate - -
@@ -83125,13 +83077,12 @@ format grdc_caravan
 wasQuotedFrom format grdc_caravan - -
 wasGeneratedBy tools/harvest/src/bin/grdc_caravan_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/grdc_caravan_compiler.rs - -
-harvest tools/harvest/src/bin/grdc_caravan_compiler.rs --url https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content --out data/zenodo.org/grdc_caravan.bin
-Dataset sha256:6cb2f87565ddc489e02a4ef8c0e35287bcdecbed36a4c6b0cb9a25082c1f3796
-title zenodo.org/grdc_caravan_s1.bin
+harvest tools/harvest/src/bin/grdc_caravan_compiler.rs --url https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content --out data/zenodo.org/grdc_caravan.tsv
+title zenodo.org/grdc_caravan_s1.tsv
 accessURL https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content
 publisher https://zenodo.org/
 license CC-BY-4.0 https://zenodo.org/records/15349031
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty cf:runoff_flux grdc_streamflow mm/d
 wasQuotedFrom observedProperty cf:runoff_flux grdc_streamflow mm/d 2026-12-06 "https://cfconventions.org/Data/cf-standard-names/95/build/cf-standard-name-table.html — "Runoff is the liquid water which drains from land.""
@@ -83145,13 +83096,12 @@ format grdc_caravan
 wasQuotedFrom format grdc_caravan - -
 wasGeneratedBy tools/harvest/src/bin/grdc_caravan_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/grdc_caravan_compiler.rs - -
-harvest tools/harvest/src/bin/grdc_caravan_compiler.rs --url https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content --out data/zenodo.org/grdc_caravan.bin
-Dataset sha256:6cb2f87565ddc489e02a4ef8c0e35287bcdecbed36a4c6b0cb9a25082c1f3796
-title zenodo.org/grdc_caravan_s2.bin
+harvest tools/harvest/src/bin/grdc_caravan_compiler.rs --url https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content --out data/zenodo.org/grdc_caravan.tsv
+title zenodo.org/grdc_caravan_s2.tsv
 accessURL https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content
 publisher https://zenodo.org/
 license CC-BY-4.0 https://zenodo.org/records/15349031
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 format volume
 procedure 1_2_meter_millimeter_wave_telescope
@@ -83308,14 +83258,13 @@ no-sampling
 format kyoto_pressure
 wasQuotedFrom format kyoto_pressure - -
 wasGeneratedBy tools/harvest/src/bin/kyoto_pressure_compiler.rs
-harvest tools/harvest/src/bin/kyoto_pressure_compiler.rs --url https://zenodo.org/records/8098323/files/data.zip --out-bin data/zenodo.org/kyoto_pressure.bin
-Dataset sha256:5101b34ea6221c4ad5aa23503a5dd0657cc9b6241954c7671257f71df3cbc5d3
-title zenodo.org/kyoto_pressure.bin
+harvest tools/harvest/src/bin/kyoto_pressure_compiler.rs --url https://zenodo.org/records/8098323/files/data.zip --out data/zenodo.org/kyoto_pressure.zip
+title zenodo.org/kyoto_pressure.zip
 accessURL https://zenodo.org/records/8098323/files/data.zip
 checksum bef108e86736aa03834431376d0ec7816a841ebbd663395b703ee93b9dc632a3
 publisher https://zenodo.org/
 license CC-BY-NC-4.0 https://zenodo.org/records/8098323
-mediaType application/octet-stream
+mediaType application/zip
 
 procedure LEDA
 wasQuotedFrom procedure LEDA 2026-12-19 "https://zenodo.org/records/400690 — Initial data release of LEDA characterization data from February 2016 testing campaign."
@@ -83747,4 +83696,3 @@ accessURL https://irsa.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&QUERY
 license PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
 publisher https://irsa.ipac.caltech.edu/
 mediaType application/x-votable+xml
-
