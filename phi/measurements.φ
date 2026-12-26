@@ -38324,6 +38324,7 @@ harvest tools/harvest/src/bin/pds3_img_compiler.rs
 Dataset sha256:66e9c8e72a3589ea72e05aa84da8cba29f93517d9702c0fe5b40178fcca0271c
 title pds-geosciences.wustl.edu/pds3_img_fsb_00720_1cd_xhu_84n209_v1.bin
 accessURL https://pds-geosciences.wustl.edu/lunar/ch1-orb-l-mrffr-1-pdr-v1/ch1mrf_0xxx/data/sar/00700_00799/level1/fsb_00720_1cd_xhu_84n209_v1.lbl
+accessURL https://pds-geosciences.wustl.edu/lunar/ch1-orb-l-mrffr-1-pdr-v1/ch1mrf_0xxx/data/sar/00700_00799/level1/fsb_00720_1cd_xhu_84n209_v1.img
 publisher https://pds-geosciences.wustl.edu/
 wasQuotedFrom publisher https://pds-geosciences.wustl.edu/lunar/ch1-orb-l-mrffr-1-pdr-v1/ch1mrf_0xxx/data/sar/00700_00799/level1/fsb_00720_1cd_xhu_84n209_v1.lbl - -
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
@@ -47222,7 +47223,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/osc_compiler.rs - -
 harvest tools/harvest/src/bin/osc_compiler.rs
 Dataset sha256:a9eb52f933346dbecc134fa9a6e1292fe709b76ce73304adb2aead0f2eb4b33c
 title sne.space/osc_transients.bin
-accessURL https://sne.space/api/transients?format=json&limit=250&page=
+accessURL https://sne.space/api/transients?format=json&limit=250&page=1
 checksum 6f08b7b6213c35a12dc1cee296a7cc9d49fb3386ca32fb04ac2f51990dac82d0
 publisher https://sne.space/
 license MIT https://github.com/astrocatalogs/OACAPI
@@ -83713,3 +83714,4 @@ accessURL https://irsa.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&QUERY
 license PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
 publisher https://irsa.ipac.caltech.edu/
 mediaType application/x-votable+xml
+
