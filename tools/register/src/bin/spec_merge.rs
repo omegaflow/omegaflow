@@ -3022,7 +3022,9 @@ fn write_out(path: &str, content: String, what: &str) {
         );
         return;
     }
-    fs::write(path, content).expect("write");
+    if let Err(e) = omegaflow::gate_client::write(path, &content) {
+        eprintln!("spec_merge: write {path}: {e}");
+    }
 }
 
 fn add_line(path: &str) {

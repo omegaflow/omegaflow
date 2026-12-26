@@ -214,7 +214,7 @@ fn main() {
     }
 
     if write {
-        if let Err(e) = fs::write(&path, &out) {
+        if let Err(e) = omegaflow::gate_client::write(&path, &out) {
             eprintln!("p10_quantity_migrate: write {}: {}", path, e);
             std::process::exit(2);
         }
