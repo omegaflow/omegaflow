@@ -1,7 +1,7 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::equilibrium::{AU_M, SUN_RADIUS_M, teq};
 use omegaflow::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
-use omegaflow::jwst::{JwstSpectrum, parse_jwst_bin};
+use omegaflow::jwst::{JwstSpectrum, parse_jwst_source};
 use omegaflow::jwst_equilibrium::{
     EQUILIBRIUM_NSPECIES, EquilibriumRecord, parse_equilibrium_bin, write_equilibrium_bin,
 };
@@ -212,7 +212,7 @@ fn write_atomic(path: &str, bytes: &[u8]) -> bool {
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().collect();
-    let mut input = "jwst_spectra.bin".to_string();
+    let mut input = "jwst_spectra.csv".to_string();
     let mut output = "jwst_equilibrium.bin".to_string();
     let mut ci_mode = false;
     let mut i = 1;
@@ -229,7 +229,7 @@ fn main() {
             "--ci-mode" => ci_mode = true,
             _ => {
                 eprintln!(
-                    "usage: jwst_equilibrium_compiler [--in <jwst_spectra.bin>] [--out <jwst_equilibrium.bin>] [--ci-mode]"
+                    "usage: jwst_equilibrium_compiler [--in <jwst_spectra.csv|fits>] [--out <jwst_equilibrium.bin>] [--ci-mode]"
                 );
                 return;
             }
@@ -243,9 +243,9 @@ fn main() {
             return;
         }
     };
-    let Some(spectra) = parse_jwst_bin(&bytes) else {
+    let Some(spectra) = parse_jwst_source(&bytes) else {
         eprintln!(
-            "{}: bin reads void — {} B carry no JWS1 contract",
+            "{}: reads void — {} B carry no CSV/FITS spectra contract",
             input,
             bytes.len()
         );
@@ -300,7 +300,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omegaflow::jwst::write_jwst_bin;
+    use omegaflow::jwst::{parse_jwst_csv, write_jwst_csv};
 
     fn synthetic_spectra() -> Vec<JwstSpectrum> {
         vec![
@@ -341,9 +341,9 @@ mod tests {
     }
 
     #[test]
-    fn compiler_feeds_a_synthetic_jws1_without_network() {
-        let bytes = write_jwst_bin(&synthetic_spectra()).unwrap();
-        let spectra = parse_jwst_bin(&bytes).unwrap();
+    fn compiler_feeds_a_synthetic_csv_without_network() {
+        let csv = write_jwst_csv(&synthetic_spectra()).unwrap();
+        let spectra = parse_jwst_csv(&csv).unwrap();
         let mut single = HashMap::new();
         single.insert("WASP-39".to_string(), (5485.0, 0.895, 0.0486));
         let mut multi = HashSet::new();

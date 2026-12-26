@@ -2,8 +2,8 @@ use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage, FitsTable};
 use omegaflow::jwst::{
     JWST_REDSHIFT_ABSENT, JWST_Z_ABSENT, JWST_Z_SPEC, JwstSpectrum, bins_from_jwst_rows,
-    collect_table, finalize_workdir, ledger_append, ledger_done, mjd_to_unix, parse_jwst_bin,
-    reduce_table, write_sidecar,
+    collect_table, finalize_workdir, ledger_append, ledger_done, mjd_to_unix, parse_jwst_csv,
+    write_sidecar, x1d_meta,
 };
 use omegaflow::lsk::parse as parse_lsk;
 use std::collections::HashSet;
@@ -249,73 +249,6 @@ fn curl_get(url: &str, dest: &str) -> bool {
     }
 }
 
-struct X1dMeta {
-    rows: Vec<(f64, f64)>,
-    ra_deg: f64,
-    dec_deg: f64,
-    epoch_mjd: f64,
-    host: String,
-    obs_id_primary: Option<String>,
-}
-
-fn x1d_meta(bytes: &[u8], label: &str) -> Option<X1dMeta> {
-    let (primary, mut off) = FitsHeader::parse(bytes, 0)?;
-    let mut ra = primary.f64("TARG_RA");
-    let mut dec = primary.f64("TARG_DEC");
-    let mut rows: Option<Vec<(f64, f64)>> = None;
-    while off + 80 <= bytes.len() {
-        let Some((hdr, _)) = FitsHeader::parse(bytes, off) else {
-            break;
-        };
-        if hdr.value("XTENSION") == Some("'BINTABLE'") {
-            let Some((t, next)) = FitsTable::parse(bytes, off) else {
-                break;
-            };
-            if t.column("WAVELENGTH").is_some() {
-                if let Some(v) = hdr.f64("SRCRA") {
-                    ra = Some(v);
-                }
-                if let Some(v) = hdr.f64("SRCDEC") {
-                    dec = Some(v);
-                }
-                if rows.is_none() {
-                    rows = collect_table(&t, bytes).and_then(|p| reduce_table(p, label));
-                }
-            }
-            off = next;
-        } else {
-            let Some((_img, next)) = FitsImage::parse(bytes, off) else {
-                break;
-            };
-            off = next;
-        }
-    }
-    let ra_deg = ra?;
-    let dec_deg = dec?;
-    let epoch_mjd = primary
-        .f64("MJD-AVG")
-        .or_else(|| primary.f64("EXPMID"))
-        .or_else(|| primary.f64("MJD-OBS"))
-        .or_else(|| primary.f64("EXPSTART"))?;
-    let host = primary
-        .str_unescaped("HLSPTARG")
-        .or_else(|| primary.str_unescaped("TARGPROP"))
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())?;
-    let obs_id_primary = primary
-        .str_unescaped("OBS_ID")
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-    Some(X1dMeta {
-        rows: rows?,
-        ra_deg,
-        dec_deg,
-        epoch_mjd,
-        host,
-        obs_id_primary,
-    })
-}
-
 fn probe_fits(path: &str) {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
@@ -481,7 +414,7 @@ fn main() {
             }
             _ => {
                 eprintln!(
-                    "usage: ceers_spectra_compiler --out <ceers_spectra.bin> [--url <x1d.fits>]... [--msa <N>]... [--msa-csv <master_yield.csv>] [--base <url>] [--nirspec <P>] [--disperser <prism|g140m|g235m|g395m|comb-mgrat>] [--lsk <naif0012.tls>] [--workdir <dir>] [--budget <minutes>] [--limit N] [--ci-mode] [--probe <x1d.fits>]"
+                    "usage: ceers_spectra_compiler --out <ceers_spectra.csv> [--url <x1d.fits>]... [--msa <N>]... [--msa-csv <master_yield.csv>] [--base <url>] [--nirspec <P>] [--disperser <prism|g140m|g235m|g395m|comb-mgrat>] [--lsk <naif0012.tls>] [--workdir <dir>] [--budget <minutes>] [--limit N] [--ci-mode] [--probe <x1d.fits>]"
                 );
                 return;
             }
@@ -611,11 +544,9 @@ fn main() {
         };
         let _ = std::fs::remove_file(&tmp);
         eprintln!("[{}] {} bytes, {} bins", n, n_bytes, meta.rows.len());
-        if meta.host.len() > omegaflow::jwst::JWST_HOST_BYTES
-            || stem.len() > omegaflow::jwst::JWST_OBSID_BYTES
-        {
+        if meta.host.is_empty() || stem.is_empty() {
             eprintln!(
-                "[{}] {} {}: name exceeds the bin buffer — the record is skipped",
+                "[{}] {} {}: name absent — the record is skipped",
                 n, meta.host, stem
             );
             named_skips += 1;
@@ -692,37 +623,37 @@ fn main() {
     );
     if budget_stopped {
         eprintln!(
-            "budget reached — partial harvest; the partial bin is still written and uploaded; resume continues from the ledger"
+            "budget reached — partial harvest; the partial CSV is still written and uploaded; resume continues from the ledger"
         );
     }
-    let Some(bytes) = finalize_workdir(&workdir) else {
-        eprintln!("finalize void — no sidecars, the bin stays unwritten (0 honored)");
+    let Some(csv) = finalize_workdir(&workdir) else {
+        eprintln!("finalize void — no sidecars, the CSV stays unwritten (0 honored)");
         return;
     };
-    match std::fs::write(&out_path, &bytes) {
+    match std::fs::write(&out_path, csv.as_bytes()) {
         Ok(()) => {}
         Err(e) => {
             eprintln!("write {}: {}", out_path, e);
             return;
         }
     }
-    match parse_jwst_bin(&bytes) {
+    match parse_jwst_csv(&csv) {
         Some(parsed) => {
             let spec_z = parsed
                 .iter()
                 .filter(|s| s.z_kind == JWST_Z_SPEC && s.redshift.is_finite() && s.redshift > 0.0)
                 .count();
             eprintln!(
-                "{}: {} records, {} B, {} carrying spec-z — roundtrip parses",
+                "{}: {} records, {} B, {} carrying spec-z — CSV roundtrip parses",
                 out_path,
                 parsed.len(),
-                bytes.len(),
+                csv.len(),
                 spec_z
             );
         }
         None => {
             eprintln!(
-                "{}: roundtrip parse void — the bin stays unverified",
+                "{}: roundtrip parse void — the CSV stays unverified",
                 out_path
             );
             return;

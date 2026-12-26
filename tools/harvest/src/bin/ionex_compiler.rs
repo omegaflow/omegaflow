@@ -1,7 +1,8 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
-use omegaflow::ionex::{parse_gim, parse_gim_bin, write_gim_bin};
+use omegaflow::ionex::parse_gim;
 use omegaflow::lzw::uncompress_z;
+use omegaflow::sha256::sha256_hex;
 use std::process::Command;
 
 const NETLOC: &str = "cddis.nasa.gov";
@@ -88,13 +89,13 @@ fn run(out_path: &str, raw: Vec<u8>, label: &str, ci: bool) -> Result<(), String
             None => return Err(format!("{label}: uncompress_z returned void")),
         }
     } else {
-        raw
+        raw.clone()
     };
     let text = String::from_utf8_lossy(&bytes);
     let grids = parse_gim(&text, -1.0);
     if grids.is_empty() {
         return Err(format!(
-            "{label}: carries no TEC map — the bin stays unwritten (0 honored)"
+            "{label}: carries no TEC map — the raw source stays unwritten (0 honored)"
         ));
     }
     let cells: usize = grids.iter().map(|g| g.cells.len()).sum();
@@ -107,32 +108,16 @@ fn run(out_path: &str, raw: Vec<u8>, label: &str, ci: bool) -> Result<(), String
         epochs[0],
         epochs[epochs.len() - 1]
     );
-    let bin = write_gim_bin(&grids);
     if let Some(parent) = std::path::Path::new(out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(out_path, &bin).map_err(|e| format!("{out_path}: {e}"))?;
-    match parse_gim_bin(&bin) {
-        Some(parsed) if parsed.len() == grids.len() => {
-            eprintln!(
-                "{out_path}: {} TEC maps (tecu), {} B, roundtrip parses",
-                parsed.len(),
-                bin.len()
-            );
-        }
-        Some(parsed) => {
-            return Err(format!(
-                "{out_path}: {} maps roundtrip, {} written — the bin stays unverified",
-                parsed.len(),
-                grids.len()
-            ));
-        }
-        None => {
-            return Err(format!(
-                "{out_path}: roundtrip parse void — the bin stays unverified"
-            ));
-        }
-    }
+    std::fs::write(out_path, &raw).map_err(|e| format!("{out_path}: {e}"))?;
+    eprintln!(
+        "{out_path}: raw IONEX kept ({} B, sha256 {}), {} TEC maps (TECU)",
+        raw.len(),
+        sha256_hex(&raw),
+        grids.len()
+    );
     if ci && !keep_local(NETLOC, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
     }
@@ -143,7 +128,9 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(out_path) = arg_value(&args, "--out") else {
-        eprintln!("ionex_compiler: --out <asset.bin> absent — the output path is never silent");
+        eprintln!(
+            "ionex_compiler: --out <asset.INX.gz|asset.inx> absent — the output path is never silent"
+        );
         std::process::exit(1);
     };
     let ci = args.iter().any(|a| a == "--ci-mode");
@@ -196,6 +183,38 @@ mod tests {
         assert!(!is_lzw(b"not lzw"));
         assert!(!is_lzw(&[]));
         assert!(!is_lzw(&[0x1f, 0x9d]));
+    }
+
+    #[test]
+    fn run_keeps_the_raw_ionex_bytes_and_parses_the_measured_tec() {
+        let mut body = String::new();
+        body.push_str("     1                                                      START OF TEC MAP\n");
+        body.push_str("  2024     1     1     1     0     0                        EPOCH OF CURRENT MAP\n");
+        for lat in [87.5f64, 85.0] {
+            body.push_str(&format!(
+                "  {lat:>6.1}{:>6.1}{:>6.1}{:>6.1}{:>6.1}                            LAT/LON1/LON2/DLON/H\n",
+                0.0, 5.0, 5.0, 450.0
+            ));
+            body.push_str("   10   10\n");
+        }
+        body.push_str("     1                                                      END OF TEC MAP\n");
+        let raw = body.into_bytes();
+        let out = std::env::temp_dir().join(format!(
+            "ionex_compiler_raw_test_{}.INX",
+            std::process::id()
+        ));
+        let out_s = out.to_string_lossy().into_owned();
+        run(&out_s, raw.clone(), "synthetic", false).expect("raw ionex keeps and parses");
+        assert_eq!(std::fs::read(&out).unwrap(), raw);
+        let grids = parse_gim(
+            std::str::from_utf8(&std::fs::read(&out).unwrap()).unwrap(),
+            -1.0,
+        );
+        assert_eq!(grids.len(), 1);
+        assert_eq!(grids[0].nlat, 2);
+        assert_eq!(grids[0].nlon, 2);
+        assert!(grids[0].cells.iter().all(|v| (*v - 1.0).abs() < 1e-12));
+        let _ = std::fs::remove_file(&out);
     }
 
     #[test]

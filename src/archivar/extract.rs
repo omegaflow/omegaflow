@@ -430,6 +430,17 @@ pub fn series_named(format: &str, bytes: &[u8]) -> Option<NamedSeries> {
                 .collect();
             (names, rows)
         }
+        "pds3_ring_occ" => {
+            let rows = pds3_ring_occ::parse_series_table(bytes)?;
+            let names: Vec<String> = [
+                pds3_ring_occ::COMP_SIGNAL_RE,
+                pds3_ring_occ::COMP_SIGNAL_IM,
+            ]
+            .into_iter()
+            .filter_map(|comp| series_component_name("pds3_ring_occ", comp).map(str::to_string))
+            .collect();
+            (names, rows)
+        }
         "fink_cutout" => {
             let rows = fink_cutout::parse_series(bytes)?;
             let name = fink_cutout::component_name(fink_cutout::COMP_FLUX)?.to_string();

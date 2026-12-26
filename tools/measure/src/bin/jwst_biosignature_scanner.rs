@@ -1,4 +1,4 @@
-use omegaflow::jwst::parse_jwst_bin;
+use omegaflow::jwst::parse_jwst_source;
 use omegaflow::jwst_equilibrium::parse_equilibrium_bin;
 use omegaflow::te::{surrogate_stats_phase, transfer_entropy_lag};
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ fn verdict_label(forward: f64, thr: Option<f64>, fam: f64) -> &'static str {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let mut spectra = "tmp/jwst_spectra.bin".to_string();
+    let mut spectra = "tmp/jwst_spectra.csv".to_string();
     let mut equilibrium = "tmp/jwst_equilibrium.bin".to_string();
     let mut out = "tmp/jwst_biosignature_verdict.txt".to_string();
     let mut i = 1usize;
@@ -56,7 +56,8 @@ fn main() {
 
 fn run(spectra_path: &str, equilibrium_path: &str, out_path: &str) -> Result<(), String> {
     let sb = std::fs::read(spectra_path).map_err(|e| format!("spectra {spectra_path}: {e}"))?;
-    let spectra = parse_jwst_bin(&sb).ok_or("jwst_spectra.bin: no JWS1 contract")?;
+    let spectra =
+        parse_jwst_source(&sb).ok_or("jwst_spectra: no CSV/FITS spectra contract")?;
     let eb = std::fs::read(equilibrium_path)
         .map_err(|e| format!("equilibrium {equilibrium_path}: {e}"))?;
     let equilibrium = parse_equilibrium_bin(&eb).ok_or("jwst_equilibrium.bin: no JWE1 contract")?;
@@ -145,7 +146,7 @@ fn run(spectra_path: &str, equilibrium_path: &str, out_path: &str) -> Result<(),
     out.push_str("JWST biosignature scanner — Auftrag 4 verdict\n");
     out.push_str("TE(stellar input -> atmosphere chemistry) per atmosphere\n");
     out.push_str(&format!(
-        "inputs: jwst_spectra.bin {} | jwst_equilibrium.bin {}\n",
+        "inputs: jwst_spectra source {} | jwst_equilibrium.bin {}\n",
         spectra.len(),
         equilibrium.len()
     ));

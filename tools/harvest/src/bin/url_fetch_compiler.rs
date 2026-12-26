@@ -194,7 +194,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!(
-            "usage: url_fetch_compiler --url <url> --out <path> --format <json|geojson|csv|csv_gz|asu-tsv|tar_gz_yaml|igra_zip|text> [--header 'Name: value']... [--ci-mode]\n\
+            "usage: url_fetch_compiler --url <url> --out <path> --format <json|geojson|csv|csv_gz|asu-tsv|tar_gz_yaml|igra_zip|eea_aq_parquet|text|raw> [--header 'Name: value']... [--ci-mode]\n\
              Fetches one concrete HTTP(S) body, validates it for the named reader and writes the raw bytes."
         );
         return;
@@ -220,7 +220,7 @@ fn main() {
     };
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "url_fetch.bin".to_string(),
+        None => "url_fetch.raw".to_string(),
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let mut headers: Vec<(String, String)> = Vec::new();

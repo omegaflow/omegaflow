@@ -37,7 +37,7 @@ fn usage() {
     eprintln!("  status   git status --short");
     eprintln!("  search   sgrep <args>");
     eprintln!("  fetch    sfetch <args>");
-    eprintln!("  jwst     the jwst_spectra.bin CDN watch");
+    eprintln!("  jwst     the jwst_spectra.csv CDN watch");
     eprintln!("  sha <f>  sha256 over the body without the <!-- … --> header");
     eprintln!("  check    cargo check, summarised as error/warning counts");
     eprintln!(
@@ -279,7 +279,7 @@ fn run_sibling(name: &str, args: &[String]) {
 }
 
 fn jwst() {
-    let asset = "local/ssd.jpl.nasa.gov/jwst_spectra.bin";
+    let asset = "local/ssd.jpl.nasa.gov/jwst_spectra.csv";
     let out = Command::new("curl")
         .args([
             "-sL",
@@ -297,7 +297,7 @@ fn jwst() {
         Err(_) => String::from("void"),
     };
     println!(
-        "jwst_spectra.bin: {} ({}) — harvest complete",
+        "jwst_spectra.csv: {} ({}) — harvest complete",
         jwst_verdict(&code),
         code
     );

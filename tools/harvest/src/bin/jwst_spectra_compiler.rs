@@ -3,7 +3,7 @@ use omegaflow::fits::{FitsHeader, FitsTable};
 use omegaflow::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
 use omegaflow::jwst::{
     JWST_REDSHIFT_ABSENT, JWST_Z_ABSENT, JwstSpectrum, bins_from_jwst_rows, collect_table,
-    finalize_workdir, fits_spectrum_rows, ledger_append, ledger_done, mjd_to_unix, parse_jwst_bin,
+    finalize_workdir, fits_spectrum_rows, ledger_append, ledger_done, mjd_to_unix, parse_jwst_csv,
     write_sidecar,
 };
 use omegaflow::lsk::parse as parse_lsk;
@@ -512,7 +512,7 @@ fn main() {
             }
             _ => {
                 eprintln!(
-                    "usage: jwst_spectra_compiler --out <jwst_spectra.bin> [--ci-mode] [--limit N] [--hosts <host,...>] [--workdir <dir>] [--budget <minutes>] --lsk <naif0012.tls> [--probe <x1d.fits>] [--curated] [--spectra-list]"
+                    "usage: jwst_spectra_compiler --out <jwst_spectra.csv> [--ci-mode] [--limit N] [--hosts <host,...>] [--workdir <dir>] [--budget <minutes>] --lsk <naif0012.tls> [--probe <x1d.fits>] [--curated] [--spectra-list]"
                 );
                 return;
             }
@@ -641,11 +641,9 @@ fn main() {
                     break 'harvest;
                 }
             }
-            if row.obs_id.len() > omegaflow::jwst::JWST_OBSID_BYTES
-                || target.host.len() > omegaflow::jwst::JWST_HOST_BYTES
-            {
+            if row.obs_id.is_empty() || target.host.is_empty() {
                 eprintln!(
-                    "\r\x1b[K[{}] {} {}: name exceeds the bin buffer — the record is skipped",
+                    "\r\x1b[K[{}] {} {}: name absent — the record is skipped",
                     n, target.host, row.obs_id
                 );
                 named_skips += 1;
@@ -766,32 +764,32 @@ fn main() {
     );
     if budget_stopped {
         eprintln!(
-            "budget reached — partial harvest; the partial bin is still written and uploaded; resume continues from the ledger"
+            "budget reached — partial harvest; the partial CSV is still written and uploaded; resume continues from the ledger"
         );
     }
-    let Some(bytes) = finalize_workdir(&workdir) else {
-        eprintln!("finalize void — no sidecars, the bin stays unwritten (0 honored)");
+    let Some(csv) = finalize_workdir(&workdir) else {
+        eprintln!("finalize void — no sidecars, the CSV stays unwritten (0 honored)");
         return;
     };
-    match std::fs::write(&out_path, &bytes) {
+    match std::fs::write(&out_path, csv.as_bytes()) {
         Ok(()) => {}
         Err(e) => {
             eprintln!("write {}: {}", out_path, e);
             return;
         }
     }
-    match parse_jwst_bin(&bytes) {
+    match parse_jwst_csv(&csv) {
         Some(parsed) => {
             eprintln!(
-                "{}: {} records, {} B — roundtrip parses",
+                "{}: {} records, {} B — CSV roundtrip parses",
                 out_path,
                 parsed.len(),
-                bytes.len()
+                csv.len()
             );
         }
         None => {
             eprintln!(
-                "{}: roundtrip parse void — the bin stays unverified",
+                "{}: roundtrip parse void — the CSV stays unverified",
                 out_path
             );
             return;

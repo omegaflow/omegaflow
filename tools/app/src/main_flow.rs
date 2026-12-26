@@ -2286,11 +2286,11 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let specs = match omegaflow::jwst::parse_jwst_bin(&bytes) {
+                    let specs = match omegaflow::jwst::parse_jwst_source(&bytes) {
                         Some(s) => s,
                         None => {
                             eprintln!(
-                                "jwst_spectra {}: bin reads void — {} B carry no JWS1 contract",
+                                "jwst_spectra {}: raw reads void — {} B carry no CSV/FITS spectra contract",
                                 url,
                                 bytes.len()
                             );
@@ -2310,7 +2310,7 @@ pub fn main_flow() {
                         }
                     };
                     if specs.is_empty() {
-                        eprintln!("jwst_spectra {}: bin carries no records", url);
+                        eprintln!("jwst_spectra {}: source carries no records", url);
                         let _ = ftx.send(empty(true));
                         return;
                     }
@@ -2809,22 +2809,82 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let (records, names) = match series_named(&fmt, &bytes) {
-                        Some(ns) => (ns.rows, ns.names),
-                        None => match series_rows(&fmt, &bytes) {
-                            Some(r) => (r, Vec::new()),
+                    let lower_url = url.to_ascii_lowercase();
+                    if fmt == "pds3_ring_occ" && lower_url.ends_with(".lbl") {
+                        let _ = ftx.send(empty(true));
+                        return;
+                    }
+                    let (records, names) = if fmt == "pds3_ring_occ" && lower_url.ends_with(".dat")
+                    {
+                        let label_url = format!("{}.LBL", &url[..url.len() - 4]);
+                        let label_bytes = match fetch_raw_bytes(&label_url) {
+                            Some(b) => b,
                             None => {
                                 eprintln!(
-                                    "{} {}: bin reads void — {} B carry no {} contract",
-                                    fmt,
-                                    url,
-                                    bytes.len(),
-                                    fmt
+                                    "{} {}: label fetch void ({}) — retry in ttl/PHI·2ⁿ",
+                                    fmt, url, label_url
+                                );
+                                let _ = ftx.send(empty(false));
+                                return;
+                            }
+                        };
+                        let label_text = match std::str::from_utf8(&label_bytes) {
+                            Ok(t) => t,
+                            Err(_) => {
+                                eprintln!(
+                                    "{} {}: label carries no UTF-8 — the raw series stays unread",
+                                    fmt, label_url
                                 );
                                 let _ = ftx.send(empty(true));
                                 return;
                             }
-                        },
+                        };
+                        match omegaflow::archivar::pds3_ring_occ::parse_series_raw(&bytes, label_text)
+                        {
+                            Some(recs) => {
+                                let rows: Vec<omegaflow::archivar::extract::SeriesRow> = recs
+                                    .into_iter()
+                                    .map(|(t, value, comp)| {
+                                        omegaflow::archivar::extract::SeriesRow {
+                                            t,
+                                            value,
+                                            comp,
+                                            freq: omegaflow::archivar::spectral::SPECTRAL_NO_BAND,
+                                            bin_width: omegaflow::archivar::spectral::SPECTRAL_NO_BAND,
+                                        }
+                                    })
+                                    .collect();
+                                (rows, Vec::new())
+                            }
+                            None => {
+                                eprintln!(
+                                    "{} {}: raw PDS3 DAT/LBL reads void — {} B carry no measured signal pair",
+                                    fmt,
+                                    url,
+                                    bytes.len()
+                                );
+                                let _ = ftx.send(empty(true));
+                                return;
+                            }
+                        }
+                    } else {
+                        match series_named(&fmt, &bytes) {
+                            Some(ns) => (ns.rows, ns.names),
+                            None => match series_rows(&fmt, &bytes) {
+                                Some(r) => (r, Vec::new()),
+                                None => {
+                                    eprintln!(
+                                        "{} {}: raw reads void — {} B carry no {} contract",
+                                        fmt,
+                                        url,
+                                        bytes.len(),
+                                        fmt
+                                    );
+                                    let _ = ftx.send(empty(true));
+                                    return;
+                                }
+                            },
+                        }
                     };
                     let mut fields: Vec<FieldConfig> = src
                         .extracts
