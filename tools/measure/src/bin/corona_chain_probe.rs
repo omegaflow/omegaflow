@@ -385,7 +385,10 @@ fn main() {
     let event_pos = events.iter().filter(|e| e.d96 > 0.0).count();
 
     let day_of = |t: f64| -> usize {
-        let unix = lsk.as_ref().and_then(|l| l.tdb_to_unix(t)).unwrap_or(t);
+        let unix = match lsk.as_ref().and_then(|l| l.tdb_to_unix(t)) {
+            Some(v) => v,
+            None => t,
+        };
         (unix / 86_400.0).floor() as usize
     };
     let day_min = day_of(t0);
@@ -457,10 +460,10 @@ fn main() {
             };
             cme_files += 1;
             for r in soho_lasco::parse_text(&text) {
-                let td = lsk
-                    .as_ref()
-                    .and_then(|l| l.unix_to_tdb(r.t_unix))
-                    .unwrap_or(r.t_unix);
+                let td = match lsk.as_ref().and_then(|l| l.unix_to_tdb(r.t_unix)) {
+                    Some(v) => v,
+                    None => r.t_unix,
+                };
                 let d = day_of(td).saturating_sub(day_min);
                 if d >= n_days {
                     continue;
@@ -482,14 +485,14 @@ fn main() {
     let mut radio_common_days = 0usize;
     if let Some(path) = &radio_path
         && let Ok(bytes) = std::fs::read(path)
-        && let Some(records) = radio_burst::parse_bin(&bytes)
+        && let Some(records) = radio_burst::parse_raw(&bytes)
     {
         radio_records = records.len();
         for r in records {
-            let td = lsk
-                .as_ref()
-                .and_then(|l| l.unix_to_tdb(r.t_unix))
-                .unwrap_or(r.t_unix);
+            let td = match lsk.as_ref().and_then(|l| l.unix_to_tdb(r.t_unix)) {
+                Some(v) => v,
+                None => r.t_unix,
+            };
             let d = day_of(td).saturating_sub(day_min);
             if d < n_days {
                 radio_common_days += 1;

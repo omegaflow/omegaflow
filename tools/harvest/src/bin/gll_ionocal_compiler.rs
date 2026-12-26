@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
-use omegaflow::ionocal::{PackedIonocalFile, parse_bin, parse_records, write_bin};
+use omegaflow::ionocal::parse_records;
 
 const BASE: &str =
     "https://pds-rings.seti.org/pds4/bundles/gll.rss/gll.rss.raw/data_trk223_ionocal/";
@@ -89,6 +89,7 @@ fn hex32(hex: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
+#[cfg(test)]
 fn hex_string(b: &[u8; 32]) -> String {
     let mut s = String::with_capacity(64);
     for v in b {
@@ -97,7 +98,7 @@ fn hex_string(b: &[u8; 32]) -> String {
     s
 }
 
-fn gate(bytes: &[u8], src: &Source) -> Result<PackedIonocalFile, String> {
+fn gate(bytes: &[u8], src: &Source) -> Result<usize, String> {
     let hex = sha256_hex(bytes);
     if hex != src.sha256 {
         return Err(format!("{}: sha256 {hex} — provenance mismatch", src.name));
@@ -106,25 +107,10 @@ fn gate(bytes: &[u8], src: &Source) -> Result<PackedIonocalFile, String> {
     if parsed.records.is_empty() {
         return Err(format!("{}: no IONCAL records carried", src.name));
     }
-    let Some(sha) = hex32(src.sha256) else {
+    if hex32(src.sha256).is_none() {
         return Err(format!("{}: provenance hex void", src.name));
-    };
-    Ok(PackedIonocalFile {
-        name: src.name.to_string(),
-        sha256: sha,
-        record_count: parsed.records.len() as u32,
-        bytes: bytes.to_vec(),
-    })
-}
-
-fn roundtrip_holds(bin: &[u8]) -> bool {
-    let Some(parsed) = parse_bin(bin) else {
-        return false;
-    };
-    parsed.iter().all(|f| {
-        let p = parse_records(&f.bytes);
-        f.record_count as usize == p.records.len() && sha256_hex(&f.bytes) == hex_string(&f.sha256)
-    })
+    }
+    Ok(parsed.records.len())
 }
 
 fn main() {
@@ -132,13 +118,20 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let probe = args.iter().any(|a| a == "--probe");
-    let out = match arg_value(&args, "--out") {
+    let out_dir = match arg_value(&args, "--out") {
         Some(path) => path,
-        None => "sources/pds-rings.seti.org/galileo_ionocal.bin".to_string(),
+        None => "sources/pds-rings.seti.org/galileo_ionocal".to_string(),
     };
     let dir = arg_value(&args, "--dir");
-
-    let mut files: Vec<PackedIonocalFile> = Vec::new();
+    if std::path::Path::new(&out_dir).extension().is_some_and(|e| e == "bin") {
+        eprintln!("{out_dir}: a .bin package is refused; each raw IONCAL text file stays raw");
+        std::process::exit(1);
+    }
+    if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        eprintln!("create {out_dir} void: {e}");
+        std::process::exit(1);
+    }
+    let mut total_bytes = 0usize;
     for src in SOURCES {
         let bytes = match &dir {
             Some(d) => std::fs::read(format!("{d}/{}", src.name)).ok(),
@@ -148,14 +141,14 @@ fn main() {
             eprintln!("{}: read void", src.name);
             std::process::exit(1);
         };
-        let f = match gate(&bytes, src) {
-            Ok(f) => f,
+        let record_count = match gate(&bytes, src) {
+            Ok(n) => n,
             Err(e) => {
                 eprintln!("{e}");
                 std::process::exit(1);
             }
         };
-        let parsed = parse_records(&f.bytes);
+        let parsed = parse_records(&bytes);
         if probe {
             let sub_minute = parsed
                 .records
@@ -170,7 +163,7 @@ fn main() {
             };
             eprintln!(
                 "{}: {} records ({} broken), stations {:?}, {} with sub-minute seconds",
-                f.name,
+                src.name,
                 parsed.records.len(),
                 parsed.broken,
                 stations,
@@ -188,38 +181,30 @@ fn main() {
                 }
                 eprintln!(
                     "{}: {} series rows, tdb {tmin:.3}..{tmax:.3} s, delay {vmin:.3}..{vmax:.3} m",
-                    f.name,
+                    src.name,
                     rows.len()
                 );
             }
         }
         eprintln!(
             "{}: {} records, {} bytes, provenance holds",
-            f.name,
-            f.record_count,
-            f.bytes.len()
+            src.name,
+            record_count,
+            bytes.len()
         );
-        files.push(f);
+        let path = std::path::Path::new(&out_dir).join(src.name);
+        if let Err(e) = std::fs::write(&path, &bytes) {
+            eprintln!("write {} void: {e}", path.display());
+            std::process::exit(1);
+        }
+        total_bytes += bytes.len();
     }
-    let bin = write_bin(&files);
-    if !roundtrip_holds(&bin) {
-        eprintln!("{out}: roundtrip void — the asset stays unwritten (0 honored)");
-        std::process::exit(1);
-    }
-    if let Some(p) = std::path::Path::new(&out).parent() {
-        let _ = std::fs::create_dir_all(p);
-    }
-    if std::fs::write(&out, &bin).is_err() {
-        eprintln!("write {out} returned void");
-        std::process::exit(1);
-    }
-    let total_bytes: usize = files.iter().map(|f| f.bytes.len()).sum();
     eprintln!(
-        "{out}: {} IONCAL files packaged ({} bytes), roundtrip holds",
-        files.len(),
+        "{out_dir}: {} raw IONCAL files kept ({} bytes)",
+        SOURCES.len(),
         total_bytes
     );
-    if ci_mode && !keep_local("pds-rings.seti.org", &out) {
+    if ci_mode && !keep_local("pds-rings.seti.org", &out_dir) {
         std::process::exit(1);
     }
 }
@@ -230,18 +215,12 @@ mod tests {
 
     const FIXTURE: &[u8] = b"ADJUST(DOPRNG)BY NRMPOW(   0.7048,   0.0938,   0.8502,  -0.2993,   1.0217,      \n   0.0260)                                                         MODEL(CHPART)\nFROM(03/02/01,01:21)TO(03/02/01,15:01)DSN(C10)SCID(77).    #S20 ADJ 030203 11:19\n";
 
-    fn sample_file(name: &str, nrec: usize) -> PackedIonocalFile {
+    fn sample_bytes(nrec: usize) -> Vec<u8> {
         let mut bytes = Vec::new();
         for _ in 0..nrec {
             bytes.extend_from_slice(FIXTURE);
         }
-        let sha256 = hex32(&sha256_hex(&bytes)).unwrap();
-        PackedIonocalFile {
-            name: name.to_string(),
-            sha256,
-            record_count: nrec as u32,
-            bytes,
-        }
+        bytes
     }
 
     #[test]
@@ -254,20 +233,19 @@ mod tests {
 
     #[test]
     fn gate_holds_when_provenance_matches() {
-        let bytes = sample_file("x.txt", 2).bytes;
+        let bytes = sample_bytes(2);
         let sha = Box::leak(sha256_hex(&bytes).into_boxed_str());
         let src = Source {
             name: "x.txt",
             sha256: sha,
         };
-        let f = gate(&bytes, &src).unwrap();
-        assert_eq!(f.record_count, 2);
-        assert_eq!(f.bytes.len(), 2 * FIXTURE.len());
+        assert_eq!(gate(&bytes, &src).unwrap(), 2);
+        assert_eq!(bytes.len(), 2 * FIXTURE.len());
     }
 
     #[test]
     fn gate_rejects_provenance_mismatch() {
-        let bytes = sample_file("x.txt", 1).bytes;
+        let bytes = sample_bytes(1);
         let src = Source {
             name: "x.txt",
             sha256: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
@@ -285,31 +263,14 @@ mod tests {
     }
 
     #[test]
-    fn ionocal_bin_roundtrips() {
-        let a = sample_file("gll_rss_2003032t0121_dssmm_ion.txt", 3);
-        let b = sample_file("gll_rss_2003060t0719_dssmm_ion.txt", 2);
-        let bin = write_bin(&[a, b]);
-        let parsed = parse_bin(&bin).unwrap();
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].record_count, 3);
-        assert_eq!(sha256_hex(&parsed[0].bytes), hex_string(&parsed[0].sha256));
-        assert_eq!(parsed[1].bytes.len(), 2 * FIXTURE.len());
-        assert!(parse_bin(b"X").is_none());
-    }
-
-    #[test]
-    fn roundtrip_holds_for_valid_bin() {
-        let a = sample_file("gll_rss_2003032t0121_dssmm_ion.txt", 3);
-        let bin = write_bin(&[a]);
-        assert!(roundtrip_holds(&bin));
-    }
-
-    #[test]
-    fn roundtrip_voids_on_corruption() {
-        let a = sample_file("gll_rss_2003032t0121_dssmm_ion.txt", 3);
-        let mut bin = write_bin(&[a]);
-        let last = bin.len() - 1;
-        bin[last] ^= 0xff;
-        assert!(!roundtrip_holds(&bin));
+    fn raw_ionocal_text_keeps_all_records() {
+        let bytes = sample_bytes(3);
+        let parsed = parse_records(&bytes);
+        assert_eq!(parsed.records.len(), 3);
+        assert_eq!(parsed.broken, 0);
+        assert_eq!(
+            sha256_hex(&bytes),
+            hex_string(&hex32(&sha256_hex(&bytes)).unwrap())
+        );
     }
 }

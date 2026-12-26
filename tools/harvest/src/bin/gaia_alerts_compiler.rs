@@ -2,7 +2,9 @@ use omegaflow::archivar::{LeapSeconds, embedded_lsk};
 use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::lsk::days_from_civil;
-use omegaflow::skydirection::{SkyBandSeries, SkyDirection, SkySample, parse_bin, write_bin};
+use omegaflow::skydirection::{
+    SkyBandSeries, SkyDirection, SkySample, parse_directions_csv, write_directions_csv,
+};
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -166,6 +168,10 @@ fn main() {
         eprintln!("gaia_alerts: --input absent — the index path is never silent");
         std::process::exit(1);
     };
+    if args.iter().any(|a| a == "--out-bin") {
+        eprintln!("gaia_alerts: --out-bin refused — the direction CSV is the asset");
+        std::process::exit(1);
+    }
     let Some(out_path) = out_path else {
         eprintln!("gaia_alerts: --out absent — the asset path is never silent");
         std::process::exit(1);
@@ -185,17 +191,17 @@ fn main() {
         );
         return;
     }
-    let Some(bytes) = write_bin(&directions) else {
+    let Some(bytes) = write_directions_csv(&directions) else {
         eprintln!(
             "gaia_alerts: a held direction is not finite or not serializable — the asset stays unwritten (0 honored)"
         );
         return;
     };
-    match parse_bin(&bytes) {
+    match parse_directions_csv(&bytes) {
         Some(parsed) if parsed.len() == directions.len() => {
             let band_series: usize = parsed.iter().map(|d| d.bands.len()).sum();
             eprintln!(
-                "gaia_alerts: {} alert row(s) measured, {} direction(s) held, {} band series, {} magnitude(s) anchored, {} magnitude(s) void, {} row(s) refused (position absent or out of the ICRS gate), {} distinct classification label(s) measured — {out_path} holds {} bytes, the roundtrip reads back",
+                "gaia_alerts: {} alert row(s) measured, {} direction(s) held, {} band series, {} magnitude(s) anchored, {} magnitude(s) void, {} row(s) refused (position absent or out of the ICRS gate), {} distinct classification label(s) measured — {out_path} holds {} bytes, the CSV roundtrip reads back",
                 counts.rows,
                 directions.len(),
                 band_series,
@@ -207,7 +213,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("gaia_alerts: the roundtrip does not read back — the asset stays unwritten");
+            eprintln!("gaia_alerts: the CSV roundtrip does not read back — the asset stays unwritten");
             return;
         }
     }

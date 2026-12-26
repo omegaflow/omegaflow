@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch::civil_date;
 use omegaflow::archivar::geo::{
-    COMP_FDSN_BDF, COMP_FDSN_BHZ, GeoRec, MAGIC_FDSN, parse_bin, write_bin,
+    COMP_FDSN_BDF, COMP_FDSN_BHZ, GeoRec, parse_geo_records_tsv, write_geo_records_tsv,
 };
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
@@ -227,14 +227,20 @@ fn parse_response_text(body: &str) -> Response {
         if !(si.is_finite() && si > 0.0) {
             continue;
         }
-        let start = c_start
+        let start = match c_start
             .and_then(|i| fields.get(i))
             .and_then(|v| iso_to_unix(v))
-            .unwrap_or(f64::NEG_INFINITY);
-        let end = c_end
+        {
+            Some(value) => value,
+            None => f64::NEG_INFINITY,
+        };
+        let end = match c_end
             .and_then(|i| fields.get(i))
             .and_then(|v| iso_to_unix(v))
-            .unwrap_or(f64::INFINITY);
+        {
+            Some(value) => value,
+            None => f64::INFINITY,
+        };
         let units = match c_units.and_then(|i| fields.get(i)) {
             Some(v) => v.to_string(),
             None => String::new(),
@@ -714,6 +720,12 @@ fn main() {
         eprintln!("fdsnwf: HTTP 200 with an empty body — no miniSEED records present");
         std::process::exit(1);
     }
+    if let Some(path) = arg_value(&args, "--raw-out")
+        && fs::write(&path, &body).is_err()
+    {
+        eprintln!("fdsnwf: {path} stayed unwritable — the raw miniSEED is not kept");
+        std::process::exit(1);
+    }
 
     let st_path = match stations_path {
         Some(p) => p,
@@ -731,9 +743,9 @@ fn main() {
 
     let fallback_net = network.clone();
     let fallback_sta = station.clone();
-    let emit_bin_path = arg_value(&args, "--emit-bin");
+    let emit_table_path = arg_value(&args, "--emit-tsv");
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let lsk = match &emit_bin_path {
+    let lsk = match &emit_table_path {
         Some(_) => {
             let text = match arg_value(&args, "--lsk")
                 .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
@@ -741,7 +753,7 @@ fn main() {
                 Some(t) => t,
                 None => {
                     eprintln!(
-                        "fdsnwf: --emit-bin needs --lsk <naif0012.tls> — the TDB clock stays unread"
+                        "fdsnwf: --emit-tsv needs --lsk <naif0012.tls> — the TDB clock stays unread"
                     );
                     std::process::exit(1);
                 }
@@ -786,7 +798,7 @@ fn main() {
     let mut response_absent_records = 0usize;
     let mut channel_unmapped_records = 0usize;
     let mut elevation_absent_records = 0usize;
-    let mut bin_recs: Vec<GeoRec> = Vec::new();
+    let mut geo_recs: Vec<GeoRec> = Vec::new();
     let mut responses: HashMap<(String, String, String), Response> = HashMap::new();
     let byte_len = body.len();
     let mut pos = 0usize;
@@ -904,7 +916,7 @@ fn main() {
             _ => None,
         };
         let sample_unit = if cha_hdr == "BDF" { "Pa" } else { "m/s" };
-        if emit_bin_path.is_some() {
+        if emit_table_path.is_some() {
             if gain.is_some() && comp.is_none() {
                 channel_unmapped_records += 1;
             }
@@ -915,7 +927,10 @@ fn main() {
 
         for (t, v) in &decoded {
             let si = gain.map(|g| *v * g);
-            let val = si.unwrap_or(*v);
+            let val = match si {
+                Some(scaled) => scaled,
+                None => *v,
+            };
             let unit = if si.is_some() { sample_unit } else { "counts" };
             if si.is_none() {
                 counts_samples += 1;
@@ -947,10 +962,10 @@ fn main() {
                 }
             }
             rows_written += 1;
-            if emit_bin_path.is_some() {
+            if emit_table_path.is_some() {
                 if let (Some(g), Some(c), Some(e), Some(lk)) = (si, comp, elev, lsk.as_ref()) {
                     if let Some(tdb) = lk.unix_to_tdb(*t) {
-                        bin_recs.push(GeoRec {
+                        geo_recs.push(GeoRec {
                             t: tdb,
                             lat,
                             lon,
@@ -968,27 +983,35 @@ fn main() {
         pos += meta.reclen;
     }
 
-    if let Some(path) = &emit_bin_path {
-        if bin_recs.is_empty() {
+    if let Some(path) = &emit_table_path {
+        if geo_recs.is_empty() {
             eprintln!(
-                "fdsnwf: no SI m/s samples with a registered channel and a measured elevation — the bin stays unwritten (0 honored)"
+                "fdsnwf: no SI m/s samples with a registered channel and a measured elevation — the table stays unwritten (0 honored)"
             );
             std::process::exit(1);
         }
-        bin_recs.sort_by(|a, b| a.t.total_cmp(&b.t).then(a.comp.cmp(&b.comp)));
-        let bytes = write_bin(MAGIC_FDSN, &bin_recs);
-        if fs::write(path, &bytes).is_err() {
+        geo_recs.sort_by(|a, b| a.t.total_cmp(&b.t).then(a.comp.cmp(&b.comp)));
+        let tsv = match write_geo_records_tsv(&geo_recs) {
+            Some(text) => text,
+            None => {
+                eprintln!(
+                    "fdsnwf: a geo record carries a non-finite value — the table stays unwritten"
+                );
+                std::process::exit(1);
+            }
+        };
+        if fs::write(path, tsv.as_bytes()).is_err() {
             eprintln!("write {} returned void", path);
             std::process::exit(1);
         }
-        match parse_bin(MAGIC_FDSN, &bytes) {
-            Some(parsed) => eprintln!(
+        match parse_geo_records_tsv(&tsv) {
+            Some(parsed) if parsed.len() == geo_recs.len() => eprintln!(
                 "fdsnwf: {}: {} geo records, {} B, roundtrip parses",
                 path,
                 parsed.len(),
-                bytes.len()
+                tsv.len()
             ),
-            None => {
+            _ => {
                 eprintln!("fdsnwf: {} roundtrip parse void", path);
                 std::process::exit(1);
             }

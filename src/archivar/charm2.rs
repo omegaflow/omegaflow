@@ -1,13 +1,5 @@
 use super::*;
 
-pub const MAGIC_CHM2: [u8; 4] = *b"CHM2";
-pub const HEADER_BYTES: usize = 8;
-pub const REC_BYTES: usize = 41;
-
-const MASK_UD: u8 = 1 << 0;
-const MASK_LD: u8 = 1 << 1;
-const MASK_PLX: u8 = 1 << 2;
-
 pub const COMP_UD: u32 = 1;
 pub const COMP_LD: u32 = 2;
 pub const COMP_MAX: u32 = 2;
@@ -119,7 +111,10 @@ pub fn parse_crossmatch_tsv(body: &str) -> Option<Vec<Charm2Gaia>> {
                 continue;
             }
             let dist = chord2(cand.cra, cand.cdec, cand.gra, cand.gdec);
-            let mag = cand.gmag.unwrap_or(f64::INFINITY);
+            let mag = match cand.gmag {
+                Some(v) => v,
+                None => f64::INFINITY,
+            };
             let better = match best {
                 None => true,
                 Some((bd, bm, _)) => dist < bd || (dist == bd && mag < bm),
@@ -152,85 +147,6 @@ fn chord2(ra1: f64, dec1: f64, ra2: f64, dec2: f64) -> f64 {
     let dy = p1[1] - p2[1];
     let dz = p1[2] - p2[2];
     dx * dx + dy * dy + dz * dz
-}
-
-fn f64_at(data: &[u8], off: usize) -> Option<f64> {
-    Some(f64::from_le_bytes(data.get(off..off + 8)?.try_into().ok()?))
-}
-
-fn encode_rec(r: &Charm2Gaia) -> [u8; REC_BYTES] {
-    let mut rec = [0u8; REC_BYTES];
-    rec[0..8].copy_from_slice(&r.ra.to_le_bytes());
-    rec[8..16].copy_from_slice(&r.dec.to_le_bytes());
-    let mut mask = 0u8;
-    let cells: [(Option<f64>, u8, usize); 3] = [
-        (r.ud_mas, MASK_UD, 16),
-        (r.ld_mas, MASK_LD, 24),
-        (r.plx_mas, MASK_PLX, 32),
-    ];
-    for (value, bit, off) in cells {
-        match value {
-            Some(v) => {
-                mask |= bit;
-                rec[off..off + 8].copy_from_slice(&v.to_le_bytes());
-            }
-            None => rec[off..off + 8].copy_from_slice(&0.0f64.to_le_bytes()),
-        }
-    }
-    rec[40] = mask;
-    rec
-}
-
-fn decode_rec(data: &[u8]) -> Option<Charm2Gaia> {
-    if data.len() < REC_BYTES {
-        return None;
-    }
-    let ra = f64_at(data, 0)?;
-    let dec = f64_at(data, 8)?;
-    if !ra.is_finite() || !dec.is_finite() {
-        return None;
-    }
-    let mask = data[40];
-    let cell = |off: usize, bit: u8| -> Option<Option<f64>> {
-        if mask & bit == 0 {
-            return Some(None);
-        }
-        let v = f64_at(data, off)?;
-        if v.is_finite() { Some(Some(v)) } else { None }
-    };
-    Some(Charm2Gaia {
-        ra,
-        dec,
-        ud_mas: cell(16, MASK_UD)?,
-        ld_mas: cell(24, MASK_LD)?,
-        plx_mas: cell(32, MASK_PLX)?,
-    })
-}
-
-pub fn write_bin(records: &[Charm2Gaia]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC_CHM2);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        out.extend_from_slice(&encode_rec(r));
-    }
-    out
-}
-
-pub fn parse_bin(data: &[u8]) -> Option<Vec<Charm2Gaia>> {
-    if data.len() < HEADER_BYTES || data[0..4] != MAGIC_CHM2 {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != HEADER_BYTES + count * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = HEADER_BYTES + i * REC_BYTES;
-        out.push(decode_rec(data.get(base..base + REC_BYTES)?)?);
-    }
-    Some(out)
 }
 
 #[cfg(test)]
@@ -273,63 +189,19 @@ mod tests {
         );
     }
 
-    fn fixture() -> Vec<Charm2Gaia> {
-        vec![
-            Charm2Gaia {
-                ra: 47.53249999999999,
-                dec: 13.453333333333331,
-                ud_mas: Some(3.0),
-                ld_mas: Some(3.11),
-                plx_mas: Some(1.3905),
-            },
-            Charm2Gaia {
-                ra: 44.21731666666666,
-                dec: 14.60959722222222,
-                ud_mas: Some(3.64),
-                ld_mas: None,
-                plx_mas: Some(3.0241),
-            },
-        ]
-    }
-
-    #[test]
-    fn bin_roundtrip_carries_rows_and_absent_masks() {
-        let recs = fixture();
-        let bytes = write_bin(&recs);
-        let parsed = parse_bin(&bytes).expect("roundtrip parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].ra, recs[0].ra);
-        assert_eq!(parsed[0].ud_mas, Some(3.0));
-        assert_eq!(parsed[1].ld_mas, None);
-        assert_eq!(parsed[1].plx_mas, Some(3.0241));
-    }
-
-    #[test]
-    fn bin_rejects_bad_magic_and_truncation() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&fixture());
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        let mut bad = bytes.clone();
-        bad[0] = b'X';
-        assert!(parse_bin(&bad).is_none());
-    }
-
-    #[test]
-    fn bin_rejects_nonfinite_cell_behind_a_set_mask() {
-        let bytes = write_bin(&fixture());
-        let mut bad = bytes;
-        let off = HEADER_BYTES + 16;
-        bad[off..off + 8].copy_from_slice(&f64::INFINITY.to_le_bytes());
-        assert!(parse_bin(&bad).is_none());
-    }
-
     #[test]
     fn component_names_and_values_bind_the_two_channels() {
-        let src = fixture()[0];
+        let src = Charm2Gaia {
+            ra: 47.53249999999999,
+            dec: 13.453333333333331,
+            ud_mas: Some(3.0),
+            ld_mas: Some(3.11),
+            plx_mas: Some(1.3905),
+        };
         assert_eq!(component_name(COMP_UD), Some("charm2_ud_mas"));
         assert_eq!(component_name(COMP_LD), Some("charm2_ld_mas"));
         assert_eq!(component_name(COMP_MAX + 1), None);
         assert_eq!(component_value(&src, COMP_UD), Some(3.0));
-        assert_eq!(component_value(&fixture()[1], COMP_LD), None);
+        assert_eq!(component_value(&src, COMP_LD), Some(3.11));
     }
 }

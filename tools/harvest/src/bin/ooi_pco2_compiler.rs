@@ -1,12 +1,10 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::geo::{GeoRec, MAGIC_OOI, write_bin};
+use omegaflow::archivar::geo::parse_ooi_pco2_csv;
 use omegaflow::cdn::keep_local;
-use omegaflow::spectral::SPECTRAL_NO_BAND;
+use omegaflow::sha256::sha256_hex;
 
 const NETLOC: &str = "erddap.dataexplorer.oceanobservatories.org";
 const DEFAULT_URL: &str = "https://erddap.dataexplorer.oceanobservatories.org/erddap/tabledap/ooi-ga01sumo-sbd12-04-pco2aa000.csv?time,sea_surface_temperature,surface_partial_pressure_of_carbon_dioxide_in_sea_water";
-const STATION_LAT: f64 = 46.05;
-const STATION_LON: f64 = -125.0;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -15,92 +13,9 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-fn parse_csv(text: &str) -> Vec<GeoRec> {
-    let mut header: Option<Vec<String>> = None;
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let t = line.trim();
-        if t.is_empty() {
-            continue;
-        }
-        let cols: Vec<&str> = t.split(',').collect();
-        if header.is_none() {
-            header = Some(cols.iter().map(|c| c.trim().to_string()).collect());
-            continue;
-        }
-        let Some(names) = header.as_ref() else {
-            continue;
-        };
-        let Some(ti) = names.iter().position(|n| n == "time") else {
-            continue;
-        };
-        let Some(time_s) = cols.get(ti).and_then(|v| parse_time(v.trim())) else {
-            continue;
-        };
-        let Some(pi) = names
-            .iter()
-            .position(|n| n == "surface_partial_pressure_of_carbon_dioxide_in_sea_water")
-        else {
-            continue;
-        };
-        let Some(pco2) = cols.get(pi).and_then(|v| v.trim().parse::<f64>().ok()) else {
-            continue;
-        };
-        if !pco2.is_finite() || pco2 <= 0.0 {
-            continue;
-        }
-        out.push(GeoRec {
-            t: time_s,
-            lat: STATION_LAT,
-            lon: STATION_LON,
-            alt: 0.0,
-            freq: SPECTRAL_NO_BAND,
-            bin_width: 3600.0,
-            val: pco2,
-            comp: 0,
-            station: 0,
-        });
-        if let Some(si) = names.iter().position(|n| n == "sea_surface_temperature") {
-            if let Some(sst) = cols.get(si).and_then(|v| v.trim().parse::<f64>().ok()) {
-                if sst.is_finite() {
-                    out.push(GeoRec {
-                        t: time_s,
-                        lat: STATION_LAT,
-                        lon: STATION_LON,
-                        alt: 0.0,
-                        freq: SPECTRAL_NO_BAND,
-                        bin_width: 3600.0,
-                        val: sst,
-                        comp: 1,
-                        station: 0,
-                    });
-                }
-            }
-        }
-    }
-    out
-}
-
-fn parse_time(s: &str) -> Option<f64> {
-    if s.len() < 19 {
-        return None;
-    }
-    let y: i64 = s.get(0..4)?.parse().ok()?;
-    let mo: i64 = s.get(5..7)?.parse().ok()?;
-    let d: i64 = s.get(8..10)?.parse().ok()?;
-    let h: i64 = s.get(11..13)?.parse().ok()?;
-    let mi: i64 = s.get(14..16)?.parse().ok()?;
-    let se: i64 = s.get(17..19)?.parse().ok()?;
-    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || se > 60 {
-        return None;
-    }
-    let days = omegaflow::lsk::days_from_civil(y, mo, d)?;
-    Some(days as f64 * 86400.0 + (h * 3600 + mi * 60 + se) as f64)
-}
-
 fn selftest() {
-    let csv = "time,sea_surface_temperature,surface_partial_pressure_of_carbon_dioxide_in_sea_water\nUTC,degree_Celsius,uatm\n2024-01-01T00:00:00Z,10.5,410.2\n2024-01-01T01:00:00Z,,411.0\n";
-    let recs = parse_csv(csv);
+    let csv = b"time,sea_surface_temperature,surface_partial_pressure_of_carbon_dioxide_in_sea_water\nUTC,degree_Celsius,uatm\n2024-01-01T00:00:00Z,10.5,410.2\n2024-01-01T01:00:00Z,,411.0\n";
+    let recs = parse_ooi_pco2_csv(csv).unwrap();
     assert_eq!(recs.len(), 3, "two pCO2 samples and one SST sample");
     assert_eq!(recs[0].comp, 0);
     assert_eq!(recs[0].val, 410.2);
@@ -125,29 +40,27 @@ fn main() {
     };
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "ooi_pco2.bin".to_string(),
+        None => "ooi_pco2.csv".to_string(),
     };
     let Some(body) = fetch_raw_bytes(&url) else {
         eprintln!("ooi_pco2_compiler: fetch void ({url})");
         std::process::exit(1);
     };
-    let text = String::from_utf8_lossy(&body);
-    let records = parse_csv(&text);
-    if records.is_empty() {
+    let Some(records) = parse_ooi_pco2_csv(&body) else {
         eprintln!(
-            "ooi_pco2_compiler: the table carries no pCO2 sample — the bin stays unwritten (0 honored)"
+            "ooi_pco2_compiler: the table carries no pCO2 sample — the CSV stays unwritten (0 honored)"
         );
         std::process::exit(1);
-    }
-    let bytes = write_bin(MAGIC_OOI, &records);
-    if let Err(e) = std::fs::write(&out, &bytes) {
+    };
+    if let Err(e) = std::fs::write(&out, &body) {
         eprintln!("ooi_pco2_compiler: write {out}: {e}");
         std::process::exit(1);
     }
     eprintln!(
-        "ooi_pco2_compiler: {} samples, {} bytes",
+        "ooi_pco2_compiler: {} samples, {} raw CSV bytes, sha256 {}",
         records.len(),
-        bytes.len()
+        body.len(),
+        sha256_hex(&body)
     );
     if ci_mode {
         keep_local(NETLOC, &out);

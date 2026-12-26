@@ -1,13 +1,12 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::harvest_table::{Table, parse_bin, write_bin};
+use omegaflow::archivar::harvest_table::Table;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const NETLOC: &str = "data.mendeley.com";
 const FORMAT: &str = "class_xrf";
-const MAGIC: [u8; 4] = *b"CLS1";
-const DEFAULT_OUT: &str = "class_xrf.bin";
+const DEFAULT_OUT: &str = "class_xrf.txt";
 const ORIGIN_URL: &str = "https://data.mendeley.com/public-files/datasets/6mmd96j5bg/files/4e692227-06b1-4c81-87c4-fcba8cf25c24/file_downloaded";
 const DEFAULT_MEMBER: &str = "data_repository/290520/ch2_cla_scd_all_time_added_20200529T104532257-20200529T104548257_t1.txt";
 
@@ -149,10 +148,13 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let table = parse_counts(&text, kev_per_channel)
         .ok_or_else(|| format!("{member}: carries no channel/counts rows — refused"))?;
-    let bin = write_bin(MAGIC, &table);
-    match parse_bin(MAGIC, &bin) {
-        Some(parsed) if parsed == table => {}
-        _ => return Err("the roundtrip does not read back — the bin stays unwritten".into()),
+    if std::path::Path::new(&out)
+        .extension()
+        .is_some_and(|e| e == "bin")
+    {
+        return Err(format!(
+            "{out}: a .bin derivative is refused; write the raw member text"
+        ));
     }
     if let Some(parent) = std::path::Path::new(&out).parent() {
         if !parent.as_os_str().is_empty() {
@@ -160,17 +162,18 @@ fn run(args: &[String]) -> Result<(), String> {
                 .map_err(|e| format!("create {} void: {e}", parent.display()))?;
         }
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} void: {e}"))?;
-    println!("url local/{NETLOC}/{FORMAT}.bin");
+    std::fs::write(&out, &text).map_err(|e| format!("write {out} void: {e}"))?;
+    println!("url local/{NETLOC}/{FORMAT}.txt");
     println!("origin {ORIGIN_URL}");
     println!("compiler tools/harvest/src/bin/class_xrf_compiler.rs");
     println!("format {FORMAT}");
-    println!("sha256 {}", sha256_hex(&bin));
+    println!("sha256 {}", sha256_hex(text.as_bytes()));
     eprintln!(
-        "{out}: {} channels, {:.4} keV/channel, {} B, roundtrip parses",
+        "{out}: {} channels, {:.4} keV/channel, {} raw bytes, sha256 {}",
         table.rows.len(),
         kev_per_channel,
-        bin.len()
+        text.len(),
+        sha256_hex(text.as_bytes())
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: the CDN upload returned void"));
@@ -183,7 +186,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: class_xrf_compiler [--zip <url|path>] [--member <zip-path>] [--local <txt>] [--kev-per-channel <f64>] [--out <bin>] [--ci-mode]"
+            "usage: class_xrf_compiler [--zip <url|path>] [--member <zip-path>] [--local <txt>] [--kev-per-channel <f64>] [--out <txt>] [--ci-mode]"
         );
         return;
     }
@@ -203,6 +206,8 @@ mod tests {
         let table = parse_counts(text, 0.0135).expect("table parses");
         assert_eq!(table.names, ["channel", "energy_ev", "counts"]);
         assert_eq!(table.rows[1], [Some(1.0), Some(13.5), Some(2.0)]);
+        assert_eq!(energy_kev_per_channel(text), Some(0.0135));
+        assert_eq!(sha256_hex(text.as_bytes()).len(), 64);
     }
 
     #[test]

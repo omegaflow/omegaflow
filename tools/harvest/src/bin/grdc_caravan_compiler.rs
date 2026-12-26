@@ -8,10 +8,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const MAGIC: &[u8; 4] = b"GRDC";
 const FIELDS: usize = 4;
+const TSV_HEADER: &str = "t_unix_s\tlat_deg\tlon_deg\tstreamflow_mm_day";
 const NETLOC: &str = "zenodo.org";
-const OUT_PATH: &str = "grdc_caravan.bin";
+const OUT_PATH: &str = "grdc_caravan.tsv";
 const COMPILER: &str = "tools/harvest/src/bin/grdc_caravan_compiler.rs";
 const ORIGIN: &str =
     "https://zenodo.org/api/records/15349031/files/GRDC_Caravan_extension_nc.zip/content";
@@ -128,37 +128,45 @@ fn records_from_nc(bytes: &[u8], lat: f64, lon: f64) -> Result<Vec<[f64; FIELDS]
         out.push([t, lat, lon, value]);
     }
     if out.is_empty() {
-        return Err("no finite streamflow sample — the bin stays unwritten".to_string());
+        return Err("no finite streamflow sample — the table stays unwritten".to_string());
     }
     Ok(out)
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+fn write_table(records: &[[f64; FIELDS]]) -> Option<String> {
+    let mut out = String::from(TSV_HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
+        if r.iter().any(|v| !v.is_finite()) {
+            return None;
         }
+        out.push_str(&format!("{}\t{}\t{}\t{}\n", r[0], r[1], r[2], r[3]));
     }
-    out
+    Some(out)
 }
 
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
+fn parse_table(text: &str) -> Option<Vec<[f64; FIELDS]>> {
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != TSV_HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != FIELDS {
+            return None;
+        }
         let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        for (i, col) in cols.iter().enumerate() {
+            let v = col.trim().parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            r[i] = v;
         }
         out.push(r);
     }
@@ -325,25 +333,31 @@ fn probe_path(path: &str) {
 }
 
 fn shard_path(out: &str, ord: usize) -> String {
-    let dir = Path::new(out)
-        .parent()
-        .and_then(|p| p.to_str())
-        .unwrap_or("data");
-    format!("{dir}/grdc_caravan_s{ord}.bin")
+    let dir = match Path::new(out).parent().and_then(|p| p.to_str()) {
+        Some(dir) => dir,
+        None => "data",
+    };
+    format!("{dir}/grdc_caravan_s{ord}.tsv")
 }
 
-fn write_verified(records: &[[f64; FIELDS]], path: &str) -> Vec<u8> {
-    let bytes_out = write_bin(records);
+fn write_verified(records: &[[f64; FIELDS]], path: &str) -> String {
+    let table = match write_table(records) {
+        Some(table) => table,
+        None => {
+            eprintln!("  a record carries a non-finite value — the table stays unwritten");
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = Path::new(path).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(path, &bytes_out).is_err() {
+    if std::fs::write(path, table.as_bytes()).is_err() {
         eprintln!("write {path} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes_out) {
+    match parse_table(&table) {
         Some(parsed) if parsed == records => {
             eprintln!("  roundtrip: {} records parse, identical", parsed.len());
         }
@@ -355,14 +369,14 @@ fn write_verified(records: &[[f64; FIELDS]], path: &str) -> Vec<u8> {
             std::process::exit(1);
         }
         None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+            eprintln!("  roundtrip parse void — the table stays unverified");
             std::process::exit(1);
         }
     }
-    bytes_out
+    table
 }
 
-fn print_register(path: &str, records: &[[f64; FIELDS]], bytes_out: &[u8]) {
+fn print_register(path: &str, records: &[[f64; FIELDS]], table: &str) {
     let v_min = records.iter().map(|r| r[3]).fold(f64::INFINITY, f64::min);
     let v_max = records
         .iter()
@@ -372,21 +386,21 @@ fn print_register(path: &str, records: &[[f64; FIELDS]], bytes_out: &[u8]) {
         "{path}: {} records, streamflow [{v_min}, {v_max}] mm/d",
         records.len()
     );
-    let out_name = Path::new(path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(OUT_PATH);
+    let out_name = match Path::new(path).file_name().and_then(|n| n.to_str()) {
+        Some(name) => name,
+        None => OUT_PATH,
+    };
     println!("url local/{NETLOC}/{out_name}");
     println!("origin {ORIGIN}");
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(bytes_out));
+    println!("sha256 {}", sha256_hex(table.as_bytes()));
     println!("format grdc_caravan");
     println!("ttl {}", TTL as u64);
 }
 
 fn emit(records: &mut Vec<[f64; FIELDS]>, out: &str) -> Vec<String> {
     if records.is_empty() {
-        eprintln!("no records — the bin stays unwritten (0 honored)");
+        eprintln!("no records — the table stays unwritten (0 honored)");
         std::process::exit(1);
     }
     records.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -414,11 +428,14 @@ fn main() {
         return;
     }
     if let Some(path) = arg_value(&args, "--verify-read") {
-        let Ok(bytes) = std::fs::read(&path) else {
-            eprintln!("{path}: the file stays unread");
-            std::process::exit(1);
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(_) => {
+                eprintln!("{path}: the file stays unread");
+                std::process::exit(1);
+            }
         };
-        match parse_bin(&bytes) {
+        match parse_table(&text) {
             Some(parsed) if !parsed.is_empty() => {
                 eprintln!(
                     "{path}: {} records parse under format grdc_caravan",
@@ -426,7 +443,7 @@ fn main() {
                 );
             }
             _ => {
-                eprintln!("{path}: the format grdc_caravan reader took not the bin");
+                eprintln!("{path}: the format grdc_caravan reader took not the table");
                 std::process::exit(1);
             }
         }
@@ -472,7 +489,7 @@ fn main() {
     for url in arg_values(&args, "--url") {
         let tmp = std::env::temp_dir().join(format!("grdc_{}.zip", std::process::id()));
         if !fetch_to_file(&url, &tmp) {
-            eprintln!("{url}: fetch void — the bin stays unwritten (0 honored)");
+            eprintln!("{url}: fetch void — the table stays unwritten (0 honored)");
             std::process::exit(1);
         }
         zips.push(tmp);
@@ -497,7 +514,7 @@ fn main() {
 
     if nc_files.is_empty() {
         eprintln!(
-            "usage: grdc_caravan_compiler --url <zip> | --file <zip|nc> [--file ...] | --dir <dir> [--attrs <csv>] [--out <bin>] [--ci-mode] | --probe <nc> | --verify-read <bin>"
+            "usage: grdc_caravan_compiler --url <zip> | --file <zip|nc> [--file ...] | --dir <dir> [--attrs <csv>] [--out <tsv>] [--ci-mode] | --probe <nc> | --verify-read <tsv>"
         );
         std::process::exit(2);
     }
@@ -506,11 +523,17 @@ fn main() {
     let mut records: Vec<[f64; FIELDS]> = Vec::new();
     let mut skipped = 0usize;
     for path in &nc_files {
-        let gauge = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_string();
+        let gauge = match path.file_stem().and_then(|s| s.to_str()) {
+            Some(stem) => stem.to_string(),
+            None => {
+                skipped += 1;
+                eprintln!(
+                    "{}: carries no gauge file stem — skipped (0 honored)",
+                    path.display()
+                );
+                continue;
+            }
+        };
         let Some((lat, lon)) = attrs.get(&gauge).copied() else {
             skipped += 1;
             eprintln!(
@@ -534,7 +557,7 @@ fn main() {
     }
     if records.is_empty() {
         eprintln!(
-            "no .nc file carried a finite streamflow sample — the bin stays unwritten (0 honored; {skipped} skipped)"
+            "no .nc file carried a finite streamflow sample — the table stays unwritten (0 honored; {skipped} skipped)"
         );
         std::process::exit(1);
     }
@@ -562,21 +585,25 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
+    fn tsv_roundtrip_preserves_records() {
         let records = vec![
             [0.0, -28.7563, 17.7188, 1.5],
             [86400.0, -28.7563, 17.7188, 2.0],
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
+        let text = write_table(&records).unwrap();
+        assert_eq!(parse_table(&text).as_deref(), Some(records.as_slice()));
+        let parsed = parse_table(&text).unwrap();
+        assert_eq!(parsed[0][3], 1.5);
+        assert_eq!(parsed[1][0], 86400.0);
+        assert_eq!(parsed[1][3], 2.0);
     }
 
     #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
+    fn parse_table_rejects_foreign_header_and_short_body() {
+        assert!(parse_table("XXXX").is_none());
+        let good = write_table(&[[0.0; FIELDS]]).unwrap();
+        assert!(parse_table(&good[..good.len() - 2]).is_none());
+        assert!(parse_table("t_unix_s\tlat_deg\tlon_deg\tstreamflow_mm_day\n1\t2\t3\n").is_none());
     }
 
     #[test]

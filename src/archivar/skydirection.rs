@@ -422,6 +422,153 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<SkyDirection>> {
     Some(directions)
 }
 
+pub fn write_directions_csv(directions: &[SkyDirection]) -> Option<Vec<u8>> {
+    let mut out = String::from("name,ra_deg,dec_deg,band,tdb,mag\n");
+    for d in directions {
+        if !d.ra_deg.is_finite()
+            || !d.dec_deg.is_finite()
+            || !(0.0..360.0).contains(&d.ra_deg)
+            || !(-90.0..=90.0).contains(&d.dec_deg)
+        {
+            return None;
+        }
+        if d.sigma_arcsec.is_some()
+            || d.distance.is_some()
+            || d.redshift.is_some()
+            || !d.flux_bands.is_empty()
+            || d.name.contains(',')
+            || d.name.contains('\n')
+        {
+            return None;
+        }
+        if d.bands.is_empty() {
+            out.push_str(&format!("{},{},{},,,\n", d.name, d.ra_deg, d.dec_deg));
+            continue;
+        }
+        for b in &d.bands {
+            let band = match &b.band {
+                Some(name) if name.contains(',') || name.contains('\n') => return None,
+                Some(name) => name.as_str(),
+                None => "",
+            };
+            if b.samples.is_empty() {
+                out.push_str(&format!(
+                    "{},{},{},{},,\n",
+                    d.name, d.ra_deg, d.dec_deg, band
+                ));
+                continue;
+            }
+            for s in &b.samples {
+                if !s.tdb.is_finite() || !s.mag.is_finite() {
+                    return None;
+                }
+                out.push_str(&format!(
+                    "{},{},{},{},{},{}\n",
+                    d.name, d.ra_deg, d.dec_deg, band, s.tdb, s.mag
+                ));
+            }
+        }
+    }
+    Some(out.into_bytes())
+}
+
+pub fn parse_directions_csv(bytes: &[u8]) -> Option<Vec<SkyDirection>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    if lines.next()? != "name,ra_deg,dec_deg,band,tdb,mag" {
+        return None;
+    }
+    let mut out: Vec<SkyDirection> = Vec::new();
+    for line in lines {
+        if line.is_empty() {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() != 6 {
+            return None;
+        }
+        let name = cells[0];
+        if name.is_empty() {
+            return None;
+        }
+        let ra_deg: f64 = cells[1].parse().ok()?;
+        let dec_deg: f64 = cells[2].parse().ok()?;
+        if !ra_deg.is_finite()
+            || !dec_deg.is_finite()
+            || !(0.0..360.0).contains(&ra_deg)
+            || !(-90.0..=90.0).contains(&dec_deg)
+        {
+            return None;
+        }
+        let band = if cells[3].is_empty() {
+            None
+        } else {
+            Some(cells[3].to_string())
+        };
+        let has_sample = !cells[4].is_empty() || !cells[5].is_empty();
+        if has_sample && (cells[4].is_empty() || cells[5].is_empty()) {
+            return None;
+        }
+        let sample = if has_sample {
+            let tdb: f64 = cells[4].parse().ok()?;
+            let mag: f64 = cells[5].parse().ok()?;
+            if !tdb.is_finite() || !mag.is_finite() {
+                return None;
+            }
+            Some(SkySample { tdb, mag })
+        } else {
+            None
+        };
+        let existing = out.iter_mut().find(|d| d.name == name);
+        let dir = match existing {
+            Some(d) => {
+                if d.ra_deg != ra_deg || d.dec_deg != dec_deg {
+                    return None;
+                }
+                d
+            }
+            None => {
+                out.push(SkyDirection {
+                    name: name.to_string(),
+                    ra_deg,
+                    dec_deg,
+                    sigma_arcsec: None,
+                    bands: Vec::new(),
+                    flux_bands: Vec::new(),
+                    distance: None,
+                    redshift: None,
+                });
+                let Some(d) = out.last_mut() else {
+                    return None;
+                };
+                d
+            }
+        };
+        if let Some(sample) = sample {
+            let series = match dir.bands.iter_mut().find(|b| b.band == band) {
+                Some(b) => b,
+                None => {
+                    dir.bands.push(SkyBandSeries {
+                        band,
+                        samples: Vec::new(),
+                    });
+                    let Some(b) = dir.bands.last_mut() else {
+                        return None;
+                    };
+                    b
+                }
+            };
+            series.samples.push(sample);
+        } else if band.is_some() && !dir.bands.iter().any(|b| b.band == band) {
+            dir.bands.push(SkyBandSeries {
+                band,
+                samples: Vec::new(),
+            });
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -444,6 +591,34 @@ mod tests {
             distance: None,
             redshift: None,
         }
+    }
+
+    #[test]
+    fn direction_csv_roundtrip_carries_magnitude_band_and_void_rows() {
+        let mut d = sample_direction();
+        d.bands[0].band = Some("G".to_string());
+        let mut void = SkyDirection {
+            name: "Gaia25void".to_string(),
+            ra_deg: 312.55124,
+            dec_deg: 28.89383,
+            sigma_arcsec: None,
+            bands: Vec::new(),
+            flux_bands: Vec::new(),
+            distance: None,
+            redshift: None,
+        };
+        let bytes = write_directions_csv(&[d, void.clone()]).unwrap();
+        let text = String::from_utf8(bytes.clone()).unwrap();
+        assert!(text.starts_with("name,ra_deg,dec_deg,band,tdb,mag\n"));
+        assert!(text.contains("ZTF21abxxjrh,37.284397,9.258595,G,820000000,19.45389747619629\n"));
+        let parsed = parse_directions_csv(&bytes).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].bands[0].band.as_deref(), Some("G"));
+        assert_eq!(parsed[0].bands[0].samples[0].mag, 19.45389747619629);
+        assert!(parsed[1].bands.is_empty());
+        void.ra_deg = 400.0;
+        assert!(write_directions_csv(&[void]).is_none());
+        assert!(parse_directions_csv(b"name,ra_deg,dec_deg,band,tdb,mag\nX,1,2,g,3\n").is_none());
     }
 
     #[test]

@@ -1,5 +1,6 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
+use omegaflow::archivar::geo::{parse_wire_tsv, write_wire_tsv};
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::cdn::keep_local;
@@ -14,8 +15,6 @@ const CDN_TAG: &str = "data.epa.gov";
 const PAGE_SIZE: usize = 1000;
 const MAX_PAGES: usize = 4096;
 const RISS_LINE_CAP: usize = 20;
-const MAGIC: [u8; 4] = *b"RDNT";
-const REC_BYTES: usize = 26 * 8;
 const FORCE_EM: f64 = 0.0;
 const KERNEL_INVERSE_SQUARE: f64 = 0.0;
 const TTL_S: f64 = 604800.0;
@@ -319,29 +318,6 @@ fn record(pos: [f64; 3], val: f64, tdb: f64) -> [f64; 26] {
     r[9] = FORCE_EM;
     r[25] = 0.0;
     r
-}
-
-fn write_bin(records: &[[f64; 26]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn read_bin(data: &[u8]) -> Option<usize> {
-    if data.len() < 8 || data[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * REC_BYTES {
-        return None;
-    }
-    Some(count)
 }
 
 struct Skips {
@@ -670,7 +646,7 @@ fn compile(
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let usage = "usage: radnet_compiler --body <name> --out <bin> [--root <efservice-root>] [--agol <url|json-file>] [--ephemeris <path|url>] [--ci-mode]";
+    let usage = "usage: radnet_compiler --body <name> --out <tsv> [--root <efservice-root>] [--agol <url|json-file>] [--ephemeris <path|url>] [--ci-mode]";
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let body = match arg_value(args, "--body") {
         Some(v) => v,
@@ -738,17 +714,20 @@ fn run(args: &[String]) -> Result<(), String> {
             skips.frame
         ));
     }
-    let bin = write_bin(&records);
+    let tsv = write_wire_tsv(&records).ok_or_else(|| {
+        format!("{out}: a record carries a non-finite value — the table stays unwritten")
+    })?;
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out}: {e}"))?;
-    let roundtrip = read_bin(&bin)
+    std::fs::write(&out, tsv.as_bytes()).map_err(|e| format!("write {out}: {e}"))?;
+    let roundtrip = parse_wire_tsv(&tsv)
         .ok_or_else(|| format!("{out}: roundtrip parse void — the asset stays unverified"))?;
     eprintln!(
-        "radnet: {} records, {} B -> {out} (roundtrip: {roundtrip}); tables: result {} (nokey {}), analysis {} (nokey {}, dup {}), sample {} (nokey {}, dup {}), location {} (nokey {}, dup {}); agol {} (bad {}); page_void {}; skips: no_analysis {}, no_sample {}, no_location {}, unjoined {}, riss_station {}, riss_witness {}, value {}, date {}, clock {}, frame {}",
+        "radnet: {} records, {} B -> {out} (roundtrip: {}); tables: result {} (nokey {}), analysis {} (nokey {}, dup {}), sample {} (nokey {}, dup {}), location {} (nokey {}, dup {}); agol {} (bad {}); page_void {}; skips: no_analysis {}, no_sample {}, no_location {}, unjoined {}, riss_station {}, riss_witness {}, value {}, date {}, clock {}, frame {}",
         records.len(),
-        bin.len(),
+        tsv.len(),
+        roundtrip.len(),
         results.len(),
         tsk.result_nokey,
         analysis.len(),
@@ -965,19 +944,22 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_counts_records() {
+    fn tsv_roundtrip_preserves_measured_values() {
         let records = vec![
             record([1.0, 2.0, 3.0], 0.4, 8.0e8),
             record([4.0, 5.0, 6.0], 0.7, 8.0e8 + 1.0),
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + 2 * REC_BYTES);
-        assert_eq!(read_bin(&bytes), Some(2));
-        assert!(read_bin(b"X").is_none());
-        assert!(read_bin(&bytes[..bytes.len() - 1]).is_none());
-        let mut bad = bytes.clone();
-        bad[0] = b'X';
-        assert!(read_bin(&bad).is_none());
+        let tsv = write_wire_tsv(&records).unwrap();
+        let parsed = parse_wire_tsv(&tsv).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0][3], 0.4);
+        assert_eq!(parsed[1][3], 0.7);
+        assert_eq!(parsed[1][4], 8.0e8 + 1.0);
+        assert!(parse_wire_tsv("X").is_none());
+        assert!(parse_wire_tsv(&tsv[..tsv.len() - 2]).is_none());
+        let mut bad_tsv = tsv.clone();
+        bad_tsv.push_str("notacolumn\n");
+        assert!(parse_wire_tsv(&bad_tsv).is_none());
     }
 
     #[test]

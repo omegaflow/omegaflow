@@ -1,17 +1,17 @@
 use omegaflow::archivar::fetch_raw_bytes_headers;
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
 use omegaflow::archivar::json::{JsonVal, jpath_val, jstr, parse_json, scalar_of};
+use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
-use omegaflow_harvest::table::{Table, arg_or, arg_value, emit, has_flag, stat};
+use omegaflow_harvest::table::{Table, arg_or, arg_value, has_flag, stat};
 
-const MAGIC: [u8; 4] = *b"OAQ3";
 const NETLOC: &str = "api.openaq.org";
 const FORMAT: &str = "openaq";
 const COMPILER: &str = "tools/harvest/src/bin/openaq_compiler.rs";
 const KEY_NAME: &str = "OPENAQ_API_KEY";
 const PARAMETER: &str = "pm25";
 const DEFAULT_URL: &str = "https://api.openaq.org/v3/sensors/{station}/measurements?limit=1&datetime_from={yesterday}T00:00:00Z";
-const DEFAULT_OUT: &str = "openaq.bin";
+const DEFAULT_OUT: &str = "openaq.json";
 
 fn secret(name: &str) -> Option<String> {
     if let Ok(value) = std::env::var(name) {
@@ -155,9 +155,36 @@ fn main() {
     }
     let out = arg_or(&args, "--out", DEFAULT_OUT);
     let netloc = arg_or(&args, "--netloc", NETLOC);
-    if !emit(&src, &out, &table, MAGIC, &netloc, FORMAT, COMPILER) {
+    if std::path::Path::new(&out)
+        .extension()
+        .is_some_and(|e| e == "bin")
+    {
+        eprintln!("{out}: a .bin derivative is refused; write the raw JSON response");
         std::process::exit(1);
     }
+    if let Some(parent) = std::path::Path::new(&out).parent() {
+        if !parent.as_os_str().is_empty() {
+            if let Err(e) = std::fs::create_dir_all(parent) {
+                eprintln!("create {} void: {e}", parent.display());
+                std::process::exit(1);
+            }
+        }
+    }
+    if std::fs::write(&out, &bytes).is_err() {
+        eprintln!("write {out} returned void");
+        std::process::exit(1);
+    }
+    let digest = sha256_hex(&bytes);
+    println!("url local/{netloc}/{out}");
+    println!("origin {src}");
+    println!("compiler {COMPILER}");
+    println!("format {FORMAT}");
+    println!("sha256 {digest}");
+    eprintln!(
+        "{out}: {} rows, {} raw JSON bytes, sha256 {digest}",
+        table.rows.len(),
+        bytes.len()
+    );
     if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }

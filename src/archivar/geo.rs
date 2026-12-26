@@ -114,6 +114,238 @@ pub fn parse_ersstv5_csv(text: &str, lsk: &crate::lsk::LeapSeconds) -> Vec<GeoRe
     records
 }
 
+const OSM_PHENOMENON: &str = "Temperatur";
+const OSM_UNIT: &str = "°C";
+const OOI_STATION_LAT: f64 = 46.05;
+const OOI_STATION_LON: f64 = -125.0;
+
+fn osm_coords(obj: &crate::archivar::json::JsonVal) -> Option<(f64, f64)> {
+    use crate::archivar::json::{JsonVal, jpath_val, scalar_of};
+    if let (Some(lat_v), Some(lon_v)) = (jpath_val(obj, "lat"), jpath_val(obj, "lon")) {
+        if let (Some(lat), Some(lon)) = (scalar_of(lat_v), scalar_of(lon_v)) {
+            return Some((lat, lon));
+        }
+    }
+    if let Some(JsonVal::Arr(a)) = jpath_val(obj, "coordinates") {
+        if a.len() >= 2 {
+            let lon = scalar_of(&a[0])?;
+            let lat = scalar_of(&a[1])?;
+            return Some((lat, lon));
+        }
+    }
+    let lat = jpath_val(obj, "coordinates.latitude").and_then(scalar_of)?;
+    let lon = jpath_val(obj, "coordinates.longitude").and_then(scalar_of)?;
+    Some((lat, lon))
+}
+
+fn osm_detail_record(
+    detail: &crate::archivar::json::JsonVal,
+    lsk: &crate::archivar::LeapSeconds,
+) -> Option<GeoRec> {
+    use crate::archivar::json::{JsonVal, jpath_val, jstr, scalar_of};
+    let coords = match jpath_val(detail, "currentLocation.coordinates") {
+        Some(JsonVal::Arr(a)) if a.len() >= 2 => a,
+        _ => return None,
+    };
+    let lon = scalar_of(&coords[0])?;
+    let lat = scalar_of(&coords[1])?;
+    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return None;
+    }
+    let sensors = match jpath_val(detail, "sensors") {
+        Some(JsonVal::Arr(a)) => a,
+        _ => return None,
+    };
+    for sensor in sensors {
+        if jstr(sensor, "title").as_deref() != Some(OSM_PHENOMENON) {
+            continue;
+        }
+        if jstr(sensor, "unit").as_deref() != Some(OSM_UNIT) {
+            continue;
+        }
+        let value = match jpath_val(sensor, "lastMeasurement.value") {
+            Some(v) => scalar_of(v),
+            None => continue,
+        }?;
+        if !value.is_finite() {
+            continue;
+        }
+        let t = jstr(sensor, "lastMeasurement.createdAt")
+            .and_then(|ts| crate::archivar::parse_iso_tdb(&ts, lsk))?;
+        return Some(GeoRec {
+            t,
+            lat,
+            lon,
+            alt: 0.0,
+            freq: 0.0,
+            bin_width: 0.0,
+            val: value,
+            comp: COMP_OSM_TEMP,
+            station: 0,
+        });
+    }
+    None
+}
+
+fn osm_row_record(
+    row: &crate::archivar::json::JsonVal,
+    lsk: &crate::archivar::LeapSeconds,
+) -> Option<GeoRec> {
+    use crate::archivar::json::{jpath_val, jstr, scalar_of};
+    if let Some(phenomenon) = jstr(row, "phenomenon") {
+        if phenomenon != OSM_PHENOMENON {
+            return None;
+        }
+    }
+    if let Some(unit) = jstr(row, "unit") {
+        if unit != OSM_UNIT {
+            return None;
+        }
+    }
+    let value = scalar_of(&jpath_val(row, "value")?.clone())?;
+    if !value.is_finite() {
+        return None;
+    }
+    let (lat, lon) = osm_coords(row)?;
+    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return None;
+    }
+    let stamp = jstr(row, "createdAt").or_else(|| jstr(row, "timestamp"))?;
+    let t = crate::archivar::parse_iso_tdb(&stamp, lsk)?;
+    Some(GeoRec {
+        t,
+        lat,
+        lon,
+        alt: 0.0,
+        freq: 0.0,
+        bin_width: 0.0,
+        val: value,
+        comp: COMP_OSM_TEMP,
+        station: 0,
+    })
+}
+
+pub fn parse_opensensemap_text(
+    text: &str,
+    lsk: &crate::archivar::LeapSeconds,
+) -> Option<Vec<GeoRec>> {
+    use crate::archivar::json::{JsonVal, parse_json};
+    let json = parse_json(text)?;
+    let items = match json {
+        JsonVal::Arr(a) => a,
+        JsonVal::Obj(map) => vec![JsonVal::Obj(map)],
+        _ => return None,
+    };
+    let mut records = Vec::new();
+    for item in &items {
+        if let Some(r) = osm_detail_record(item, lsk) {
+            records.push(r);
+            continue;
+        }
+        if let Some(r) = osm_row_record(item, lsk) {
+            records.push(r);
+        }
+    }
+    if records.is_empty() {
+        return None;
+    }
+    records.sort_by(|a, b| {
+        a.t.total_cmp(&b.t)
+            .then(a.lat.total_cmp(&b.lat))
+            .then(a.lon.total_cmp(&b.lon))
+    });
+    Some(records)
+}
+
+pub fn parse_opensensemap_json(bytes: &[u8]) -> Option<Vec<GeoRec>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let lsk = crate::archivar::embedded_lsk()?;
+    parse_opensensemap_text(text, &lsk)
+}
+
+fn ooi_parse_time(s: &str) -> Option<f64> {
+    if s.len() < 19 {
+        return None;
+    }
+    let y: i64 = s.get(0..4)?.parse().ok()?;
+    let mo: i64 = s.get(5..7)?.parse().ok()?;
+    let d: i64 = s.get(8..10)?.parse().ok()?;
+    let h: i64 = s.get(11..13)?.parse().ok()?;
+    let mi: i64 = s.get(14..16)?.parse().ok()?;
+    let se: i64 = s.get(17..19)?.parse().ok()?;
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || se > 60 {
+        return None;
+    }
+    let days = crate::lsk::days_from_civil(y, mo, d)?;
+    Some(days as f64 * 86400.0 + (h * 3600 + mi * 60 + se) as f64)
+}
+
+pub fn parse_ooi_pco2_csv(bytes: &[u8]) -> Option<Vec<GeoRec>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut header: Option<Vec<String>> = None;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = t.split(',').collect();
+        if header.is_none() {
+            header = Some(cols.iter().map(|c| c.trim().to_string()).collect());
+            continue;
+        }
+        let names = header.as_ref()?;
+        let Some(ti) = names.iter().position(|n| n == "time") else {
+            continue;
+        };
+        let Some(time_s) = cols.get(ti).and_then(|v| ooi_parse_time(v.trim())) else {
+            continue;
+        };
+        let Some(pi) = names
+            .iter()
+            .position(|n| n == "surface_partial_pressure_of_carbon_dioxide_in_sea_water")
+        else {
+            return None;
+        };
+        let Some(pco2) = cols.get(pi).and_then(|v| v.trim().parse::<f64>().ok()) else {
+            continue;
+        };
+        if !pco2.is_finite() || pco2 <= 0.0 {
+            continue;
+        }
+        let freq = crate::archivar::spectral::SPECTRAL_NO_BAND;
+        out.push(GeoRec {
+            t: time_s,
+            lat: OOI_STATION_LAT,
+            lon: OOI_STATION_LON,
+            alt: 0.0,
+            freq,
+            bin_width: 3600.0,
+            val: pco2,
+            comp: 0,
+            station: 0,
+        });
+        if let Some(si) = names.iter().position(|n| n == "sea_surface_temperature") {
+            if let Some(sst) = cols.get(si).and_then(|v| v.trim().parse::<f64>().ok()) {
+                if sst.is_finite() {
+                    out.push(GeoRec {
+                        t: time_s,
+                        lat: OOI_STATION_LAT,
+                        lon: OOI_STATION_LON,
+                        alt: 0.0,
+                        freq,
+                        bin_width: 3600.0,
+                        val: sst,
+                        comp: 1,
+                        station: 0,
+                    });
+                }
+            }
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
 pub const REC_BYTES: usize = 60;
 pub const GBCO_REC_BYTES: usize = 24;
 pub const SMG_REC_BYTES: usize = 64;
@@ -371,6 +603,129 @@ pub struct GbcoRec {
     pub elev: f64,
 }
 
+pub const WIRE_TSV_HEADER: &str =
+    "tdb_s\tx_icrs_m\ty_icrs_m\tz_icrs_m\tvalue\tttl_s\tcadence_s\tkernel_id\tforce_id\tflag";
+
+pub const GEO_REC_TSV_HEADER: &str =
+    "t_tdb_s\tlat_deg\tlon_deg\talt_m\tfreq_hz\tbin_width\tvalue\tcomp\tstation";
+
+pub fn write_wire_tsv(records: &[[f64; 26]]) -> Option<String> {
+    let mut out = String::from(WIRE_TSV_HEADER);
+    out.push('\n');
+    for r in records {
+        let cols = [r[4], r[0], r[1], r[2], r[3], r[5], r[6], r[8], r[9], r[25]];
+        if cols.iter().any(|v| !v.is_finite()) {
+            return None;
+        }
+        for (i, v) in cols.iter().enumerate() {
+            if i > 0 {
+                out.push('\t');
+            }
+            out.push_str(&format!("{v}"));
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
+pub fn parse_wire_tsv(text: &str) -> Option<Vec<[f64; 26]>> {
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != WIRE_TSV_HEADER {
+        return None;
+    }
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 10 {
+            return None;
+        }
+        let mut vals = [0.0f64; 10];
+        for (i, col) in cols.iter().enumerate() {
+            let v = col.trim().parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            vals[i] = v;
+        }
+        let mut r = [0.0f64; 26];
+        r[4] = vals[0];
+        r[0] = vals[1];
+        r[1] = vals[2];
+        r[2] = vals[3];
+        r[3] = vals[4];
+        r[5] = vals[5];
+        r[6] = vals[6];
+        r[8] = vals[7];
+        r[9] = vals[8];
+        r[25] = vals[9];
+        out.push(r);
+    }
+    Some(out)
+}
+
+pub fn write_geo_records_tsv(records: &[GeoRec]) -> Option<String> {
+    let mut out = String::from(GEO_REC_TSV_HEADER);
+    out.push('\n');
+    for r in records {
+        let nums = [r.t, r.lat, r.lon, r.alt, r.freq, r.bin_width, r.val];
+        if nums.iter().any(|v| !v.is_finite()) {
+            return None;
+        }
+        for (i, v) in nums.iter().enumerate() {
+            if i > 0 {
+                out.push('\t');
+            }
+            out.push_str(&format!("{v}"));
+        }
+        out.push_str(&format!("\t{}\t{}\n", r.comp, r.station));
+    }
+    Some(out)
+}
+
+pub fn parse_geo_records_tsv(text: &str) -> Option<Vec<GeoRec>> {
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != GEO_REC_TSV_HEADER {
+        return None;
+    }
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 9 {
+            return None;
+        }
+        let mut nums = [0.0f64; 7];
+        for (i, col) in cols.iter().take(7).enumerate() {
+            let v = col.trim().parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            nums[i] = v;
+        }
+        let comp = cols[7].trim().parse::<u32>().ok()?;
+        let station = cols[8].trim().parse::<u32>().ok()?;
+        out.push(GeoRec {
+            t: nums[0],
+            lat: nums[1],
+            lon: nums[2],
+            alt: nums[3],
+            freq: nums[4],
+            bin_width: nums[5],
+            val: nums[6],
+            comp,
+            station,
+        });
+    }
+    Some(out)
+}
+
 pub fn magic_of(format: &str) -> Option<[u8; 4]> {
     match format {
         "bgr_infrasound" => Some(MAGIC_BGR),
@@ -382,7 +737,6 @@ pub fn magic_of(format: &str) -> Option<[u8; 4]> {
         "ceein_infrasound" => Some(MAGIC_CEIN),
         "iers_eop_c04_lod" => Some(MAGIC_IERS_LOD),
         "black_marble_vnp46a3_nightlight" => Some(MAGIC_VNP46A3),
-        "ghsl_built_s" => Some(MAGIC_GHSL),
         "epa_aqs_pm25" => Some(MAGIC_EPA_AQS),
         "epa_aqs_voc" => Some(MAGIC_EPA_AQS_VOC),
         "fmi_gic" => Some(MAGIC_GIC),
@@ -451,7 +805,6 @@ pub fn comp_max(format: &str) -> Option<u32> {
         "ceein_infrasound" => Some(COMP_CEIN_MAX),
         "iers_eop_c04_lod" => Some(COMP_IERS_LOD_MAX),
         "black_marble_vnp46a3_nightlight" => Some(COMP_VNP46A3_MAX),
-        "ghsl_built_s" => Some(COMP_GHSL_MAX),
         "epa_aqs_pm25" => Some(COMP_EPA_AQS_MAX),
         "epa_aqs_voc" => Some(COMP_EPA_AQS_VOC_MAX),
         "fmi_gic" => Some(COMP_GIC_MAX),
@@ -813,6 +1166,67 @@ pub fn parse_gmr(bytes: &[u8]) -> Option<Vec<GbcoRec>> {
         out.push(GbcoRec { lat, lon, elev });
     }
     Some(out)
+}
+
+pub fn parse_geotiff_elevation(bytes: &[u8]) -> Option<Vec<GbcoRec>> {
+    let img = crate::archivar::tiff::parse_tiff(bytes)?;
+    if img.pixels.is_empty() || img.samples_per_pixel == 0 {
+        return None;
+    }
+    let first_bits = *img.bits_per_sample.first()?;
+    if first_bits != 32 {
+        return None;
+    }
+    let geo = img.geo.as_ref()?;
+    let mut bytes_per_pixel = 0usize;
+    for &b in &img.bits_per_sample {
+        if b % 8 != 0 {
+            return None;
+        }
+        bytes_per_pixel += (b / 8) as usize;
+    }
+    if bytes_per_pixel == 0 {
+        return None;
+    }
+    let width = img.width as usize;
+    let height = img.height as usize;
+    let expected = width
+        .checked_mul(bytes_per_pixel)
+        .and_then(|row| row.checked_mul(height))?;
+    if img.pixels.len() < expected {
+        return None;
+    }
+    let mut recs = Vec::new();
+    for row in 0..height {
+        for col in 0..width {
+            let lon = geo.x0 + (col as f64 + 0.5) * geo.dx;
+            let lat = geo.y0 + (row as f64 + 0.5) * geo.dy;
+            if !lat.is_finite()
+                || !lon.is_finite()
+                || !(-90.0..=90.0).contains(&lat)
+                || !(-180.0..=180.0).contains(&lon)
+            {
+                continue;
+            }
+            let off = (row * width + col) * bytes_per_pixel;
+            let Some(v) = img.pixels.get(off..off + 4) else {
+                continue;
+            };
+            let Ok(b) = <[u8; 4]>::try_from(v) else {
+                continue;
+            };
+            let elev = f32::from_le_bytes(b);
+            if !elev.is_finite() {
+                continue;
+            }
+            recs.push(GbcoRec {
+                lat,
+                lon,
+                elev: elev as f64,
+            });
+        }
+    }
+    (!recs.is_empty()).then_some(recs)
 }
 
 pub fn write_emod(records: &[GbcoRec]) -> Vec<u8> {
@@ -1439,46 +1853,10 @@ mod tests {
     }
 
     #[test]
-    fn ghsl_built_surface_roundtrip() {
-        let magic = magic_of("ghsl_built_s").expect("the raster format has a magic");
-        assert_eq!(magic, MAGIC_GHSL);
-        assert_eq!(comp_max("ghsl_built_s"), Some(COMP_GHSL_MAX));
-        assert_ne!(magic, MAGIC_VNP46A3);
-        let records = vec![
-            GeoRec {
-                t: 1577836800.0,
-                lat: 51.5,
-                lon: 7.0,
-                alt: 0.0,
-                freq: 0.0,
-                bin_width: 0.0,
-                val: 4120.0,
-                comp: COMP_GHSL_BUILT,
-                station: 0,
-            },
-            GeoRec {
-                t: 1577836800.0,
-                lat: -33.87,
-                lon: 151.21,
-                alt: 0.0,
-                freq: 0.0,
-                bin_width: 0.0,
-                val: 0.0,
-                comp: COMP_GHSL_BUILT,
-                station: 0,
-            },
-        ];
-        let bytes = write_bin(magic, &records);
-        let parsed = parse_bin(magic, &bytes).unwrap();
-        assert_eq!(parsed.len(), records.len());
-        for (a, b) in parsed.iter().zip(records.iter()) {
-            assert_eq!(a.t, b.t);
-            assert_eq!(a.lat, b.lat);
-            assert_eq!(a.lon, b.lon);
-            assert_eq!(a.val, b.val);
-            assert_eq!(a.comp, b.comp);
-        }
-        assert!(parse_bin(MAGIC_VNP46A3, &bytes).is_none());
+    fn ghsl_raw_has_no_binary_magic() {
+        assert_eq!(magic_of("ghsl_built_s"), None);
+        assert_eq!(comp_max("ghsl_built_s"), None);
+        assert_ne!(MAGIC_GHSL, MAGIC_VNP46A3);
     }
 
     #[test]

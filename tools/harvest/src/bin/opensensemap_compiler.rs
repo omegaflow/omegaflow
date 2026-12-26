@@ -1,17 +1,11 @@
-use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw;
-use omegaflow::archivar::geo::{COMP_OSM_TEMP, GeoRec, MAGIC_OSM, parse_bin, write_bin};
-use omegaflow::archivar::json::{JsonVal, jpath_val, jstr, parse_json, scalar_of};
-use omegaflow::archivar::parse_iso_tdb;
+use omegaflow::archivar::geo::parse_opensensemap_text;
 use omegaflow::cdn::keep_local;
-use omegaflow::witness::{FieldIdentity, magic_identity};
+use omegaflow::sha256::sha256_hex;
 
 const NETLOC: &str = "api.opensensemap.org";
-const BOXES_URL: &str =
-    "https://api.opensensemap.org/boxes?bbox=7.5,47.5,8.5,48.5&phenomenon=Temperatur";
-const PHENOMENON: &str = "Temperatur";
-const UNIT_CELSIUS: &str = "°C";
+const DEFAULT_URL: &str = "https://api.opensensemap.org/boxes/data?bbox=7.5,47.5,8.5,48.5&phenomenon=Temperatur&from=2026-12-20T00:00:00Z&to=2026-12-21T00:00:00Z&format=json";
 
 fn arg_value(args: &[String], key: &str) -> Option<String> {
     args.iter()
@@ -20,190 +14,42 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
         .cloned()
 }
 
-fn witness_identity(magic: [u8; 4]) -> Result<(), String> {
-    match magic_identity(magic) {
-        Some(FieldIdentity::Oscillator) => Ok(()),
-        Some(other) => Err(format!(
-            "{} reads {:?}, not an oscillator — the asset stays unwritten",
-            String::from_utf8_lossy(&magic),
-            other
-        )),
-        None => Err(format!(
-            "{} reads no identity — the asset stays unwritten",
-            String::from_utf8_lossy(&magic)
-        )),
-    }
-}
-
-fn box_ids(body: &str) -> Vec<String> {
-    let Some(json) = parse_json(body) else {
-        return Vec::new();
-    };
-    let JsonVal::Arr(arr) = json else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for box_val in arr {
-        if let Some(id) = jstr(&box_val, "_id") {
-            out.push(id);
-        }
-    }
-    out
-}
-
-fn extract_temperature(detail: &JsonVal, lsk: &LeapSeconds) -> Option<(f64, f64, f64, f64)> {
-    let coords = match jpath_val(detail, "currentLocation.coordinates") {
-        Some(JsonVal::Arr(a)) if a.len() >= 2 => a,
-        _ => return None,
-    };
-    let lon = scalar_of(&coords[0])?;
-    let lat = scalar_of(&coords[1])?;
-    if !lat.is_finite() || !lon.is_finite() {
-        return None;
-    }
-    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
-        return None;
-    }
-    let sensors = match jpath_val(detail, "sensors") {
-        Some(JsonVal::Arr(a)) => a,
-        _ => return None,
-    };
-    for sensor in sensors {
-        if jstr(sensor, "title").as_deref() != Some(PHENOMENON) {
-            continue;
-        }
-        if jstr(sensor, "unit").as_deref() != Some(UNIT_CELSIUS) {
-            continue;
-        }
-        let value = match jpath_val(sensor, "lastMeasurement.value") {
-            Some(v) => scalar_of(v),
-            None => continue,
-        };
-        let Some(value) = value else { continue };
-        if !value.is_finite() {
-            continue;
-        }
-        let t = match jstr(sensor, "lastMeasurement.createdAt") {
-            Some(ts) => parse_iso_tdb(&ts, lsk),
-            None => None,
-        };
-        let Some(t) = t else { continue };
-        return Some((t, lat, lon, value));
-    }
-    None
-}
-
-fn to_records(details: &[(String, JsonVal)], lsk: &LeapSeconds) -> (Vec<GeoRec>, usize) {
-    let mut records = Vec::new();
-    let mut skipped = 0usize;
-    for (id, detail) in details {
-        match extract_temperature(detail, lsk) {
-            Some((t, lat, lon, value)) => {
-                records.push(GeoRec {
-                    t,
-                    lat,
-                    lon,
-                    alt: 0.0,
-                    freq: 0.0,
-                    bin_width: 0.0,
-                    val: value,
-                    comp: COMP_OSM_TEMP,
-                    station: 0,
-                });
-            }
-            None => {
-                skipped += 1;
-                eprintln!("{id}: no Temperatur °C measurement — the box stays unrecorded");
-            }
-        }
-    }
-    records.sort_by(|a, b| {
-        a.t.total_cmp(&b.t)
-            .then(a.lat.total_cmp(&b.lat))
-            .then(a.lon.total_cmp(&b.lon))
-    });
-    (records, skipped)
-}
-
 fn run(args: &[String]) -> Result<(), String> {
     let lsk = embedded_lsk().ok_or_else(|| {
         "the embedded naif0012.tls stays unread — the date→TDB step is unavailable".to_string()
     })?;
-    witness_identity(MAGIC_OSM)?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(args, "--out") {
         Some(v) => v,
-        None => format!("data/{NETLOC}/opensensemap_temperatur.bin"),
+        None => format!("data/{NETLOC}/opensensemap_temperatur.json"),
     };
-    let boxes_url = match arg_value(args, "--boxes-url") {
+    let url = match arg_value(args, "--url") {
         Some(v) => v,
-        None => BOXES_URL.to_string(),
+        None => match arg_value(args, "--boxes-url") {
+            Some(v) => v,
+            None => DEFAULT_URL.to_string(),
+        },
     };
-
-    let list_body =
-        fetch_raw(&boxes_url, None, &[]).ok_or_else(|| format!("{boxes_url}: fetch void"))?;
-    let mut ids = box_ids(&list_body);
-    ids.sort();
-    ids.dedup();
-    if ids.is_empty() {
-        return Err(format!(
-            "{boxes_url}: no box id — the asset stays unwritten (0 honored)"
-        ));
-    }
-
-    let mut details: Vec<(String, JsonVal)> = Vec::new();
-    let mut fetch_void = 0usize;
-    for id in &ids {
-        let url = format!("https://api.opensensemap.org/boxes/{id}");
-        match fetch_raw(&url, None, &[]) {
-            Some(body) => match parse_json(&body) {
-                Some(json) => details.push((id.clone(), json)),
-                None => {
-                    fetch_void += 1;
-                    eprintln!("{url}: json void");
-                }
-            },
-            None => {
-                fetch_void += 1;
-                eprintln!("{url}: fetch void");
-            }
+    let body = match arg_value(args, "--file") {
+        Some(path) => {
+            std::fs::read_to_string(&path).map_err(|e| format!("{path}: read void ({e})"))?
         }
-    }
-
-    let (records, skipped) = to_records(&details, &lsk);
-    if records.is_empty() {
-        return Err(format!(
-            "no temperature measurement left the harvest — {} boxes, {} fetch-void, {} skipped; the asset stays unwritten (0 honored)",
-            ids.len(),
-            fetch_void,
-            skipped
-        ));
-    }
-    let bytes = write_bin(MAGIC_OSM, &records);
+        None => fetch_raw(&url, None, &[]).ok_or_else(|| format!("{url}: fetch void"))?,
+    };
+    let records = parse_opensensemap_text(&body, &lsk)
+        .ok_or_else(|| format!("{url}: no temperature measurement left the raw JSON (0 honored)"))?;
     if let Some(parent) = std::path::Path::new(&out).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    std::fs::write(&out, &bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
-    match parse_bin(MAGIC_OSM, &bytes) {
-        Some(parsed) if parsed.len() == records.len() => {
-            eprintln!(
-                "{out}: {} temperature records ({} boxes, {} fetch-void, {} skipped), roundtrip parses",
-                parsed.len(),
-                ids.len(),
-                fetch_void,
-                skipped
-            );
-            Ok(())
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
         }
-        Some(parsed) => Err(format!(
-            "{out}: {} parsed vs {} written — the asset stays unverified",
-            parsed.len(),
-            records.len()
-        )),
-        None => Err(format!(
-            "{out}: roundtrip parse void — the asset stays unverified"
-        )),
-    }?;
+    }
+    std::fs::write(&out, body.as_bytes()).map_err(|e| format!("write {out} returned void: {e}"))?;
+    eprintln!(
+        "{out}: {} temperature records from raw JSON ({} B, sha256 {}), raw stays the asset",
+        records.len(),
+        body.len(),
+        sha256_hex(body.as_bytes())
+    );
     if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
@@ -222,6 +68,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omegaflow::archivar::LeapSeconds;
 
     fn test_lsk() -> LeapSeconds {
         LeapSeconds {
@@ -231,97 +78,44 @@ mod tests {
     }
 
     #[test]
-    fn osm_magic_is_an_oscillator() {
-        assert_eq!(magic_identity(MAGIC_OSM), Some(FieldIdentity::Oscillator));
-        assert!(witness_identity(MAGIC_OSM).is_ok());
-    }
-
-    #[test]
-    fn box_ids_reads_the_list() {
-        let body = r#"[{"_id":"abc","name":"a"},{"_id":"def","name":"b"}]"#;
-        assert_eq!(box_ids(body), vec!["abc".to_string(), "def".to_string()]);
-        assert!(box_ids(r#"{"_id":"x"}"#).is_empty());
-        assert!(box_ids("").is_empty());
-    }
-
-    #[test]
-    fn extract_matches_the_variable_sensor_index() {
+    fn raw_measurement_rows_keep_celsius_and_skip_other_units() {
         let lsk = test_lsk();
-        let detail = parse_json(
-            r#"{"currentLocation":{"coordinates":[7.854586,47.965607]},"sensors":[
-            {"title":"PM10","unit":"µg/m³","lastMeasurement":{"value":"3.17","createdAt":"2026-09-23T17:25:09.195Z"}},
-            {"title":"PM2.5","unit":"µg/m³","lastMeasurement":{"value":"2.93","createdAt":"2026-09-23T17:25:09.195Z"}},
-            {"title":"Temperatur","unit":"°C","lastMeasurement":{"value":"16.20","createdAt":"2026-09-23T17:25:09.195Z"}}
-            ]}"#,
-        )
-        .unwrap();
-        let (t, lat, lon, value) = extract_temperature(&detail, &lsk).unwrap();
-        assert!(t.is_finite());
-        assert!((lat - 47.965607).abs() < 1e-9);
-        assert!((lon - 7.854586).abs() < 1e-9);
-        assert!((value - 16.20).abs() < 1e-9);
+        let body = r#"[
+            {"phenomenon":"Temperatur","unit":"°C","value":"16.20","lat":47.965607,"lon":7.854586,"createdAt":"2026-09-23T17:25:09.195Z"},
+            {"phenomenon":"Temperatur","unit":"°F","value":"61.0","lat":47.0,"lon":7.0,"createdAt":"2026-09-23T17:25:09.195Z"},
+            {"phenomenon":"Temperatur","unit":"°C","value":"-12.5","lat":47.0,"lon":7.0,"createdAt":"2026-09-23T17:25:09.195Z"}
+        ]"#;
+        let records = parse_opensensemap_text(body, &lsk).expect("raw JSON parses");
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].val, -12.5);
+        assert_eq!(records[1].val, 16.20);
+        assert!((records[1].lat - 47.965607).abs() < 1e-9);
+        assert!((records[1].lon - 7.854586).abs() < 1e-9);
+        assert_eq!(records[0].comp, omegaflow::archivar::geo::COMP_OSM_TEMP);
     }
 
     #[test]
-    fn extract_skips_a_non_celsius_unit_and_a_missing_value() {
+    fn raw_detail_object_reads_the_temperatur_sensor() {
         let lsk = test_lsk();
-        let fahrenheit = parse_json(
-            r#"{"currentLocation":{"coordinates":[7.0,47.0]},"sensors":[
-            {"title":"Temperatur","unit":"°F","lastMeasurement":{"value":"61.0","createdAt":"2026-09-23T17:25:09.195Z"}}
-            ]}"#,
-        )
-        .unwrap();
-        assert!(extract_temperature(&fahrenheit, &lsk).is_none());
-
-        let no_value = parse_json(
-            r#"{"currentLocation":{"coordinates":[7.0,47.0]},"sensors":[
-            {"title":"Temperatur","unit":"°C","lastMeasurement":{"createdAt":"2026-09-23T17:25:09.195Z"}}
-            ]}"#,
-        )
-        .unwrap();
-        assert!(extract_temperature(&no_value, &lsk).is_none());
-    }
-
-    #[test]
-    fn extract_admits_negative_and_zero_temperature() {
-        let lsk = test_lsk();
-        let frozen = parse_json(
-            r#"{"currentLocation":{"coordinates":[7.0,47.0]},"sensors":[
-            {"title":"Temperatur","unit":"°C","lastMeasurement":{"value":"-12.5","createdAt":"2026-09-23T17:25:09.195Z"}}
-            ]}"#,
-        )
-        .unwrap();
-        let (_, _, _, value) = extract_temperature(&frozen, &lsk).unwrap();
-        assert!((value - (-12.5)).abs() < 1e-9);
-
-        let zero = parse_json(
-            r#"{"currentLocation":{"coordinates":[7.0,47.0]},"sensors":[
-            {"title":"Temperatur","unit":"°C","lastMeasurement":{"value":"0","createdAt":"2026-09-23T17:25:09.195Z"}}
-            ]}"#,
-        )
-        .unwrap();
-        let (_, _, _, value) = extract_temperature(&zero, &lsk).unwrap();
-        assert_eq!(value, 0.0);
-    }
-
-    #[test]
-    fn record_roundtrip_preserves_the_geo_shape() {
-        let lsk = test_lsk();
-        let detail = parse_json(
-            r#"{"currentLocation":{"coordinates":[7.854586,47.965607]},"sensors":[
-            {"title":"Temperatur","unit":"°C","lastMeasurement":{"value":"16.20","createdAt":"2026-09-23T17:25:09.195Z"}}
-            ]}"#,
-        )
-        .unwrap();
-        let (records, skipped) = to_records(&[("abc".to_string(), detail)], &lsk);
-        assert_eq!(skipped, 0);
+        let body = r#"[
+            {"currentLocation":{"coordinates":[7.854586,47.965607]},"sensors":[
+                {"title":"PM10","unit":"µg/m³","lastMeasurement":{"value":"3.17","createdAt":"2026-09-23T17:25:09.195Z"}},
+                {"title":"Temperatur","unit":"°C","lastMeasurement":{"value":"16.20","createdAt":"2026-09-23T17:25:09.195Z"}}
+            ]}
+        ]"#;
+        let records = parse_opensensemap_text(body, &lsk).expect("raw detail parses");
         assert_eq!(records.len(), 1);
-        assert_eq!(records[0].comp, COMP_OSM_TEMP);
-        assert_eq!(records[0].freq, 0.0);
-        assert_eq!(records[0].bin_width, 0.0);
-        let bytes = write_bin(MAGIC_OSM, &records);
-        let parsed = parse_bin(MAGIC_OSM, &bytes).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert!((parsed[0].val - 16.20).abs() < 1e-9);
+        assert_eq!(records[0].val, 16.20);
+        let expect =
+            omegaflow::archivar::parse_iso_tdb("2026-09-23T17:25:09.195Z", &lsk).unwrap();
+        assert!((records[0].t - expect).abs() < 1e-9);
+    }
+
+    #[test]
+    fn raw_without_celsius_measurement_is_refused() {
+        let lsk = test_lsk();
+        let fahrenheit = r#"[{"phenomenon":"Temperatur","unit":"°F","value":"61.0","lat":47.0,"lon":7.0,"createdAt":"2026-09-23T17:25:09.195Z"}]"#;
+        assert!(parse_opensensemap_text(fahrenheit, &lsk).is_none());
+        assert!(parse_opensensemap_text("", &lsk).is_none());
     }
 }

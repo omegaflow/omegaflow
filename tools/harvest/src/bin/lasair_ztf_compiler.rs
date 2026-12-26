@@ -1,7 +1,9 @@
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, load_env};
 use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
-use omegaflow::skydirection::{SkyBandSeries, SkyDirection, SkySample, parse_bin, write_bin};
+use omegaflow::skydirection::{
+    SkyBandSeries, SkyDirection, SkySample, parse_directions_csv, write_directions_csv,
+};
 use std::collections::HashMap;
 use std::process::Command;
 
@@ -203,12 +205,16 @@ fn main() {
             other => {
                 println!(
                     "lasair_ztf_compiler: unknown argument {other} — refused. usage:\n  \
-                     --out <lasair_ztf.bin> [--selected <cols>] [--tables <table>] [--conditions <expr>] [--limit <N>] [--offset <N>] [--ci-mode]"
+                     --out <lasair_ztf.csv> [--selected <cols>] [--tables <table>] [--conditions <expr>] [--limit <N>] [--offset <N>] [--ci-mode]"
                 );
                 return;
             }
         }
         i += 1;
+    }
+    if args.iter().any(|a| a == "--out-bin") {
+        println!("lasair_ztf_compiler: --out-bin refused — the direction CSV is the asset");
+        return;
     }
     let Some(out) = out_path else {
         println!("lasair_ztf_compiler: --out absent — the asset path is never silent");
@@ -292,23 +298,23 @@ fn main() {
         );
         return;
     }
-    let Some(bytes) = write_bin(&directions) else {
+    let Some(bytes) = write_directions_csv(&directions) else {
         println!(
             "lasair_ztf_compiler: a held direction is not finite or not serializable — the asset stays unwritten (0 honored)"
         );
         return;
     };
-    match parse_bin(&bytes) {
+    match parse_directions_csv(&bytes) {
         Some(parsed) if parsed.len() == directions.len() => {
             println!(
-                "lasair_ztf_compiler: {out} holds {} direction record(s), {} bytes — the roundtrip reads back",
+                "lasair_ztf_compiler: {out} holds {} direction record(s), {} bytes — the CSV roundtrip reads back",
                 parsed.len(),
                 bytes.len()
             );
         }
         _ => {
             println!(
-                "lasair_ztf_compiler: the roundtrip does not read back — the asset stays unwritten"
+                "lasair_ztf_compiler: the CSV roundtrip does not read back — the asset stays unwritten"
             );
             return;
         }

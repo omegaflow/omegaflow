@@ -3002,21 +3002,9 @@ field osha_number_density osha_number_density inverse-square em 1/m3 86400 0.0 0
 
 #[test]
 fn test_swarm_tec_reader_positions_and_values() {
-    let records: [[f64; 5]; 3] = [
-        [50.0, 10.0, 6800.0, 1_700_000_000.0, 12.5],
-        [-30.0, 200.0, 6900.0, 1_700_000_060.0, 3.25],
-        [0.0, 0.0, 0.0, 1_700_000_120.0, 9.0],
-    ];
-    let mut buf = Vec::new();
-    buf.extend_from_slice(b"SCTE");
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in &records {
-        for v in r {
-            buf.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    let path = std::env::temp_dir().join("omegaflow_swarm_tec_reader_test.bin");
-    std::fs::write(&path, &buf).unwrap();
+    let body = r#"{"parameters":[{"name":"Timestamp"},{"name":"Latitude"},{"name":"Longitude"},{"name":"Radius"},{"name":"Absolute_VTEC"}],"data":[["2023-11-14T22:13:20Z",50.0,10.0,6800000.0,12.5],["2023-11-14T22:14:20Z",-30.0,200.0,6900000.0,3.25],["2023-11-14T22:15:20Z",0.0,0.0,0.0,9.0]]}"#;
+    let path = std::env::temp_dir().join("omegaflow_swarm_tec_reader_test.json");
+    std::fs::write(&path, body).unwrap();
     let src = source_fixture(
         "swarm_tec",
         vec![Extract::Field(field_fixture(
@@ -3032,7 +3020,14 @@ fn test_swarm_tec_reader_positions_and_values() {
             let first = &channels[0].0;
             assert_eq!(first.name, "absolute_vertical_tec");
             assert_eq!(first.value, 12.5);
-            assert_eq!(first.epoch, lsk.unix_to_tdb(1_700_000_000.0).unwrap());
+            assert_eq!(
+                first.epoch,
+                lsk.unix_to_tdb(crate::lsk::days_from_civil(2023, 11, 14).unwrap() as f64 * 86400.0
+                    + 22.0 * 3600.0
+                    + 13.0 * 60.0
+                    + 20.0)
+                    .unwrap()
+            );
             let lat = 50.0_f64.to_radians();
             let lon = 10.0_f64.to_radians();
             let r = 6_800_000.0_f64;
@@ -10876,25 +10871,15 @@ fn trmm_lis_register_field_matches_component_name() {
 }
 
 #[test]
-fn glm_l1b_geo_series_roundtrip_and_component_name() {
-    let recs = vec![crate::geo::GeoRec {
-        t: 669_124_869.184,
-        lat: -33.7162944650696,
-        lon: -66.4323253483825,
-        alt: 0.0,
-        freq: 0.0,
-        bin_width: 0.0,
-        val: 1.867_074_491_567_66e-15,
-        comp: crate::geo::COMP_GLML1B_FLASH_ENERGY,
-        station: 0,
-    }];
-    let magic = crate::geo::magic_of("glm_l1b").expect("the glm_l1b format carries a magic");
-    let bytes = crate::geo::write_bin(magic, &recs);
-    let parsed =
-        super::extract::geo_series_parse_bin("glm_l1b", &bytes).expect("glm_l1b bin parses");
-    assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].val, 1.867_074_491_567_66e-15);
-    assert_eq!(parsed[0].comp, crate::geo::COMP_GLML1B_FLASH_ENERGY);
+fn glm_l1b_raw_netcdf_is_required_and_component_name_binds() {
+    let lsk = LeapSeconds {
+        delta_t_a: 32.184,
+        deltas: vec![(37.0, 1483228800.0)],
+    };
+    assert!(super::glm_l1b::parse_raw_with(b"GLM1\0\0\0\0", &lsk).is_none());
+    assert!(super::glm_l1b::parse_raw_with(b"not netcdf", &lsk).is_none());
+    let expect_t = super::glm_l1b::parse_raw_with(b"", &lsk);
+    assert!(expect_t.is_none());
     assert_eq!(
         crate::geo::comp_max("glm_l1b"),
         Some(crate::geo::COMP_GLML1B_MAX)
@@ -11696,28 +11681,44 @@ fn atdf_series_skips_absent_frequency() {
 }
 
 #[test]
-fn himawari_hsd_series_roundtrip_and_component_name() {
-    let seg = crate::hsd::AhiSegment {
-        columns: 2,
-        lines: 1,
-        bits_per_pixel: 11,
-        band: 7,
-        segment: 1,
-        satellite: 8,
-        resolution_m: 2000,
-        obs_sec: 729_777_632.0,
-        obs_present: 1,
-        calib_present: 1,
-        error_pixels: 0,
-        outside_scan_pixels: 0,
-        counts: Vec::new(),
-        radiance: vec![1.5, 2.5],
-    };
-    let bytes = crate::hsd::write_segment(&seg);
+fn himawari_hsd_raw_segment_series_and_component_name() {
+    let mut cal = vec![0u8; 32];
+    cal[0..2].copy_from_slice(&7u16.to_le_bytes());
+    cal[2..10].copy_from_slice(&3.9f64.to_le_bytes());
+    cal[10..12].copy_from_slice(&10u16.to_le_bytes());
+    cal[12..14].copy_from_slice(&0u16.to_le_bytes());
+    cal[14..16].copy_from_slice(&65535u16.to_le_bytes());
+    cal[16..24].copy_from_slice(&0.01f64.to_le_bytes());
+    cal[24..32].copy_from_slice(&0.5f64.to_le_bytes());
+    let cal_block_len = 3 + cal.len();
+    let header_len = (282 + 50 + cal_block_len + 259) as u32;
+    let mut bytes = Vec::new();
+    bytes.push(1u8);
+    bytes.extend_from_slice(&282u16.to_le_bytes());
+    let mut b1 = vec![0u8; 279];
+    b1[0..8].copy_from_slice(&59000.5f64.to_le_bytes());
+    b1[67..71].copy_from_slice(&header_len.to_le_bytes());
+    bytes.extend_from_slice(&b1);
+    bytes.push(2u8);
+    bytes.extend_from_slice(&50u16.to_le_bytes());
+    let mut b2 = vec![0u8; 47];
+    b2[0..2].copy_from_slice(&11u16.to_le_bytes());
+    b2[2..4].copy_from_slice(&2u16.to_le_bytes());
+    b2[4..6].copy_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&b2);
+    bytes.push(5u8);
+    bytes.extend_from_slice(&(cal_block_len as u16).to_le_bytes());
+    bytes.extend_from_slice(&cal);
+    bytes.push(11u8);
+    bytes.extend_from_slice(&259u16.to_le_bytes());
+    bytes.extend_from_slice(&vec![0u8; 256]);
+    for p in [100u16, 200] {
+        bytes.extend_from_slice(&p.to_le_bytes());
+    }
     let parsed =
-        super::extract::series_parse_bin("himawari_hsd", &bytes).expect("himawari series parses");
+        super::extract::series_parse_bin("himawari_hsd", &bytes).expect("raw HSD series parses");
     assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].0, seg.obs_sec);
+    assert_eq!(parsed[0].0, (59000.5 - 40587.0) * 86400.0);
     assert_eq!(parsed[0].1, 2.0);
     assert_eq!(parsed[0].2, crate::hsd::COMP_RADIANCE);
     assert_eq!(
@@ -13647,4 +13648,78 @@ fn every_timestamp_in_the_register_parses_as_rfc3339() {
         checked >= 40,
         "only {checked} timestamps found — the scan is blind (measured floor: 42 on 2026-10-27)"
     );
+}
+
+#[test]
+fn wire_tsv_roundtrip_preserves_values_and_units_time() {
+    let mut r = [0.0f64; 26];
+    r[0] = 1.5e11;
+    r[1] = -2.5e10;
+    r[2] = 6.3e6;
+    r[3] = 288.95;
+    r[4] = 8.0e8;
+    r[5] = 2592000.0;
+    r[6] = 86400.0;
+    r[8] = 4.0;
+    r[9] = 5.0;
+    r[25] = 1.0;
+    let text = crate::geo::write_wire_tsv(&[r]).expect("wire tsv writes");
+    assert!(text.contains("value"));
+    assert!(text.contains("288.95"));
+    let parsed = crate::geo::parse_wire_tsv(&text).expect("wire tsv parses");
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0], r);
+    assert!(crate::geo::parse_wire_tsv("X").is_none());
+    let mut bad = [0.0f64; 26];
+    bad[3] = f64::NAN;
+    assert!(crate::geo::write_wire_tsv(&[bad]).is_none());
+}
+
+#[test]
+fn geo_record_tsv_reads_fdsn_waveform_values() {
+    let rec = crate::geo::GeoRec {
+        t: 8.0e8,
+        lat: -34.945981,
+        lon: -106.457133,
+        alt: 1671.0,
+        freq: 0.0,
+        bin_width: 0.0,
+        val: 1.25e-4,
+        comp: crate::geo::COMP_FDSN_BDF,
+        station: 0,
+    };
+    let text = crate::geo::write_geo_records_tsv(&[rec]).expect("geo tsv writes");
+    let parsed = crate::geo::parse_geo_records_tsv(&text).expect("geo tsv parses");
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0].t, 8.0e8);
+    assert_eq!(parsed[0].lat, -34.945981);
+    assert_eq!(parsed[0].lon, -106.457133);
+    assert_eq!(parsed[0].alt, 1671.0);
+    assert_eq!(parsed[0].val, 1.25e-4);
+    assert_eq!(parsed[0].comp, crate::geo::COMP_FDSN_BDF);
+    let from_extract = super::extract::geo_series_parse_bin("fdsn_waveform", text.as_bytes())
+        .expect("extract reads fdsn tsv");
+    assert_eq!(from_extract.len(), 1);
+    assert_eq!(from_extract[0].val, 1.25e-4);
+    assert!(crate::geo::parse_geo_records_tsv("X").is_none());
+}
+
+#[test]
+fn las_tsv_reads_measured_point_components() {
+    let sample = crate::las::las_series::LasSample {
+        t_tdb: 3.9e8,
+        x: 1.4e11,
+        y: -2.1e10,
+        z: 6.4e6,
+        intensity: 42,
+        classification: 2,
+    };
+    let text = crate::las::las_series::write_tsv(&[sample]).expect("las tsv writes");
+    let parsed = crate::las::las_series::parse_series(text.as_bytes()).expect("las tsv parses");
+    assert_eq!(parsed.len(), 5);
+    assert_eq!(parsed[0], (3.9e8, 1.4e11, crate::geo::COMP_LAS_X));
+    assert_eq!(parsed[1], (3.9e8, -2.1e10, crate::geo::COMP_LAS_Y));
+    assert_eq!(parsed[2], (3.9e8, 6.4e6, crate::geo::COMP_LAS_Z));
+    assert_eq!(parsed[3], (3.9e8, 42.0, crate::geo::COMP_LAS_INTENSITY));
+    assert_eq!(parsed[4], (3.9e8, 2.0, crate::geo::COMP_LAS_CLASSIFICATION));
 }

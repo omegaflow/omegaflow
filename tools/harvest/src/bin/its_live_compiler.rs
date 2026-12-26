@@ -1,6 +1,7 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::geo::{parse_wire_tsv, write_wire_tsv};
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::sha256::sha256_hex;
@@ -19,16 +20,13 @@ const DEFAULT_ITEMS: &str = "https://stac.itslive.cloud/collections/itslive-gran
 const FORCE_NAME: &str = "advective";
 const UNIT: &str = "m/yr";
 
-const FRAME_MAGIC: [u8; 3] = [0xCF, 0x86, 0x09];
-const REC_BYTES: usize = 26 * 8;
-const FRAME_HEADER: usize = 3 + 8 + 4 + 4;
 const TTL_S: f64 = 31_536_000.0;
 const TAU_S: f64 = 604_800.0;
 
 const REFERENCE_SURFACE_ALT: f64 = 0.0;
 
 fn usage() -> &'static str {
-    "usage: its_live_compiler [--items <url|file>] [--item <url|file>] [--out <file.bin>] \
+    "usage: its_live_compiler [--items <url|file>] [--item <url|file>] [--out <file.tsv>] \
      [--stride N] [--limit N] [--ephemeris <path|url>] [--probe] [--ci-mode]"
 }
 
@@ -364,31 +362,6 @@ fn record(pos: [f64; 3], val: f64, tdb: f64, kernel: f64, force: f64) -> [f64; 2
     r
 }
 
-fn write_bin(records: &[[f64; 26]], response_epoch: f64, id: u32) -> Vec<u8> {
-    let mut out = Vec::with_capacity(FRAME_HEADER + records.len() * REC_BYTES);
-    out.extend_from_slice(&FRAME_MAGIC);
-    out.extend_from_slice(&response_epoch.to_le_bytes());
-    out.extend_from_slice(&id.to_le_bytes());
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn verify_bin(bytes: &[u8]) -> Option<usize> {
-    if bytes.len() < FRAME_HEADER || bytes[0..3] != FRAME_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[15..19].try_into().ok()?) as usize;
-    if bytes.len() != FRAME_HEADER + count * REC_BYTES {
-        return None;
-    }
-    Some(count)
-}
-
 struct Compiled {
     records: Vec<[f64; 26]>,
     cells: u64,
@@ -570,7 +543,7 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let out = match arg_value(args, "--out") {
         Some(p) if !p.is_empty() => p,
-        _ => "data/its_live_velocity.bin".to_string(),
+        _ => "data/its_live_velocity.tsv".to_string(),
     };
     let stride = parse_step(args, "--stride", 1)?;
     let limit = parse_step(args, "--limit", usize::MAX)?;
@@ -607,7 +580,6 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 
     let mut records: Vec<[f64; 26]> = Vec::new();
-    let mut response_epoch = 0.0f64;
     let mut skipped = 0usize;
     for entry in &entries {
         let Some(item) = parse_item(entry) else {
@@ -655,9 +627,6 @@ fn run(args: &[String]) -> Result<(), String> {
             compiled.projection_void,
             compiled.frame_void
         );
-        if response_epoch == 0.0 && !compiled.records.is_empty() {
-            response_epoch = tdb;
-        }
         records.extend(compiled.records);
         if records.len() >= limit {
             break;
@@ -666,7 +635,7 @@ fn run(args: &[String]) -> Result<(), String> {
 
     if records.is_empty() {
         return Err(format!(
-            "{items_src}: no measured velocity cell left the harvest — the bin stays unwritten (0 honored; {skipped} items skipped)"
+            "{items_src}: no measured velocity cell left the harvest — the table stays unwritten (0 honored; {skipped} items skipped)"
         ));
     }
 
@@ -676,30 +645,37 @@ fn run(args: &[String]) -> Result<(), String> {
                 .map_err(|e| format!("create {} returned void: {e}", parent.display()))?;
         }
     }
-    let bin = write_bin(&records, response_epoch, 0);
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} returned void: {e}"))?;
-    let count = verify_bin(&bin).ok_or_else(|| {
-        format!("{out}: roundtrip parse returned void — the bin stays unverified")
+    let tsv = write_wire_tsv(&records).ok_or_else(|| {
+        format!("{out}: a record carries a non-finite value — the table stays unwritten")
     })?;
-    if count != records.len() {
+    std::fs::write(&out, tsv.as_bytes()).map_err(|e| format!("write {out} returned void: {e}"))?;
+    let parsed = parse_wire_tsv(&tsv).ok_or_else(|| {
+        format!("{out}: roundtrip parse returned void — the table stays unverified")
+    })?;
+    if parsed.len() != records.len() {
         return Err(format!(
-            "{out}: {count} parsed against {} written — the bin stays unverified",
+            "{out}: {} parsed against {} written — the table stays unverified",
+            parsed.len(),
             records.len()
         ));
     }
 
-    println!("url local/{NETLOC}/{FORMAT}.bin");
+    let out_name = match std::path::Path::new(&out).file_name() {
+        Some(n) => n.to_string_lossy().into_owned(),
+        None => format!("{FORMAT}.tsv"),
+    };
+    println!("url local/{NETLOC}/{out_name}");
     println!("origin {items_src}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
     println!("at {receiver}");
     println!("ttl {}", TTL_S as u64);
     println!("{}", field_line(FORCE_NAME)?);
-    println!("sha256 {}", sha256_hex(&bin));
+    println!("sha256 {}", sha256_hex(tsv.as_bytes()));
     eprintln!(
         "{out}: {} velocity cells, {} B, roundtrip parses",
         records.len(),
-        bin.len()
+        tsv.len()
     );
 
     if ci_mode && !keep_local(NETLOC, &out) {
@@ -823,17 +799,19 @@ mod tests {
     }
 
     #[test]
-    fn frame_roundtrips_the_measured_stride() {
+    fn tsv_roundtrips_the_measured_stride() {
         let records = vec![
             record([1.0, 2.0, 3.0], 0.0, 8.0e8, 0.0, 7.0),
             record([4.0, 5.0, 6.0], 12.5, 8.0e8 + 1.0, 0.0, 7.0),
         ];
-        let bytes = write_bin(&records, 8.0e8, 0);
-        assert!(bytes.starts_with(&[0xCF, 0x86, 0x09]));
-        assert_eq!(bytes.len(), FRAME_HEADER + 2 * REC_BYTES);
-        assert_eq!(verify_bin(&bytes), Some(2));
-        assert!(verify_bin(b"X").is_none());
-        assert!(verify_bin(&bytes[..bytes.len() - 1]).is_none());
+        let tsv = write_wire_tsv(&records).unwrap();
+        let parsed = parse_wire_tsv(&tsv).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0][3], 0.0);
+        assert_eq!(parsed[1][3], 12.5);
+        assert_eq!(parsed[1][4], 8.0e8 + 1.0);
+        assert!(parse_wire_tsv("X").is_none());
+        assert!(parse_wire_tsv(&tsv[..tsv.len() - 2]).is_none());
     }
 
     #[test]

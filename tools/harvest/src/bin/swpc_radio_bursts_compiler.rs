@@ -1,10 +1,10 @@
-use omegaflow::archivar::radio_burst::{parse_bin, parse_text, write_bin};
+use omegaflow::archivar::radio_burst::{parse_raw, parse_text};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use std::process::Command;
 
 const DEFAULT_URL: &str = "https://services.swpc.noaa.gov/json/edited_events.json";
-const DEFAULT_OUT: &str = "swpc_radio_bursts.bin";
+const DEFAULT_OUT: &str = "swpc_radio_bursts.json";
 const CDN_TAG: &str = "services.swpc.noaa.gov";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -68,18 +68,14 @@ fn main() {
         std::process::exit(1);
     }
     let Some(text) = std::str::from_utf8(&body).ok() else {
-        eprintln!("{url}: body is not UTF-8 — the bin stays unwritten");
+        eprintln!("{url}: body is not UTF-8 — the JSON stays unwritten");
         std::process::exit(1);
     };
     let mut records = parse_text(text);
-    records.sort_by(|a, b| {
-        a.t_unix
-            .partial_cmp(&b.t_unix)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    records.sort_by(|a, b| a.t_unix.total_cmp(&b.t_unix));
     if records.is_empty() {
         eprintln!(
-            "{url}: no RSP (type II/III sweep) records in the window — the bin stays unwritten (0 honored)"
+            "{url}: no RSP (type II/III sweep) records in the window — the JSON stays unwritten (0 honored)"
         );
         std::process::exit(1);
     }
@@ -93,7 +89,20 @@ fn main() {
         records.iter().filter(|r| r.type_code.is_some()).count(),
         records.iter().filter(|r| r.freq_low_mhz.is_some()).count()
     );
-    let bytes = write_bin(&records);
+    match parse_raw(&body) {
+        Some(parsed) if parsed.len() == records.len() => {
+            eprintln!(
+                "{out}: {} records, raw JSON parses ({} B), sha256 {}",
+                parsed.len(),
+                body.len(),
+                sha256_hex(&body)
+            );
+        }
+        _ => {
+            eprintln!("{out}: raw JSON parse void");
+            std::process::exit(1);
+        }
+    }
     if let Some(parent) = std::path::Path::new(&out).parent() {
         if !parent.as_os_str().is_empty() {
             if let Err(e) = std::fs::create_dir_all(parent) {
@@ -102,23 +111,9 @@ fn main() {
             }
         }
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &body).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
-    }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!(
-                "{out}: {} records, roundtrip parses ({} B), sha256 {}",
-                parsed.len(),
-                bytes.len(),
-                sha256_hex(&bytes)
-            );
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
-            std::process::exit(1);
-        }
     }
     if ci_mode && !keep_local(CDN_TAG, &out) {
         std::process::exit(1);

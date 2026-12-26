@@ -5,7 +5,7 @@ use std::process::Command;
 const NETLOC: &str = "tapvizier.cds.unistra.fr";
 const TAP: &str = "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync";
 const JOIN_QUERY: &str = r#"SELECT c.recno AS crecno, c.RAJ2000 AS cra, c.DEJ2000 AS cdec, c.UD AS cud, c.LD AS cld, g.RAJ2000 AS gra, g.DEJ2000 AS gdec, g.Plx AS gplx, g.Gmag AS gmag FROM "J/A+A/431/773/charm2" AS c JOIN "I/355/gaiadr3" AS g ON DISTANCE(POINT('ICRS', c.RAJ2000, c.DEJ2000), POINT('ICRS', g.RAJ2000, g.DEJ2000)) < 2.0/3600.0 WHERE c.Method='LO' AND (c.UD > 0 OR c.LD > 0)"#;
-const DEFAULT_OUT: &str = "sources/tapvizier.cds.unistra.fr/charm2_gaia.bin";
+const DEFAULT_OUT: &str = "sources/tapvizier.cds.unistra.fr/charm2_gaia.tsv";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -47,17 +47,14 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
+    if args.iter().any(|a| a == "--out-bin") {
+        eprintln!("charm2_compiler: --out-bin refused — raw VizieR TSV is the asset");
+        std::process::exit(1);
+    }
     let out_path = match arg_value(&args, "--out") {
         Some(v) => v,
         None => DEFAULT_OUT.to_string(),
     };
-    if let Some(parent) = std::path::Path::new(&out_path).parent()
-        && !parent.as_os_str().is_empty()
-        && std::fs::create_dir_all(parent).is_err()
-    {
-        eprintln!("charm2_compiler: create parent dir of {out_path} void");
-        std::process::exit(1);
-    }
     let body = match arg_value(&args, "--input") {
         Some(path) => match std::fs::read_to_string(&path) {
             Ok(t) => t,
@@ -78,35 +75,47 @@ fn main() {
         }
     };
     if body.is_empty() {
-        eprintln!("charm2_compiler: the result body is void — the bin stays unwritten (0 honored)");
+        eprintln!(
+            "charm2_compiler: the result body is void — the raw TSV stays unwritten (0 honored)"
+        );
         std::process::exit(1);
     }
-    let stars = match charm2::parse_crossmatch_tsv(&body) {
+    let rows = match charm2::parse_crossmatch_tsv(&body) {
         Some(s) => s,
         None => {
             eprintln!(
-                "charm2 cross-match: {} B carry no measured row — the bin stays unwritten (0 honored)",
+                "charm2 cross-match: {} B carry no measured row — the raw TSV stays unwritten (0 honored)",
                 body.len()
             );
             std::process::exit(1);
         }
     };
-    let bin = charm2::write_bin(&stars);
-    if std::fs::write(&out_path, &bin).is_err() {
+    if let Some(parent) = std::path::Path::new(&out_path).parent()
+        && !parent.as_os_str().is_empty()
+        && std::fs::create_dir_all(parent).is_err()
+    {
+        eprintln!("charm2_compiler: create parent dir of {out_path} void");
+        std::process::exit(1);
+    }
+    if std::fs::write(&out_path, body.as_bytes()).is_err() {
         eprintln!("charm2_compiler: write {out_path} void");
         std::process::exit(1);
     }
-    match charm2::parse_bin(&bin) {
-        Some(parsed) if parsed.len() == stars.len() => {
+    let reparsed = match std::fs::read_to_string(&out_path) {
+        Ok(text) => charm2::parse_crossmatch_tsv(&text),
+        Err(_) => None,
+    };
+    match reparsed {
+        Some(parsed) if parsed.len() == rows.len() => {
             eprintln!(
-                "charm2 gaia: {} rows, {} B -> {out_path} (roundtrip parses)",
+                "charm2 gaia: {} rows, {} B -> {out_path} (raw TSV verified)",
                 parsed.len(),
-                bin.len()
+                body.len()
             );
         }
         _ => {
             eprintln!(
-                "charm2_compiler: {out_path}: roundtrip parse void — the asset stays unverified"
+                "charm2_compiler: {out_path}: raw TSV parse void — the asset stays unverified"
             );
             std::process::exit(1);
         }

@@ -9,7 +9,6 @@ const BBOX: (f64, f64, f64, f64) = (85.40, 28.15, 85.60, 28.40);
 const CP_LON: f64 = 85.515;
 const CP_LAT: f64 = 28.271;
 const CDN_RELEASE: &str = "sentinel1euwest.blob.core.windows.net";
-const MAGIC: [u8; 4] = *b"S1S2";
 
 #[derive(Clone, Copy)]
 struct Pixel {
@@ -633,50 +632,55 @@ impl Cog {
     }
 }
 
-fn write_bin(pixels: &[Pixel]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + pixels.len() * 56);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(pixels.len() as u32).to_le_bytes());
+fn write_csv(pixels: &[Pixel]) -> Vec<u8> {
+    let mut out = String::from("lon,lat,post,vor,db,inc\n");
     for p in pixels {
-        let inc_meas = p.inc.filter(|v| v.is_finite() && *v > 0.0);
-        for v in [p.lon, p.lat, p.post, p.vor, p.db] {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        match inc_meas {
-            Some(v) => {
-                out.extend_from_slice(&v.to_le_bytes());
-                out.extend_from_slice(&1.0f64.to_le_bytes());
-            }
-            None => out.extend_from_slice(&[0u8; 16]),
-        }
+        let inc = match p.inc.filter(|v| v.is_finite() && *v > 0.0) {
+            Some(v) => v.to_string(),
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "{},{},{},{},{},{}\n",
+            p.lon, p.lat, p.post, p.vor, p.db, inc
+        ));
     }
-    out
+    out.into_bytes()
 }
 
-fn parse_bin(bytes: &[u8]) -> Option<Vec<Pixel>> {
-    if bytes.len() < 8 || &bytes[..4] != &MAGIC {
+fn parse_csv(bytes: &[u8]) -> Option<Vec<Pixel>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    if lines.next()? != "lon,lat,post,vor,db,inc" {
         return None;
     }
-    let count = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
-    if bytes.len() != 8 + count * 56 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for k in 0..count {
-        let o = 8 + k * 56;
-        let r = &bytes[o..o + 56];
-        let mut vals = [0.0f64; 7];
-        for (i, v) in vals.iter_mut().enumerate() {
-            let b = &r[i * 8..i * 8 + 8];
-            *v = f64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+    let mut out = Vec::new();
+    for line in lines {
+        if line.is_empty() {
+            continue;
         }
-        let inc = if vals[6] == 1.0 { Some(vals[5]) } else { None };
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() != 6 {
+            return None;
+        }
+        let num = |i: usize| -> Option<f64> {
+            let v = cells[i].parse::<f64>().ok()?;
+            v.is_finite().then_some(v)
+        };
+        let inc = if cells[5].is_empty() {
+            None
+        } else {
+            let v = cells[5].parse::<f64>().ok()?;
+            if !(v.is_finite() && v > 0.0) {
+                return None;
+            }
+            Some(v)
+        };
         out.push(Pixel {
-            lon: vals[0],
-            lat: vals[1],
-            post: vals[2],
-            vor: vals[3],
-            db: vals[4],
+            lon: num(0)?,
+            lat: num(1)?,
+            post: num(2)?,
+            vor: num(3)?,
+            db: num(4)?,
             inc,
         });
     }
@@ -687,9 +691,13 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
+    if args.iter().any(|a| a == "--out-bin") {
+        eprintln!("s1_sar: --out-bin refused — the pixel CSV is the asset");
+        std::process::exit(1);
+    }
     let out = match arg_value(&args, "--out") {
         Some(o) => o,
-        None => "s1_sar_diff.bin".to_string(),
+        None => "s1_sar_diff.csv".to_string(),
     };
 
     let mut lon0 = BBOX.0;
@@ -937,21 +945,21 @@ fn main() {
     eprintln!("Aufhellung (dB > +4): {n_bright} Pixel");
     eprintln!("incidence band (inc): {n_inc} pixels");
 
-    let bytes = write_bin(&pixels);
+    let bytes = write_csv(&pixels);
     if std::fs::write(&out, &bytes).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_csv(&bytes) {
         Some(parsed) if parsed.len() == pixels.len() => {
             eprintln!(
-                "{out}: {} Pixel, {} B, roundtrip parses",
+                "{out}: {} Pixel, {} B, CSV roundtrip parses",
                 pixels.len(),
                 bytes.len()
             );
         }
         _ => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+            eprintln!("{out}: CSV roundtrip parse void — the asset stays unverified");
             std::process::exit(1);
         }
     }
@@ -977,7 +985,7 @@ mod tests {
 </product>"#;
 
     #[test]
-    fn bin_roundtrip() {
+    fn csv_roundtrip_keeps_values_and_absent_incidence() {
         let px = vec![
             Pixel {
                 lon: 85.5,
@@ -996,11 +1004,12 @@ mod tests {
                 inc: None,
             },
         ];
-        let bytes = write_bin(&px);
-        let parsed = parse_bin(&bytes).expect("roundtrip");
+        let bytes = write_csv(&px);
+        let parsed = parse_csv(&bytes).expect("roundtrip");
         assert_eq!(parsed.len(), px.len());
         for (a, b) in parsed.iter().zip(px.iter()) {
             assert!((a.lon - b.lon).abs() < 1e-9);
+            assert!((a.post - b.post).abs() < 1e-9);
             assert!((a.db - b.db).abs() < 1e-6);
             assert_eq!(a.inc.is_some(), b.inc.is_some());
             if let (Some(x), Some(y)) = (a.inc, b.inc) {
@@ -1010,10 +1019,11 @@ mod tests {
     }
 
     #[test]
-    fn bin_rejects_junk() {
-        assert!(parse_bin(b"xxxx").is_none());
-        assert!(parse_bin(b"S1S2\x01\x00\x00\x00").is_none());
-        assert!(parse_bin(b"S1SR\x01\x00\x00\x00").is_none());
+    fn csv_parser_rejects_junk_and_ragged_rows() {
+        assert!(parse_csv(b"xxxx").is_none());
+        assert!(parse_csv(b"S1S2\x01\x00\x00\x00").is_none());
+        assert!(parse_csv(b"lon,lat,post,vor,db,inc\n1,2,3\n").is_none());
+        assert!(parse_csv(b"lon,lat,post,vor,db,inc\n1,nan,3,4,5,\n").is_none());
     }
 
     #[test]

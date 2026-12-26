@@ -161,7 +161,7 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "bpa_gic" => bpa_gic::parse_series(bytes),
         "cdaweb_tec" => cdaweb_tec::parse_series(bytes),
         "cdaweb_roti" => cdaweb_roti::parse_series(bytes),
-        "impc_roti" => cdaweb_roti::parse_series(bytes),
+        "impc_roti" => cdaweb_roti::parse_impc_series(bytes),
         "goes16_mag" => goes16_mag::parse_series(bytes),
         "poes19_meped" => poes19_meped::parse_series(bytes),
         "themis_mag" => themis_mag::parse_series(bytes),
@@ -1104,14 +1104,40 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
 }
 
 pub fn geo_series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<crate::geo::GeoRec>> {
+    if format == "fdsn_waveform"
+        && let Ok(text) = std::str::from_utf8(bytes)
+        && let Some(rows) = crate::geo::parse_geo_records_tsv(text)
+    {
+        return Some(rows);
+    }
     if format == "edgar_v81_so2_emission" {
-        return crate::geo::parse_bin(*b"EDG1", bytes);
+        return crate::archivar::edgar::parse_raw(bytes).ok();
     }
     if format == "esacci_sst_l4_cdr3"
         && (bytes.starts_with(b"CDF")
             || bytes.starts_with(&[0x89, b'H', b'D', b'F', 0x0d, 0x0a, 0x1a, 0x0a]))
     {
         return crate::archivar::esacci_sst::parse_raw(bytes);
+    }
+    match format {
+        "opensensemap_temperatur" => return crate::geo::parse_opensensemap_json(bytes),
+        "ooi_pco2" => return crate::geo::parse_ooi_pco2_csv(bytes),
+        "hadisst_sst" => return crate::archivar::hadisst::parse_raw(bytes),
+        "kpvt_synoptic_grid" => return crate::archivar::kpvt_synoptic::parse_raw(bytes),
+        "mwo_mag_mp" => return crate::archivar::mwo_mag::parse_raw(bytes, crate::archivar::mwo_mag::Kind::Mp),
+        "mwo_mag_dp" => return crate::archivar::mwo_mag::parse_raw(bytes, crate::archivar::mwo_mag::Kind::Dp),
+        "glm_l1b" => return crate::archivar::glm_l1b::parse_raw(bytes),
+        "kyoto_pressure" => return crate::archivar::kyoto_pressure::parse_zip(bytes),
+        "superdarn_rawacf" => return crate::archivar::superdarn_rawacf::parse_raw(bytes),
+        _ => {}
+    }
+    if format == "ghsl_built_s"
+        && (bytes.starts_with(b"II")
+            || bytes.starts_with(b"MM")
+            || bytes.starts_with(b"PK\x03\x04"))
+    {
+        let t = crate::archivar::ghsl::epoch_tdb().ok()?;
+        return crate::archivar::ghsl::parse_raw(bytes, t, 1, usize::MAX).ok();
     }
     let magic = crate::geo::magic_of(format)?;
     crate::geo::parse_bin(magic, bytes)
@@ -5059,53 +5085,24 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
         return ExtractResult::Measurements(channels);
     }
     if src.format == "swarm_tec" {
-        const MAGIC: [u8; 4] = *b"SCTE";
-        const FIELDS: usize = 5;
-        const REC_BYTES: usize = FIELDS * 8;
-        let mut buf = Vec::new();
-        if let Ok(mut f) = std::fs::File::open(body) {
-            use std::io::Read;
-            f.read_to_end(&mut buf).ok();
-        }
-        if buf.len() < 8 || buf[0..4] != MAGIC {
+        let Ok(buf) = std::fs::read(body) else {
             return ExtractResult::Measurements(vec![]);
-        }
-        let n = u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) as usize;
-        if buf.len() != 8 + n * REC_BYTES {
+        };
+        let Some(records) = crate::archivar::swarm_tec::parse_raw(&buf) else {
             return ExtractResult::Measurements(vec![]);
-        }
+        };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
         if fields.is_empty() {
             return ExtractResult::Measurements(vec![]);
         }
         let mut channels: Vec<(Channel, FieldConfig)> = Vec::new();
-        for i in 0..n {
-            let base = 8 + i * REC_BYTES;
-            let cell = |k: usize| -> Option<f64> {
-                buf.get(base + k * 8..base + k * 8 + 8)
-                    .and_then(|b| <[u8; 8]>::try_from(b).ok())
-                    .map(f64::from_le_bytes)
-            };
-            let (Some(lat), Some(lon), Some(radius_km), Some(t), Some(vtec)) =
-                (cell(0), cell(1), cell(2), cell(3), cell(4))
-            else {
+        for rec in &records {
+            let Some(epoch) = lsk.unix_to_tdb(rec.t_unix) else {
                 continue;
             };
-            if !lat.is_finite()
-                || !lon.is_finite()
-                || !radius_km.is_finite()
-                || !t.is_finite()
-                || !vtec.is_finite()
-                || radius_km <= 0.0
-            {
-                continue;
-            }
-            let Some(epoch) = lsk.unix_to_tdb(t) else {
-                continue;
-            };
-            let (sa, ca) = lon.to_radians().sin_cos();
-            let (sd, cd) = lat.to_radians().sin_cos();
-            let radius_m = radius_km * 1000.0;
+            let (sa, ca) = rec.lon.to_radians().sin_cos();
+            let (sd, cd) = rec.lat.to_radians().sin_cos();
+            let radius_m = rec.radius_km * 1000.0;
             let p = [cd * ca * radius_m, cd * sa * radius_m, sd * radius_m];
             for fc in &fields {
                 channels.push((
@@ -5121,7 +5118,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                             track: false,
                         },
                         name: fc.name.clone(),
-                        value: vtec,
+                        value: rec.vtec,
                     },
                     fc.clone(),
                 ));
@@ -5193,12 +5190,10 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
         return ExtractResult::Measurements(vec![]);
     }
     if src.format == "catalog_charm2" {
-        let mut buf = Vec::new();
-        if let Ok(mut f) = std::fs::File::open(body) {
-            use std::io::Read;
-            f.read_to_end(&mut buf).ok();
-        }
-        let Some(stars) = charm2::parse_bin(&buf) else {
+        let Ok(text) = std::fs::read_to_string(body) else {
+            return ExtractResult::Measurements(vec![]);
+        };
+        let Some(stars) = charm2::parse_crossmatch_tsv(&text) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
@@ -5249,58 +5244,19 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
         return ExtractResult::Measurements(channels);
     }
     if src.format == "exofop_toi" {
-        const MAGIC: [u8; 4] = *b"EXF1";
-        const VERSION: u8 = 1;
-        const HEADER_LEN: usize = 13;
-        const REC_BYTES: usize = 44;
-        let mut buf = Vec::new();
-        if let Ok(mut f) = std::fs::File::open(body) {
-            use std::io::Read;
-            f.read_to_end(&mut buf).ok();
-        }
-        if buf.len() < HEADER_LEN || buf[0..4] != MAGIC || buf[4] != VERSION {
+        let Ok(bytes) = std::fs::read(body) else {
             return ExtractResult::Measurements(vec![]);
-        }
-        let n = u64::from_le_bytes([
-            buf[5], buf[6], buf[7], buf[8], buf[9], buf[10], buf[11], buf[12],
-        ]) as usize;
-        if buf.len() != HEADER_LEN + n * REC_BYTES {
+        };
+        let Some(rows) = exofop::parse_toi_csv(&bytes) else {
             return ExtractResult::Measurements(vec![]);
-        }
+        };
         let Some(Extract::Field(fc)) = src.extracts.first() else {
             return ExtractResult::Measurements(vec![]);
         };
-        let f64_at = |rec: &[u8], r: std::ops::Range<usize>| -> Option<f64> {
-            rec.get(r)
-                .and_then(|x| <[u8; 8]>::try_from(x).ok())
-                .map(f64::from_le_bytes)
-        };
-        let f32_at = |rec: &[u8], r: std::ops::Range<usize>| -> Option<f32> {
-            rec.get(r)
-                .and_then(|x| <[u8; 4]>::try_from(x).ok())
-                .map(f32::from_le_bytes)
-        };
-        let mut channels: Vec<(Channel, FieldConfig)> = Vec::with_capacity(n);
-        let mut off = HEADER_LEN;
-        for _ in 0..n {
-            let Some(rec) = buf.get(off..off + REC_BYTES) else {
-                return ExtractResult::Measurements(vec![]);
-            };
-            off += REC_BYTES;
-            let ra_deg = match f64_at(rec, 16..24) {
-                Some(v) if v.is_finite() && (0.0..360.0).contains(&v) => v,
-                _ => continue,
-            };
-            let dec_deg = match f64_at(rec, 24..32) {
-                Some(v) if v.is_finite() && v.abs() <= 90.0 => v,
-                _ => continue,
-            };
-            let depth = match f32_at(rec, 40..44) {
-                Some(v) if v.is_finite() && v > 0.0 => v as f64,
-                _ => continue,
-            };
-            let ra = ra_deg.to_radians();
-            let dec = dec_deg.to_radians();
+        let mut channels: Vec<(Channel, FieldConfig)> = Vec::with_capacity(rows.len());
+        for rec in &rows {
+            let ra = rec.ra_deg.to_radians();
+            let dec = rec.dec_deg.to_radians();
             let (sa, ca) = ra.sin_cos();
             let (sd, cd) = dec.sin_cos();
             let p = [cd * ca, cd * sa, sd];
@@ -5317,7 +5273,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
                         track: false,
                     },
                     name: fc.name.clone(),
-                    value: depth,
+                    value: rec.depth_ppm,
                 },
                 fc.clone(),
             ));

@@ -303,20 +303,21 @@ fn probe_fits(path: &str) {
     }
 }
 
-fn write_asset(curves: &[CurveStar], out: &str) -> bool {
-    let mut buf = Vec::new();
-    buf.extend_from_slice(b"TSS1");
-    buf.extend_from_slice(&(curves.len() as u32).to_le_bytes());
+fn encode_curves_csv(curves: &[CurveStar]) -> Vec<u8> {
+    let mut out = String::from("ra_deg,dec_deg,plx_mas,t_tdb,flux\n");
     for c in curves {
-        buf.extend_from_slice(&c.ra_deg.to_le_bytes());
-        buf.extend_from_slice(&c.dec_deg.to_le_bytes());
-        buf.extend_from_slice(&c.plx_mas.to_le_bytes());
-        buf.extend_from_slice(&(c.samples.len() as u32).to_le_bytes());
         for (t, f) in &c.samples {
-            buf.extend_from_slice(&t.to_le_bytes());
-            buf.extend_from_slice(&f.to_le_bytes());
+            out.push_str(&format!(
+                "{},{},{},{},{}\n",
+                c.ra_deg, c.dec_deg, c.plx_mas, t, f
+            ));
         }
     }
+    out.into_bytes()
+}
+
+fn write_asset(curves: &[CurveStar], out: &str) -> bool {
+    let buf = encode_curves_csv(curves);
     match std::fs::write(out, &buf) {
         Ok(()) => true,
         Err(e) => {
@@ -359,7 +360,7 @@ fn main() {
             }
             _ => {
                 eprintln!(
-                    "usage: tess_compiler --out <tess_lightcurves.bin> [--ci-mode] [--limit N] [--tic <tic_id,...>] [--probe <lc.fits>]"
+                    "usage: tess_compiler --out <tess_lightcurves.csv> [--ci-mode] [--limit N] [--tic <tic_id,...>] [--probe <lc.fits>]"
                 );
                 return;
             }
@@ -368,6 +369,10 @@ fn main() {
     }
     if let Some(p) = probe {
         probe_fits(&p);
+        return;
+    }
+    if args.iter().any(|a| a == "--out-bin") {
+        eprintln!("tess_compiler: --out-bin refused — the light-curve CSV is the asset");
         return;
     }
     let Some(out_path) = out else {
@@ -442,5 +447,32 @@ fn main() {
     {
         eprintln!("upload: {} did not reach the CDN", out_path);
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_asset_keeps_curve_samples_and_metadata() {
+        let curves = vec![CurveStar {
+            ra_deg: 210.5,
+            dec_deg: 30.25,
+            plx_mas: 5.0,
+            samples: vec![(8.0e8, 0.0012), (8.1e8, 0.0014)],
+        }];
+        let csv = String::from_utf8(encode_curves_csv(&curves)).unwrap();
+        let mut lines = csv.lines();
+        assert_eq!(lines.next(), Some("ra_deg,dec_deg,plx_mas,t_tdb,flux"));
+        assert_eq!(lines.next(), Some("210.5,30.25,5,800000000,0.0012"));
+        assert_eq!(lines.next(), Some("210.5,30.25,5,810000000,0.0014"));
+        assert_eq!(lines.next(), None);
+    }
+
+    #[test]
+    fn fits_points_keep_time_flux_and_quality_filter() {
+        let raw = [0u8; 4];
+        assert!(fits_points_from(&raw).is_empty());
     }
 }

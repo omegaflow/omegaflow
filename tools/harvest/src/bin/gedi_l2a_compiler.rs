@@ -17,10 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const NETLOC: &str = "data.lpdaac.earthdatacloud.nasa.gov";
 const BUCKET: &str = "lp-prod-protected";
 const PRODUCT_ROOT: &str = "GEDI02_A.002/";
-const DEFAULT_OUT: &str = "data/data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.bin";
-const MAGIC: [u8; 4] = *b"GED1";
+const DEFAULT_OUT: &str = "data/data.lpdaac.earthdatacloud.nasa.gov/gedi_l2a.csv";
 const REC_FIELDS: usize = 8;
-const REC_BYTES: usize = REC_FIELDS * 8;
 const PREFIX_WINDOW: u64 = 1 << 9;
 const REC_CAP: usize = usize::MAX;
 const LIST_MAX_KEYS: u32 = 20;
@@ -818,33 +816,39 @@ fn harvest_granule(
     }
 }
 
-fn pack(recs: &[[f64; REC_FIELDS]]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + recs.len() * REC_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(recs.len() as u32).to_le_bytes());
+fn encode_csv(recs: &[[f64; REC_FIELDS]]) -> Vec<u8> {
+    let mut out = String::from("delta_time,lat,lon,elev,rh98,beam,quality,anchor_tdb\n");
     for r in recs {
-        for v in r {
-            buf.extend_from_slice(&v.to_le_bytes());
-        }
+        out.push_str(&format!(
+            "{},{},{},{},{},{},{},{}\n",
+            r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]
+        ));
     }
-    buf
+    out.into_bytes()
 }
 
-fn unpack(bytes: &[u8]) -> Option<Vec<[f64; REC_FIELDS]>> {
-    if bytes.len() < 8 || bytes[..4] != MAGIC {
+fn parse_csv(bytes: &[u8]) -> Option<Vec<[f64; REC_FIELDS]>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    if lines.next()? != "delta_time,lat,lon,elev,rh98,beam,quality,anchor_tdb" {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
+    let mut out = Vec::new();
+    for line in lines {
+        if line.is_empty() {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() != REC_FIELDS {
+            return None;
+        }
         let mut r = [0f64; REC_FIELDS];
-        for slot in r.iter_mut() {
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-            off += 8;
+        for (slot, cell) in r.iter_mut().zip(cells) {
+            let v = cell.parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            *slot = v;
         }
         out.push(r);
     }
@@ -911,6 +915,10 @@ struct Chosen {
 }
 
 fn run_harvest(args: &[String]) {
+    if arg_value(args, "--out-bin").is_some() {
+        eprintln!("gedi-l2a: --out-bin refused — the CSV table is the asset");
+        std::process::exit(2);
+    }
     let out_path = arg_value(args, "--out").unwrap_or(DEFAULT_OUT.to_string());
     let limit = arg_usize(args, "--limit").unwrap_or(usize::MAX);
     let beams = arg_usize(args, "--beams")
@@ -1068,7 +1076,7 @@ fn run_harvest(args: &[String]) {
         eprintln!("gedi-l2a: no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = pack(&recs);
+    let bytes = encode_csv(&recs);
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         if !parent.as_os_str().is_empty() && fs::create_dir_all(parent).is_err() {
             eprintln!("create_dir_all for {} returned void", parent.display());
@@ -1079,15 +1087,15 @@ fn run_harvest(args: &[String]) {
         eprintln!("write {} returned void", out_path);
         std::process::exit(1);
     }
-    match unpack(&bytes) {
+    match parse_csv(&bytes) {
         Some(parsed) => eprintln!(
-            "{}: {} records, {} B, roundtrip parses",
+            "{}: {} records, {} B, CSV roundtrip parses",
             out_path,
             parsed.len(),
             bytes.len()
         ),
         None => {
-            eprintln!("{}: roundtrip parse void", out_path);
+            eprintln!("{}: CSV roundtrip parse void", out_path);
             std::process::exit(1);
         }
     }
@@ -1111,27 +1119,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pack_unpack_roundtrip() {
+    fn csv_roundtrip_keeps_measured_values() {
         let recs = vec![
             [1.0, -12.5, 33.25, 210.5, 27.3, 0.0, 1.0, 800_000_000.0],
             [2.0, 45.0, -110.0, 1200.0, 12.8, 3.0, 1.0, 800_000_000.0],
         ];
-        let bytes = pack(&recs);
-        assert_eq!(bytes.len(), 8 + 2 * REC_BYTES);
-        let parsed = unpack(&bytes).unwrap();
+        let bytes = encode_csv(&recs);
+        let parsed = parse_csv(&bytes).unwrap();
         assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0], recs[0]);
-        assert_eq!(parsed[1], recs[1]);
+        for (got, want) in parsed.iter().zip(recs.iter()) {
+            for (a, b) in got.iter().zip(want.iter()) {
+                assert!((a - b).abs() < 1e-9);
+            }
+        }
     }
 
     #[test]
-    fn unpack_rejects_foreign_bytes() {
-        assert!(unpack(b"X").is_none());
-        assert!(unpack(b"GED1abc").is_none());
-        assert!(unpack(b"NRS1").is_none());
-        let mut short = pack(&[[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]]);
-        short.truncate(short.len() - 1);
-        assert!(unpack(&short).is_none());
+    fn csv_parser_rejects_foreign_bytes_and_short_rows() {
+        assert!(parse_csv(b"X").is_none());
+        assert!(parse_csv(b"GED1abc").is_none());
+        assert!(parse_csv(b"NRS1").is_none());
+        assert!(parse_csv(b"delta_time,lat,lon,elev,rh98,beam,quality,anchor_tdb\n1,2\n").is_none());
     }
 
     #[test]

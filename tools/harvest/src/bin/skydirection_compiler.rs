@@ -2,7 +2,7 @@ use omegaflow::archivar::{LeapSeconds, embedded_lsk};
 use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::skydirection::{
-    SkyBandSeries, SkyDirection, SkyFluxSample, SkyFluxSeries, SkySample, parse_bin, write_bin,
+    SkyBandSeries, SkyDirection, SkyFluxSample, SkyFluxSeries, SkySample, write_bin,
 };
 use std::process::Command;
 
@@ -599,7 +599,7 @@ fn main() {
                      --antares                    ANTARES ZTF loci listing, full measured stock (anonymous)\n  \
                      --antares-limit <N>          cap the ANTARES harvest at N held loci\n  \
                      --fink-cone <ra> <dec> <radius-arcsec>  Fink-LSST diaObject cone (anonymous, repeatable)\n  \
-                     --gaia-alerts <gaia_alerts.bin>  merge a compiled SKD1 Gaia-Alerts asset into the set\n  \
+                     --gaia-alerts <gaia_alerts.csv>  merge a Gaia-Alerts direction CSV into the set\n  \
                      --alerce                     read api.alerce.online/objects and name the measured code"
                 );
                 return;
@@ -646,7 +646,7 @@ fn main() {
     }
     if let Some(path) = gaia_alerts {
         match std::fs::read(&path) {
-            Ok(bytes) => match parse_bin(&bytes) {
+            Ok(bytes) => match omegaflow::skydirection::parse_directions_csv(&bytes) {
                 Some(incoming) => {
                     let added = push_unique(&mut directions, incoming);
                     println!(
@@ -654,7 +654,7 @@ fn main() {
                     );
                 }
                 None => println!(
-                    "skydirection: Gaia-Alerts {path} does not read back as SKD1 — the merge stays closed (0 honored)"
+                    "skydirection: Gaia-Alerts {path} does not read back as direction CSV — the merge stays closed (0 honored)"
                 ),
             },
             Err(_) => println!(

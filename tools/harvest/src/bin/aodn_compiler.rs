@@ -2,6 +2,7 @@ use omegaflow::archivar::cf_time_unix_seconds;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::extract::kernel_id_of;
 use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::geo::{parse_wire_tsv, write_wire_tsv};
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::opendap::{
     AsciiVar, DapAttr, DapAttrs, DapSchema, DapType, parse_ascii, parse_das, parse_dds,
@@ -14,8 +15,6 @@ use std::collections::HashMap;
 const NETLOC: &str = "thredds.aodn.org.au";
 const DODS_BASE: &str = "https://thredds.aodn.org.au/thredds/dodsC/";
 const COMPILER: &str = "tools/harvest/src/bin/aodn_compiler.rs";
-const MAGIC: [u8; 4] = *b"AODN";
-const REC_BYTES: usize = 26 * 8;
 const SURFACE_ALT: f64 = 0.0;
 const FIRST_OBSERVATION: usize = 0;
 
@@ -382,29 +381,6 @@ fn record(
     r
 }
 
-fn write_bin(records: &[[f64; 26]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn read_bin(data: &[u8]) -> Option<usize> {
-    if data.len() < 8 || data[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * REC_BYTES {
-        return None;
-    }
-    Some(count)
-}
-
 fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let source = arg_value(args, "--var")
@@ -560,15 +536,18 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(&out_dir)
         .map_err(|e| format!("create {out_dir} returned void: {e}"))?;
     let asset = format!(
-        "aodn_{}_{}_{}.bin",
+        "aodn_{}_{}_{}.tsv",
         source.to_ascii_lowercase(),
         start,
         count
     );
     let path = format!("{out_dir}/{asset}");
-    let bin = write_bin(&records);
-    std::fs::write(&path, &bin).map_err(|e| format!("write {path} returned void: {e}"))?;
-    let roundtrip = read_bin(&bin)
+    let tsv = write_wire_tsv(&records).ok_or_else(|| {
+        format!("{path}: a record carries a non-finite value — the table stays unwritten")
+    })?;
+    std::fs::write(&path, tsv.as_bytes())
+        .map_err(|e| format!("write {path} returned void: {e}"))?;
+    let roundtrip = parse_wire_tsv(&tsv)
         .ok_or_else(|| format!("{path}: roundtrip parse void — the asset stays unverified"))?;
 
     println!("url local/{NETLOC}/{asset}");
@@ -586,11 +565,12 @@ fn run(args: &[String]) -> Result<(), String> {
         fm.unit,
         cadence.round() as u64
     );
-    println!("sha256 {}", sha256_hex(&bin));
+    println!("sha256 {}", sha256_hex(tsv.as_bytes()));
 
     eprintln!(
-        "aodn_compiler: {source} {} observations -> {path} (roundtrip {roundtrip}); cadence {cadence:.1} s; clock_void {clock_void}, frame_void {frame_void}",
-        records.len()
+        "aodn_compiler: {source} {} observations -> {path} (roundtrip {}); cadence {cadence:.1} s; clock_void {clock_void}, frame_void {frame_void}",
+        records.len(),
+        roundtrip.len()
     );
     if ci_mode && !keep_local(NETLOC, &path) {
         return Err(format!("{path}: CDN upload returned void"));

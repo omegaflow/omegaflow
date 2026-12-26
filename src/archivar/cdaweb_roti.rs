@@ -1,3 +1,5 @@
+use crate::archivar::hapi_csv::parse_iso_seconds;
+use crate::archivar::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
 use crate::archivar::{Aperture, FieldConfig};
 
 pub const MAGIC: [u8; 4] = *b"CRTI";
@@ -89,6 +91,116 @@ pub fn impc_roti_declared_fields(tau: f64) -> Vec<FieldConfig> {
         .collect()
 }
 
+struct ImpcGrid {
+    min_lat: f64,
+    max_lat: f64,
+    delta_lat: f64,
+    min_lon: f64,
+    max_lon: f64,
+    delta_lon: f64,
+}
+
+fn impc_coverage(root: &JsonVal) -> Option<ImpcGrid> {
+    Some(ImpcGrid {
+        min_lat: jnum(root, "metadata.spatial_coverage.min_lat")?,
+        max_lat: jnum(root, "metadata.spatial_coverage.max_lat")?,
+        delta_lat: jnum(root, "metadata.spatial_coverage.delta_lat")?,
+        min_lon: jnum(root, "metadata.spatial_coverage.min_lon")?,
+        max_lon: jnum(root, "metadata.spatial_coverage.max_lon")?,
+        delta_lon: jnum(root, "metadata.spatial_coverage.delta_lon")?,
+    })
+}
+
+fn impc_bin_count(min: f64, max: f64, delta: f64) -> Option<usize> {
+    if !delta.is_finite() || delta <= 0.0 {
+        return None;
+    }
+    let n = ((max - min) / delta).round();
+    if n.is_finite() && n >= 1.0 {
+        Some(n as usize)
+    } else {
+        None
+    }
+}
+
+fn impc_latitude(j: usize, m: &ImpcGrid) -> f64 {
+    m.min_lat + (j as f64 + 0.5) * m.delta_lat
+}
+
+fn impc_longitude(i: usize, m: &ImpcGrid) -> f64 {
+    m.min_lon + (i as f64 + 0.5) * m.delta_lon
+}
+
+pub fn parse_impc_records(bytes: &[u8]) -> Option<Vec<CdawebRotiRecord>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let root = parse_json(text)?;
+    let meta = impc_coverage(&root)?;
+    let n_lat = impc_bin_count(meta.min_lat, meta.max_lat, meta.delta_lat)?;
+    let n_lon = impc_bin_count(meta.min_lon, meta.max_lon, meta.delta_lon)?;
+    let start = jstr(&root, "metadata.temporal_coverage.start_time")?;
+    let t_unix = parse_iso_seconds(&start)?;
+    let rows = match jpath_val(&root, "data")? {
+        JsonVal::Arr(a) => a,
+        _ => return None,
+    };
+    let cols = match rows.first() {
+        Some(JsonVal::Arr(a)) => a.len(),
+        _ => return None,
+    };
+    let lon_first = rows.len() == n_lon && cols == n_lat;
+    let lat_first = rows.len() == n_lat && cols == n_lon;
+    if !lon_first && !lat_first {
+        return None;
+    }
+    let mut out: Vec<CdawebRotiRecord> = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let JsonVal::Arr(cells) = row else {
+            continue;
+        };
+        for (j, cell) in cells.iter().enumerate() {
+            let JsonVal::Num(value) = cell else {
+                continue;
+            };
+            if !value.is_finite() {
+                continue;
+            }
+            let (lat_idx, lon_idx) = if lon_first { (j, i) } else { (i, j) };
+            if lat_idx >= n_lat || lon_idx >= n_lon {
+                continue;
+            }
+            out.push(CdawebRotiRecord {
+                t_unix,
+                lat: impc_latitude(lat_idx, &meta),
+                lon: impc_longitude(lon_idx, &meta),
+                roti_tecu_min: *value,
+            });
+        }
+    }
+    if out.is_empty() {
+        return None;
+    }
+    out.sort_by(|a, b| {
+        a.t_unix
+            .total_cmp(&b.t_unix)
+            .then(a.lat.total_cmp(&b.lat))
+            .then(a.lon.total_cmp(&b.lon))
+    });
+    Some(out)
+}
+
+pub fn parse_impc_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let records = parse_impc_records(bytes)?;
+    let lsk = crate::archivar::embedded_lsk()?;
+    let mut out = Vec::with_capacity(records.len());
+    for r in records {
+        let Some(t) = lsk.unix_to_tdb(r.t_unix) else {
+            continue;
+        };
+        out.push((t, r.roti_tecu_min, COMP_ROTI));
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let records = parse_bin(bytes)?;
     let lsk = crate::archivar::embedded_lsk()?;
@@ -168,5 +280,32 @@ mod tests {
         let series = parse_series(&bytes).expect("series parses");
         assert_eq!(series.len(), 2);
         assert!(series.iter().all(|(_, _, c)| *c == COMP_ROTI));
+    }
+
+    #[test]
+    fn raw_impc_json_grid_parses_centres_and_values() {
+        let json = r#"{
+            "metadata": {
+                "spatial_coverage": {
+                    "min_lat": -2.0, "max_lat": 2.0, "delta_lat": 2.0,
+                    "min_lon": 0.0, "max_lon": 4.0, "delta_lon": 2.0
+                },
+                "temporal_coverage": {"start_time": "2022-12-01T00:00:00Z"}
+            },
+            "data": [[1.5, 0.0], [2.5, 4.0]]
+        }"#;
+        let records = parse_impc_records(json.as_bytes()).expect("raw IMPC JSON parses");
+        assert_eq!(records.len(), 4);
+        assert_eq!(records[0].lat, -1.0);
+        assert_eq!(records[0].lon, 1.0);
+        assert_eq!(records[0].roti_tecu_min, 1.5);
+        assert_eq!(records[0].t_unix, 1_669_852_800.0);
+        assert_eq!(records[3].lat, 1.0);
+        assert_eq!(records[3].lon, 3.0);
+        assert_eq!(records[3].roti_tecu_min, 4.0);
+        let series = parse_impc_series(json.as_bytes()).expect("raw IMPC series parses");
+        assert_eq!(series.len(), 4);
+        assert!(series.iter().all(|(_, _, c)| *c == COMP_ROTI));
+        assert!(parse_impc_records(b"CRTI").is_none());
     }
 }

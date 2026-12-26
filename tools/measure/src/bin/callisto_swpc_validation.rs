@@ -1,4 +1,4 @@
-use omegaflow::archivar::radio_burst::parse_bin as parse_swpc;
+use omegaflow::archivar::radio_burst::parse_raw as parse_swpc;
 use omegaflow::callisto::{BAND_COUNT, component_name, parse_bin as parse_callisto};
 use omegaflow::lsk::days_from_civil;
 
@@ -89,13 +89,15 @@ fn main() {
         eprintln!("{callisto_path}: read void");
         std::process::exit(1);
     };
-    let z_gate: f64 = arg_value(&args, "--z")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(DETECT_Z);
-    let band_min: usize = arg_value(&args, "--band-min")
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(BAND_MIN);
-    let Some(swpc_bytes) = std::fs::read(&swpc_path).ok() else {
+    let z_gate: f64 = match arg_value(&args, "--z").and_then(|v| v.parse().ok()) {
+        Some(v) => v,
+        None => DETECT_Z,
+    };
+    let band_min: usize = match arg_value(&args, "--band-min").and_then(|v| v.parse().ok()) {
+        Some(v) => v,
+        None => BAND_MIN,
+    };
+    let Some(swpc_bytes) = std::fs::read_to_string(&swpc_path).ok().map(String::into_bytes) else {
         eprintln!("{swpc_path}: read void");
         std::process::exit(1);
     };
@@ -104,7 +106,7 @@ fn main() {
         std::process::exit(1);
     };
     let Some(events) = parse_swpc(&swpc_bytes) else {
-        eprintln!("{swpc_path}: SWPC bin reads void");
+        eprintln!("{swpc_path}: SWPC JSON reads void");
         std::process::exit(1);
     };
     if records.is_empty() || events.is_empty() {
@@ -181,7 +183,10 @@ fn main() {
         let n = window.iter().filter(|r| r.bands[b].is_some()).count();
         println!(
             "{:<32} {:>9.3} {:>7.3} {:>6}",
-            component_name(b as u32).unwrap_or("?"),
+            match component_name(b as u32) {
+                Some(n) => n,
+                None => "?",
+            },
             med[b],
             mad[b],
             n
@@ -238,8 +243,14 @@ fn main() {
             println!(
                 "UNOBSERVED {} {} {} (no CALLISTO minute within +/-5 min)",
                 iso(e.t_unix),
-                e.type_code.map(|x| x as i64).unwrap_or(-1),
-                e.freq_low_mhz.map(|x| x as i64).unwrap_or(-1)
+                match e.type_code {
+                    Some(x) => x as i64,
+                    None => -1,
+                },
+                match e.freq_low_mhz {
+                    Some(x) => x as i64,
+                    None => -1,
+                }
             );
             continue;
         }

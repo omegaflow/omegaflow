@@ -3,32 +3,13 @@ use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk};
 use omegaflow::cdn::keep_local;
-use std::collections::BTreeSet;
 
 const BASE: &str = "https://ssd-api.jpl.nasa.gov/sb_radar.api";
 const NETLOC: &str = "ssd-api.jpl.nasa.gov";
-const ASSET: &str = "sb_radar.bin";
+const ASSET: &str = "sb_radar.json";
 const FORMAT: &str = "sb_radar";
 const COMPILER: &str = "tools/harvest/src/bin/sb_radar_compiler.rs";
-
-const MAGIC: [u8; 4] = *b"SBRD";
-const REC_BYTES: usize = 26 * 8;
 const MICROSECONDS: f64 = 1.0e-6;
-const TTL_S: f64 = 86400.0;
-const TAU_S: f64 = 86400.0;
-const KERNEL_INVERSE_SQUARE: f64 = 0.0;
-const FORCE_EM: f64 = 0.0;
-
-const SLOT_VAL: usize = 3;
-const SLOT_EPOCH: usize = 4;
-const SLOT_TTL: usize = 5;
-const SLOT_TAU: usize = 6;
-const SLOT_KERNEL: usize = 8;
-const SLOT_FORCE: usize = 9;
-const SLOT_FREQ: usize = 22;
-const SLOT_BIN_WIDTH: usize = 23;
-const SLOT_PHASE: usize = 24;
-const SLOT_PRESENCE: usize = 25;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -84,7 +65,11 @@ fn parse_epoch_utc(stamp: &str) -> Option<f64> {
     Some(days as f64 * 86400.0 + hour as f64 * 3600.0 + minute as f64 * 60.0 + second)
 }
 
-fn record_bytes(cells: &[JsonVal], fields: &[String], lsk: &LeapSeconds) -> Option<Vec<u8>> {
+fn delay_record(
+    cells: &[JsonVal],
+    fields: &[String],
+    lsk: &LeapSeconds,
+) -> Option<(f64, f64)> {
     let units = cell_at(cells, fields, "units").and_then(scalar_text)?;
     if units != "us" {
         return None;
@@ -98,76 +83,20 @@ fn record_bytes(cells: &[JsonVal], fields: &[String], lsk: &LeapSeconds) -> Opti
     }
     let epoch_utc = cell_at(cells, fields, "epoch").and_then(scalar_text)?;
     let epoch_tdb = lsk.unix_to_tdb(parse_epoch_utc(&epoch_utc)?)?;
-    let mut r = [0.0f64; 26];
-    r[SLOT_VAL] = value_us * MICROSECONDS;
-    r[SLOT_EPOCH] = epoch_tdb;
-    r[SLOT_TTL] = TTL_S;
-    r[SLOT_TAU] = TAU_S;
-    r[SLOT_KERNEL] = KERNEL_INVERSE_SQUARE;
-    r[SLOT_FORCE] = FORCE_EM;
-    r[SLOT_FREQ] = 0.0;
-    r[SLOT_BIN_WIDTH] = 0.0;
-    r[SLOT_PHASE] = 0.0;
-    r[SLOT_PRESENCE] = 1.0;
-    let mut out = Vec::with_capacity(REC_BYTES);
-    for v in r {
-        out.extend_from_slice(&v.to_le_bytes());
-    }
-    Some(out)
+    Some((epoch_tdb, value_us * MICROSECONDS))
 }
 
-fn write_bin(records: &[Vec<u8>]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        out.extend_from_slice(r);
-    }
-    out
-}
-
-fn emit_delay(data: &[JsonVal], fields: &[String], out_path: &str) -> Result<(), String> {
-    let lsk = embedded_lsk().ok_or_else(|| {
-        "the embedded naif0012.tls stays unread — the epoch stays absent".to_string()
-    })?;
-    let mut records: Vec<Vec<u8>> = Vec::new();
-    let mut held = 0usize;
-    let mut receiver: BTreeSet<String> = BTreeSet::new();
-    let mut transmitter: BTreeSet<String> = BTreeSet::new();
+fn delay_rows(data: &[JsonVal], fields: &[String], lsk: &LeapSeconds) -> Vec<(f64, f64)> {
+    let mut rows = Vec::new();
     for row in data {
         let JsonVal::Arr(cells) = row else {
             continue;
         };
-        if let Some(v) = cell_at(cells, fields, "rcvr").and_then(scalar_text) {
-            receiver.insert(v);
-        }
-        if let Some(v) = cell_at(cells, fields, "xmit").and_then(scalar_text) {
-            transmitter.insert(v);
-        }
-        match record_bytes(cells, fields, &lsk) {
-            Some(rec) => records.push(rec),
-            None => held += 1,
+        if let Some(rec) = delay_record(cells, fields, lsk) {
+            rows.push(rec);
         }
     }
-    if records.is_empty() {
-        return Err(
-            "no delay row carries a positive value — the asset stays unwritten (0 honored)"
-                .to_string(),
-        );
-    }
-    let bin = write_bin(&records);
-    if let Some(parent) = std::path::Path::new(out_path).parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("create {out_path} void: {e}"))?;
-        }
-    }
-    std::fs::write(out_path, &bin).map_err(|e| format!("write {out_path} void: {e}"))?;
-    eprintln!(
-        "{out_path}: {} delay records, {held} held, receiver {receiver:?}, transmitter {transmitter:?}, {} B, stride {REC_BYTES}",
-        records.len(),
-        bin.len()
-    );
-    Ok(())
+    rows
 }
 
 fn main() {
@@ -179,12 +108,10 @@ fn main() {
         );
         eprintln!("  --params <k=v&k=v> the URL query string appended to {BASE}");
         eprintln!("  --inspect          print the response field names and stop");
-        eprintln!(
-            "  --emit <path>      write one 208-byte wire record per radar delay row (units us)"
-        );
+        eprintln!("  --emit <path>      write the raw JSON response (units us)");
         eprintln!("  --emit delay       the same, to data/{NETLOC}/{ASSET}");
         eprintln!(
-            "  without --emit the compiler prints field=value rows only and writes no wire record"
+            "  without --emit the compiler prints field=value rows only and writes no raw JSON"
         );
         std::process::exit(2);
     }
@@ -237,19 +164,43 @@ fn main() {
             None | Some("delay") => format!("data/{NETLOC}/{ASSET}"),
             Some(path) => path.to_string(),
         };
-        if let Err(msg) = emit_delay(data, &fields, &out) {
-            eprintln!("sb_radar_compiler: {msg}");
+        if std::path::Path::new(&out)
+            .extension()
+            .is_some_and(|e| e == "bin")
+        {
+            eprintln!("sb_radar_compiler: {out}: a .bin derivative is refused; write the raw JSON");
             std::process::exit(1);
         }
-        let digest = match std::fs::read(&out) {
-            Ok(bytes) => sha256_hex(&bytes),
-            Err(e) => {
-                eprintln!(
-                    "sb_radar_compiler: {out} unread after emit ({e}) — no sha256, no register line"
-                );
+        let lsk = match embedded_lsk() {
+            Some(lsk) => lsk,
+            None => {
+                eprintln!("sb_radar_compiler: embedded leap-second table unread");
                 std::process::exit(1);
             }
         };
+        let rows = delay_rows(data, &fields, &lsk);
+        if rows.is_empty() {
+            eprintln!("sb_radar_compiler: no delay row carries a positive value — 0 honored");
+            std::process::exit(1);
+        }
+        if let Some(parent) = std::path::Path::new(&out).parent() {
+            if !parent.as_os_str().is_empty() {
+                if let Err(e) = std::fs::create_dir_all(parent) {
+                    eprintln!("sb_radar_compiler: create {out} void: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        if let Err(e) = std::fs::write(&out, &body) {
+            eprintln!("sb_radar_compiler: write {out} void: {e}");
+            std::process::exit(1);
+        }
+        let digest = sha256_hex(body.as_bytes());
+        eprintln!(
+            "{out}: {} delay rows, {} raw JSON bytes, sha256 {digest}",
+            rows.len(),
+            body.len()
+        );
         if ci_mode && !keep_local(NETLOC, &out) {
             eprintln!("sb_radar_compiler: {out} upload void — the asset stays local");
             std::process::exit(1);
@@ -307,30 +258,36 @@ mod tests {
     }
 
     #[test]
-    fn a_delay_row_emits_one_wire_record_or_none() {
+    fn a_delay_row_reads_epoch_and_microseconds() {
         let lsk = embedded_lsk().expect("the embedded lsk reads");
         let delay = r#"{"fields":["des","epoch","value","sigma","units","freq","rcvr","xmit","bp"],"data":[["6489","2003-05-27 09:18:00","103183685.","0.300","us","2380","-1","-1","C"]]}"#;
         let (fields, cells) = first_row(delay);
-        let rec = record_bytes(&cells, &fields, &lsk).expect("the delay row emits");
-        assert_eq!(rec.len(), REC_BYTES);
-        assert_eq!(REC_BYTES, 208);
-        let val = f64::from_le_bytes(rec[SLOT_VAL * 8..SLOT_VAL * 8 + 8].try_into().unwrap());
-        assert!((val - 103.183685).abs() < 1e-9);
-        let presence = f64::from_le_bytes(
-            rec[SLOT_PRESENCE * 8..SLOT_PRESENCE * 8 + 8]
-                .try_into()
-                .unwrap(),
+        let (tdb, seconds) = delay_record(&cells, &fields, &lsk).expect("the delay row reads");
+        assert!((seconds - 103.183685).abs() < 1e-9);
+        let epoch = lsk
+            .unix_to_tdb(parse_epoch_utc("2003-05-27 09:18:00").unwrap())
+            .unwrap();
+        assert!((tdb - epoch).abs() < 1e-9);
+        let rows = delay_rows(
+            &match parse_json(delay) {
+                Some(JsonVal::Obj(root)) => match root.get("data") {
+                    Some(JsonVal::Arr(a)) => a.clone(),
+                    _ => Vec::new(),
+                },
+                _ => Vec::new(),
+            },
+            &fields,
+            &lsk,
         );
-        assert_eq!(presence, 1.0);
+        assert_eq!(rows.len(), 1);
+        assert!((rows[0].1 - 103.183685).abs() < 1e-9);
 
-        let absent =
-            r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","","us"]]}"#;
+        let absent = r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","","us"]]}"#;
         let (fields, cells) = first_row(absent);
-        assert!(record_bytes(&cells, &fields, &lsk).is_none());
+        assert!(delay_record(&cells, &fields, &lsk).is_none());
 
-        let nonpositive =
-            r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","-3.0","us"]]}"#;
+        let nonpositive = r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","-3.0","us"]]}"#;
         let (fields, cells) = first_row(nonpositive);
-        assert!(record_bytes(&cells, &fields, &lsk).is_none());
+        assert!(delay_record(&cells, &fields, &lsk).is_none());
     }
 }

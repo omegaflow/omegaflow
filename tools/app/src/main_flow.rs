@@ -2652,6 +2652,8 @@ pub fn main_flow() {
                     | "cdaweb_tec"
                     | "cdaweb_roti"
                     | "impc_roti"
+                    | "swpc_radio_bursts"
+                    | "galileo_ionocal"
                     | "goes16_mag"
                     | "poes19_meped"
                     | "themis_mag"
@@ -3690,11 +3692,11 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let recs = match omegaflow::geo::parse_gmr(&bytes) {
+                    let recs = match omegaflow::geo::parse_geotiff_elevation(&bytes) {
                         Some(r) => r,
                         None => {
                             eprintln!(
-                                "{} {}: bin reads void — {} B carry no GMR1 elevation-thread contract",
+                                "{} {}: raw GeoTIFF reads void — {} B carry no float32 elevation grid",
                                 fmt,
                                 url,
                                 bytes.len()
@@ -3983,6 +3985,13 @@ pub fn main_flow() {
                     | "eionet_cdr"
                     | "eaglei_outage"
                     | "grid_outage_event"
+                    | "hadisst_sst"
+                    | "kpvt_synoptic_grid"
+                    | "mwo_mag_mp"
+                    | "mwo_mag_dp"
+                    | "kyoto_pressure"
+                    | "opensensemap_temperatur"
+                    | "ooi_pco2"
             ) {
                 let url = archive.sources[i].url.clone();
                 let src = archive.sources[i].clone();
@@ -5016,7 +5025,7 @@ pub fn main_flow() {
                         fetch_ok,
                         sample_ttl_override: None,
                     };
-                    let tmp_path = content_cache(&format!("omegaflow_swarm_tec_{src_idx}.bin"));
+                    let tmp_path = content_cache(&format!("omegaflow_swarm_tec_{src_idx}.json"));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,
@@ -5133,7 +5142,7 @@ pub fn main_flow() {
                         fetch_ok,
                         sample_ttl_override: None,
                     };
-                    let tmp_path = content_cache(&format!("omegaflow_charm2_{src_idx}.bin"));
+                    let tmp_path = content_cache(&format!("omegaflow_charm2_{src_idx}.tsv"));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,
@@ -5635,7 +5644,7 @@ pub fn main_flow() {
                         sample_ttl_override: None,
                     };
                     let tmp_path =
-                        content_cache(&format!("omegaflow_{}_{src_idx}.bin", src_clone.format));
+                        content_cache(&format!("omegaflow_{}_{src_idx}.csv", src_clone.format));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,

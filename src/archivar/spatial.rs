@@ -1128,46 +1128,100 @@ fn push_curve_star(
     });
 }
 
+fn parse_lightcurve_csv(text: &str) -> Vec<CurveStar> {
+    let mut lines = text.lines();
+    let Some(header) = lines.next() else {
+        return Vec::new();
+    };
+    let cols: Vec<&str> = header.split(',').map(str::trim).collect();
+    let idx = |name: &str| cols.iter().position(|c| *c == name);
+    let (Some(i_ra), Some(i_dec), Some(i_plx), Some(i_t), Some(i_flux)) = (
+        idx("ra_deg"),
+        idx("dec_deg"),
+        idx("plx_mas"),
+        idx("t_tdb"),
+        idx("flux"),
+    ) else {
+        return Vec::new();
+    };
+    struct Group {
+        ra_deg: f64,
+        dec_deg: f64,
+        plx_mas: f64,
+        samples: Vec<(f64, f32)>,
+    }
+    let mut groups: Vec<Group> = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').map(str::trim).collect();
+        let cell = |i: usize| cells.get(i).copied();
+        let (Some(ra), Some(dec), Some(plx), Some(t), Some(flux)) = (
+            cell(i_ra).and_then(|s| s.parse::<f64>().ok()),
+            cell(i_dec).and_then(|s| s.parse::<f64>().ok()),
+            cell(i_plx).and_then(|s| s.parse::<f64>().ok()),
+            cell(i_t).and_then(|s| s.parse::<f64>().ok()),
+            cell(i_flux).and_then(|s| s.parse::<f64>().ok()),
+        ) else {
+            continue;
+        };
+        if !ra.is_finite()
+            || !dec.is_finite()
+            || !plx.is_finite()
+            || !t.is_finite()
+            || !flux.is_finite()
+        {
+            continue;
+        }
+        let group = match groups.iter_mut().find(|g| {
+            g.ra_deg == ra && g.dec_deg == dec && g.plx_mas == plx
+        }) {
+            Some(g) => g,
+            None => {
+                groups.push(Group {
+                    ra_deg: ra,
+                    dec_deg: dec,
+                    plx_mas: plx,
+                    samples: Vec::new(),
+                });
+                let Some(g) = groups.last_mut() else {
+                    continue;
+                };
+                g
+            }
+        };
+        group.samples.push((t, flux as f32));
+    }
+    let mut out = Vec::new();
+    for mut g in groups {
+        g.samples.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let samples = g.samples;
+        let mut stars = Vec::new();
+        push_curve_star(
+            &mut stars,
+            g.ra_deg,
+            g.dec_deg,
+            g.plx_mas,
+            0.0,
+            0.0,
+            samples,
+        );
+        out.append(&mut stars);
+    }
+    out
+}
+
 pub fn build_curve_set(bytes: &[u8]) -> CurveSet {
     let mut stars = Vec::new();
-    if bytes.starts_with(b"TSS1") {
-        if bytes.len() < 8 {
-            return CurveSet { stars };
-        }
-        let mut off = 4usize;
-        let Some(n_stars) = take_u32(bytes, &mut off) else {
-            return CurveSet { stars };
-        };
-        for _ in 0..n_stars {
-            let Some(ra_deg) = take_f64(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            let Some(dec_deg) = take_f64(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            let Some(plx_mas) = take_f64(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            let Some(n_samples) = take_u32(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            let mut samples = Vec::with_capacity(n_samples as usize);
-            for _ in 0..n_samples {
-                let Some(t) = take_f64(bytes, &mut off) else {
-                    return CurveSet { stars };
-                };
-                let Some(f) = take_f32(bytes, &mut off) else {
-                    return CurveSet { stars };
-                };
-                samples.push((t, f));
-            }
-            push_curve_star(&mut stars, ra_deg, dec_deg, plx_mas, 0.0, 0.0, samples);
-        }
-        return CurveSet { stars };
-    }
     let Ok(text) = std::str::from_utf8(bytes) else {
         return CurveSet { stars };
     };
+    if text.starts_with("ra_deg,dec_deg,plx_mas,t_tdb,flux") {
+        return CurveSet {
+            stars: parse_lightcurve_csv(text),
+        };
+    }
     let Some(lsk) = crate::archivar::embedded_lsk() else {
         return CurveSet { stars };
     };
@@ -1208,22 +1262,20 @@ ZTF18aaaaaag,3,58202.0,58201.6,15.3,0.03,0,zg,210.0,30.0,1.0\n";
     }
 
     #[test]
-    fn build_curve_set_tss1_stays_band_void() {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(b"TSS1");
-        bytes.extend_from_slice(&1u32.to_le_bytes());
-        bytes.extend_from_slice(&210.0f64.to_le_bytes());
-        bytes.extend_from_slice(&30.0f64.to_le_bytes());
-        bytes.extend_from_slice(&5.0f64.to_le_bytes());
-        bytes.extend_from_slice(&3u32.to_le_bytes());
-        for t in [8.0e8f64, 8.1e8, 8.2e8] {
-            bytes.extend_from_slice(&t.to_le_bytes());
-            bytes.extend_from_slice(&1.0f32.to_le_bytes());
-        }
-        let set = build_curve_set(&bytes);
+    fn build_curve_set_parses_tess_lightcurve_csv() {
+        let csv = "ra_deg,dec_deg,plx_mas,t_tdb,flux\n\
+210.0,30.0,5.0,8.0e8,0.0012\n\
+210.0,30.0,5.0,8.1e8,0.0014\n\
+210.0,30.0,5.0,8.2e8,0.0013\n\
+211.0,31.0,2.5,8.0e8,0.002\n";
+        let set = build_curve_set(csv.as_bytes());
         assert_eq!(set.stars.len(), 1);
+        assert_eq!(set.stars[0].plx_mas, 5.0);
         assert_eq!(set.stars[0].freq, 0.0);
         assert_eq!(set.stars[0].bin_width, 0.0);
-        assert_eq!(set.stars[0].plx_mas, 5.0);
+        assert_eq!(set.stars[0].samples.len(), 3);
+        assert!((set.stars[0].samples[1].0 - 8.1e8).abs() < 1e-3);
+        assert!((set.stars[0].samples[1].1 - 0.0014f32).abs() < 1e-9);
+        assert!(set.stars[0].cadence > 0.0);
     }
 }

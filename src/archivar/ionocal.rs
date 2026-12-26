@@ -1,37 +1,5 @@
 pub const SAMPLES_PER_SPAN: usize = 64;
-pub const PACK_MAGIC: [u8; 4] = *b"GIO2";
-pub const PACK_ENTRY_BYTES: usize = 120;
 pub const COMP_DELAY: u32 = 1;
-
-const PACK_MAGIC_LEGACY: [u8; 4] = *b"GION";
-const PACK_ENTRY_BYTES_LEGACY: usize = 96;
-
-struct EntryLayout {
-    entry_bytes: usize,
-    name_bytes: usize,
-    sha256_off: usize,
-    record_count_off: usize,
-    data_offset_off: usize,
-    data_length_off: usize,
-}
-
-const LAYOUT_V2: EntryLayout = EntryLayout {
-    entry_bytes: PACK_ENTRY_BYTES,
-    name_bytes: 64,
-    sha256_off: 64,
-    record_count_off: 96,
-    data_offset_off: 104,
-    data_length_off: 112,
-};
-
-const LAYOUT_LEGACY: EntryLayout = EntryLayout {
-    entry_bytes: PACK_ENTRY_BYTES_LEGACY,
-    name_bytes: 32,
-    sha256_off: 32,
-    record_count_off: 64,
-    data_offset_off: 72,
-    data_length_off: 80,
-};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct IonocalRecord {
@@ -44,18 +12,10 @@ pub struct IonocalRecord {
     pub doprng: bool,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct IonocalParse {
     pub records: Vec<IonocalRecord>,
     pub broken: usize,
-}
-
-#[derive(Clone, Debug)]
-pub struct PackedIonocalFile {
-    pub name: String,
-    pub sha256: [u8; 32],
-    pub record_count: u32,
-    pub bytes: Vec<u8>,
 }
 
 pub fn full_year(two: i64) -> i64 {
@@ -234,7 +194,10 @@ fn parse_uint(s: &[u8]) -> Option<i64> {
 
 pub fn parse_records(text: &[u8]) -> IonocalParse {
     let clean = strip_comments(text);
-    let mut out = IonocalParse::default();
+    let mut out = IonocalParse {
+        records: Vec::new(),
+        broken: 0,
+    };
     let mut pos = 0usize;
     while pos < clean.len() {
         let Some(start) = find_sub(&clean[pos..], b"ADJUST(") else {
@@ -305,96 +268,13 @@ pub fn series(records: &[IonocalRecord], lsk: &crate::lsk::LeapSeconds) -> Vec<(
     out
 }
 
-pub fn write_bin(files: &[PackedIonocalFile]) -> Vec<u8> {
-    let count = files.len();
-    let data_start = 8 + count * PACK_ENTRY_BYTES;
-    let mut bin = vec![0u8; data_start];
-    bin[0..4].copy_from_slice(&PACK_MAGIC);
-    bin[4..8].copy_from_slice(&(count as u32).to_le_bytes());
-    let mut offset = data_start as u64;
-    for (i, f) in files.iter().enumerate() {
-        let base = 8 + i * PACK_ENTRY_BYTES;
-        let nameb = f.name.as_bytes();
-        let n = nameb.len().min(LAYOUT_V2.name_bytes);
-        bin[base..base + n].copy_from_slice(&nameb[..n]);
-        bin[base + LAYOUT_V2.sha256_off..base + LAYOUT_V2.sha256_off + 32]
-            .copy_from_slice(&f.sha256);
-        bin[base + LAYOUT_V2.record_count_off..base + LAYOUT_V2.record_count_off + 4]
-            .copy_from_slice(&f.record_count.to_le_bytes());
-        bin[base + LAYOUT_V2.data_offset_off..base + LAYOUT_V2.data_offset_off + 8]
-            .copy_from_slice(&offset.to_le_bytes());
-        bin[base + LAYOUT_V2.data_length_off..base + LAYOUT_V2.data_length_off + 8]
-            .copy_from_slice(&(f.bytes.len() as u64).to_le_bytes());
-        offset += f.bytes.len() as u64;
-    }
-    for f in files {
-        bin.extend_from_slice(&f.bytes);
-    }
-    bin
-}
-
-pub fn parse_bin(data: &[u8]) -> Option<Vec<PackedIonocalFile>> {
-    if data.len() < 8 {
-        return None;
-    }
-    let layout = if data[0..4] == PACK_MAGIC {
-        &LAYOUT_V2
-    } else if data[0..4] == PACK_MAGIC_LEGACY {
-        &LAYOUT_LEGACY
-    } else {
-        return None;
-    };
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() < 8 + count * layout.entry_bytes {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * layout.entry_bytes;
-        let name_field = &data[base..base + layout.name_bytes];
-        let name_end = name_field
-            .iter()
-            .position(|b| *b == 0)
-            .unwrap_or(layout.name_bytes);
-        let name = String::from_utf8(data[base..base + name_end].to_vec()).ok()?;
-        let mut sha256 = [0u8; 32];
-        sha256.copy_from_slice(&data[base + layout.sha256_off..base + layout.sha256_off + 32]);
-        let record_count = u32::from_le_bytes(
-            data[base + layout.record_count_off..base + layout.record_count_off + 4]
-                .try_into()
-                .ok()?,
-        );
-        let data_offset = u64::from_le_bytes(
-            data[base + layout.data_offset_off..base + layout.data_offset_off + 8]
-                .try_into()
-                .ok()?,
-        ) as usize;
-        let data_length = u64::from_le_bytes(
-            data[base + layout.data_length_off..base + layout.data_length_off + 8]
-                .try_into()
-                .ok()?,
-        ) as usize;
-        if data_offset + data_length > data.len() {
-            return None;
-        }
-        out.push(PackedIonocalFile {
-            name,
-            sha256,
-            record_count,
-            bytes: data[data_offset..data_offset + data_length].to_vec(),
-        });
-    }
-    Some(out)
-}
-
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let files = parse_bin(bytes)?;
-    let lsk = crate::archivar::membrane::embedded_lsk()?;
-    let mut out = Vec::new();
-    for f in &files {
-        let parsed = parse_records(&f.bytes);
-        out.extend(series(&parsed.records, &lsk));
+    let parsed = parse_records(bytes);
+    if parsed.records.is_empty() {
+        return None;
     }
+    let lsk = crate::archivar::membrane::embedded_lsk()?;
+    let out = series(&parsed.records, &lsk);
     if out.is_empty() { None } else { Some(out) }
 }
 
@@ -509,81 +389,13 @@ mod tests {
     }
 
     #[test]
-    fn gio2_bin_roundtrips_full_name() {
-        let file = PackedIonocalFile {
-            name: "gll_rss_2003032t0121_dssmm_ion.txt".to_string(),
-            sha256: [7u8; 32],
-            record_count: 85,
-            bytes: MEASURED_2003032.to_vec(),
-        };
-        let bin = write_bin(&[file]);
-        let parsed = parse_bin(&bin).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].name, "gll_rss_2003032t0121_dssmm_ion.txt");
-        assert_eq!(parsed[0].record_count, 85);
-        assert_eq!(parsed[0].sha256, [7u8; 32]);
-        assert_eq!(parsed[0].bytes, MEASURED_2003032);
-        assert!(parse_bin(&bin[..bin.len() - 1]).is_none());
-        assert!(parse_bin(b"GIO2").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-    }
-
-    #[test]
-    fn gion_legacy_bin_parses_truncated_name() {
-        let name = "gll_rss_2003032t0121_dssmm_ion.txt";
-        let nameb = name.as_bytes();
-        assert_eq!(nameb.len(), 34);
-        let mut entry = vec![0u8; PACK_ENTRY_BYTES_LEGACY];
-        let n = nameb.len().min(LAYOUT_LEGACY.name_bytes);
-        entry[..n].copy_from_slice(&nameb[..n]);
-        entry[LAYOUT_LEGACY.sha256_off..LAYOUT_LEGACY.sha256_off + 32].copy_from_slice(&[7u8; 32]);
-        entry[LAYOUT_LEGACY.record_count_off..LAYOUT_LEGACY.record_count_off + 4]
-            .copy_from_slice(&85u32.to_le_bytes());
-        let data_offset = 8 + PACK_ENTRY_BYTES_LEGACY;
-        entry[LAYOUT_LEGACY.data_offset_off..LAYOUT_LEGACY.data_offset_off + 8]
-            .copy_from_slice(&(data_offset as u64).to_le_bytes());
-        entry[LAYOUT_LEGACY.data_length_off..LAYOUT_LEGACY.data_length_off + 8]
-            .copy_from_slice(&(MEASURED_2003032.len() as u64).to_le_bytes());
-
-        let mut bin = Vec::new();
-        bin.extend_from_slice(&PACK_MAGIC_LEGACY);
-        bin.extend_from_slice(&1u32.to_le_bytes());
-        bin.extend_from_slice(&entry);
-        bin.extend_from_slice(MEASURED_2003032);
-
-        let parsed = parse_bin(&bin).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].name.as_bytes(), &nameb[..32]);
-        assert_eq!(parsed[0].sha256, [7u8; 32]);
-        assert_eq!(parsed[0].record_count, 85);
-        assert_eq!(parsed[0].bytes, MEASURED_2003032);
-    }
-
-    #[test]
-    fn parse_series_decodes_the_asset() {
-        let file = PackedIonocalFile {
-            name: "gll_rss_2003032t0121_dssmm_ion.txt".to_string(),
-            sha256: [7u8; 32],
-            record_count: 1,
-            bytes: MEASURED_2003032.to_vec(),
-        };
-        let bin = write_bin(&[file]);
-        let rows = parse_series(&bin).unwrap();
+    fn parse_series_reads_raw_ionocal_text() {
+        let rows = parse_series(MEASURED_2003032).unwrap();
         assert_eq!(rows.len(), SAMPLES_PER_SPAN);
         assert_eq!(rows[0].2, COMP_DELAY);
         assert!(rows[0].1 > 0.0);
-    }
-
-    #[test]
-    fn parse_series_none_when_no_carried_delay() {
-        let file = PackedIonocalFile {
-            name: "empty.txt".to_string(),
-            sha256: [7u8; 32],
-            record_count: 0,
-            bytes: b"# comment only\n".to_vec(),
-        };
-        let bin = write_bin(&[file]);
-        assert!(parse_series(&bin).is_none());
+        assert!(parse_series(b"# comment only\n").is_none());
+        assert!(parse_series(b"GIO2").is_none());
     }
 
     #[test]

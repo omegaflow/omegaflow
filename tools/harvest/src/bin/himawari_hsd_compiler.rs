@@ -1,9 +1,8 @@
 use omegaflow::archivar::bzip2;
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::hsd::{AhiSegment, HsdFile, parse_hsd, parse_segment, write_segment};
+use omegaflow::archivar::hsd::{HsdFile, parse_hsd, parse_series};
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::geostationary_lat_lon;
-use omegaflow::lsk::days_from_civil;
 use std::env;
 use std::fs;
 
@@ -155,18 +154,6 @@ fn calibration_block(blocks: &[(u8, Vec<u8>)]) -> Option<CalibrationBlock> {
     })
 }
 
-fn apply_calibration(counts: &[u16], cal: &CalibrationBlock) -> Vec<f32> {
-    let mut radiance = Vec::with_capacity(counts.len());
-    for &count in counts {
-        if count == cal.error_pixels || count == cal.outside_scan_pixels {
-            radiance.push(count as f32);
-        } else {
-            radiance.push((cal.gain * count as f64 + cal.offset) as f32);
-        }
-    }
-    radiance
-}
-
 fn radiance_stats(counts: &[u16], cal: &CalibrationBlock) -> RadianceStats {
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
@@ -214,109 +201,6 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .position(|a| a == name)
         .and_then(|i| args.get(i + 1))
         .cloned()
-}
-
-fn obs_unix(date: &str, time: &str) -> Option<f64> {
-    let y: i64 = date[0..4].parse().ok()?;
-    let m: i64 = date[4..6].parse().ok()?;
-    let d: i64 = date[6..8].parse().ok()?;
-    let h: i64 = time[0..2].parse().ok()?;
-    let mi: i64 = time[2..4].parse().ok()?;
-    let days = days_from_civil(y, m, d)?;
-    Some(days as f64 * 86400.0 + h as f64 * 3600.0 + mi as f64 * 60.0)
-}
-
-struct FilenameMeta {
-    satellite: u8,
-    band: u8,
-    segment: u8,
-    resolution_m: u16,
-    obs_sec: f64,
-    obs_present: u8,
-}
-
-fn satellite(tok: &str) -> Option<u8> {
-    let body = tok.strip_prefix('H')?;
-    if body.len() < 2 || !body.as_bytes()[0..2].iter().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    body[0..2].parse().ok()
-}
-
-fn band(tok: &str) -> Option<u8> {
-    let body = tok.strip_prefix('B')?;
-    if body.len() < 2 || !body.as_bytes()[0..2].iter().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    body[0..2].parse().ok()
-}
-
-fn resolution_m(tok: &str) -> Option<u16> {
-    let body = tok.strip_prefix('R')?;
-    if body.len() < 2 || !body.as_bytes()[0..2].iter().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let v: u16 = body[0..2].parse().ok()?;
-    Some(v * 100)
-}
-
-fn segment_index(tok: &str) -> Option<u8> {
-    let body = tok.strip_prefix('S')?;
-    if body.len() < 4 || !body.as_bytes()[0..4].iter().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    body[0..2].parse().ok()
-}
-
-fn filename_meta(name: &str) -> FilenameMeta {
-    let base = name.rsplit('/').next().unwrap_or(name);
-    let mut meta = FilenameMeta {
-        satellite: 0,
-        band: 0,
-        segment: 0,
-        resolution_m: 0,
-        obs_sec: 0.0,
-        obs_present: 0,
-    };
-    let mut date: Option<&str> = None;
-    let mut time: Option<&str> = None;
-    for tok in base.split(|c| c == '_' || c == '.') {
-        match tok.as_bytes().first().copied() {
-            Some(b'H') => {
-                if let Some(s) = satellite(tok) {
-                    meta.satellite = s;
-                }
-            }
-            Some(b'B') => {
-                if let Some(b) = band(tok) {
-                    meta.band = b;
-                }
-            }
-            Some(b'R') => {
-                if let Some(r) = resolution_m(tok) {
-                    meta.resolution_m = r;
-                }
-            }
-            Some(b'S') => {
-                if let Some(s) = segment_index(tok) {
-                    meta.segment = s;
-                }
-            }
-            _ => {}
-        }
-        if tok.len() == 8 && tok.bytes().all(|b| b.is_ascii_digit()) {
-            date = Some(tok);
-        } else if tok.len() == 4 && tok.bytes().all(|b| b.is_ascii_digit()) {
-            time = Some(tok);
-        }
-    }
-    if let (Some(d), Some(t)) = (date, time) {
-        if let Some(unix) = obs_unix(d, t) {
-            meta.obs_sec = unix;
-            meta.obs_present = 1;
-        }
-    }
-    meta
 }
 
 fn report_decoded(hsd: &HsdFile, blocks: &[(u8, Vec<u8>)]) {
@@ -396,17 +280,17 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "himawari_ahi_counts.bin".to_string(),
+        None => "himawari_ahi_counts.DAT.bz2".to_string(),
     };
 
     let in_path = arg_value(&args, "--in");
     let (bytes, name) = match in_path.as_deref().and_then(|p| fs::read(p).ok()) {
         Some(b) => {
-            let name = match in_path
-                .as_deref()
-                .map(|p| p.rsplit('/').next().unwrap_or(p).to_string())
-            {
-                Some(v) => v,
+            let name = match in_path.as_deref() {
+                Some(p) => match p.rsplit('/').next() {
+                    Some(v) => v.to_string(),
+                    None => p.to_string(),
+                },
                 None => "segment".to_string(),
             };
             (b, name)
@@ -419,7 +303,10 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            let name = url.rsplit('/').next().unwrap_or("segment").to_string();
+            let name = match url.rsplit('/').next() {
+                Some(v) => v.to_string(),
+                None => "segment".to_string(),
+            };
             match fetch_raw_bytes(&url) {
                 Some(b) => (b, name),
                 None => {
@@ -455,89 +342,41 @@ fn main() {
 
     let columns = hsd.columns;
     let lines = hsd.lines;
-    let Some(bits_per_pixel) = hsd.bits_per_pixel else {
-        eprintln!("{name}: bit depth absent — the bin stays unwritten");
-        std::process::exit(1);
-    };
-    let counts = hsd.pixel_values;
-    if counts.is_empty() {
-        eprintln!("{name}: no pixel values — the bin stays unwritten (0 honored)");
+    if hsd.bits_per_pixel.is_none() {
+        eprintln!("{name}: bit depth absent — the raw HSD stays unwritten");
         std::process::exit(1);
     }
-    if counts.len() != columns as usize * lines as usize {
+    if hsd.pixel_values.is_empty() {
+        eprintln!("{name}: no pixel values — the raw HSD stays unwritten (0 honored)");
+        std::process::exit(1);
+    }
+    if hsd.pixel_values.len() != columns as usize * lines as usize {
         eprintln!(
-            "{name}: {} counts disagree with the {}x{} grid — the bin stays unwritten",
-            counts.len(),
+            "{name}: {} counts disagree with the {}x{} grid — the raw HSD stays unwritten",
+            hsd.pixel_values.len(),
             columns,
             lines
         );
         std::process::exit(1);
     }
-
-    let meta = filename_meta(&name);
-    let (calib_present, error_pixels, outside_scan_pixels, radiance, raw_counts) =
-        match calibration_block(&blocks) {
-            Some(cal) => {
-                let radiance = apply_calibration(&counts, &cal);
-                (
-                    1u8,
-                    cal.error_pixels,
-                    cal.outside_scan_pixels,
-                    radiance,
-                    Vec::new(),
-                )
-            }
-            None => (0u8, 0, 0, Vec::new(), counts),
-        };
-
-    let seg = AhiSegment {
-        columns,
-        lines,
-        bits_per_pixel,
-        band: meta.band,
-        segment: meta.segment,
-        satellite: meta.satellite,
-        resolution_m: meta.resolution_m,
-        obs_sec: meta.obs_sec,
-        obs_present: meta.obs_present,
-        calib_present,
-        error_pixels,
-        outside_scan_pixels,
-        counts: raw_counts,
-        radiance,
+    let Some(rows) = parse_series(&bytes) else {
+        eprintln!("{name}: raw HSD carries no observed calibrated radiance — 0 honored");
+        std::process::exit(1);
     };
-
-    let bin = write_segment(&seg);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = fs::create_dir_all(parent);
     }
-    if fs::write(&out, &bin).is_err() {
+    if fs::write(&out, &bytes).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_segment(&bin) {
-        Some(parsed) => {
-            if parsed.calib_present == 1 {
-                eprintln!(
-                    "{name}: {} radiance pixels written ({}, unit W m-2 sr-1 um-1, {} B), roundtrip parses",
-                    parsed.radiance.len(),
-                    out,
-                    bin.len()
-                );
-            } else {
-                eprintln!(
-                    "{name}: {} raw counts written ({}, unit counts, {} B), roundtrip parses",
-                    parsed.counts.len(),
-                    out,
-                    bin.len()
-                );
-            }
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
-            std::process::exit(1);
-        }
-    }
+    eprintln!(
+        "{name}: {} raw HSD bytes kept ({}, {} radiance row(s)), sha256 {}",
+        bytes.len(),
+        out,
+        rows.len(),
+        omegaflow::sha256::sha256_hex(&bytes)
+    );
     if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }
@@ -588,25 +427,6 @@ mod tests {
         assert_eq!(stats.min, 1.5);
         assert_eq!(stats.max, 2.5);
         assert!((stats.mean - 2.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn apply_calibration_carries_sentinel_counts_as_f32() {
-        let cal = CalibrationBlock {
-            band: 7,
-            central_wavelength_um: 3.9,
-            valid_bits: 10,
-            error_pixels: 0,
-            outside_scan_pixels: 65535,
-            gain: 0.01,
-            offset: 0.5,
-        };
-        let radiance = apply_calibration(&[100, 200, 0, 65535], &cal);
-        assert_eq!(radiance.len(), 4);
-        assert!((radiance[0] as f64 - 1.5).abs() < 1e-6);
-        assert!((radiance[1] as f64 - 2.5).abs() < 1e-6);
-        assert_eq!(radiance[2], 0.0);
-        assert_eq!(radiance[3], 65535.0);
     }
 
     #[test]

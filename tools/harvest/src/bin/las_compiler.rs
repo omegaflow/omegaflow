@@ -2,10 +2,9 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::motion::body_fixed_to_icrs;
 use omegaflow::cdn::keep_local;
-use omegaflow::las::las_series::{HEADER_BYTES, LasSample, REC_BYTES, parse_series, write_bin};
+use omegaflow::las::las_series::{LasSample, parse_tsv, parse_tsv_samples, write_tsv};
 use omegaflow::las::{LasCrs, LasHeader, LazDecoder, has_laszip_vlr, projection_crs};
 use std::collections::HashMap;
-use std::io::{BufWriter, Write};
 
 const NETLOC: &str = "usgs-lidar-public.s3.amazonaws.com";
 const GPS_UNIX_OFFSET: f64 = 315_964_800.0;
@@ -316,7 +315,7 @@ fn crs_text(crs: &LasCrs) -> String {
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let usage = "usage: las_compiler --body <name> --input <las|laz|copc.laz> | --url <https-url> --out <path> [--ephemeris <path|url>] [--ci-mode]";
+    let usage = "usage: las_compiler --body <name> --input <las|laz|copc.laz> | --url <https-url> --out <tsv> [--ephemeris <path|url>] [--ci-mode]";
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out_path = match arg_value(&args, "--out") {
         Some(o) => o,
@@ -338,7 +337,10 @@ fn main() {
 
     let (bytes, name) = match arg_value(&args, "--input") {
         Some(path) => {
-            let leaf = path.rsplit('/').next().unwrap_or(&path).to_string();
+            let leaf = match path.rsplit('/').next() {
+                Some(name) => name.to_string(),
+                None => path.clone(),
+            };
             match std::fs::read(&path) {
                 Ok(b) => (b, leaf),
                 Err(e) => {
@@ -349,7 +351,10 @@ fn main() {
         }
         None => match arg_value(&args, "--url") {
             Some(url) => {
-                let leaf = url.rsplit('/').next().unwrap_or(&url).to_string();
+                let leaf = match url.rsplit('/').next() {
+                    Some(name) => name.to_string(),
+                    None => url.clone(),
+                };
                 match fetch_raw_bytes(&url) {
                     Some(b) => (b, leaf),
                     None => {
@@ -444,31 +449,26 @@ fn main() {
         skips.decode
     );
     if samples.is_empty() {
-        eprintln!("las_compiler: no framed sample — the bin stays unwritten (0 honored)");
+        eprintln!("las_compiler: no framed sample — the table stays unwritten (0 honored)");
         std::process::exit(1);
     }
 
-    let bin = write_bin(&samples);
-    if let Some(parent) = std::path::Path::new(&out_path).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let file = match std::fs::File::create(&out_path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("create {out_path}: {e}");
+    let tsv = match write_tsv(&samples) {
+        Some(text) => text,
+        None => {
+            eprintln!(
+                "{out_path}: a sample carries a non-finite field — the table stays unwritten"
+            );
             std::process::exit(1);
         }
     };
-    let mut out = BufWriter::new(file);
-    if let Err(e) = out.write_all(&bin) {
+    if let Some(parent) = std::path::Path::new(&out_path).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Err(e) = std::fs::write(&out_path, tsv.as_bytes()) {
         eprintln!("write {out_path}: {e}");
         std::process::exit(1);
     }
-    if let Err(e) = out.flush() {
-        eprintln!("flush {out_path}: {e}");
-        std::process::exit(1);
-    }
-    let expect = HEADER_BYTES + samples.len() * REC_BYTES;
     let actual = match std::fs::metadata(&out_path) {
         Ok(m) => m.len() as usize,
         Err(e) => {
@@ -476,15 +476,26 @@ fn main() {
             std::process::exit(1);
         }
     };
-    if actual != expect {
+    if actual != tsv.len() {
         eprintln!(
-            "{out_path}: {actual} bytes written, {expect} expected — the asset stays unwritten"
+            "{out_path}: {actual} bytes written, {} expected — the asset stays unwritten",
+            tsv.len()
         );
         std::process::exit(1);
     }
 
-    match parse_series(&bin) {
-        Some(parsed) if parsed.len() == samples.len() * 5 => {
+    match parse_tsv_samples(&tsv) {
+        Some(parsed) if parsed == samples => {
+            let series = parse_tsv(&tsv);
+            let points = match series {
+                Some(points) => points.len(),
+                None => {
+                    eprintln!(
+                        "{out_path}: series roundtrip returned void — the table stays unverified"
+                    );
+                    std::process::exit(1);
+                }
+            };
             let t_min = samples
                 .iter()
                 .map(|s| s.t_tdb)
@@ -497,8 +508,8 @@ fn main() {
             eprintln!(
                 "las: {} samples, {} B -> {out_path}, roundtrip parses ({} series points), tdb span {t_min:.3}..{t_max:.3} s, first icrs ({:.3}, {:.3}, {:.3}) m intensity {} class {}",
                 samples.len(),
-                expect,
-                parsed.len(),
+                tsv.len(),
+                points,
                 first.x,
                 first.y,
                 first.z,
@@ -507,7 +518,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("{out_path}: roundtrip parse returned void — the bin stays unverified");
+            eprintln!("{out_path}: roundtrip parse returned void — the table stays unverified");
             std::process::exit(1);
         }
     }

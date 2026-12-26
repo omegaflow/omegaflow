@@ -208,13 +208,7 @@ jobs:
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
             --out build/legacy-stations/dwd/out
-          out=build/legacy-stations/dwd/out
-          report_output dwd_cdc_max 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 "$out/dwd_cdc_00044_dwd_air_temperature_max.bin"
-          report_output dwd_cdc_mean 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 "$out/dwd_cdc_00044_dwd_air_temperature_mean.bin"
-          report_output dwd_cdc_min 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 "$out/dwd_cdc_00044_dwd_air_temperature_min.bin"
-          report_output dwd_cdc_precipitation 5494e7ce8253424a8d97608512a9dc58a5f115e1ac4eb395f3d260f087ab338c "$out/dwd_cdc_00044_dwd_precipitation_height.bin"
-          report_output dwd_cdc_relative_humidity 28a8c7926806dc347083b9a097bb8a0b7aef88583feb8894988d0df04405af84 "$out/dwd_cdc_00044_dwd_relative_humidity.bin"
-          report_output dwd_cdc_vapour_pressure 6db67bc71f6cc74ece62af515ce2f8d7efbf7557eea58f5ead64e128c43d7bac "$out/dwd_cdc_00044_dwd_vapour_pressure.bin"
+          report_note dwd_cdc "compiler emits TSV tables under build/legacy-stations/dwd/out; old .bin targets 699497e614fbdd37e83ac790a46dc34bbbb0fcc49e6a77c882c60d7fc774cb02 (max/mean/min), 5494e7ce8253424a8d97608512a9dc58a5f115e1ac4eb395f3d260f087ab338c (precipitation_height), 28a8c7926806dc347083b9a097bb8a0b7aef88583feb8894988d0df04405af84 (relative_humidity), 6db67bc71f6cc74ece62af515ce2f8d7efbf7557eea58f5ead64e128c43d7bac (vapour_pressure) are retired"
       - name: Recompile ecad from the public ECA_blend_tx.zip archive
         run: |
           set -euo pipefail
@@ -232,8 +226,7 @@ jobs:
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
             --out build/legacy-stations/ecad/out
-          report_output ecad_tx a4d99e9b7cda6a574fe8097cd4e2cec75eee5d3ca63e97c0470d6281e2084a92 \
-            build/legacy-stations/ecad/out/ecad_eca_tx_TX_STAID000001.bin
+          report_note ecad "compiler emits ecad_eca_tx_TX_STAID000001.tsv; old .bin target a4d99e9b7cda6a574fe8097cd4e2cec75eee5d3ca63e97c0470d6281e2084a92 is retired"
           rm -f "$zip"
       - name: Recompile knmi from the public keyed EDR endpoint when the secret is present
         run: |
@@ -272,9 +265,8 @@ jobs:
           ./target/release/las_compiler --body earth --input "$file" \
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
-            --out build/legacy-stations/las_brooks_camp_2012.bin
-          report_output las e44661ce9a75b1519e4f30e13ed103817cc4695790aaa4ae339a3a5b90be90b6 \
-            build/legacy-stations/las_brooks_camp_2012.bin
+            --out build/legacy-stations/las_brooks_camp_2012.tsv
+          report_note las "compiler emits las_brooks_camp_2012.tsv; old .bin target e44661ce9a75b1519e4f30e13ed103817cc4695790aaa4ae339a3a5b90be90b6 is retired"
       - name: Recompile aodn from the public THREDDS OPeNDAP dataset
         run: |
           set -euo pipefail
@@ -288,8 +280,7 @@ jobs:
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
             --out build/legacy-stations/aodn/out
-          report_output aodn_temp_0_64 325437a0dcac8678febd76bab0375da2990ac695779be559c289c59dd84f2a6a \
-            build/legacy-stations/aodn/out/aodn_temp_0_64.bin
+          report_note aodn "compiler emits aodn_temp_0_64.tsv; old .bin target 325437a0dcac8678febd76bab0375da2990ac695779be559c289c59dd84f2a6a is retired"
       - name: Recompile radnet from the live EPA efservice tables and AGOL layer
         run: |
           set -euo pipefail
@@ -302,9 +293,8 @@ jobs:
             --root https://data.epa.gov/efservice --agol "$agol" \
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
-            --out build/legacy-stations/radnet.bin
-          report_output radnet a57bb4dfb140f60a7bcc3b23381bd74a8304fb3d2594122e6ef957aa710a43e1 \
-            build/legacy-stations/radnet.bin
+            --out build/legacy-stations/radnet.tsv
+          report_note radnet "compiler emits radnet.tsv; old .bin target a57bb4dfb140f60a7bcc3b23381bd74a8304fb3d2594122e6ef957aa710a43e1 is retired"
       - name: Recompile surfrad from the public NOAA table
         run: |
           set -euo pipefail
@@ -322,11 +312,7 @@ jobs:
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
             --out build/legacy-stations/surfrad/out
-          out=build/legacy-stations/surfrad/out
-          report_output surfrad_direct_normal 15b907b4b91fe9c958910bd8f2786dc4bdaf4073dbeff79d813541f733bd6529 \
-            "$out/surfrad_tbl_2024001_surfrad_direct_normal.bin"
-          report_output surfrad_shortwave_down 26866a7cba4af6c65b72bcd7e2ff6ceeeffbd398567ef9ec0556db783c406760 \
-            "$out/surfrad_tbl_2024001_surfrad_shortwave_down.bin"
+          report_note surfrad "compiler emits TSV tables under build/legacy-stations/surfrad/out; old .bin targets 15b907b4b91fe9c958910bd8f2786dc4bdaf4073dbeff79d813541f733bd6529 (direct_normal) and 26866a7cba4af6c65b72bcd7e2ff6ceeeffbd398567ef9ec0556db783c406760 (shortwave_down) are retired"
       - name: Recompile open_lidar_data from the public COPC and declared EPSG table
         run: |
           set -euo pipefail
@@ -346,9 +332,8 @@ jobs:
             --crs "$epsg" \
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
-            --out build/legacy-stations/open_lidar_data_be_dhmv2.bin
-          report_output open_lidar_data 897977d495e9ebc441c493ce711a571405d6c9eb44b2b80fc1f0a9210b85c928 \
-            build/legacy-stations/open_lidar_data_be_dhmv2.bin
+            --out build/legacy-stations/open_lidar_data_be_dhmv2.tsv
+          report_note open_lidar_data "compiler emits open_lidar_data_be_dhmv2.tsv; old .bin target 897977d495e9ebc441c493ce711a571405d6c9eb44b2b80fc1f0a9210b85c928 is retired"
       - name: Recompile modvolc from the public keyed LAADS granules when the token is present
         run: |
           set -euo pipefail
@@ -390,8 +375,7 @@ jobs:
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
             --out build/legacy-stations/worldclim/out
-          report_output worldclim_tavg_10m 7eb68173ca4957d91f46f1c15f04056a9f690080e8be1b2fba819626eb41a998 \
-            build/legacy-stations/worldclim/out/worldclim_tavg_10m.bin
+          report_note worldclim "compiler emits worldclim_tavg_10m.tsv; old .bin target 7eb68173ca4957d91f46f1c15f04056a9f690080e8be1b2fba819626eb41a998 is retired"
           rm -f "$file"
       - name: Recompile its_live from the public STAC response and linked netCDF granules
         run: |
@@ -404,9 +388,8 @@ jobs:
           ./target/release/its_live_compiler --items "$file" --body earth \
             --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
             --pck build/legacy-stations/pck00011.tpc \
-            --out build/legacy-stations/its_live_velocity.bin
-          report_output its_live_velocity 82b894c695675ccdae87f55c12a0e8737a0c8db7a7966b8e7914007e0aef358a \
-            build/legacy-stations/its_live_velocity.bin
+            --out build/legacy-stations/its_live_velocity.tsv
+          report_note its_live_velocity "compiler emits its_live_velocity.tsv; old .bin target 82b894c695675ccdae87f55c12a0e8737a0c8db7a7966b8e7914007e0aef358a is retired"
       - name: Fetch the public MTG LI catalogue and the keyed BODY product when secrets are present
         run: |
           set -euo pipefail
@@ -441,6 +424,7 @@ jobs:
           name: legacy-stations-recompile
           path: |
             build/legacy-stations/report.tsv
+            build/legacy-stations/**/*.tsv
             build/legacy-stations/**/*.bin
             build/legacy-stations/*.dat
             build/legacy-stations/*.sha256

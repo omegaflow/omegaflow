@@ -2,8 +2,6 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 
-const MAGIC: &[u8; 4] = b"CHF2";
-const VERSION: u32 = 1;
 const NETLOC: &str = "www.canfar.net";
 const SOURCE_URL: &str = "https://www.canfar.net/storage/vault/file/AstroDataCitationDOI/CISTI.CANFAR/25.0066/data/table/chimefrbcat2.csv";
 const COMPILER: &str = "tools/harvest/src/bin/chime_frb_compiler.rs";
@@ -130,84 +128,54 @@ fn observable_table(header: &[String], rows: &[Vec<String>]) -> Table {
     }
 }
 
-fn write_bin(table: &Table) -> Vec<u8> {
-    let n_cols = table.names.len();
-    let words = n_cols.div_ceil(64);
-    let mut out = Vec::new();
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&VERSION.to_le_bytes());
-    out.extend_from_slice(&(n_cols as u32).to_le_bytes());
-    out.extend_from_slice(&(table.rows.len() as u32).to_le_bytes());
-    for name in &table.names {
-        let b = name.as_bytes();
-        out.extend_from_slice(&(b.len() as u16).to_le_bytes());
-        out.extend_from_slice(b);
-    }
+fn encode_csv(table: &Table) -> Vec<u8> {
+    let mut out = String::new();
+    out.push_str(&table.names.join(","));
+    out.push('\n');
     for row in &table.rows {
-        let mut mask = vec![0u64; words];
-        for (j, cell) in row.iter().enumerate() {
-            if cell.is_some() {
-                mask[j / 64] |= 1u64 << (j % 64);
-            }
-        }
-        for w in &mask {
-            out.extend_from_slice(&w.to_le_bytes());
-        }
-        for cell in row {
-            if let Some(v) = cell {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
+        let cells: Vec<String> = row
+            .iter()
+            .map(|cell| match cell {
+                Some(v) => v.to_string(),
+                None => String::new(),
+            })
+            .collect();
+        out.push_str(&cells.join(","));
+        out.push('\n');
     }
-    out
+    out.into_bytes()
 }
 
-fn parse_bin(bytes: &[u8]) -> Option<Table> {
-    if bytes.len() < 16 || &bytes[0..4] != MAGIC {
+fn parse_table_csv(bytes: &[u8]) -> Option<Table> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    let names: Vec<String> = header.split(',').map(str::to_string).collect();
+    if names.is_empty() || names.iter().any(|n| n.is_empty()) {
         return None;
     }
-    let version = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
-    if version != VERSION {
-        return None;
-    }
-    let n_cols = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let n_rows = u32::from_le_bytes(bytes[12..16].try_into().ok()?) as usize;
-    if n_cols == 0 || n_cols > bytes.len() / 2 {
-        return None;
-    }
-    let mut pos = 16usize;
-    let mut names = Vec::with_capacity(n_cols);
-    for _ in 0..n_cols {
-        let len = u16::from_le_bytes(bytes.get(pos..pos + 2)?.try_into().ok()?) as usize;
-        pos += 2;
-        let raw = bytes.get(pos..pos + len)?;
-        names.push(String::from_utf8(raw.to_vec()).ok()?);
-        pos += len;
-    }
-    let words = n_cols.div_ceil(64);
-    let min_row = words.checked_mul(8)?;
-    if bytes.len().checked_sub(pos)? < n_rows.checked_mul(min_row)? {
-        return None;
-    }
-    let mut rows = Vec::with_capacity(n_rows);
-    for _ in 0..n_rows {
-        let mut mask = vec![0u64; words];
-        for w in mask.iter_mut() {
-            *w = u64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
+    let mut rows = Vec::new();
+    for line in lines {
+        if line.is_empty() {
+            continue;
         }
-        let mut row = vec![None; n_cols];
-        for (j, slot) in row.iter_mut().enumerate() {
-            if mask[j / 64] & (1u64 << (j % 64)) != 0 {
-                let v = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-                pos += 8;
-                *slot = Some(v);
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() != names.len() {
+            return None;
+        }
+        let mut row = Vec::with_capacity(cells.len());
+        for cell in cells {
+            if cell.is_empty() {
+                row.push(None);
+            } else {
+                let v = cell.parse::<f64>().ok()?;
+                if !v.is_finite() {
+                    return None;
+                }
+                row.push(Some(v));
             }
         }
         rows.push(row);
-    }
-    if pos != bytes.len() {
-        return None;
     }
     Some(Table { names, rows })
 }
@@ -222,18 +190,18 @@ fn stat(src: &str, table: &Table) {
 
 fn emit(src: &str, out: &str, table: &Table) {
     if table.rows.is_empty() {
-        eprintln!("{out}: 0 rows — the bin stays unwritten (0 honored)");
+        eprintln!("{out}: 0 rows — the CSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes_out = write_bin(table);
+    let bytes_out = encode_csv(table);
     if std::fs::write(out, &bytes_out).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes_out) {
+    match parse_table_csv(&bytes_out) {
         Some(parsed) if parsed == *table => {
             eprintln!(
-                "{out}: {} row(s), {} column(s), {} B — roundtrip parses",
+                "{out}: {} row(s), {} column(s), {} B — CSV roundtrip parses",
                 table.rows.len(),
                 table.names.len(),
                 bytes_out.len()
@@ -247,7 +215,7 @@ fn emit(src: &str, out: &str, table: &Table) {
             std::process::exit(1);
         }
         None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+            eprintln!("{out}: CSV roundtrip parse void — the asset stays unverified");
             std::process::exit(1);
         }
     }
@@ -267,9 +235,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let stat_mode = args.iter().any(|a| a == "--stat");
+    if args.iter().any(|a| a == "--out-bin") {
+        eprintln!("chime_frb: --out-bin refused — the observable CSV is the asset");
+        std::process::exit(1);
+    }
     let out = match arg_value(&args, "--out") {
         Some(o) => o,
-        None => "chime_frb_cat2.bin".to_string(),
+        None => "chime_frb_cat2.csv".to_string(),
     };
     let (src, text) = match arg_value(&args, "--file") {
         Some(path) => match std::fs::read(&path) {
@@ -317,24 +289,21 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_preserves_absence() {
+    fn csv_roundtrip_preserves_absence() {
         let t = Table {
             names: vec!["a".to_string(), "b".to_string()],
             rows: vec![vec![Some(1.5), None], vec![None, Some(-2.0)]],
         };
-        let bytes = write_bin(&t);
-        assert_eq!(parse_bin(&bytes), Some(t));
+        let bytes = encode_csv(&t);
+        assert_eq!(parse_table_csv(&bytes), Some(t));
+        assert_eq!(String::from_utf8(bytes).unwrap(), "a,b\n1.5,\n,-2\n");
     }
 
     #[test]
-    fn parse_bin_rejects_foreign_magic_and_truncation() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&Table {
-            names: vec!["a".to_string()],
-            rows: vec![vec![Some(1.0)]],
-        });
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn csv_reader_rejects_foreign_and_ragged_rows() {
+        assert!(parse_table_csv(b"not,a,table\n1,2\n").is_none());
+        assert!(parse_table_csv(b"a,b\n1\n").is_none());
+        assert!(parse_table_csv(b"a\nNaN\n").is_none());
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::geo::{parse_wire_tsv, write_wire_tsv};
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::motion::{BodyEphemeris, body_fixed_to_icrs};
 use omegaflow::archivar::sha256::sha256_hex;
@@ -11,8 +12,6 @@ const NETLOC: &str = "gml.noaa.gov";
 const BASE: &str = "https://gml.noaa.gov/aftp/data/radiation/surfrad";
 const COMPILER: &str = "tools/harvest/src/bin/surfrad_compiler.rs";
 
-const MAGIC: [u8; 4] = *b"SRFR";
-const REC_BYTES: usize = 26 * 8;
 const NFIELDS: usize = 2;
 
 const SECS_PER_DAY: f64 = 86400.0;
@@ -239,29 +238,6 @@ fn record(pos: [f64; 3], val: f64, tdb: f64) -> [f64; 26] {
     r
 }
 
-fn write_bin(records: &[[f64; 26]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn read_bin(data: &[u8]) -> Option<usize> {
-    if data.len() < 8 || data[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * REC_BYTES {
-        return None;
-    }
-    Some(count)
-}
-
 fn compile(
     lat: f64,
     lon: f64,
@@ -407,16 +383,20 @@ fn run(args: &[String]) -> Result<(), String> {
             );
             continue;
         }
-        let name = format!("surfrad_{slug}_{}.bin", FIELDS[i].key);
+        let name = format!("surfrad_{slug}_{}.tsv", FIELDS[i].key);
         let path = format!("{out_dir}/{name}");
-        let bin = write_bin(recs);
-        std::fs::write(&path, &bin).map_err(|e| format!("write {path} returned void: {e}"))?;
-        let roundtrip = read_bin(&bin)
+        let tsv = write_wire_tsv(recs).ok_or_else(|| {
+            format!("{path}: a record carries a non-finite value — the table stays unwritten")
+        })?;
+        std::fs::write(&path, tsv.as_bytes())
+            .map_err(|e| format!("write {path} returned void: {e}"))?;
+        let roundtrip = parse_wire_tsv(&tsv)
             .ok_or_else(|| format!("{path}: roundtrip parse void — the asset stays unverified"))?;
         eprintln!(
-            "surfrad: {} records, {} B -> {path} (roundtrip {roundtrip}); clock_void {}, frame_void {}",
+            "surfrad: {} records, {} B -> {path} (roundtrip {}); clock_void {}, frame_void {}",
             recs.len(),
-            bin.len(),
+            tsv.len(),
+            roundtrip.len(),
             clock_void,
             frame_void
         );
@@ -432,7 +412,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "field {} {} inverse-square em W/m2 {} 0.0 0.0",
             FIELDS[i].key, FIELDS[i].key, TAU_S as u64
         );
-        println!("sha256 {}", sha256_hex(&bin));
+        println!("sha256 {}", sha256_hex(tsv.as_bytes()));
         if ci_mode && !keep_local(NETLOC, &path) {
             return Err(format!("{path}: CDN upload returned void"));
         }
@@ -533,16 +513,19 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_counts_records() {
+    fn tsv_roundtrip_preserves_measured_values() {
         let records = vec![
             record([1.0, 2.0, 3.0], 0.4, 8.0e8),
             record([4.0, 5.0, 6.0], 0.7, 8.0e8 + 1.0),
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + 2 * REC_BYTES);
-        assert_eq!(read_bin(&bytes), Some(2));
-        assert!(read_bin(b"X").is_none());
-        assert!(read_bin(&bytes[..bytes.len() - 1]).is_none());
+        let tsv = write_wire_tsv(&records).unwrap();
+        let parsed = parse_wire_tsv(&tsv).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0][3], 0.4);
+        assert_eq!(parsed[1][3], 0.7);
+        assert_eq!(parsed[1][4], 8.0e8 + 1.0);
+        assert!(parse_wire_tsv("X").is_none());
+        assert!(parse_wire_tsv(&tsv[..tsv.len() - 2]).is_none());
     }
 
     #[test]
