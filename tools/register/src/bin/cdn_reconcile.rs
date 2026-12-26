@@ -811,7 +811,9 @@ mod tests {
             Some("ssd.jpl.nasa.gov-de")
         );
         assert_eq!(
-            cdn_tag_from_url("local/noaa-goes18/glm_l2.bin"),
+            cdn_tag_from_url(
+                "local/noaa-goes18/OR_GLM-L2-LCFA_G18_s20260010000000_e20260010000200_c20260010000218.nc"
+            ),
             Some("noaa-goes18")
         );
     }

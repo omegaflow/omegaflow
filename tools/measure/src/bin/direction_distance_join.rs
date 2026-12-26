@@ -1,7 +1,7 @@
 use omegaflow::archivar::PARSEC_M;
 use omegaflow::archivar::json::{JsonVal, jnum, jstr, parse_json};
 use omegaflow::archivar::skydirection::{SkyDirection, parse_bin, write_bin};
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, parse_star_record, star_stride};
+use omegaflow::archivar::spatial::{STAR_TSV_HEADER, parse_star_tsv};
 use omegaflow::cdn::keep_local;
 use omegaflow_measure::weberin::deredden::{StarIndex, build_star_index};
 
@@ -47,41 +47,57 @@ fn parse_alerts(text: &str) -> Vec<Transient> {
     list.iter().filter_map(read_alert).collect()
 }
 
-fn raw_ra(chunk: &[u8]) -> Option<f64> {
-    Some(f64::from_le_bytes(chunk.get(0..8)?.try_into().ok()?))
-}
-
-fn raw_dec(chunk: &[u8]) -> Option<f64> {
-    Some(f64::from_le_bytes(chunk.get(8..16)?.try_into().ok()?))
-}
-
-fn raw_plx(chunk: &[u8]) -> Option<f64> {
-    Some(f32::from_le_bytes(chunk.get(24..28)?.try_into().ok()?) as f64)
-}
-
 fn build_present_standins(bytes: &[u8], refused: &mut usize) -> Vec<u8> {
-    let mut out = Vec::new();
-    let Some(stride) = star_stride(bytes) else {
-        return out;
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Vec::new();
     };
-    for chunk in bytes.chunks_exact(stride) {
-        if parse_star_record(chunk).is_some() {
-            continue;
-        }
-        let (Some(ra), Some(dec), Some(plx)) = (raw_ra(chunk), raw_dec(chunk), raw_plx(chunk))
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let Some(header) = lines.next() else {
+        return Vec::new();
+    };
+    let delim = if header.contains('\t') { '\t' } else { ',' };
+    let cols: Vec<&str> = header.split(delim).map(str::trim).collect();
+    let Some(i_ra) = cols.iter().position(|c| *c == "ra_deg") else {
+        return Vec::new();
+    };
+    let Some(i_dec) = cols.iter().position(|c| *c == "dec_deg") else {
+        return Vec::new();
+    };
+    let Some(i_plx) = cols.iter().position(|c| *c == "plx_mas") else {
+        return Vec::new();
+    };
+    let mut out = String::from(STAR_TSV_HEADER);
+    out.push('\n');
+    for line in lines {
+        let cells: Vec<&str> = line.split(delim).map(str::trim).collect();
+        let cell_f64 = |i: usize| -> Option<f64> {
+            cells.get(i).and_then(|s| s.parse::<f64>().ok())
+        };
+        let (Some(ra), Some(dec), Some(plx)) =
+            (cell_f64(i_ra), cell_f64(i_dec), cell_f64(i_plx))
         else {
             *refused += 1;
             continue;
         };
-        if ra.is_finite() && dec.is_finite() && !(plx.is_finite() && plx > 0.0) {
-            let mut standin = chunk.to_vec();
-            standin[24..28].copy_from_slice(&1.0f32.to_le_bytes());
-            out.extend_from_slice(&standin);
+        if ra.is_finite() && dec.is_finite() && plx.is_finite() && plx > 0.0 {
+            continue;
+        }
+        if ra.is_finite() && dec.is_finite() && plx.is_finite() && plx <= 0.0 {
+            let mut copy = cells.clone();
+            copy[i_plx] = "1";
+            let row = format!("{}\n", copy.join("\t"));
+            let table = format!("{STAR_TSV_HEADER}\n{row}");
+            if let Some(rec) = parse_star_tsv(table.as_bytes()).and_then(|mut v| v.pop()) {
+                out.push_str(&omegaflow::archivar::spatial::star_tsv_row(&rec));
+                out.push('\n');
+            } else {
+                *refused += 1;
+            }
         } else {
             *refused += 1;
         }
     }
-    out
+    out.into_bytes()
 }
 
 #[derive(Debug)]
@@ -177,7 +193,7 @@ fn object_arg(args: &[String]) -> Option<(f64, f64)> {
 
 fn usage() {
     println!(
-        "usage: direction_distance_join --stars <dr3_stars.bin> --radius <arcsec> (--object <ra> <dec> [--name <id>] | --transients <alerts.json> [--transients <more.json> ...] | --directions <skd1> [--out <skd1>]) [--ci-mode]"
+        "usage: direction_distance_join --stars <dr3_stars.tsv> --radius <arcsec> (--object <ra> <dec> [--name <id>] | --transients <alerts.json> [--transients <more.json> ...] | --directions <skd1> [--out <skd1>]) [--ci-mode]"
     );
 }
 
@@ -213,15 +229,22 @@ fn main() {
             return;
         }
     };
-    let Some(stride) = star_stride(&star_bytes) else {
+    if parse_star_tsv(&star_bytes).is_none() {
         eprintln!(
-            "star bin {} bytes: no {}-byte records — the catalog stays unread",
-            star_bytes.len(),
-            STAR_RECORD_BYTES
+            "star table {} bytes: no measured TSV header/columns — the catalog stays unread",
+            star_bytes.len()
         );
         return;
+    }
+    let Ok(star_text) = std::str::from_utf8(&star_bytes) else {
+        eprintln!("star table carries no UTF-8 text — the catalog stays unread");
+        return;
     };
-    let n_records = star_bytes.len() / stride;
+    let n_records = star_text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count()
+        .saturating_sub(1);
     let distance = build_star_index(&star_bytes);
     let mut refused = 0usize;
     let standins = build_present_standins(&star_bytes, &mut refused);
@@ -425,19 +448,25 @@ fn report(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omegaflow::archivar::spatial::{StarRec, write_star_tsv};
 
     fn star_rec(ra: f64, dec: f64, plx: f32) -> Vec<u8> {
-        let mut b = Vec::with_capacity(STAR_RECORD_BYTES);
-        b.extend_from_slice(&ra.to_le_bytes());
-        b.extend_from_slice(&dec.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&plx.to_le_bytes());
-        b.extend_from_slice(&11.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.8f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b
+        write_star_tsv(&[StarRec {
+            ra_deg: ra,
+            dec_deg: dec,
+            pm_ra_masyr: 0.0,
+            pm_de_masyr: 0.0,
+            plx_mas: plx as f64,
+            mag: 11.0,
+            flux: 0.0,
+            color_index: 0.8,
+            rv_m_s: 0.0,
+            tau: 0.0,
+            sigma_plx_mas: None,
+            sigma_pm_ra_masyr: None,
+            sigma_pm_de_masyr: None,
+        }])
+        .into_bytes()
     }
 
     #[test]
@@ -504,8 +533,25 @@ mod tests {
 
     #[test]
     fn the_nearest_record_is_the_identity_even_when_it_refuses_distance() {
-        let mut bytes = star_rec(246.5, -16.8, -0.3);
-        bytes.extend(star_rec(246.5003, -16.8, 1.512));
+        let text = format!(
+            "{}{}{}",
+            STAR_TSV_HEADER,
+            "\n",
+            format!(
+                "{}\n{}\n",
+                String::from_utf8(star_rec(246.5, -16.8, -0.3))
+                    .unwrap()
+                    .lines()
+                    .nth(1)
+                    .unwrap(),
+                String::from_utf8(star_rec(246.5003, -16.8, 1.512))
+                    .unwrap()
+                    .lines()
+                    .nth(1)
+                    .unwrap()
+            )
+        );
+        let bytes = text.into_bytes();
         let distance = build_star_index(&bytes);
         assert_eq!(distance.stars.len(), 1);
         let mut refused = 0usize;

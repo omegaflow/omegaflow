@@ -1,4 +1,4 @@
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, star_stride};
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow::healpix::icrs_to_galactic;
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow_measure::absent;
@@ -270,7 +270,7 @@ fn report_object(
 
 fn usage() {
     println!(
-        "usage: deredden_crossmatch_probe --map <bayestar.be19> --stars <dr3_stars.bin> [--radius <arcsec=90>] [--min-av <mag=0.2>] (--object <ra> <dec> | --transients <loci.json>) [--all] [--name <id>]"
+        "usage: deredden_crossmatch_probe --map <bayestar.be19> --stars <dr3_stars.tsv> [--radius <arcsec=90>] [--min-av <mag=0.2>] (--object <ra> <dec> | --transients <loci.json>) [--all] [--name <id>]"
     );
 }
 
@@ -301,11 +301,10 @@ fn main() {
             return;
         }
     };
-    if star_stride(&star_bytes).is_none() {
+    if parse_star_tsv(&star_bytes).is_none() {
         eprintln!(
-            "star bin {} bytes: no {}-byte records — the catalog stays unread",
-            star_bytes.len(),
-            STAR_RECORD_BYTES
+            "star table {} bytes: no measured TSV header/columns — the catalog stays unread",
+            star_bytes.len()
         );
         return;
     }

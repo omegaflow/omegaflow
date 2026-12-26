@@ -1,3 +1,4 @@
+use omegaflow::archivar::fmi::{self, GIC_FIRST_YEAR, GIC_LAST_YEAR, GicGrain};
 use omegaflow::archivar::{fetch_asset_bytes, geo, omni2};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
@@ -10,7 +11,7 @@ const STRIDE: usize = 3;
 const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
-const GIC_URL: &str = "space.fmi.fi/fmi_gic.bin";
+const GIC_DEFAULT_PATH: &str = "gic_te/fmi_gic_man_ascii";
 const OMNI_URL: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
 
 fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
@@ -206,7 +207,8 @@ fn parse_lags(args: &[String]) -> Vec<usize> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let gic_path = omegaflow::or_temp(arg_after(&args, "--gic"), "gic_te/fmi_gic.bin");
+    let gic_arg = arg_after(&args, "--gic");
+    let gic_path = omegaflow::or_temp(gic_arg, GIC_DEFAULT_PATH);
     let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.bin");
     let (Some(start), Some(end)) = (
         arg_after(&args, "--start").and_then(day_from_iso),
@@ -233,14 +235,29 @@ fn main() {
             .unwrap_or(1),
     };
 
-    let Some(gic_bytes) = read_asset(&gic_path, GIC_URL) else {
-        eprintln!("fmi_gic.bin: fetch void — no measurement");
+    let gic_source = std::path::Path::new(&gic_path);
+    if !gic_source.exists() && gic_arg.is_none() {
+        let _ = std::fs::create_dir_all(gic_source);
+        for year in GIC_FIRST_YEAR..=GIC_LAST_YEAR {
+            let url = fmi::gic_year_url(year);
+            let Some(bytes) = fetch_asset_bytes(&url) else {
+                eprintln!("{url}: fetch void — no measurement");
+                std::process::exit(1);
+            };
+            let path = gic_source.join(fmi::gic_year_file(year));
+            if std::fs::write(&path, &bytes).is_err() {
+                eprintln!("{}: write void — no measurement", path.display());
+                std::process::exit(1);
+            }
+        }
+    }
+    let Some((gic_recs, gic_stats)) =
+        fmi::parse_gic_grain_path(gic_source, GicGrain::Hour)
+    else {
+        eprintln!("{gic_path}: raw GIC parses void — no measurement");
         std::process::exit(1);
     };
-    let Some(gic_recs) = geo::parse_bin(geo::MAGIC_GIC, &gic_bytes) else {
-        eprintln!("fmi_gic.bin: parses void — no measurement");
-        std::process::exit(1);
-    };
+    let _ = gic_stats;
     let Some(omni_bytes) = read_asset(&omni_path, OMNI_URL) else {
         eprintln!("omni2_serie_1h.bin: fetch void — no measurement");
         std::process::exit(1);

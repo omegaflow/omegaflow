@@ -1,4 +1,4 @@
-use omegaflow::archivar::spatial::{StarRec, parse_star_record};
+use omegaflow::archivar::spatial::{StarRec, parse_star_tsv};
 use omegaflow::bayestar::{
     ASSET_HEADER_LEN, BE19_BINS, BE19_DMU, BE19_MU0, Be19Row, REC_BYTES, build_index, decode_rec,
     ebv_at, index_add, index_sort, leaf_record, mu_of_r_pc, parse_header,
@@ -286,8 +286,7 @@ impl StarIndex {
 }
 
 pub fn build_star_index(bytes: &[u8]) -> StarIndex {
-    let stride = omegaflow::archivar::spatial::star_stride(bytes);
-    let Some(stride) = stride else {
+    let Some(records) = parse_star_tsv(bytes) else {
         return StarIndex {
             dec_lo: 0.0,
             n_band: 0,
@@ -298,11 +297,8 @@ pub fn build_star_index(bytes: &[u8]) -> StarIndex {
     let mut stars: Vec<StarRec> = Vec::new();
     let mut dec_min = f64::INFINITY;
     let mut dec_max = f64::NEG_INFINITY;
-    for chunk in bytes.chunks_exact(stride) {
-        if let Some(rec) = parse_star_record(chunk)
-            && rec.ra_deg.is_finite()
-            && rec.dec_deg.is_finite()
-        {
+    for rec in records {
+        if rec.ra_deg.is_finite() && rec.dec_deg.is_finite() {
             dec_min = dec_min.min(rec.dec_deg);
             dec_max = dec_max.max(rec.dec_deg);
             stars.push(rec);
@@ -393,24 +389,29 @@ pub fn intrinsic_of(star: &StarRec, av: f64) -> Option<Intrinsic> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omegaflow::archivar::spatial::STAR_RECORD_BYTES;
+    use omegaflow::archivar::spatial::write_star_tsv;
 
     fn star(color: f64, mag: f64, plx_mas: f64) -> Vec<u8> {
-        let mut b = Vec::with_capacity(STAR_RECORD_BYTES);
-        b.extend_from_slice(&246.5f64.to_le_bytes());
-        b.extend_from_slice(&(-16.8f64).to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&(plx_mas as f32).to_le_bytes());
-        b.extend_from_slice(&(mag as f32).to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&(color as f32).to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b
+        write_star_tsv(&[StarRec {
+            ra_deg: 246.5,
+            dec_deg: -16.8,
+            pm_ra_masyr: 0.0,
+            pm_de_masyr: 0.0,
+            plx_mas: plx_mas as f32 as f64,
+            mag: mag as f32 as f64,
+            flux: 0.0,
+            color_index: color as f32 as f64,
+            rv_m_s: 0.0,
+            tau: 0.0,
+            sigma_plx_mas: None,
+            sigma_pm_ra_masyr: None,
+            sigma_pm_de_masyr: None,
+        }])
+        .into_bytes()
     }
 
     fn rec(bytes: &[u8]) -> StarRec {
-        parse_star_record(bytes).unwrap()
+        parse_star_tsv(bytes).unwrap().remove(0)
     }
 
     #[test]

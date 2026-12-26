@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use omegaflow::archivar::{BodyEphemeris, parse_exact_ephemeris};
+use omegaflow::archivar::{BodyEphemeris, embedded_lsk, parse_exact_ephemeris};
 use omegaflow::dastcom::{AsteroidRec, RECORD_STRIDE, parse_record};
-use omegaflow::gaia_sso::{GaiaBody, parse_bin};
+use omegaflow::gaia_sso::{GaiaBody, parse_observation_csv};
 use omegaflow::weberin::{GaiaFold, ReceiverWorldline, Weberin, frame_origin_name};
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -15,7 +15,7 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 
 fn usage() {
     println!(
-        "usage: gaia_sso_weave_probe --receiver <name> --receiver-kind <body|reference-point> [--eph-dir <data-root>] [--dastcom <dastcom_asteroids.bin>] [--gaia <gaia_sso_tno.bin>]"
+        "usage: gaia_sso_weave_probe --receiver <name> --receiver-kind <body|reference-point> [--eph-dir <data-root>] [--dastcom <dastcom_asteroids.bin>] [--gaia <gaia_sso_tno.csv>]"
     );
 }
 
@@ -51,7 +51,7 @@ fn main() {
     };
     let gaia_path = match arg_value(&args, "--gaia") {
         Some(d) => d,
-        None => "sources/gea.esac.esa.int/gaia_sso_tno.bin".to_string(),
+        None => "sources/gea.esac.esa.int/gaia_sso_tno.csv".to_string(),
     };
     let Some(receiver_name) = arg_value(&args, "--receiver") else {
         println!(
@@ -83,17 +83,21 @@ fn main() {
             return;
         }
     };
-    let gaia_bytes = match std::fs::read(&gaia_path) {
-        Ok(b) => b,
+    let gaia_text = match std::fs::read_to_string(&gaia_path) {
+        Ok(t) => t,
         Err(_) => {
             println!(
-                "gaia_sso weave: {gaia_path} bin void — run gaia_sso_compiler first; the Gaia line stays unread"
+                "gaia_sso weave: {gaia_path} CSV void — run gaia_sso_compiler first; the Gaia line stays unread"
             );
             return;
         }
     };
-    let gaia_bodies: Vec<GaiaBody> = match parse_bin(&gaia_bytes) {
-        Some(b) => b,
+    let Some(lsk) = embedded_lsk() else {
+        println!("gaia_sso weave: the embedded leap-second table is void — the transit epoch stays unread");
+        return;
+    };
+    let gaia_bodies: Vec<GaiaBody> = match parse_observation_csv(&gaia_text, &lsk) {
+        Some((bodies, _)) => bodies,
         None => {
             println!("gaia_sso weave: {gaia_path} reads but does not parse to transit bodies");
             return;

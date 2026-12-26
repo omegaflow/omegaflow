@@ -4,7 +4,7 @@
 # Bailer-Jones distances external.gaiaedr3_distance) over the exact magnitude
 # bands [1.94, 11.5), adaptively split by COUNT with every band verified against
 # its count, plus the Hipparcos bright-star union V < 1.94 with Gaia DR3 radial
-# velocity crossmatch. No CDN bin, no fitted table.
+# velocity crossmatch. No CDN table, no fitted table.
 name: silence-map-probe
 
 concurrency:
@@ -37,12 +37,12 @@ jobs:
           ./target/release/gaia_dr3_stars_compiler \
             --tap https://gea.esac.esa.int/tap-server/tap/sync \
             --hip-main https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat \
-            --out inputs/dr3_stars.bin \
+            --out inputs/dr3_stars.tsv \
             --manifest inputs/dr3_stars_manifest.json \
             --max-rows 90000 \
             --poll-timeout 1800
       - name: Run the silence-map probe against the raw Gaia star catalog
-        run: cargo run --release -p omegaflow-measure --bin silence_map_probe -- --stars inputs/dr3_stars.bin >> silence-map-probe.txt 2>&1
+        run: cargo run --release -p omegaflow-measure --bin silence_map_probe -- --stars inputs/dr3_stars.tsv >> silence-map-probe.txt 2>&1
       - name: Raise an issue when the probe carries a finding
         if: failure()
         run: |

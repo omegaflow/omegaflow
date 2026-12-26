@@ -1,6 +1,6 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::spectral::{
-    XP_GRID_SAMPLES, XpStar, parse_xp_spectra_bin, write_xp_spectra_bin, xp_bins_from_flux_array,
+    XP_GRID_SAMPLES, XpStar, parse_xp_spectra_csv, write_xp_spectra_csv, xp_bins_from_flux_array,
 };
 
 const SYNC_CAP_GUARD: usize = usize::MAX;
@@ -377,38 +377,37 @@ fn main() {
         std::process::exit(1);
     }
     archive_verdict(&stars, &colors);
-    let bytes = write_xp_spectra_bin(epoch_tdb, &stars);
-    if std::fs::write(&out, &bytes).is_err() {
+    let csv = write_xp_spectra_csv(epoch_tdb, &stars);
+    if std::fs::write(&out, csv.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_xp_spectra_bin(&bytes) {
+    match parse_xp_spectra_csv(&csv) {
         Some((epoch, parsed)) => {
-            let lossless = write_xp_spectra_bin(epoch, &parsed) == bytes;
+            let bins_match = parsed.len() == stars.len()
+                && parsed
+                    .iter()
+                    .zip(&stars)
+                    .all(|(a, b)| a.source_id == b.source_id && a.bins == b.bins);
             eprintln!(
-                "{}: {} stars, epoch_tdb {} — the archive parses; re-serialization {} ({} B)",
+                "{}: {} stars, epoch_tdb {} — the CSV parses; roundtrip {} ({} B)",
                 out,
                 parsed.len(),
                 epoch,
-                if lossless {
-                    "byte-identical"
+                if bins_match {
+                    "matches"
                 } else {
                     "drifted"
                 },
-                bytes.len()
+                csv.len()
             );
-            if parsed.len() != stars.len() || epoch != epoch_tdb || !lossless {
+            if !bins_match || epoch != epoch_tdb {
                 eprintln!(
-                    "{}: content verdict void ({} of {} stars, epoch {}, re-serialization {}) — the catalog stays unverified",
+                    "{}: content verdict void ({} of {} stars, epoch {}) — the catalog stays unverified",
                     out,
                     parsed.len(),
                     stars.len(),
-                    epoch,
-                    if lossless {
-                        "byte-identical"
-                    } else {
-                        "drifted"
-                    }
+                    epoch
                 );
                 std::process::exit(1);
             }

@@ -3231,12 +3231,12 @@ fn usage() {
          \x20 lsst_anomaly_probe --fink-fp-scan <fink_fp_<diaObjectId>.json>\n\
          Fink/LSST anonymous cone scan over a real object set, no token:\n\
          \x20 lsst_anomaly_probe --cone-ra <deg> --cone-dec <deg> --cone-radius <arcsec> [--cone-min <nDiaSources>] [--save <cone.json>]\n\
-         \x20   [--dust-map <bayestar.be19> --dust-stars <dr3_stars.bin> [--dust-radius <arcsec=90>]] — type each candidate counterpart from its intrinsic (dereddened) color when it is a background object behind dust\n\
+         \x20   [--dust-map <bayestar.be19> --dust-stars <dr3_stars.tsv> [--dust-radius <arcsec=90>]] — type each candidate counterpart from its intrinsic (dereddened) color when it is a background object behind dust\n\
          \x20   [--wise] — mid-IR witness: cone-query the AllWISE catalog (IRSA TAP, 6 arcsec) for each unclassified candidate and exclude it when its W1-W2 color sits in the AGN wedge (>= 0.8 mag, Stern et al. 2012)\n\
          \x20   natural-class gate (the Weberin §4/§9 step 9): the Fink-ML classifier is the borrowed-sense witness for Gestalt — it never excludes alone; the gate names zwirn (agreement), riss (contradiction, both witnesses named), pending (borrowed sense unreachable); a candidate whose only natural read is the broker class stays visible pending a second independent line\n\
          Fink/LSST anonymous grid of cone scans, no token (repeated --cone ra,dec,radius_arcsec,min):\n\
          \x20 lsst_anomaly_probe --cone 148.84,2.55,260,24 --cone 149.44,2.55,260,24\n\
-         \x20   [--dust-map <bayestar.be19> --dust-stars <dr3_stars.bin>] — the same intrinsic type read over the grid\n\
+         \x20   [--dust-map <bayestar.be19> --dust-stars <dr3_stars.tsv>] — the same intrinsic type read over the grid\n\
          \x20   [--wise] — the AllWISE mid-IR AGN wedge over the grid's unclassified candidates\n\
          Lasair-LSST cone with the operator's account token (LASAIR_LSST_TOKEN in the .secrets.local key or env):\n\
          \x20 lsst_anomaly_probe --lasair-ra <deg> --lasair-dec <deg> --lasair-radius <arcsec> [--lasair-max <objects=6>]\n\

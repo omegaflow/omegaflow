@@ -1,6 +1,15 @@
 use super::*;
 
 pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    if let Some(asset) = odf::OdfAsset::from_format(format) {
+        return odf::odf_asset_series(asset, bytes).or_else(|| odf::parse_series(bytes));
+    }
+    if matches!(
+        format,
+        "cassini_tnf" | "maven_tnf" | "dart_tnf" | "messenger_tnf" | "gll_rss_tnf"
+    ) {
+        return odf::tnf_parse_series_raw(bytes).or_else(|| odf::tnf_parse_series(bytes));
+    }
     match format {
         "rpw_efield" => crate::rpw::parse_bin(bytes),
         "gsfc_ssi" => gsfc_ssi::parse_bin(bytes),
@@ -59,14 +68,6 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "demeter_isl" => demeter::parse_series(bytes),
         "masie_ice_extent" => masie::parse_series(bytes),
         "kcdc_kascade" => kcdc::parse_series(bytes),
-        "juno_odf" => odf::parse_series(bytes),
-        "juno_ocru_odf" => odf::parse_series(bytes),
-        "magellan_odf" => odf::parse_series(bytes),
-        "mgs_odf" => odf::parse_series(bytes),
-        "mro_odf" => odf::parse_series(bytes),
-        "odyssey_odf" => odf::parse_series(bytes),
-        "messenger_odf" => odf::parse_series(bytes),
-        "mars_express_odf" => odf::parse_series(bytes),
         "rosetta_odf" => ifms_agc::parse_series(bytes).map(|rows| {
             let mut out = Vec::with_capacity(rows.len() * 2);
             for (t, level, polar) in rows {
@@ -78,15 +79,7 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "viking_text" => viking_text::parse_series(bytes),
         "voyager1_merged" => voyager_merged::parse_series(bytes),
         "voyager2_merged" => voyager_merged::parse_series(bytes),
-        "vex_odf" => odf::parse_series(bytes),
-        "galileo_odf" => odf::parse_series(bytes),
-        "dawn_odf" => odf::parse_series(bytes),
-        "cassini_odf" => odf::parse_series(bytes),
-        "pioneer10_odf" => odf::parse_series(bytes),
-        "pioneer11_odf" => odf::parse_series(bytes),
-        "pathfinder_odf" => odf::parse_series(bytes),
         "odf_serie" => odf::odf_series(bytes),
-        "cassini_tnf" | "maven_tnf" | "dart_tnf" | "messenger_tnf" => odf::tnf_parse_series(bytes),
         "ams02_spec" => tdat::ams02_series(bytes),
         "voyager_odr" => voyager_odr::parse_series(bytes),
         "voyager_occlt" => voyager_occlt::parse_series(bytes),
@@ -237,15 +230,11 @@ pub fn verify_records(format: &str, bytes: &[u8]) -> Option<usize> {
                     .count(),
             )
         }
-        "catalog_des_y6" => {
-            let (chunks, _) = bytes.as_chunks::<{ crate::des_y6::DES_Y6_RECORD_STRIDE }>();
-            Some(
-                chunks
-                    .iter()
-                    .filter(|c| crate::des_y6::parse_record(*c).is_some())
-                    .count(),
-            )
-        }
+        "catalog_des_y6" => Some(
+            std::str::from_utf8(bytes)
+                .ok()
+                .map(|text| crate::des_y6::parse_catalog_tsv(text).len())?,
+        ),
         "catalog_ossos" => {
             let (chunks, _) = bytes.as_chunks::<{ crate::ossos::OSSOS_RECORD_STRIDE }>();
             Some(
@@ -255,7 +244,11 @@ pub fn verify_records(format: &str, bytes: &[u8]) -> Option<usize> {
                     .count(),
             )
         }
-        "catalog_gaia_sso" => crate::gaia_sso::parse_bin(bytes).map(|bodies| bodies.len()),
+        "catalog_gaia_sso" => {
+            let lsk = crate::archivar::embedded_lsk()?;
+            let text = std::str::from_utf8(bytes).ok()?;
+            crate::gaia_sso::parse_observation_csv(text, &lsk).map(|(bodies, _)| bodies.len())
+        }
         "blinkverse" | "blinkverse_frb" => blinkverse::parse_bin(bytes).map(|t| t.rows.len()),
         "lamost_dr10" => lamost::parse_bin(bytes).map(|t| t.rows.len()),
         "alerce_ztf" => alerce_ztf::parse_bin(bytes).map(|t| t.rows.len()),
@@ -322,8 +315,13 @@ const MPCOBS_RECORD_STRIDE: usize = 50;
 const SOLAR_BODIES_MAGIC: [u8; 4] = [0xCF, 0x86, 0x0A, 0x00];
 
 pub fn phase_series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<odf::TnfPhaseRow>> {
+    if matches!(
+        format,
+        "cassini_tnf" | "maven_tnf" | "dart_tnf" | "messenger_tnf" | "gll_rss_tnf"
+    ) {
+        return odf::tnf_phase_series_raw(bytes).or_else(|| odf::tnf_phase_series(bytes));
+    }
     match format {
-        "cassini_tnf" | "maven_tnf" | "dart_tnf" | "messenger_tnf" => odf::tnf_phase_series(bytes),
         "eht_uvfits" => uvfits::beat_rows(bytes),
         _ => None,
     }
@@ -1108,6 +1106,12 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
 pub fn geo_series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<crate::geo::GeoRec>> {
     if format == "edgar_v81_so2_emission" {
         return crate::geo::parse_bin(*b"EDG1", bytes);
+    }
+    if format == "esacci_sst_l4_cdr3"
+        && (bytes.starts_with(b"CDF")
+            || bytes.starts_with(&[0x89, b'H', b'D', b'F', 0x0d, 0x0a, 0x1a, 0x0a]))
+    {
+        return crate::archivar::esacci_sst::parse_raw(bytes);
     }
     let magic = crate::geo::magic_of(format)?;
     crate::geo::parse_bin(magic, bytes)
@@ -2180,6 +2184,40 @@ fn named_or_series_channels(
                     z: 0.0,
                     freq: row.freq,
                     bin_width: row.bin_width,
+                    station_code: None,
+                },
+                fc.clone(),
+            ));
+        }
+    } else if src.format == "ersstv5_nino34" {
+        let text = String::from_utf8_lossy(&buf);
+        let rows = crate::geo::parse_ersstv5_csv(&text, lsk);
+        let body_name = src.body.clone();
+        for rec in rows {
+            let Some(name) = geo_series_component_name(&src.format, rec.comp) else {
+                continue;
+            };
+            let Some(fc) = field_for(name) else {
+                continue;
+            };
+            let position = match body_name.clone() {
+                Some(body_name) => Position::Surface {
+                    body_name,
+                    lat: rec.lat,
+                    lon: rec.lon,
+                    alt: rec.alt,
+                },
+                None => Position::Source,
+            };
+            channels.push((
+                Channel {
+                    name: fc.name.clone(),
+                    value: rec.val,
+                    position,
+                    epoch: rec.t,
+                    z: 0.0,
+                    freq: rec.freq,
+                    bin_width: rec.bin_width,
                     station_code: None,
                 },
                 fc.clone(),
@@ -4804,12 +4842,10 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             Some(e) if e.is_finite() => e,
             _ => now,
         };
-        let mut buf = Vec::new();
-        if let Ok(mut f) = std::fs::File::open(body) {
-            use std::io::Read;
-            f.read_to_end(&mut buf).ok();
-        }
-        let Some(sources) = allwise::parse_bin(&buf) else {
+        let Ok(text) = std::fs::read_to_string(body) else {
+            return ExtractResult::Measurements(vec![]);
+        };
+        let Some(sources) = allwise::parse_votable(&text) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();

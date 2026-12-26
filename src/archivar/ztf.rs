@@ -1,7 +1,6 @@
 use crate::archivar::types::C_LIGHT;
-
-pub const ZTF_MAGIC: [u8; 4] = *b"ZTF1";
-pub const ZTF_HEADER_BYTES: usize = 8;
+use crate::lsk::LeapSeconds;
+use std::collections::HashMap;
 
 pub const ZTF_G_LAMBDA_NM: f64 = 472.2;
 pub const ZTF_R_LAMBDA_NM: f64 = 634.0;
@@ -39,89 +38,6 @@ pub struct ZtfCurve {
     pub freq: f64,
     pub bin_width: f64,
     pub samples: Vec<(f64, f32)>,
-}
-
-pub fn write_ztf_bin(curves: &[ZtfCurve]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(ZTF_HEADER_BYTES + curves.len() * (8 * 5 + 4 + 64 * 12));
-    out.extend_from_slice(&ZTF_MAGIC);
-    out.extend_from_slice(&(curves.len() as u32).to_le_bytes());
-    for c in curves {
-        if !c.ra_deg.is_finite()
-            || !c.dec_deg.is_finite()
-            || !c.plx_mas.is_finite()
-            || !c.freq.is_finite()
-            || !c.bin_width.is_finite()
-        {
-            return None;
-        }
-        out.extend_from_slice(&c.ra_deg.to_le_bytes());
-        out.extend_from_slice(&c.dec_deg.to_le_bytes());
-        out.extend_from_slice(&c.plx_mas.to_le_bytes());
-        out.extend_from_slice(&c.freq.to_le_bytes());
-        out.extend_from_slice(&c.bin_width.to_le_bytes());
-        out.extend_from_slice(&(c.samples.len() as u32).to_le_bytes());
-        for (t, f) in &c.samples {
-            if !t.is_finite() || !f.is_finite() {
-                return None;
-            }
-            out.extend_from_slice(&t.to_le_bytes());
-            out.extend_from_slice(&f.to_le_bytes());
-        }
-    }
-    Some(out)
-}
-
-pub fn parse_ztf_bin(bytes: &[u8]) -> Option<Vec<ZtfCurve>> {
-    if bytes.len() < ZTF_HEADER_BYTES || bytes[0..4] != ZTF_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let mut off = ZTF_HEADER_BYTES;
-    let mut curves = Vec::with_capacity(count);
-    for _ in 0..count {
-        let f64_at = |o: &mut usize| -> Option<f64> {
-            let v = f64::from_le_bytes(bytes.get(*o..*o + 8)?.try_into().ok()?);
-            *o += 8;
-            Some(v)
-        };
-        let ra_deg = f64_at(&mut off)?;
-        let dec_deg = f64_at(&mut off)?;
-        let plx_mas = f64_at(&mut off)?;
-        let freq = f64_at(&mut off)?;
-        let bin_width = f64_at(&mut off)?;
-        let n_samples = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?) as usize;
-        off += 4;
-        if !ra_deg.is_finite()
-            || !dec_deg.is_finite()
-            || !plx_mas.is_finite()
-            || !freq.is_finite()
-            || !bin_width.is_finite()
-        {
-            return None;
-        }
-        let mut samples = Vec::with_capacity(n_samples);
-        for _ in 0..n_samples {
-            let t = f64_at(&mut off)?;
-            let f = f32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-            off += 4;
-            if !t.is_finite() || !f.is_finite() {
-                return None;
-            }
-            samples.push((t, f));
-        }
-        curves.push(ZtfCurve {
-            ra_deg,
-            dec_deg,
-            plx_mas,
-            freq,
-            bin_width,
-            samples,
-        });
-    }
-    if off != bytes.len() {
-        return None;
-    }
-    Some(curves)
 }
 
 pub struct ZtfRow {
@@ -196,9 +112,79 @@ pub fn parse_csv(text: &str) -> Vec<ZtfRow> {
     out
 }
 
+struct CurveBuilder {
+    ra: f64,
+    dec: f64,
+    freq: f64,
+    bin_width: f64,
+    seen: std::collections::HashSet<u64>,
+    samples: Vec<(f64, f32)>,
+}
+
+pub fn curves_from_csv(text: &str, lsk: &LeapSeconds) -> Vec<ZtfCurve> {
+    let mut curves: HashMap<(String, String), CurveBuilder> = HashMap::new();
+    for row in parse_csv(text) {
+        let Some((freq, bin_width)) = band_freq_width(&row.filtercode) else {
+            continue;
+        };
+        let Some(tdb) = lsk.unix_to_tdb(hjd_to_unix(row.hjd)) else {
+            continue;
+        };
+        let flux = flux_from_mag(row.mag) as f32;
+        let key = (row.oid.clone(), row.filtercode.clone());
+        let entry = curves.entry(key).or_insert_with(|| CurveBuilder {
+            ra: row.ra,
+            dec: row.dec,
+            freq,
+            bin_width,
+            seen: std::collections::HashSet::new(),
+            samples: Vec::new(),
+        });
+        if entry.seen.insert(row.hjd.to_bits()) {
+            entry.samples.push((tdb, flux));
+        }
+    }
+    let mut out: Vec<ZtfCurve> = Vec::with_capacity(curves.len());
+    for (_key, mut b) in curves {
+        b.samples
+            .sort_by(|a, c| a.0.partial_cmp(&c.0).unwrap_or(std::cmp::Ordering::Equal));
+        out.push(ZtfCurve {
+            ra_deg: b.ra,
+            dec_deg: b.dec,
+            plx_mas: 0.0,
+            freq: b.freq,
+            bin_width: b.bin_width,
+            samples: b.samples,
+        });
+    }
+    out.sort_by(|a, b| {
+        a.ra_deg
+            .partial_cmp(&b.ra_deg)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(
+                a.dec_deg
+                    .partial_cmp(&b.dec_deg)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
+            .then(
+                a.freq
+                    .partial_cmp(&b.freq)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
+    });
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lsk() -> LeapSeconds {
+        crate::lsk::parse(
+            "KPL/LSK\nDELTET/DELTA_T_A       =   32.184\nDELTET/DELTA_AT        = ( 36,   @2015-JAN-1,\n 37,   @2017-JAN-1 )\n",
+        )
+        .unwrap()
+    }
 
     #[test]
     fn band_mapping_ztf_filters() {
@@ -228,50 +214,33 @@ mod tests {
     }
 
     #[test]
-    fn ztf_bin_roundtrip() {
-        let curves = vec![
-            ZtfCurve {
-                ra_deg: 210.5,
-                dec_deg: 30.25,
-                plx_mas: 0.0,
-                freq: 6.35e14,
-                bin_width: 2.0e14,
-                samples: vec![(8.0e8, 1.0e-6), (8.1e8, 1.1e-6)],
-            },
-            ZtfCurve {
-                ra_deg: 211.0,
-                dec_deg: 31.0,
-                plx_mas: 0.0,
-                freq: 4.73e14,
-                bin_width: 1.3e14,
-                samples: vec![(8.0e8, 2.0e-6)],
-            },
-        ];
-        let bytes = write_ztf_bin(&curves).unwrap();
-        let parsed = parse_ztf_bin(&bytes).unwrap();
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].ra_deg, 210.5);
-        assert_eq!(parsed[0].dec_deg, 30.25);
-        assert_eq!(parsed[0].freq, 6.35e14);
-        assert_eq!(parsed[0].bin_width, 2.0e14);
-        assert_eq!(parsed[0].samples, curves[0].samples);
-        assert_eq!(parsed[1].samples, curves[1].samples);
-    }
-
-    #[test]
-    fn ztf_bin_refuses_malformed() {
-        assert!(parse_ztf_bin(b"ZTF1").is_none());
-        assert!(parse_ztf_bin(b"ZTF2").is_none());
-        let curves = vec![ZtfCurve {
-            ra_deg: 210.5,
-            dec_deg: 30.25,
-            plx_mas: 0.0,
-            freq: 6.35e14,
-            bin_width: 2.0e14,
-            samples: vec![(8.0e8, 1.0e-6)],
-        }];
-        let bytes = write_ztf_bin(&curves).unwrap();
-        assert!(parse_ztf_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn curves_from_raw_csv_preserve_time_flux_and_bands() {
+        let text = "oid,expid,hjd,mjd,mag,magerr,catflags,filtercode,ra,dec,chi\n\
+ZTF18aaaaaag,1,58000.5,58000.1,15.2,0.03,0,zg,210.5,30.25,1.0\n\
+ZTF18aaaaaag,2,58001.5,58001.1,15.4,0.03,0,zr,210.5,30.25,1.0\n\
+ZTF18aaaaaag,3,58001.5,58001.1,15.4,0.03,0,zr,210.5,30.25,1.0\n\
+ZTF18bbbbbbb,1,58000.5,58000.1,,0.03,0,zi,211.0,31.0,1.0\n";
+        let lsk = lsk();
+        let curves = curves_from_csv(text, &lsk);
+        assert_eq!(curves.len(), 2, "one g and one r curve; duplicate HJD collapses and missing mag is skipped");
+        let (freq, width) = band_freq_width("zg").unwrap();
+        let g = curves
+            .iter()
+            .find(|c| c.freq == freq)
+            .expect("the g curve is present");
+        assert_eq!(g.ra_deg, 210.5);
+        assert_eq!(g.dec_deg, 30.25);
+        assert_eq!(g.plx_mas, 0.0);
+        assert_eq!(g.bin_width, width);
+        assert_eq!(g.samples.len(), 1);
+        let expected_tdb = lsk.unix_to_tdb(hjd_to_unix(58000.5)).unwrap();
+        assert!((g.samples[0].0 - expected_tdb).abs() < 1e-9);
+        assert!((g.samples[0].1 - flux_from_mag(15.2) as f32).abs() < 1e-12);
+        let r = curves
+            .iter()
+            .find(|c| c.freq == band_freq_width("zr").unwrap().0)
+            .expect("the r curve is present");
+        assert_eq!(r.samples.len(), 1, "the duplicate r visit is not repeated");
     }
 
     #[test]

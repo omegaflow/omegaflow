@@ -2865,32 +2865,19 @@ fn test_extract_cmap_null_dist_skipped() {
 
 #[test]
 fn test_extract_catalog_allwise_psd_binds_the_six_field_channels() {
-    let records = vec![
-        allwise::AllwisePsd {
-            ra: 189.5907715,
-            dec: -50.3575314,
-            w1mpro: Some(13.615),
-            w2mpro: Some(13.666),
-            w3mpro: Some(12.826),
-            w4mpro: Some(9.617),
-            w3snr: Some(0.7),
-            w4snr: Some(0.0),
-        },
-        allwise::AllwisePsd {
-            ra: 1.5,
-            dec: 2.5,
-            w1mpro: Some(16.2),
-            w2mpro: None,
-            w3mpro: None,
-            w4mpro: None,
-            w3snr: None,
-            w4snr: None,
-        },
-    ];
-    let bin = allwise::write_bin(&records);
-    let path = std::env::temp_dir().join("omegaflow_allwise_consumer_test.bin");
-    std::fs::write(&path, &bin).unwrap();
-    let phi = "url local/irsa.ipac.caltech.edu/allwise_psd.bin\n\
+    let votable = r#"<VOTABLE version="1.3"><RESOURCE><TABLE>
+<FIELD name="ra" datatype="double"/><FIELD name="dec" datatype="double"/>
+<FIELD name="w1mpro" datatype="float"/><FIELD name="w2mpro" datatype="float"/>
+<FIELD name="w3mpro" datatype="float"/><FIELD name="w4mpro" datatype="float"/>
+<FIELD name="w3snr" datatype="float"/><FIELD name="w4snr" datatype="float"/>
+<DATA><TABLEDATA>
+<TR><TD>189.5907715</TD><TD>-50.3575314</TD><TD>13.615</TD><TD>13.666</TD><TD>12.826</TD><TD>9.617</TD><TD>0.7</TD><TD>0.0</TD></TR>
+<TR><TD>1.5</TD><TD>2.5</TD><TD>16.2</TD><TD></TD><TD></TD><TD></TD><TD></TD><TD></TD></TR>
+</TABLEDATA></DATA>
+</TABLE></RESOURCE></VOTABLE>"#;
+    let path = std::env::temp_dir().join("omegaflow_allwise_consumer_test.vot");
+    std::fs::write(&path, votable).unwrap();
+    let phi = "url local/irsa.ipac.caltech.edu/allwise_psd.vot\n\
 format catalog_allwise_psd\n\
 ttl 31536000\n\
 at sun\n\
@@ -3178,18 +3165,36 @@ fn test_extract_cmap_csv_dist_scale_mpc() {
     }
 }
 
+fn star_table_one(
+    ra: f64,
+    dec: f64,
+    plx: f64,
+    mag: f64,
+    flux: f64,
+    color: f64,
+    rv: f64,
+) -> Vec<u8> {
+    write_star_tsv(&[StarRec {
+        ra_deg: ra,
+        dec_deg: dec,
+        pm_ra_masyr: 0.0,
+        pm_de_masyr: 0.0,
+        plx_mas: plx,
+        mag,
+        flux,
+        color_index: color,
+        rv_m_s: rv,
+        tau: 0.0,
+        sigma_plx_mas: None,
+        sigma_pm_ra_masyr: None,
+        sigma_pm_de_masyr: None,
+    }])
+    .into_bytes()
+}
+
 #[test]
 fn test_star_samples_build_tau() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&30000f32.to_le_bytes());
+    let bin = star_table_one(0.0, 0.0, 100.0, 0.0, 1.0, 1.2, 30000.0);
     let samples = build_star_samples(&bin, Some(2015.0));
     assert_eq!(samples.len(), 1);
     assert!(samples[0].tau > 0.0);
@@ -3216,49 +3221,32 @@ fn test_star_samples_build_tau() {
     assert!((samples[0].anchor_p0[0] - d).abs() / d < 1e-9);
     assert!(
         build_star_samples(&bin, None).is_empty(),
-        "the block without catalog_epoch builds no stars — the epoch is a register duty, never a fabricated zero"
+        "the table without catalog_epoch builds no stars — the epoch is a register duty, never a fabricated zero"
     );
-    let short = [0u8; 36];
-    assert!(parse_star_record(&short).is_none());
-    let legacy = [0u8; 40];
-    assert!(parse_star_record(&legacy).is_none());
-    assert_eq!(build_star_samples(&bin[..40], Some(2000.0)).len(), 0);
+    let short = b"ra_deg,dec_deg\n0,0\n";
+    assert!(parse_star_tsv(short).is_none());
+    assert_eq!(build_star_samples(b"not a star table", Some(2000.0)).len(), 0);
 }
 
 #[test]
 fn test_star_record_rejects_non_finite_color() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&f32::NAN.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    assert!(parse_star_record(&bin).is_none());
-    bin[36..40].copy_from_slice(&f32::INFINITY.to_le_bytes());
-    assert!(parse_star_record(&bin).is_none());
-    bin[36..40].copy_from_slice(&1.2f32.to_le_bytes());
-    let rec = parse_star_record(&bin).unwrap();
+    let mut rows = String::from(STAR_TSV_HEADER);
+    rows.push_str("\n0\t0\t0\t0\t100\t1\t1\tNaN\t0\t\t\t\n");
+    assert!(parse_star_tsv(rows.as_bytes()).unwrap().is_empty());
+    rows = String::from(STAR_TSV_HEADER);
+    rows.push_str("\n0\t0\t0\t0\t100\t1\t1\tinf\t0\t\t\t\n");
+    assert!(parse_star_tsv(rows.as_bytes()).unwrap().is_empty());
+    rows = String::from(STAR_TSV_HEADER);
+    rows.push_str("\n0\t0\t0\t0\t100\t1\t1\t1.2\t0\t\t\t\n");
+    let rec = &parse_star_tsv(rows.as_bytes()).unwrap()[0];
     assert!((rec.color_index - 1.2).abs() < 1e-6);
 }
 
 #[test]
-fn test_star_record_legacy_44_bytes_carries_absent_sigma() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&10f64.to_le_bytes());
-    bin.extend_from_slice(&20f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
-    assert_eq!(bin.len(), 44);
-    let rec = parse_star_record(&bin).unwrap();
+fn test_star_record_absent_sigma_stays_empty() {
+    let rec = parse_star_tsv(&star_table_one(10.0, 20.0, 100.0, 1.0, 1.0, 1.2, 12000.0))
+        .unwrap()
+        .remove(0);
     assert_eq!(rec.sigma_plx_mas, None);
     assert_eq!(rec.sigma_pm_ra_masyr, None);
     assert_eq!(rec.sigma_pm_de_masyr, None);
@@ -3266,95 +3254,63 @@ fn test_star_record_legacy_44_bytes_carries_absent_sigma() {
 }
 
 #[test]
-fn test_star_record_v2_carries_sigma_slots() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&10f64.to_le_bytes());
-    bin.extend_from_slice(&20f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
-    bin.extend_from_slice(&0.8f32.to_le_bytes());
-    bin.extend_from_slice(&0.06f32.to_le_bytes());
-    bin.extend_from_slice(&0.07f32.to_le_bytes());
-    assert_eq!(bin.len(), 56);
-    let rec = parse_star_record(&bin).unwrap();
-    assert!((rec.sigma_plx_mas.unwrap() - 0.8).abs() < 1e-6);
-    assert!((rec.sigma_pm_ra_masyr.unwrap() - 0.06).abs() < 1e-6);
-    assert!((rec.sigma_pm_de_masyr.unwrap() - 0.07).abs() < 1e-6);
-    assert!((rec.color_index - 1.2).abs() < 1e-6);
-    assert!((rec.rv_m_s - 12000.0).abs() < 1e-3);
+fn test_star_record_tsv_carries_sigma_slots() {
+    let rec = StarRec {
+        ra_deg: 10.0,
+        dec_deg: 20.0,
+        pm_ra_masyr: 0.0,
+        pm_de_masyr: 0.0,
+        plx_mas: 100.0,
+        mag: 1.0,
+        flux: 1.0,
+        color_index: 1.2,
+        rv_m_s: 12000.0,
+        tau: 0.0,
+        sigma_plx_mas: Some(0.8),
+        sigma_pm_ra_masyr: Some(0.06),
+        sigma_pm_de_masyr: Some(0.07),
+    };
+    let text = write_star_tsv(&[rec]);
+    let parsed = &parse_star_tsv(text.as_bytes()).unwrap()[0];
+    assert!((parsed.sigma_plx_mas.unwrap() - 0.8).abs() < 1e-6);
+    assert!((parsed.sigma_pm_ra_masyr.unwrap() - 0.06).abs() < 1e-6);
+    assert!((parsed.sigma_pm_de_masyr.unwrap() - 0.07).abs() < 1e-6);
+    assert!((parsed.color_index - 1.2).abs() < 1e-6);
+    assert!((parsed.rv_m_s - 12000.0).abs() < 1e-3);
 }
 
 #[test]
-fn test_star_record_v2_sigma_pad_reads_as_absent() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&10f64.to_le_bytes());
-    bin.extend_from_slice(&20f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    let rec = parse_star_record(&bin).unwrap();
+fn test_star_record_zero_sigma_pad_reads_as_absent() {
+    let mut rows = String::from(STAR_TSV_HEADER);
+    rows.push_str("\n10\t20\t0\t0\t100\t1\t1\t1.2\t12000\t0\t0\t0\n");
+    let rec = &parse_star_tsv(rows.as_bytes()).unwrap()[0];
     assert_eq!(rec.sigma_plx_mas, None);
     assert_eq!(rec.sigma_pm_ra_masyr, None);
     assert_eq!(rec.sigma_pm_de_masyr, None);
 }
 
 #[test]
-fn test_star_record_v2_rejects_corrupt_sigma() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&10f64.to_le_bytes());
-    bin.extend_from_slice(&20f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
-    bin.extend_from_slice(&f32::NAN.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    assert!(parse_star_record(&bin).is_none());
-    bin[44..48].copy_from_slice(&(-0.5f32).to_le_bytes());
-    assert!(parse_star_record(&bin).is_none());
+fn test_star_record_rejects_corrupt_sigma() {
+    let mut rows = String::from(STAR_TSV_HEADER);
+    rows.push_str("\n10\t20\t0\t0\t100\t1\t1\t1.2\t12000\tNaN\t0\t0\n");
+    assert!(parse_star_tsv(rows.as_bytes()).unwrap().is_empty());
+    rows = String::from(STAR_TSV_HEADER);
+    rows.push_str("\n10\t20\t0\t0\t100\t1\t1\t1.2\t12000\t-0.5\t0\t0\n");
+    assert!(parse_star_tsv(rows.as_bytes()).unwrap().is_empty());
 }
 
 #[test]
-fn test_star_stride_ambiguity_is_refused() {
-    assert_eq!(star_stride(&[0u8; 44]), Some(44));
-    assert_eq!(star_stride(&[0u8; 56]), Some(56));
-    assert_eq!(star_stride(&[0u8; 40]), None);
-    assert_eq!(star_stride(&[0u8; 100]), None);
-    assert_eq!(
-        star_stride(&[0u8; 616]),
-        None,
-        "lcm(44,56)=616: the size divides both strides — refused, never misparsed"
-    );
+fn test_star_tsv_requires_header_and_columns() {
+    assert!(parse_star_tsv(b"").is_none());
+    assert!(parse_star_tsv(b"not a star table").is_none());
+    assert!(parse_star_tsv(b"ra_deg\tdec_deg\n0\t0\n").is_none());
+    let table = star_table_one(10.0, 20.0, 100.0, 1.0, 1.0, 1.2, 12000.0);
+    assert_eq!(parse_star_tsv(&table).unwrap().len(), 1);
 }
 
 #[test]
 fn test_star_samples_diode() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
+    let bin = star_table_one(0.0, 0.0, 100.0, 0.0, 1.0, 1.2, 12000.0);
     let samples = build_star_samples(&bin, Some(2000.0));
     assert_eq!(samples.len(), 1);
     let d = 10.0 * PARSEC_M;
@@ -3405,16 +3361,7 @@ fn test_star_samples_diode() {
 
 #[test]
 fn test_star_grid_hull_refuses_distant_star() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0.5f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
+    let bin = star_table_one(0.0, 0.0, 0.5, 0.0, 1.0, 1.2, 12000.0);
     let samples = build_star_samples(&bin, Some(2000.0));
     assert_eq!(samples.len(), 1);
     let d = (1000.0 / 0.5) * PARSEC_M;
@@ -3461,28 +3408,32 @@ fn test_star_grid_hull_refuses_distant_star() {
     assert!((reached[0].0 - d).abs() / d < 1e-6);
 }
 
-fn push_legacy_star_record(bin: &mut Vec<u8>, plx_mas: f32) {
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&plx_mas.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
+fn star_record_fixture(plx_mas: f64) -> StarRec {
+    StarRec {
+        ra_deg: 0.0,
+        dec_deg: 0.0,
+        pm_ra_masyr: 0.0,
+        pm_de_masyr: 0.0,
+        plx_mas,
+        mag: 0.0,
+        flux: 1.0,
+        color_index: 1.2,
+        rv_m_s: 12000.0,
+        tau: 0.0,
+        sigma_plx_mas: None,
+        sigma_pm_ra_masyr: None,
+        sigma_pm_de_masyr: None,
+    }
 }
 
 #[test]
 fn test_star_grid_hull_bounds_synthetic_catalog() {
-    let near_plx = 1000f32;
-    let far_plx = (1000.0 / 97224.6) as f32;
+    let near_plx = 1000.0;
+    let far_plx = 1000.0 / 97224.6;
     for n in [100usize, 1000, 10000] {
-        let mut bin = Vec::new();
-        push_legacy_star_record(&mut bin, near_plx);
-        for _ in 0..n {
-            push_legacy_star_record(&mut bin, far_plx);
-        }
+        let mut records = vec![star_record_fixture(near_plx)];
+        records.extend((0..n).map(|_| star_record_fixture(far_plx)));
+        let bin = write_star_tsv(&records).into_bytes();
         let samples = build_star_samples(&bin, Some(2000.0));
         assert_eq!(samples.len(), n + 1);
         let eph: HashMap<String, BodyEphemeris> = HashMap::new();
@@ -3540,16 +3491,7 @@ fn verdict_line_fixture(name: &str, word: VerdictWord, weave_epoch: f64) -> Verd
 }
 
 fn riss_query_fixture(name: &str, t2: f64) -> Vec<SampleRecord> {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
+    let bin = star_table_one(0.0, 0.0, 100.0, 0.0, 1.0, 1.2, 12000.0);
     let mut samples = build_star_samples(&bin, Some(2000.0));
     assert_eq!(samples.len(), 1);
     samples[0].name = name.to_string();
@@ -3656,16 +3598,7 @@ fn an_absent_or_empty_verdict_reads_no_riss_set() {
 
 #[test]
 fn test_hidden_run_rest_presence_carries_stars() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&1f32.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
+    let bin = star_table_one(0.0, 0.0, 100.0, 0.0, 1.0, 1.2, 12000.0);
     let star = build_star_samples(&bin, Some(2000.0)).remove(0);
     let now = 2.0e9;
     assert!(
@@ -3795,16 +3728,7 @@ fn test_raw_presence_gate_admits_within_reach_and_refuses_fieldless_source() {
 
 #[test]
 fn test_star_reader_predicate_refuses_nan_val() {
-    let mut bin = Vec::new();
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f64.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&100f32.to_le_bytes());
-    bin.extend_from_slice(&0f32.to_le_bytes());
-    bin.extend_from_slice(&f32::NAN.to_le_bytes());
-    bin.extend_from_slice(&1.2f32.to_le_bytes());
-    bin.extend_from_slice(&12000f32.to_le_bytes());
+    let bin = star_table_one(0.0, 0.0, 100.0, 0.0, f64::NAN, 1.2, 12000.0);
     let samples = build_star_samples(&bin, Some(2000.0));
     assert_eq!(
         samples.len(),
@@ -10826,39 +10750,14 @@ fn gosat_tanso3_register_field_matches_component_name() {
 }
 
 #[test]
-fn esacci_sst_geo_series_roundtrip_and_component_name() {
-    let recs = vec![
-        crate::geo::GeoRec {
-            t: 946_728_000.0,
-            lat: 45.0,
-            lon: 10.0,
-            alt: 0.0,
-            freq: 0.0,
-            bin_width: 0.0,
-            val: 291.4,
-            comp: crate::geo::COMP_ESACCI_SST,
-            station: 0,
-        },
-        crate::geo::GeoRec {
-            t: 946_728_100.0,
-            lat: -30.0,
-            lon: 120.0,
-            alt: 0.0,
-            freq: 0.0,
-            bin_width: 0.0,
-            val: 273.15,
-            comp: crate::geo::COMP_ESACCI_SST,
-            station: 0,
-        },
-    ];
-    let magic = crate::geo::magic_of("esacci_sst_l4_cdr3")
-        .expect("the esacci_sst_l4_cdr3 format carries a magic");
-    let bytes = crate::geo::write_bin(magic, &recs);
+fn esacci_sst_raw_netcdf_parses_and_component_name() {
+    let bytes = super::esacci_sst::classic_fixture();
     let parsed = super::extract::geo_series_parse_bin("esacci_sst_l4_cdr3", &bytes)
-        .expect("esacci_sst_l4_cdr3 bin parses");
-    assert_eq!(parsed.len(), 2);
-    assert_eq!(parsed[0].val, 291.4);
-    assert_eq!(parsed[1].lat, -30.0);
+        .expect("the raw esacci_sst_l4_cdr3 netcdf parses");
+    assert_eq!(parsed.len(), 3);
+    assert!((parsed[0].val - 291.4).abs() < 1e-4);
+    assert_eq!(parsed[0].lat, -30.0);
+    assert_eq!(parsed[0].lon, 10.0);
     assert_eq!(
         super::extract::geo_series_component_name(
             "esacci_sst_l4_cdr3",
@@ -10873,39 +10772,26 @@ fn esacci_sst_geo_series_roundtrip_and_component_name() {
 }
 
 #[test]
-fn ersstv5_nino34_geo_series_roundtrip_and_component_name() {
-    let recs = vec![
-        crate::geo::GeoRec {
-            t: -4_607_323_167.816,
-            lat: -4.0,
-            lon: 190.0,
-            alt: 0.0,
-            freq: 0.0,
-            bin_width: 0.0,
-            val: -1.0162277,
-            comp: crate::geo::COMP_ERSSTV5,
-            station: 0,
-        },
-        crate::geo::GeoRec {
-            t: 946_728_000.0,
-            lat: 4.0,
-            lon: 240.0,
-            alt: 0.0,
-            freq: 0.0,
-            bin_width: 0.0,
-            val: 0.75,
-            comp: crate::geo::COMP_ERSSTV5,
-            station: 0,
-        },
-    ];
-    let magic =
-        crate::geo::magic_of("ersstv5_nino34").expect("the ersstv5_nino34 format carries a magic");
-    let bytes = crate::geo::write_bin(magic, &recs);
-    let parsed = super::extract::geo_series_parse_bin("ersstv5_nino34", &bytes)
-        .expect("ersstv5_nino34 bin parses");
+fn ersstv5_nino34_raw_csv_parses_and_component_name_binds() {
+    let lsk = LeapSeconds {
+        delta_t_a: 32.184,
+        deltas: vec![(37.0, 1483228800.0)],
+    };
+    let csv = "time,latitude,longitude,ssta\r\n\
+UTC,degrees,degrees,degrees_C\r\n\
+2020-01-01T00:00:00Z,0.0,190.0,-1.0162277\r\n\
+2020-02-01T00:00:00Z,4.0,240.0,0.75\r\n";
+    let parsed = crate::geo::parse_ersstv5_csv(csv, &lsk);
     assert_eq!(parsed.len(), 2);
     assert_eq!(parsed[0].val, -1.0162277);
+    assert_eq!(parsed[0].lat, 0.0);
+    assert_eq!(parsed[0].lon, 190.0);
+    assert_eq!(parsed[0].comp, crate::geo::COMP_ERSSTV5);
     assert_eq!(parsed[1].lat, 4.0);
+    assert_eq!(parsed[1].val, 0.75);
+    let days = crate::lsk::days_from_civil(2020, 1, 1).unwrap() as f64;
+    let expect = days * 86400.0 + 32.184 + 37.0 - 946_728_000.0;
+    assert!((parsed[0].t - expect).abs() < 1e-9);
     assert_eq!(
         super::extract::geo_series_component_name("ersstv5_nino34", crate::geo::COMP_ERSSTV5),
         Some("ersstv5_nino34_ssta")
@@ -11020,24 +10906,7 @@ fn glm_l1b_geo_series_roundtrip_and_component_name() {
 }
 
 #[test]
-fn glm_l2_geo_series_roundtrip_and_component_name() {
-    let recs = vec![crate::geo::GeoRec {
-        t: 820_497_600.0,
-        lat: 15.772_092,
-        lon: -107.996_979,
-        alt: 0.0,
-        freq: 0.0,
-        bin_width: 0.0,
-        val: 1.428_5e-14,
-        comp: crate::geo::COMP_GLML2_FLASH_ENERGY,
-        station: 0,
-    }];
-    let magic = crate::geo::magic_of("glm_l2").expect("the glm_l2 format carries a magic");
-    let bytes = crate::geo::write_bin(magic, &recs);
-    let parsed = super::extract::geo_series_parse_bin("glm_l2", &bytes).expect("glm_l2 bin parses");
-    assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].val, 1.428_5e-14);
-    assert_eq!(parsed[0].comp, crate::geo::COMP_GLML2_FLASH_ENERGY);
+fn glm_l2_component_name_is_flash_energy() {
     assert_eq!(
         crate::geo::comp_max("glm_l2"),
         Some(crate::geo::COMP_GLML2_MAX)

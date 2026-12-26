@@ -35,7 +35,7 @@ jobs:
             --lsk build/raw/naif0012.tls \
             --out inputs/omni_hro_1min.bin --jobs 4
           ./target/release/ersstv5_compiler \
-            --out inputs/ersstv5_nino34.bin
+            --out inputs/ersstv5_nino34.csv
           ./target/release/tao_wnd_compiler \
             --time-start 1854-01-01T00:00:00Z --time-stop 2026-08-01T00:00:00Z \
             --out inputs/tao_wnd_zonal.csv
@@ -54,7 +54,7 @@ jobs:
             echo "POINT enso-bz-sst"
             cargo run --release -p omegaflow-measure --bin enso_blatt_probe -- \
               --omni-bin inputs/omni_hro_1min.bin \
-              --ersst-bin inputs/ersstv5_nino34.bin \
+              --ersst-csv inputs/ersstv5_nino34.csv \
               --tao-csv inputs/tao_wnd_zonal.csv \
               --comcat-bin inputs/usgs_comcat_m45.bin \
               --qbo-csv inputs/qbo_30hpa.csv \

@@ -18,11 +18,8 @@ fn load_mpcorb(path: &str) -> Vec<MpcorbRec> {
 }
 
 fn load_des(path: &str) -> Vec<DesY6Rec> {
-    match std::fs::read(path) {
-        Ok(b) => b
-            .chunks_exact(des_y6::DES_Y6_RECORD_STRIDE)
-            .filter_map(des_y6::parse_record)
-            .collect(),
+    match std::fs::read_to_string(path) {
+        Ok(text) => des_y6::parse_catalog_tsv(&text),
         Err(_) => Vec::new(),
     }
 }
@@ -36,7 +33,7 @@ fn separation_m(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn main() {
     let mpcorb_path = "sources/ssd.jpl.nasa.gov/mpcorb_distant.bin";
-    let des_path = "sources/cdsarc.cds.unistra.fr/des_y6_tno.bin";
+    let des_path = "sources/cdsarc.cds.unistra.fr/des_y6_tno.tsv";
     let sun_path = "sources/ssd.jpl.nasa.gov/ephemeris_sun.slice";
     let tol_m = 1.0e6;
 

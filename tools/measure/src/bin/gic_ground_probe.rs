@@ -1,3 +1,4 @@
+use omegaflow::archivar::fmi::{self, GicGrain};
 use omegaflow::archivar::{geo, omni2};
 use omegaflow::te::{
     phase_randomized_surrogate, transfer_entropy_conditional, transfer_entropy_lag,
@@ -208,9 +209,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let nur_path = omegaflow::or_temp(
         arg_after(&args, "--nur"),
-        "gic_ground/fmi_image_mag_nur.bin",
+        "gic_ground/fmi_image_mag_nur.iaga",
     );
-    let gic_path = omegaflow::or_temp(arg_after(&args, "--gic"), "gic_ground/fmi_gic_1min.bin");
+    let gic_path = omegaflow::or_temp(
+        arg_after(&args, "--gic"),
+        "gic_ground/fmi_gic_1min_man_ascii",
+    );
     let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.bin");
     let (Some(start), Some(end)) = (
         arg_after(&args, "--start").and_then(day_from_iso),
@@ -236,26 +240,17 @@ fn main() {
             .unwrap_or(1),
     };
 
-    let nur_bytes = match std::fs::read(&nur_path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("NUR asset unreadable at {nur_path}: {e} — no measurement");
-            std::process::exit(1);
-        }
-    };
-    let gic_bytes = match std::fs::read(&gic_path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("GIC asset unreadable at {gic_path}: {e} — no measurement");
-            std::process::exit(1);
-        }
-    };
-    let Some(nur_recs) = geo::parse_bin(geo::MAGIC_IMAGE, &nur_bytes) else {
-        eprintln!("NUR asset parses void — no measurement");
+    let Some((_, nur_recs)) = fmi::parse_image_path(
+        std::path::Path::new(&nur_path),
+        fmi::IMAGE_SAMPLE_RATE_S,
+    ) else {
+        eprintln!("NUR raw IMAGE data unreadable or parses void at {nur_path} — no measurement");
         std::process::exit(1);
     };
-    let Some(gic_recs) = geo::parse_bin(geo::MAGIC_GIC, &gic_bytes) else {
-        eprintln!("GIC asset parses void — no measurement");
+    let Some((gic_recs, _)) =
+        fmi::parse_gic_grain_path(std::path::Path::new(&gic_path), GicGrain::Minute)
+    else {
+        eprintln!("GIC raw man_ascii data unreadable or parses void at {gic_path} — no measurement");
         std::process::exit(1);
     };
 

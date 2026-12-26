@@ -1,5 +1,6 @@
+use omegaflow::archivar::embedded_lsk;
 use omegaflow::te::{phase_randomized_surrogate, surrogate_stats_phase, transfer_entropy_lag};
-use omegaflow::ztf::{ZtfCurve, parse_ztf_bin};
+use omegaflow::ztf::{ZtfCurve, curves_from_csv};
 
 const COINCIDENCE_S: f64 = 1800.0;
 const N_MIN: usize = 24;
@@ -219,10 +220,10 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let path = match args.get(1) {
         Some(p) => p.clone(),
-        None => "sources/irsa.ipac.caltech.edu/ztf_lightcurves.bin".to_string(),
+        None => "sources/irsa.ipac.caltech.edu/ztf_lightcurves.csv".to_string(),
     };
-    let bytes = match std::fs::read(&path) {
-        Ok(b) => b,
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
         Err(e) => {
             eprintln!(
                 "ztf_anomaly_probe: read {}: {} — the scan waits for the asset (0 honored)",
@@ -231,13 +232,18 @@ fn main() {
             return;
         }
     };
-    let Some(curves) = parse_ztf_bin(&bytes) else {
+    let Some(lsk) = embedded_lsk() else {
+        eprintln!("ztf_anomaly_probe: the embedded leap-second table is void — the scan stays void");
+        return;
+    };
+    let curves = curves_from_csv(&text, &lsk);
+    if curves.is_empty() {
         eprintln!(
-            "ztf_anomaly_probe: {} carries no ZTF1 record — the scan stays void",
+            "ztf_anomaly_probe: {} carries no measured ZTF CSV curve — the scan stays void",
             path
         );
         return;
-    };
+    }
     let mut groups: Vec<StarGroup> = Vec::new();
     for c in curves {
         let key = groups

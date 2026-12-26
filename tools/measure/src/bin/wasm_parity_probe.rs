@@ -32,7 +32,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stars_path = match arg_value(&args, "--stars") {
         Some(p) => p,
-        None => "sources/ssd.jpl.nasa.gov/dr3_stars.bin".to_string(),
+        None => "sources/ssd.jpl.nasa.gov/dr3_stars.tsv".to_string(),
     };
     let epoch = arg_f64(&args, "--epoch").unwrap_or(2000.0);
     let now = match arg_f64(&args, "--now") {

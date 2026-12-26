@@ -1,4 +1,4 @@
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, parse_star_record, star_stride};
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow::healpix::{ang2pix_nest, galactic_to_icrs, icrs_to_galactic};
 
 const NSIDE_DUST: i64 = 512;
@@ -274,37 +274,28 @@ fn pixel_of(dust: &DustMap, ra_deg: f64, dec_deg: f64) -> Option<(f64, f64)> {
 }
 
 fn load_stars(bytes: &[u8]) -> Vec<Star> {
-    let stride = match star_stride(bytes) {
-        Some(s) => s,
-        None => {
-            eprintln!(
-                "star bin {} bytes: no {}-byte records — the probe stays dark",
-                bytes.len(),
-                STAR_RECORD_BYTES
-            );
-            std::process::exit(1);
-        }
+    let Some(records) = parse_star_tsv(bytes) else {
+        eprintln!(
+            "star table {} bytes: no measured TSV header/columns — the probe stays dark",
+            bytes.len()
+        );
+        std::process::exit(1);
     };
     let mut stars = Vec::new();
     let mut refused = 0usize;
-    for chunk in bytes.chunks_exact(stride) {
-        match parse_star_record(chunk) {
-            Some(rec) => {
-                if rec.mag.is_finite() && rec.mag > 0.0 && rec.mag < 30.0 {
-                    let plx = rec.plx_mas;
-                    stars.push(Star {
-                        ra_deg: rec.ra_deg,
-                        dec_deg: rec.dec_deg,
-                        d_pc: 1000.0 / plx,
-                        g: rec.mag,
-                        color: rec.color_index,
-                        m_abs: rec.mag + 5.0 * plx.log10() - 10.0,
-                    });
-                } else {
-                    refused += 1;
-                }
-            }
-            None => refused += 1,
+    for rec in records {
+        if rec.mag.is_finite() && rec.mag > 0.0 && rec.mag < 30.0 {
+            let plx = rec.plx_mas;
+            stars.push(Star {
+                ra_deg: rec.ra_deg,
+                dec_deg: rec.dec_deg,
+                d_pc: 1000.0 / plx,
+                g: rec.mag,
+                color: rec.color_index,
+                m_abs: rec.mag + 5.0 * plx.log10() - 10.0,
+            });
+        } else {
+            refused += 1;
         }
     }
     eprintln!(
@@ -1011,12 +1002,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(dust_path) = arg_value(&args, "--dust") else {
         eprintln!(
-            "usage: dust_cleaning_probe --dust <planck_dust_av_rq_n512.json> --stars <dr3_stars.bin> (--full-field | --cone <ra> <dec> | --cone-gal <l> <b>) [--radius <deg>] [--slice <m_lo> <m_hi>]"
+            "usage: dust_cleaning_probe --dust <planck_dust_av_rq_n512.json> --stars <dr3_stars.tsv> (--full-field | --cone <ra> <dec> | --cone-gal <l> <b>) [--radius <deg>] [--slice <m_lo> <m_hi>]"
         );
         std::process::exit(1);
     };
     let Some(stars_path) = arg_value(&args, "--stars") else {
-        eprintln!("--stars <dr3_stars.bin>: the star sample is never silent");
+        eprintln!("--stars <dr3_stars.tsv>: the star sample is never silent");
         std::process::exit(1);
     };
     let full_field = args.iter().any(|a| a == "--full-field");

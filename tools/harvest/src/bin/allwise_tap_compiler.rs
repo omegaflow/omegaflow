@@ -4,7 +4,7 @@ use omegaflow::cdn::keep_local;
 const NETLOC: &str = "irsa.ipac.caltech.edu";
 const DEFAULT_ASYNC_BASE: &str = "https://irsa.ipac.caltech.edu/TAP/async";
 const SRC_QUERY: &str = "SELECT ra,dec,w1mpro,w2mpro,w3mpro,w4mpro,w3snr,w4snr FROM allsky_4band_p3as_psd WHERE w1mpro IS NOT NULL";
-const DEFAULT_OUT: &str = "sources/irsa.ipac.caltech.edu/allwise_psd.bin";
+const DEFAULT_OUT: &str = "sources/irsa.ipac.caltech.edu/allwise_psd.vot";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -123,7 +123,7 @@ fn main() {
     };
     if body.is_empty() {
         eprintln!(
-            "allwise_tap_compiler: the result body is void — the bin stays unwritten (0 honored)"
+            "allwise_tap_compiler: the result body is void — the VOTable stays unwritten (0 honored)"
         );
         std::process::exit(1);
     }
@@ -131,28 +131,30 @@ fn main() {
         Some(s) => s,
         None => {
             eprintln!(
-                "allwise votable: {} B carry no measured row — the bin stays unwritten (0 honored)",
+                "allwise votable: {} B carry no measured row — the VOTable stays unwritten (0 honored)",
                 body.len()
             );
             std::process::exit(1);
         }
     };
-    let bin = allwise::write_bin(&sources);
-    if std::fs::write(&out_path, &bin).is_err() {
+    if std::fs::write(&out_path, body.as_bytes()).is_err() {
         eprintln!("allwise_tap_compiler: write {out_path} void");
         std::process::exit(1);
     }
-    match allwise::parse_bin(&bin) {
+    let reparsed = std::fs::read_to_string(&out_path)
+        .ok()
+        .and_then(|text| allwise::parse_votable(&text));
+    match reparsed {
         Some(parsed) if parsed.len() == sources.len() => {
             eprintln!(
-                "allwise psd: {} rows, {} B -> {out_path} (roundtrip parses)",
+                "allwise psd: {} rows, {} B -> {out_path} (raw VOTable verified)",
                 parsed.len(),
-                bin.len()
+                body.len()
             );
         }
         _ => {
             eprintln!(
-                "allwise_tap_compiler: {out_path}: roundtrip parse void — the asset stays unverified"
+                "allwise_tap_compiler: {out_path}: raw VOTable parse void — the asset stays unverified"
             );
             std::process::exit(1);
         }
@@ -167,59 +169,29 @@ fn main() {
 mod tests {
     use super::*;
 
-    fn fixture() -> Vec<allwise::AllwisePsd> {
-        vec![
-            allwise::AllwisePsd {
-                ra: 189.5907715,
-                dec: -50.3575314,
-                w1mpro: Some(13.615),
-                w2mpro: Some(13.666),
-                w3mpro: Some(12.826),
-                w4mpro: Some(9.617),
-                w3snr: Some(0.7),
-                w4snr: Some(0.0),
-            },
-            allwise::AllwisePsd {
-                ra: 1.5,
-                dec: 2.5,
-                w1mpro: Some(16.2),
-                w2mpro: None,
-                w3mpro: None,
-                w4mpro: None,
-                w3snr: None,
-                w4snr: None,
-            },
-        ]
+    const MEASURED_VOTABLE: &str = r#"<VOTABLE version="1.3"><RESOURCE><TABLE>
+<FIELD name="ra" datatype="double"/><FIELD name="dec" datatype="double"/>
+<FIELD name="w1mpro" datatype="float"/><FIELD name="w2mpro" datatype="float"/>
+<FIELD name="w3mpro" datatype="float"/><FIELD name="w4mpro" datatype="float"/>
+<FIELD name="w3snr" datatype="float"/><FIELD name="w4snr" datatype="float"/>
+<DATA><TABLEDATA><TR><TD>189.5907715</TD><TD>-50.3575314</TD>
+<TD>13.615</TD><TD>13.666</TD><TD>12.826</TD><TD>9.617</TD>
+<TD>0.7</TD><TD>0.0</TD></TR></TABLEDATA></DATA>
+</TABLE></RESOURCE></VOTABLE>"#;
+
+    #[test]
+    fn raw_votable_carries_the_measured_row() {
+        let recs = allwise::parse_votable(MEASURED_VOTABLE).expect("the measured VOTable parses");
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].ra, 189.5907715);
+        assert_eq!(recs[0].dec, -50.3575314);
+        assert_eq!(recs[0].w1mpro, Some(13.615));
+        assert_eq!(recs[0].w4snr, Some(0.0));
     }
 
     #[test]
-    fn bin_roundtrip_carries_all_rows_and_absent_masks() {
-        let recs = fixture();
-        let bytes = allwise::write_bin(&recs);
-        let parsed = allwise::parse_bin(&bytes).expect("roundtrip parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].ra, recs[0].ra);
-        assert_eq!(parsed[0].w4snr, Some(0.0));
-        assert_eq!(parsed[1].w2mpro, None);
-        assert_eq!(parsed[1].w1mpro, Some(16.2));
-    }
-
-    #[test]
-    fn bin_rejects_bad_magic_and_truncation() {
-        assert!(allwise::parse_bin(b"XXXX").is_none());
-        let bytes = allwise::write_bin(&fixture());
-        assert!(allwise::parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        let mut bad = bytes.clone();
-        bad[0] = b'X';
-        assert!(allwise::parse_bin(&bad).is_none());
-    }
-
-    #[test]
-    fn bin_rejects_nonfinite_cell_behind_a_set_mask() {
-        let bytes = allwise::write_bin(&fixture());
-        let mut bad = bytes;
-        let off = allwise::HEADER_BYTES + 24;
-        bad[off..off + 8].copy_from_slice(&f64::INFINITY.to_le_bytes());
-        assert!(allwise::parse_bin(&bad).is_none());
+    fn raw_votable_without_rows_is_refused() {
+        assert!(allwise::parse_votable("<VOTABLE><RESOURCE/></VOTABLE>").is_none());
+        assert!(allwise::parse_votable("").is_none());
     }
 }

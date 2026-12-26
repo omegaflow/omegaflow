@@ -1,14 +1,11 @@
-use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec, MAGIC_ERSSTV5, parse_bin, write_bin};
+use omegaflow::archivar::geo::parse_ersstv5_csv;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::cdn::keep_local;
-use omegaflow::lsk::{LeapSeconds, days_from_civil};
 
 const NETLOC: &str = "coastwatch.pfeg.noaa.gov";
 const BASE: &str = "https://coastwatch.pfeg.noaa.gov/erddap/griddap";
 const DATASET: &str = "nceiErsstv5";
-const DEFAULT_OUT: &str = "ersstv5_nino34.bin";
-const J2000_UNIX_OFFSET: f64 = 946728000.0;
-const SECS_PER_DAY: f64 = 86400.0;
+const DEFAULT_OUT: &str = "ersstv5_nino34.csv";
 const TIME_START: &str = "1854-01-01T00:00:00Z";
 const TIME_STOP: &str = "2026-08-01T00:00:00Z";
 const LAT_MIN: f64 = -5.0;
@@ -47,53 +44,6 @@ fn grid_url(
     )
 }
 
-fn iso_to_tdb(lsk: &LeapSeconds, iso: &str) -> Option<f64> {
-    let date = iso.get(0..10)?;
-    let (y, rest) = date.split_once('-')?;
-    let (m, d) = rest.split_once('-')?;
-    let year: i64 = y.parse().ok()?;
-    let month: i64 = m.parse().ok()?;
-    let day: i64 = d.parse().ok()?;
-    let days = days_from_civil(year, month, day)?;
-    let unix = days as f64 * SECS_PER_DAY;
-    let leap = lsk.leap_at(unix)?;
-    Some(unix + lsk.delta_t_a + leap - J2000_UNIX_OFFSET)
-}
-
-fn parse_csv(text: &str, lsk: &LeapSeconds) -> Vec<GeoRec> {
-    let mut records = Vec::new();
-    for line in text.lines().skip(2) {
-        let cols: Vec<&str> = line.split(',').collect();
-        if cols.len() < 5 {
-            continue;
-        }
-        let Some(t) = iso_to_tdb(lsk, cols[0]) else {
-            continue;
-        };
-        let Some(lat) = cols[2].parse::<f64>().ok().filter(|v| v.is_finite()) else {
-            continue;
-        };
-        let Some(lon) = cols[3].parse::<f64>().ok().filter(|v| v.is_finite()) else {
-            continue;
-        };
-        let Some(ssta) = cols[4].parse::<f64>().ok().filter(|v| v.is_finite()) else {
-            continue;
-        };
-        records.push(GeoRec {
-            t,
-            lat,
-            lon,
-            alt: 0.0,
-            freq: 0.0,
-            bin_width: 0.0,
-            val: ssta,
-            comp: COMP_ERSSTV5,
-            station: 0,
-        });
-    }
-    records
-}
-
 fn run(args: &[String]) -> Result<(), String> {
     let lsk = embedded_lsk().ok_or_else(|| {
         "the embedded naif0012.tls stays unread — the date→TDB step is unavailable".to_string()
@@ -122,36 +72,33 @@ fn run(args: &[String]) -> Result<(), String> {
     let url = grid_url(&time_start, &time_stop, lat_min, lat_max, lon_min, lon_max);
     let bytes = fetch_raw_bytes(&url).ok_or_else(|| format!("{url}: fetch void"))?;
     let text = String::from_utf8_lossy(&bytes);
-    let records = parse_csv(&text, &lsk);
+    let records = parse_ersstv5_csv(&text, &lsk);
     if records.is_empty() {
         return Err(format!(
-            "{url}: no measured ssta cell left the harvest ({} B) — the bin stays unwritten (0 honored)",
+            "{url}: no measured ssta cell left the harvest ({} B) — the CSV stays unwritten (0 honored)",
             bytes.len()
         ));
     }
 
-    let bin = write_bin(MAGIC_ERSSTV5, &records);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} returned void: {e}"))?;
-    match parse_bin(MAGIC_ERSSTV5, &bin) {
-        Some(parsed) if parsed.len() == records.len() => {
-            eprintln!(
-                "{out}: {} Niño3.4 ssta cells ({url}, box {lat_min}..{lat_max} lat / {lon_min}..{lon_max} lon), roundtrip parses",
-                parsed.len()
-            );
-            Ok(())
-        }
-        Some(parsed) => Err(format!(
-            "{out}: {} parsed vs {} written — the asset stays unverified",
-            parsed.len(),
+    std::fs::write(&out, &bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
+    let reparsed = std::fs::read(&out)
+        .map(|b| parse_ersstv5_csv(&String::from_utf8_lossy(&b), &lsk).len())
+        .map_err(|e| format!("read {out} returned void: {e}"))?;
+    if reparsed != records.len() {
+        return Err(format!(
+            "{out}: {} parsed vs {} measured — the asset stays unverified",
+            reparsed,
             records.len()
-        )),
-        None => Err(format!(
-            "{out}: roundtrip parse void — the asset stays unverified"
-        )),
-    }?;
+        ));
+    }
+    eprintln!(
+        "{out}: {} Niño3.4 ssta cells ({url}, box {lat_min}..{lat_max} lat / {lon_min}..{lon_max} lon), raw CSV verified ({} B)",
+        records.len(),
+        bytes.len()
+    );
     if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload did not reach the release"));
     }
@@ -170,6 +117,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omegaflow::archivar::geo::COMP_ERSSTV5;
+    use omegaflow::lsk::{LeapSeconds, days_from_civil};
 
     #[test]
     fn grid_url_names_the_measured_nino34_csv() {
@@ -183,54 +132,24 @@ mod tests {
     }
 
     #[test]
-    fn iso_to_tdb_converts_civil_and_pre_1972() {
+    fn raw_csv_parse_converts_civil_times_to_tdb() {
         let lsk = LeapSeconds {
             delta_t_a: 32.184,
-            deltas: vec![(0.0, -1e12)],
+            deltas: vec![(0.0, -1e12), (37.0, 1483228800.0)],
         };
-        let days = days_from_civil(1854, 1, 1).unwrap() as f64;
-        let expect = days * SECS_PER_DAY + 32.184 + 0.0 - J2000_UNIX_OFFSET;
-        assert_eq!(iso_to_tdb(&lsk, "1854-01-01T00:00:00Z"), Some(expect));
-        let lsk2 = LeapSeconds {
-            delta_t_a: 32.184,
-            deltas: vec![(37.0, 1483228800.0)],
-        };
-        let days2 = days_from_civil(2020, 1, 1).unwrap() as f64;
-        let expect2 = days2 * SECS_PER_DAY + 32.184 + 37.0 - J2000_UNIX_OFFSET;
-        assert_eq!(iso_to_tdb(&lsk2, "2020-01-01T00:00:00Z"), Some(expect2));
-    }
-
-    #[test]
-    fn bin_roundtrip_carries_the_ssta_record() {
-        let records = vec![
-            GeoRec {
-                t: -4_607_323_167.816,
-                lat: -4.0,
-                lon: 190.0,
-                alt: 0.0,
-                freq: 0.0,
-                bin_width: 0.0,
-                val: -1.0162277,
-                comp: COMP_ERSSTV5,
-                station: 0,
-            },
-            GeoRec {
-                t: 946_728_000.0,
-                lat: 0.0,
-                lon: 240.0,
-                alt: 0.0,
-                freq: 0.0,
-                bin_width: 0.0,
-                val: 2.5,
-                comp: COMP_ERSSTV5,
-                station: 0,
-            },
-        ];
-        let bytes = write_bin(MAGIC_ERSSTV5, &records);
-        let parsed = parse_bin(MAGIC_ERSSTV5, &bytes).expect("the packed bin parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].val, -1.0162277);
-        assert_eq!(parsed[0].comp, COMP_ERSSTV5);
-        assert_eq!(parsed[1].lat, 0.0);
+        let csv = "time,latitude,longitude,ssta\r\n\
+UTC,degrees,degrees,degrees_C\r\n\
+2020-01-01T00:00:00Z,0.0,190.0,0.75\r\n\
+2020-02-01T00:00:00Z,0.0,240.0,-1.5\r\n";
+        let recs = parse_ersstv5_csv(csv, &lsk);
+        assert_eq!(recs.len(), 2);
+        let days = days_from_civil(2020, 1, 1).unwrap() as f64;
+        let expect = days * 86400.0 + 32.184 + 37.0 - 946_728_000.0;
+        assert!((recs[0].t - expect).abs() < 1e-9);
+        assert_eq!(recs[0].lat, 0.0);
+        assert_eq!(recs[0].lon, 190.0);
+        assert_eq!(recs[0].val, 0.75);
+        assert_eq!(recs[0].comp, COMP_ERSSTV5);
+        assert_eq!(recs[1].val, -1.5);
     }
 }

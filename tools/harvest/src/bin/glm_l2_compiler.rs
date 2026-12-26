@@ -1,12 +1,7 @@
-use omegaflow::archivar::geo::{
-    COMP_GLML2_FLASH_ENERGY, GeoRec, MAGIC_GLML2, parse_bin, write_bin,
-};
-use omegaflow::cdn::keep_local;
+use omegaflow::archivar::geo::{COMP_GLML2_FLASH_ENERGY, GeoRec};
 use omegaflow::hdf5::{Endian, Hdf5Attribute, Hdf5File};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 use std::process::Command;
-
-const NETLOC: &str = "noaa-goes18";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -510,8 +505,8 @@ fn flash_records(file: &Hdf5File, lsk: &LeapSeconds, src: &str) -> (Vec<GeoRec>,
     (out, skips)
 }
 
-fn run(out_path: &str, granules: &[String], lsk: &LeapSeconds, ci: bool) -> Result<(), String> {
-    let mut records: Vec<GeoRec> = Vec::new();
+fn run(granules: &[String], lsk: &LeapSeconds) -> Result<(), String> {
+    let mut total = 0usize;
     for src in granules {
         let bytes = granule_bytes(src).ok_or(format!("{src} stayed unreadable"))?;
         let file = Hdf5File::parse(&bytes).map_err(|e| format!("{src} parses void ({e:?})"))?;
@@ -528,44 +523,24 @@ fn run(out_path: &str, granules: &[String], lsk: &LeapSeconds, ci: bool) -> Resu
             skips.lon,
             skips.tdb
         );
-        records.extend(recs);
+        total += recs.len();
     }
-    if records.is_empty() {
-        return Err("no flashes harvested — the bin stays unwritten (0 honored)".into());
+    if total == 0 {
+        return Err("no flashes harvested (0 honored)".into());
     }
-    records.sort_by(|a, b| a.t.total_cmp(&b.t).then(a.comp.cmp(&b.comp)));
-    let bytes = write_bin(MAGIC_GLML2, &records);
-    std::fs::write(out_path, &bytes).map_err(|e| format!("{out_path}: {e}"))?;
-    match parse_bin(MAGIC_GLML2, &bytes) {
-        Some(parsed) => eprintln!(
-            "{}: {} flashes, {} B, roundtrip parses",
-            out_path,
-            parsed.len(),
-            bytes.len()
-        ),
-        None => {
-            return Err(format!(
-                "{out_path}: roundtrip parse void — the bin stays unverified"
-            ));
-        }
-    }
-    if ci && !keep_local(NETLOC, out_path) {
-        return Err(format!("{out_path}: CDN upload returned void"));
-    }
+    eprintln!("glm_l2: {total} flashes read from raw granules; raw NetCDF stays the asset");
     Ok(())
 }
 
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let out = match arg_value(&args, "--out") {
-        Some(p) => p,
-        None => {
-            eprintln!("glm_l2_compiler: --out <file.bin> absent — the output path is never silent");
-            std::process::exit(1);
-        }
-    };
-    let ci = args.iter().any(|a| a == "--ci-mode");
+    if arg_value(&args, "--out").is_some() {
+        eprintln!(
+            "glm_l2_compiler: --out refused — the raw NetCDF granule is the asset; no compiled derivative is written"
+        );
+        std::process::exit(1);
+    }
     let granules: Vec<String> = args
         .iter()
         .enumerate()
@@ -601,7 +576,7 @@ fn main() {
         );
         std::process::exit(1);
     };
-    if let Err(msg) = run(&out, &granules, &lsk, ci) {
+    if let Err(msg) = run(&granules, &lsk) {
         eprintln!("glm_l2_compiler: {msg}");
         std::process::exit(1);
     }

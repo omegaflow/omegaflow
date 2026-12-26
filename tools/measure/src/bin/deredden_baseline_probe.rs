@@ -1,4 +1,4 @@
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, star_stride};
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow_measure::weberin::deredden::{
     DustMap, StarIndex, WANG_GBP_FACTOR, build_star_index, dwarf_color_type, type_label,
 };
@@ -563,7 +563,7 @@ fn scan_field(
 
 fn usage() {
     println!(
-        "usage: deredden_baseline_probe (--map <bayestar.be19> | --dust-json <planck_av.json>) --stars <dr3_stars.bin> --ra <deg> --dec <deg> [--radius <deg=0.25>] [--n-sigma <3.0>] [--min-neighbors <8>]"
+        "usage: deredden_baseline_probe (--map <bayestar.be19> | --dust-json <planck_av.json>) --stars <dr3_stars.tsv> --ra <deg> --dec <deg> [--radius <deg=0.25>] [--n-sigma <3.0>] [--min-neighbors <8>]"
     );
 }
 
@@ -600,11 +600,10 @@ fn main() {
             return;
         }
     };
-    if star_stride(&star_bytes).is_none() {
+    if parse_star_tsv(&star_bytes).is_none() {
         eprintln!(
-            "star bin {} bytes: no {}-byte records — the catalog stays unread",
-            star_bytes.len(),
-            STAR_RECORD_BYTES
+            "star table {} bytes: no measured TSV header/columns — the catalog stays unread",
+            star_bytes.len()
         );
         return;
     }
@@ -769,6 +768,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omegaflow::archivar::spatial::{StarRec, write_star_tsv};
     use omegaflow::bayestar::{
         BE19_BINS, BE19_DMU, BE19_MU0, Be19Row, MapHeader, REC_BYTES, encode_rec, write_header,
     };
@@ -782,18 +782,22 @@ mod tests {
         galactic_to_icrs(theta, phi)
     }
 
-    fn star_record(ra: f64, dec: f64, plx_mas: f64, mag: f64, bp_rp: f64) -> Vec<u8> {
-        let mut b = Vec::with_capacity(STAR_RECORD_BYTES);
-        b.extend_from_slice(&ra.to_le_bytes());
-        b.extend_from_slice(&dec.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&(plx_mas as f32).to_le_bytes());
-        b.extend_from_slice(&(mag as f32).to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&(bp_rp as f32).to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b
+    fn star_record(ra: f64, dec: f64, plx_mas: f64, mag: f64, bp_rp: f64) -> StarRec {
+        StarRec {
+            ra_deg: ra,
+            dec_deg: dec,
+            pm_ra_masyr: 0.0,
+            pm_de_masyr: 0.0,
+            plx_mas: plx_mas as f32 as f64,
+            mag: mag as f32 as f64,
+            flux: 0.0,
+            color_index: bp_rp as f32 as f64,
+            rv_m_s: 0.0,
+            tau: 0.0,
+            sigma_plx_mas: None,
+            sigma_pm_ra_masyr: None,
+            sigma_pm_de_masyr: None,
+        }
     }
 
     fn ensure_parent_dir(path: &str) {
@@ -861,22 +865,22 @@ mod tests {
         special: Option<(f64, f64)>,
     ) -> Vec<u8> {
         let mut map = DustMap::open(map_path).unwrap();
-        let mut bytes = Vec::new();
+        let mut records = Vec::new();
         for (k, plx) in plx_list.iter().enumerate() {
             let intrinsic = 0.30 + ((k % 7) as f64 - 3.0) * intrinsic_jitter;
             let (ra, dec) = (offset_ra(center_ra, k), offset_dec(center_dec, k));
             let av = av_at(&mut map, ra, dec, *plx);
             let observed = intrinsic + av / WANG_GBP_FACTOR;
-            bytes.extend_from_slice(&star_record(ra, dec, *plx, 15.0, observed));
+            records.push(star_record(ra, dec, *plx, 15.0, observed));
         }
         if let Some((plx, intrinsic)) = special {
             let k = plx_list.len();
             let (ra, dec) = (offset_ra(center_ra, k), offset_dec(center_dec, k));
             let av = av_at(&mut map, ra, dec, plx);
             let observed = intrinsic + av / WANG_GBP_FACTOR;
-            bytes.extend_from_slice(&star_record(ra, dec, plx, 15.0, observed));
+            records.push(star_record(ra, dec, plx, 15.0, observed));
         }
-        bytes
+        write_star_tsv(&records).into_bytes()
     }
 
     fn star_bytes(path: &str) -> Vec<u8> {

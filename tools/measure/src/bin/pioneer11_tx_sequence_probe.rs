@@ -50,14 +50,21 @@ fn ls_peak(ts: &[f64], vs: &[f64], flo: f64, fhi: f64, step: f64) -> (f64, f64, 
 }
 
 fn main() {
-    let Some(bytes) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer11_odf.bin").ok() else {
-        eprintln!("sources/spdf.gsfc.nasa.gov/pioneer11_odf.bin void — leer (0 honored)");
-        return;
+    let loaded = match odf::load_odf_asset(odf::OdfAsset::Pioneer11) {
+        Ok(loaded) => loaded,
+        Err(reason) => {
+            eprintln!("pioneer11 raw ODF void ({reason}) — leer (0 honored)");
+            return;
+        }
     };
-    let Some(recs) = odf::parse_podf_bin(&bytes) else {
-        eprintln!("PODF parse void");
-        return;
-    };
+    for name in &loaded.missing {
+        eprintln!("pioneer11 raw ODF source absent: {name}");
+    }
+    let recs = loaded.rows;
+    eprintln!(
+        "pioneer11 raw ODF: {} sources, {} parsed, {} kept ({} skipped)",
+        loaded.census.sources, loaded.census.parsed, loaded.census.kept, loaded.census.skipped
+    );
 
     let mut per_rx: std::collections::BTreeMap<i64, Vec<(f64, i64)>> =
         std::collections::BTreeMap::new();

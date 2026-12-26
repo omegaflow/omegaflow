@@ -1,4 +1,5 @@
-use omegaflow::archivar::geo::{self, MAGIC_GIC, MAGIC_GOEV};
+use omegaflow::archivar::fmi::{self, GicGrain};
+use omegaflow::archivar::geo::{self, MAGIC_GOEV};
 use omegaflow::archivar::grid_outage;
 use omegaflow::archivar::intermagnet;
 use omegaflow::archivar::omni2;
@@ -25,7 +26,7 @@ const OMNI_PATH: &str = "cdaweb.gsfc.nasa.gov/compiled/omni2_1h_2014_2023.bin";
 const WDC_PATH: &str = "wdc.kugi.kyoto-u.ac.jp/wdc_ae.bin";
 const ABK_PATH: &str = "imag-data.bgs.ac.uk/abk_dbdt_1h.bin";
 const SOD_PATH: &str = "imag-data.bgs.ac.uk/sod_dbdt_1h.bin";
-const GIC_PATH: &str = "space.fmi.fi/compiled/fmi_gic.bin";
+const GIC_PATH: &str = "space.fmi.fi/fmi_gic_man_ascii";
 const ECOD_PATH: &str = "data.openei.org/grid_outage_events.bin";
 
 fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
@@ -522,13 +523,12 @@ fn main() {
     }
 
     let gic_path = path("--gic", GIC_PATH);
-    if let Some(bytes) = read(&gic_path) {
-        if let Some(recs) = geo::parse_bin(MAGIC_GIC, &bytes) {
+    match fmi::parse_gic_grain_path(std::path::Path::new(&gic_path), GicGrain::Hour) {
+        Some((recs, _)) => {
             let vals = recs.into_iter().map(|r| (tdb_to_unix(r.t), r.val));
             series.push(("FMI GIC", hourly_mean(vals), false));
-        } else {
-            eprintln!("{gic_path}: GIC bin parses void - current absent");
         }
+        None => eprintln!("{gic_path}: raw GIC man_ascii parses void - current absent"),
     }
 
     let ecod_path = path("--ecod", ECOD_PATH);

@@ -1,8 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
-use omegaflow::archivar::spatial::{
-    STAR_RECORD_BYTES, parse_star_record, star_position_at, star_stride,
-};
+use omegaflow::archivar::spatial::{parse_star_tsv, star_position_at};
 use omegaflow::te::{benjamini_hochberg, gaussian, silverman};
 
 const MIN_STARS: usize = 32;
@@ -162,16 +160,15 @@ fn bandwidths(points: &[[f64; 3]], cell: f64) -> Option<[f64; 3]> {
 }
 
 fn load_catalog(bytes: &[u8]) -> Option<Catalog> {
-    let stride = star_stride(bytes)?;
-    let records = bytes.len() / stride;
-    let mut points: Vec<[f64; 3]> = Vec::new();
-    let mut refused = 0usize;
-    for chunk in bytes.chunks_exact(stride) {
-        match parse_star_record(chunk) {
-            Some(rec) => points.push(star_position_at(&rec, 0.0).0),
-            None => refused += 1,
-        }
-    }
+    let parsed = parse_star_tsv(bytes)?;
+    let records = std::str::from_utf8(bytes)
+        .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count().saturating_sub(1))
+        .unwrap_or(parsed.len());
+    let points: Vec<[f64; 3]> = parsed
+        .iter()
+        .map(|rec| star_position_at(rec, 0.0).0)
+        .collect();
+    let refused = records.saturating_sub(points.len());
     Some(Catalog {
         points,
         records,
@@ -321,7 +318,7 @@ fn main() {
         },
         None => {
             println!(
-                "silence-map-probe: --stars <raw-derived star bin> absent — run gaia_dr3_stars_compiler first; the map stays pending (0 honored)"
+                "silence-map-probe: --stars <Gaia star TSV> absent — run gaia_dr3_stars_compiler first; the map stays pending (0 honored)"
             );
             return;
         }
@@ -329,7 +326,7 @@ fn main() {
 
     let Some(catalog) = load_catalog(&bytes) else {
         eprintln!(
-            "star bin {} bytes: no {STAR_RECORD_BYTES}-byte records — the catalog stays unread",
+            "star table {} bytes: no measured TSV header/columns — the catalog stays unread",
             bytes.len()
         );
         std::process::exit(2);

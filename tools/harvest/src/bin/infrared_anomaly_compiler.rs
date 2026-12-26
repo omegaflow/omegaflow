@@ -2,8 +2,7 @@ use omegaflow::archivar::double::{ConeCatalog, CrossmatchArgs, crossmatch};
 use omegaflow::archivar::exclude::parse_bin as parse_excl;
 use omegaflow::archivar::ir::parse_bin as parse_ir;
 use omegaflow::archivar::radio::parse_bin as parse_radio;
-use omegaflow::archivar::spatial::parse_star_record;
-use omegaflow::archivar::spatial::star_stride;
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow::archivar::tns::parse_bin as parse_tns;
 use std::path::Path;
 
@@ -31,15 +30,13 @@ fn run(
     let mut gaia_dec = Vec::new();
     let mut gaia_color = Vec::new();
     let sb = std::fs::read(stars_path).map_err(|e| format!("stars {stars_path}: {e}"))?;
-    let Some(stride) = star_stride(&sb) else {
-        return Err(format!("stars {stars_path}: no star-stride records"));
+    let Some(records) = parse_star_tsv(&sb) else {
+        return Err(format!("stars {stars_path}: no measured star TSV header/columns"));
     };
-    for chunk in sb.chunks_exact(stride) {
-        if let Some(rec) = parse_star_record(chunk) {
-            gaia_ra.push(rec.ra_deg);
-            gaia_dec.push(rec.dec_deg);
-            gaia_color.push(rec.color_index);
-        }
+    for rec in records {
+        gaia_ra.push(rec.ra_deg);
+        gaia_dec.push(rec.dec_deg);
+        gaia_color.push(rec.color_index);
     }
     let gaia = ConeCatalog::with_values(gaia_ra, gaia_dec, gaia_color);
     eprintln!("gaia stars loaded: {}", gaia.len());
@@ -171,7 +168,7 @@ fn run(
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut ir = "tmp/ir.bin".to_string();
-    let mut stars = "tmp/dr3_stars.bin".to_string();
+    let mut stars = "tmp/dr3_stars.tsv".to_string();
     let mut radio = "tmp/radio.bin".to_string();
     let mut tns = "tmp/tns.bin".to_string();
     let mut excl = "tmp/exclude.bin".to_string();

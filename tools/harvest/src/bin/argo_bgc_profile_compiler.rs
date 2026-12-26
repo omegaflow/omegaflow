@@ -1,19 +1,10 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::geo::{
-    COMP_ARGO_BBP700, COMP_ARGO_CHLA, COMP_ARGO_DOXY, COMP_ARGO_NITRATE, COMP_ARGO_PH_TOTAL,
-    GeoRec, MAGIC_ARGO, parse_bin, write_bin,
-};
-use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5File, decode_f32, decode_f64};
 use omegaflow::inflate::gunzip;
-use omegaflow::lsk::parse as parse_lsk;
 use omegaflow::netcdf::{NetcdfFile, NetcdfType};
 use std::collections::HashSet;
 use std::env;
 use std::fs;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-const NETLOC: &str = "data-argo.ifremer.fr";
 
 const INDEX_URL: &str = "https://data-argo.ifremer.fr/argo_bio-profile_index.txt.gz";
 const DAC_ROOT: &str = "https://data-argo.ifremer.fr/dac";
@@ -82,10 +73,6 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .position(|a| a == name)
         .and_then(|i| args.get(i + 1))
         .cloned()
-}
-
-fn arg_usize(args: &[String], name: &str) -> Option<usize> {
-    arg_value(args, name).and_then(|v| v.parse::<usize>().ok())
 }
 
 fn split_fields(line: &str) -> Vec<String> {
@@ -481,221 +468,15 @@ fn write_manifest(rows: &[IndexRow], out: &Option<String>) {
     }
 }
 
-fn nc_series(bytes: &[u8], nc: &NetcdfFile, name: &str) -> Option<Vec<f64>> {
-    let v = nc.var(name)?;
-    let scale = var_attr_num(nc, v, "scale_factor");
-    let offset = var_attr_num(nc, v, "add_offset");
-    let fill = var_attr_num(nc, v, "_FillValue");
-    let raw: Vec<f64> = match v.nc_type {
-        NetcdfType::Float => nc
-            .values_f32(bytes, name)?
-            .iter()
-            .map(|x| *x as f64)
-            .collect(),
-        NetcdfType::Double => nc.values_f64(bytes, name)?,
-        NetcdfType::Short => nc
-            .values_i16(bytes, name)?
-            .iter()
-            .map(|x| *x as f64)
-            .collect(),
-        NetcdfType::Int => nc
-            .values_i32(bytes, name)?
-            .iter()
-            .map(|x| *x as f64)
-            .collect(),
-        _ => return None,
-    };
-    let mut out = Vec::with_capacity(raw.len());
-    for x in raw {
-        if !x.is_finite() {
-            continue;
-        }
-        if let Some(f) = fill {
-            if x == f {
-                continue;
-            }
-        }
-        let s = match scale {
-            Some(k) => x * k,
-            None => x,
-        };
-        let y = match offset {
-            Some(b) => s + b,
-            None => s,
-        };
-        if y.is_finite() {
-            out.push(y);
-        }
-    }
-    Some(out)
-}
-
-fn nc_comp_of(name: &str) -> Option<u32> {
-    match name {
-        "DOXY" => Some(COMP_ARGO_DOXY),
-        "NITRATE" => Some(COMP_ARGO_NITRATE),
-        "CHLA" => Some(COMP_ARGO_CHLA),
-        "BBP700" => Some(COMP_ARGO_BBP700),
-        "PH_IN_SITU_TOTAL" => Some(COMP_ARGO_PH_TOTAL),
-        _ => None,
-    }
-}
-
-const BGC_LEVEL_VARS: &[&str] = &["DOXY", "NITRATE", "CHLA", "BBP700", "PH_IN_SITU_TOTAL"];
-
-fn bgc_rows(bytes: &[u8], lsk: &omegaflow::lsk::LeapSeconds) -> Vec<GeoRec> {
-    let Ok(nc) = NetcdfFile::parse(bytes) else {
-        return Vec::new();
-    };
-    let Some(lat) = nc_series(bytes, &nc, "LATITUDE").and_then(|v| v.first().copied()) else {
-        return Vec::new();
-    };
-    let Some(lon) = nc_series(bytes, &nc, "LONGITUDE").and_then(|v| v.first().copied()) else {
-        return Vec::new();
-    };
-    let Some(juld) = nc_series(bytes, &nc, "JULD").and_then(|v| v.first().copied()) else {
-        return Vec::new();
-    };
-    if !(-90.0..=90.0).contains(&lat) || !(-360.0..=360.0).contains(&lon) || !juld.is_finite() {
-        return Vec::new();
-    }
-    let unix = (juld - 7305.0) * 86400.0;
-    let Some(tdb) = lsk.unix_to_tdb(unix) else {
-        return Vec::new();
-    };
-    let Some(pres) = nc_series(bytes, &nc, "PRES") else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for var in BGC_LEVEL_VARS {
-        let Some(comp) = nc_comp_of(var) else {
-            continue;
-        };
-        let Some(vals) = nc_series(bytes, &nc, var) else {
-            continue;
-        };
-        for (k, v) in vals.iter().enumerate() {
-            let Some(p) = pres.get(k).copied() else {
-                continue;
-            };
-            if !(p.is_finite() && p > 0.0 && v.is_finite()) {
-                continue;
-            }
-            out.push(GeoRec {
-                t: tdb,
-                lat,
-                lon,
-                alt: -p,
-                freq: 0.0,
-                bin_width: 0.0,
-                val: *v,
-                comp,
-                station: 0,
-            });
-        }
-    }
-    out
-}
-
-fn run_emit_bin(args: &[String], bgc: &[IndexRow], out_path: &str, ci: bool) {
-    let Some(lsk_text) = arg_value(args, "--lsk")
-        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
-    else {
-        eprintln!("argo_bgc: --out-bin needs --lsk <naif0012.tls> — the TDB clock stays unread");
-        std::process::exit(1);
-    };
-    let Some(lsk) = parse_lsk(&lsk_text) else {
-        eprintln!("argo_bgc: --lsk parses void");
-        std::process::exit(1);
-    };
-    let wmo = arg_value(args, "--wmo");
-    let max = arg_usize(args, "--max-profiles").unwrap_or(usize::MAX);
-    let selected: Vec<&IndexRow> = bgc
-        .iter()
-        .filter(|row| match &wmo {
-            Some(w) => wmo_of(&row.file).as_deref() == Some(w.as_str()),
-            None => true,
-        })
-        .take(max)
-        .collect();
-    let n_threads = match std::thread::available_parallelism() {
-        Ok(n) => n.get(),
-        Err(_) => 1,
-    };
-    let n_profiles = AtomicUsize::new(0);
-    let lsk_ref = &lsk;
-    let n_profiles_ref = &n_profiles;
-    let mut records: Vec<GeoRec> = if selected.is_empty() {
-        Vec::new()
-    } else {
-        let chunk_size = selected.len().div_ceil(n_threads);
-        std::thread::scope(|s| {
-            let mut handles = Vec::new();
-            for chunk in selected.chunks(chunk_size) {
-                handles.push(s.spawn(move || {
-                    let mut out = Vec::new();
-                    for row in chunk {
-                        let url = format!("{}/{}", DAC_ROOT, row.file);
-                        let Some(bytes) = fetch_raw_bytes(&url) else {
-                            eprintln!("argo_bgc: {} fetch void — pending", url);
-                            continue;
-                        };
-                        if !bytes.starts_with(b"CDF") {
-                            continue;
-                        }
-                        let recs = bgc_rows(&bytes, lsk_ref);
-                        n_profiles_ref.fetch_add(1, Ordering::Relaxed);
-                        eprintln!("argo_bgc: {} → {} level rows", row.file, recs.len());
-                        out.extend(recs);
-                    }
-                    out
-                }));
-            }
-            let mut merged = Vec::new();
-            for h in handles {
-                if let Ok(v) = h.join() {
-                    merged.extend(v);
-                }
-            }
-            merged
-        })
-    };
-    let n_profiles = n_profiles.load(Ordering::Relaxed);
-    eprintln!("argo_bgc: {} profiles read", n_profiles);
-    if records.is_empty() {
-        eprintln!("argo_bgc: no level rows — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    }
-    records.sort_by(|a, b| {
-        a.t.total_cmp(&b.t)
-            .then(a.lat.total_cmp(&b.lat))
-            .then(a.comp.cmp(&b.comp))
-    });
-    let bytes = write_bin(MAGIC_ARGO, &records);
-    if fs::write(out_path, &bytes).is_err() {
-        eprintln!("write {} returned void", out_path);
-        std::process::exit(1);
-    }
-    match parse_bin(MAGIC_ARGO, &bytes) {
-        Some(parsed) => eprintln!(
-            "{}: {} geo records, {} B, roundtrip parses",
-            out_path,
-            parsed.len(),
-            bytes.len()
-        ),
-        None => {
-            eprintln!("{}: roundtrip parse void", out_path);
-            std::process::exit(1);
-        }
-    }
-    if ci && !keep_local(NETLOC, out_path) {
-        std::process::exit(1);
-    }
-}
-
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = env::args().collect();
+    if arg_value(&args, "--out-bin").is_some() {
+        eprintln!(
+            "argo_bgc: --out-bin refused — raw Argo NetCDF/index bytes are the asset; no compiled derivative is written"
+        );
+        std::process::exit(1);
+    }
     let out = arg_value(&args, "--out");
     let probe = arg_value(&args, "--probe");
     let Some(text) = load_index_text(&args) else {
@@ -722,11 +503,6 @@ fn main() {
         bgc.len(),
         floats.len()
     );
-    if let Some(bin_path) = arg_value(&args, "--out-bin") {
-        let ci = args.iter().any(|a| a == "--ci-mode");
-        run_emit_bin(&args, &bgc, &bin_path, ci);
-        return;
-    }
     if let Some(sel) = probe {
         let idx: usize = match sel.parse() {
             Ok(n) => n,
@@ -751,4 +527,38 @@ fn main() {
         probe_profile(&bytes, row);
     }
     write_manifest(&bgc, &out);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn index_header_and_bgc_filter_read_real_values() {
+        let text = format!(
+            "{COLUMN_HEADER}\ndac/aoml/1902800/1902800_Sprof.nc,2026-01-01T12:00:00Z,25.5,-45.0,A,846,IF,PRES TEMP PSAL DOXY,,2026-01-02\ndac/aoml/1902800/1902800_Sprof.nc,2026-01-01T12:00:00Z,25.5,-45.0,A,846,IF,PRES TEMP PSAL,,2026-01-02\n"
+        );
+        let (comments, parsed, rows) = parse_index(&text);
+        assert_eq!(comments, 0);
+        assert_eq!(parsed, 2);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].latitude, Some(25.5));
+        assert_eq!(rows[0].longitude, Some(-45.0));
+        assert!(is_bgc_profile(&rows[0].parameters));
+        assert!(!is_bgc_profile(&rows[1].parameters));
+        assert_eq!(wmo_of(&rows[0].file).as_deref(), Some("1902800"));
+    }
+
+    #[test]
+    fn stats_skip_fill_and_apply_scale_offset() {
+        let (valid, min, max) = stats_from(
+            vec![1825.0, -32768.0, 2760.0],
+            Some(-32768.0),
+            Some(0.01),
+            Some(273.15),
+        );
+        assert_eq!(valid, 2);
+        assert!((min.unwrap() - 291.4).abs() < 1e-4);
+        assert!((max.unwrap() - 300.75).abs() < 1e-4);
+    }
 }

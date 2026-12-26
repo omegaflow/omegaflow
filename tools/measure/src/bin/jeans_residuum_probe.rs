@@ -1,11 +1,9 @@
 use std::collections::HashMap;
 
 use omegaflow::archivar::PARSEC_M;
-use omegaflow::archivar::spatial::{
-    STAR_RECORD_BYTES, parse_star_record, star_position_at, star_stride,
-};
+use omegaflow::archivar::spatial::{parse_star_tsv, star_position_at};
 
-const DEFAULT_STARS: &str = "sources/ssd.jpl.nasa.gov/dr3_stars.bin";
+const DEFAULT_STARS: &str = "sources/ssd.jpl.nasa.gov/dr3_stars.tsv";
 const DEFAULT_CELL_PC: f64 = 50.0;
 const MIN_STARS: usize = 32;
 const PLX_STRONG_MAS: f64 = 5.0;
@@ -83,23 +81,27 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let Some(stride) = star_stride(&bytes) else {
+    let Some(records) = parse_star_tsv(&bytes) else {
         eprintln!(
-            "star bin {} bytes: no {}-byte records — pending recompilation, the census stays absent",
-            bytes.len(),
-            STAR_RECORD_BYTES
+            "star table {} bytes: no measured TSV header/columns — the census stays absent",
+            bytes.len()
         );
         std::process::exit(2);
     };
-    let record_total = bytes.len() / stride;
+    let Ok(star_text) = std::str::from_utf8(&bytes) else {
+        eprintln!("star table carries no UTF-8 text — the census stays absent");
+        std::process::exit(2);
+    };
+    let record_total = star_text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .count()
+        .saturating_sub(1);
     let cell_m = cell_pc * PARSEC_M;
 
     let mut bins: HashMap<CellKey, CellBin> = HashMap::new();
     let mut records_parsed = 0usize;
-    for chunk in bytes.chunks_exact(stride) {
-        let Some(rec) = parse_star_record(chunk) else {
-            continue;
-        };
+    for rec in records {
         records_parsed += 1;
         let (p, _) = star_position_at(&rec, 0.0);
         let bin = bins.entry(cell_key(p, cell_m)).or_insert_with(CellBin::new);
@@ -139,7 +141,7 @@ fn main() {
 
     println!("jeans_residuum_probe — census mode: per-voxel stellar kinematics");
     println!(
-        "stars: {stars_path} ({} B, {record_total} records of {stride} B)",
+        "stars: {stars_path} ({} B, {record_total} records)",
         bytes.len()
     );
     println!("cell: {cell_pc} pc = {cell_m} m");

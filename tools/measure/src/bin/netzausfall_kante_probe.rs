@@ -1,5 +1,6 @@
 use omegaflow::archivar::bpa_gic;
-use omegaflow::archivar::geo::{self, MAGIC_GIC, MAGIC_GOEV};
+use omegaflow::archivar::fmi::{self, GicGrain};
+use omegaflow::archivar::geo::{self, MAGIC_GOEV};
 use omegaflow::archivar::intermagnet;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -269,18 +270,30 @@ fn bpa_daily(bytes: &[u8]) -> Option<Vec<BTreeMap<i64, f64>>> {
     Some(out)
 }
 
-fn load_geo_daily(path: &str, magic: [u8; 4]) -> Option<BTreeMap<i64, f64>> {
-    let bytes = std::fs::read(path).ok()?;
-    let recs = geo::parse_bin(magic, &bytes)?;
+fn geo_daily(recs: &[geo::GeoRec]) -> BTreeMap<i64, f64> {
     let mut out: BTreeMap<i64, f64> = BTreeMap::new();
-    for r in &recs {
+    for r in recs {
         if !r.val.is_finite() {
             continue;
         }
         let day = tdb_day(r.t);
         bump_max(&mut out, day, r.val.abs());
     }
-    Some(out)
+    out
+}
+
+fn load_image_daily(path: &str) -> Option<BTreeMap<i64, f64>> {
+    let (_, recs) = fmi::parse_image_path(
+        std::path::Path::new(path),
+        fmi::IMAGE_SAMPLE_RATE_S,
+    )?;
+    Some(geo_daily(&recs))
+}
+
+fn load_gic_daily(path: &str) -> Option<BTreeMap<i64, f64>> {
+    let (recs, _) =
+        fmi::parse_gic_grain_path(std::path::Path::new(path), GicGrain::Hour)?;
+    Some(geo_daily(&recs))
 }
 
 fn load_dbdt_im(path: &str) -> Option<BTreeMap<i64, f64>> {
@@ -455,9 +468,12 @@ fn main() {
     let sod_path = omegaflow::or_temp(arg_after(&args, "--sod"), "outage_kante/sod_dbdt_1h.bin");
     let nur_path = omegaflow::or_temp(
         arg_after(&args, "--nur"),
-        "outage_kante/fmi_image_mag_nur.bin",
+        "outage_kante/fmi_image_mag_nur.iaga",
     );
-    let fmi_path = omegaflow::or_temp(arg_after(&args, "--fmi"), "outage_kante/fmi_gic.bin");
+    let fmi_path = omegaflow::or_temp(
+        arg_after(&args, "--fmi"),
+        "outage_kante/fmi_gic_man_ascii",
+    );
 
     let Some((events, stats)) = load_outages(&outage_path) else {
         eprintln!("{outage_path}: grid_outage_event bin reads void — the edge stays unmeasured");
@@ -644,8 +660,8 @@ fn main() {
     let proxies: [(&str, Option<BTreeMap<i64, f64>>); 4] = [
         ("ABK dB/dt", load_dbdt_im(&abk_path)),
         ("SOD dB/dt", load_dbdt_im(&sod_path)),
-        ("NUR dB/dt", load_geo_daily(&nur_path, geo::MAGIC_IMAGE)),
-        ("FMI GIC", load_geo_daily(&fmi_path, MAGIC_GIC)),
+        ("NUR dB/dt", load_image_daily(&nur_path)),
+        ("FMI GIC", load_gic_daily(&fmi_path)),
     ];
     for (label, series) in proxies {
         let Some(series) = series else {

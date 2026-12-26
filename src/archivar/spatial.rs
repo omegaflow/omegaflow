@@ -8,8 +8,6 @@ pub const STAR_SPAN_M: f64 = 1.798012e21;
 pub const STAR_CATALOG_COUNT: usize = 1_704_587;
 const STAR_OCCUPANCY_TARGET: f64 = 5.0;
 
-type StarFields = (f64, f64, f64, f64, f64, f64, f64, f64, f64);
-
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StarCellKey {
     pub level: u8,
@@ -59,7 +57,7 @@ pub struct Buffer {
     pub bayestar: Option<Arc<crate::archivar::bayestar::BayestarMap>>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StarRec {
     pub ra_deg: f64,
     pub dec_deg: f64,
@@ -507,105 +505,148 @@ pub fn build_asteroid_samples(bytes: &[u8], ttl: u64) -> Vec<Sample> {
     samples
 }
 
-pub const STAR_RECORD_BYTES: usize = 56;
-pub const LEGACY_STAR_RECORD_BYTES: usize = 44;
+pub const STAR_TSV_HEADER: &str = "ra_deg\tdec_deg\tpm_ra_masyr\tpm_de_masyr\tplx_mas\tmag\tflux\tcolor_index\trv_m_s\tsigma_plx_mas\tsigma_pm_ra_masyr\tsigma_pm_de_masyr";
 
-pub fn star_stride(bytes: &[u8]) -> Option<usize> {
-    if bytes.is_empty() {
-        return None;
-    }
-    let new = bytes.len().is_multiple_of(STAR_RECORD_BYTES);
-    let legacy = bytes.len().is_multiple_of(LEGACY_STAR_RECORD_BYTES);
-    match (new, legacy) {
-        (true, true) => {
-            eprintln!(
-                "star bin {} bytes: the size divides both the {} B and the legacy {} B stride — the record width is ambiguous, refused (a legacy asset stays pending recompilation; the compilers withhold the trailing record when the count is a multiple of 11)",
-                bytes.len(),
-                STAR_RECORD_BYTES,
-                LEGACY_STAR_RECORD_BYTES
-            );
-            None
-        }
-        (true, false) => Some(STAR_RECORD_BYTES),
-        (false, true) => Some(LEGACY_STAR_RECORD_BYTES),
-        (false, false) => None,
-    }
+pub fn star_tsv_row(rec: &StarRec) -> String {
+    let opt = |v: Option<f64>| match v {
+        Some(x) if x.is_finite() && x > 0.0 => x.to_string(),
+        _ => String::new(),
+    };
+    format!(
+        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+        rec.ra_deg,
+        rec.dec_deg,
+        rec.pm_ra_masyr,
+        rec.pm_de_masyr,
+        rec.plx_mas,
+        rec.mag,
+        rec.flux,
+        rec.color_index,
+        rec.rv_m_s,
+        opt(rec.sigma_plx_mas),
+        opt(rec.sigma_pm_ra_masyr),
+        opt(rec.sigma_pm_de_masyr)
+    )
 }
 
-fn star_fields(b: &[u8]) -> Option<StarFields> {
-    let ra = f64::from_le_bytes(b[0..8].try_into().ok()?);
-    let dec = f64::from_le_bytes(b[8..16].try_into().ok()?);
-    let pm_ra = f32::from_le_bytes(b[16..20].try_into().ok()?) as f64;
-    let pm_de = f32::from_le_bytes(b[20..24].try_into().ok()?) as f64;
-    let plx = f32::from_le_bytes(b[24..28].try_into().ok()?) as f64;
-    let mag = f32::from_le_bytes(b[28..32].try_into().ok()?) as f64;
-    let flux = f32::from_le_bytes(b[32..36].try_into().ok()?) as f64;
-    let color = f32::from_le_bytes(b[36..40].try_into().ok()?) as f64;
-    let rv = f32::from_le_bytes(b[40..44].try_into().ok()?) as f64;
-    if !ra.is_finite()
-        || !dec.is_finite()
-        || plx <= 0.0
-        || plx.is_nan()
-        || !mag.is_finite()
-        || !rv.is_finite()
-        || !color.is_finite()
-    {
-        return None;
+pub fn write_star_tsv(records: &[StarRec]) -> String {
+    let mut out = String::from(STAR_TSV_HEADER);
+    out.push('\n');
+    for rec in records {
+        out.push_str(&star_tsv_row(rec));
+        out.push('\n');
     }
-    Some((ra, dec, pm_ra, pm_de, plx, mag, flux, color, rv))
+    out
 }
 
-fn sigma_slot(b: &[u8]) -> Option<Option<f64>> {
-    let v = f32::from_le_bytes(b.try_into().ok()?);
+fn parse_optional_sigma(cell: Option<&str>) -> Option<Option<f64>> {
+    let Some(raw) = cell else {
+        return Some(None);
+    };
+    let t = raw.trim();
+    if t.is_empty() {
+        return Some(None);
+    }
+    let v: f64 = t.parse().ok()?;
     if v == 0.0 {
         Some(None)
     } else if v.is_finite() && v > 0.0 {
-        Some(Some(v as f64))
+        Some(Some(v))
     } else {
         None
     }
 }
 
-pub fn parse_star_record(b: &[u8]) -> Option<StarRec> {
-    match b.len() {
-        LEGACY_STAR_RECORD_BYTES => star_fields(b).map(|f| StarRec {
-            ra_deg: f.0,
-            dec_deg: f.1,
-            pm_ra_masyr: f.2,
-            pm_de_masyr: f.3,
-            plx_mas: f.4,
-            mag: f.5,
-            flux: f.6,
-            color_index: f.7,
-            rv_m_s: f.8,
-            tau: 0.0,
-            sigma_plx_mas: None,
-            sigma_pm_ra_masyr: None,
-            sigma_pm_de_masyr: None,
-        }),
-        STAR_RECORD_BYTES => {
-            let f = star_fields(b)?;
-            let sigma_plx = sigma_slot(b.get(44..48)?)?;
-            let sigma_pm_ra = sigma_slot(b.get(48..52)?)?;
-            let sigma_pm_de = sigma_slot(b.get(52..56)?)?;
-            Some(StarRec {
-                ra_deg: f.0,
-                dec_deg: f.1,
-                pm_ra_masyr: f.2,
-                pm_de_masyr: f.3,
-                plx_mas: f.4,
-                mag: f.5,
-                flux: f.6,
-                color_index: f.7,
-                rv_m_s: f.8,
-                tau: 0.0,
-                sigma_plx_mas: sigma_plx,
-                sigma_pm_ra_masyr: sigma_pm_ra,
-                sigma_pm_de_masyr: sigma_pm_de,
-            })
+pub fn parse_star_tsv(bytes: &[u8]) -> Option<Vec<StarRec>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let header = lines.next()?;
+    let delim = if header.contains('\t') { '\t' } else { ',' };
+    let cols: Vec<&str> = header.split(delim).map(str::trim).collect();
+    let idx = |name: &str| cols.iter().position(|c| *c == name);
+    let (
+        Some(i_ra),
+        Some(i_dec),
+        Some(i_pm_ra),
+        Some(i_pm_de),
+        Some(i_plx),
+        Some(i_mag),
+        Some(i_flux),
+        Some(i_color),
+        Some(i_rv),
+    ) = (
+        idx("ra_deg"),
+        idx("dec_deg"),
+        idx("pm_ra_masyr"),
+        idx("pm_de_masyr"),
+        idx("plx_mas"),
+        idx("mag"),
+        idx("flux"),
+        idx("color_index"),
+        idx("rv_m_s"),
+    )
+    else {
+        return None;
+    };
+    let i_sig_plx = idx("sigma_plx_mas");
+    let i_sig_pm_ra = idx("sigma_pm_ra_masyr");
+    let i_sig_pm_de = idx("sigma_pm_de_masyr");
+    let mut out = Vec::new();
+    for line in lines {
+        let cells: Vec<&str> = line.split(delim).map(str::trim).collect();
+        let num = |i: usize| -> Option<f64> {
+            cells.get(i)?.parse::<f64>().ok().filter(|v| v.is_finite())
+        };
+        let flux: f64 = match cells.get(i_flux).and_then(|s| s.parse::<f64>().ok()) {
+            Some(v) => v,
+            None => continue,
+        };
+        let (Some(ra), Some(dec), Some(pm_ra), Some(pm_de), Some(plx), Some(mag), Some(color), Some(rv)) = (
+            num(i_ra),
+            num(i_dec),
+            num(i_pm_ra),
+            num(i_pm_de),
+            num(i_plx),
+            num(i_mag),
+            num(i_color),
+            num(i_rv),
+        ) else {
+            continue;
+        };
+        if plx <= 0.0 {
+            continue;
         }
-        _ => None,
+        let sigma_plx = match parse_optional_sigma(i_sig_plx.and_then(|i| cells.get(i).copied())) {
+            Some(v) => v,
+            None => continue,
+        };
+        let sigma_pm_ra =
+            match parse_optional_sigma(i_sig_pm_ra.and_then(|i| cells.get(i).copied())) {
+                Some(v) => v,
+                None => continue,
+            };
+        let sigma_pm_de =
+            match parse_optional_sigma(i_sig_pm_de.and_then(|i| cells.get(i).copied())) {
+                Some(v) => v,
+                None => continue,
+            };
+        out.push(StarRec {
+            ra_deg: ra,
+            dec_deg: dec,
+            pm_ra_masyr: pm_ra,
+            pm_de_masyr: pm_de,
+            plx_mas: plx,
+            flux,
+            mag,
+            tau: 0.0,
+            color_index: color,
+            rv_m_s: rv,
+            sigma_plx_mas: sigma_plx,
+            sigma_pm_ra_masyr: sigma_pm_ra,
+            sigma_pm_de_masyr: sigma_pm_de,
+        });
     }
+    Some(out)
 }
 
 pub fn star_position_at(rec: &StarRec, t2: f64) -> ([f64; 3], [f64; 3]) {
@@ -647,18 +688,14 @@ pub fn build_star_samples(bytes: &[u8], catalog_epoch_yr: Option<f64>) -> Vec<Sa
         return samples;
     }
     let epoch = (epoch_yr - 2000.0) * 86400.0 * 365.25;
-    let Some(stride) = star_stride(bytes) else {
+    let Some(records) = parse_star_tsv(bytes) else {
         eprintln!(
-            "star bin {} bytes: no {}-byte records — pending recompilation, stars stay dark",
-            bytes.len(),
-            STAR_RECORD_BYTES
+            "star table {} bytes: no measured TSV header/columns — stars stay dark",
+            bytes.len()
         );
         return samples;
     };
-    for chunk in bytes.chunks_exact(stride) {
-        let Some(mut rec) = parse_star_record(chunk) else {
-            continue;
-        };
+    for mut rec in records {
         let m_abs = rec.mag + 5.0 * (rec.plx_mas / 100.0).log10();
         let lum = 10f64.powf(-0.4 * (m_abs - 4.83));
         rec.tau = 1e10 * 365.25 * 86400.0 * lum.powf(-5.0 / 7.0);
@@ -1058,75 +1095,92 @@ pub fn take_f32(bytes: &[u8], off: &mut usize) -> Option<f32> {
     Some(f32::from_le_bytes(raw))
 }
 
+fn push_curve_star(
+    stars: &mut Vec<CurveStar>,
+    ra_deg: f64,
+    dec_deg: f64,
+    plx_mas: f64,
+    freq: f64,
+    bin_width: f64,
+    samples: Vec<(f64, f32)>,
+) {
+    if samples.len() < 2 {
+        return;
+    }
+    let mut gaps: Vec<f64> = samples
+        .windows(2)
+        .map(|w| w[1].0 - w[0].0)
+        .filter(|g| *g > 0.0)
+        .collect();
+    if gaps.is_empty() {
+        return;
+    }
+    gaps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let cadence = gaps[gaps.len() / 2];
+    stars.push(CurveStar {
+        ra_deg,
+        dec_deg,
+        plx_mas,
+        cadence,
+        freq,
+        bin_width,
+        samples,
+    });
+}
+
 pub fn build_curve_set(bytes: &[u8]) -> CurveSet {
     let mut stars = Vec::new();
-    if bytes.len() < 8 {
+    if bytes.starts_with(b"TSS1") {
+        if bytes.len() < 8 {
+            return CurveSet { stars };
+        }
+        let mut off = 4usize;
+        let Some(n_stars) = take_u32(bytes, &mut off) else {
+            return CurveSet { stars };
+        };
+        for _ in 0..n_stars {
+            let Some(ra_deg) = take_f64(bytes, &mut off) else {
+                return CurveSet { stars };
+            };
+            let Some(dec_deg) = take_f64(bytes, &mut off) else {
+                return CurveSet { stars };
+            };
+            let Some(plx_mas) = take_f64(bytes, &mut off) else {
+                return CurveSet { stars };
+            };
+            let Some(n_samples) = take_u32(bytes, &mut off) else {
+                return CurveSet { stars };
+            };
+            let mut samples = Vec::with_capacity(n_samples as usize);
+            for _ in 0..n_samples {
+                let Some(t) = take_f64(bytes, &mut off) else {
+                    return CurveSet { stars };
+                };
+                let Some(f) = take_f32(bytes, &mut off) else {
+                    return CurveSet { stars };
+                };
+                samples.push((t, f));
+            }
+            push_curve_star(&mut stars, ra_deg, dec_deg, plx_mas, 0.0, 0.0, samples);
+        }
         return CurveSet { stars };
     }
-    let ztf = &bytes[0..4] == b"ZTF1";
-    if &bytes[0..4] != b"TSS1" && !ztf {
-        return CurveSet { stars };
-    }
-    let mut off = 4usize;
-    let Some(n_stars) = take_u32(bytes, &mut off) else {
+    let Ok(text) = std::str::from_utf8(bytes) else {
         return CurveSet { stars };
     };
-    for _ in 0..n_stars {
-        let Some(ra_deg) = take_f64(bytes, &mut off) else {
-            return CurveSet { stars };
-        };
-        let Some(dec_deg) = take_f64(bytes, &mut off) else {
-            return CurveSet { stars };
-        };
-        let Some(plx_mas) = take_f64(bytes, &mut off) else {
-            return CurveSet { stars };
-        };
-        let (freq, bin_width) = if ztf {
-            let Some(f) = take_f64(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            let Some(bw) = take_f64(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            (f, bw)
-        } else {
-            (0.0, 0.0)
-        };
-        let Some(n_samples) = take_u32(bytes, &mut off) else {
-            return CurveSet { stars };
-        };
-        let mut samples = Vec::with_capacity(n_samples as usize);
-        for _ in 0..n_samples {
-            let Some(t) = take_f64(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            let Some(f) = take_f32(bytes, &mut off) else {
-                return CurveSet { stars };
-            };
-            samples.push((t, f));
-        }
-        if samples.len() < 2 {
-            continue;
-        }
-        let mut gaps: Vec<f64> = samples
-            .windows(2)
-            .map(|w| w[1].0 - w[0].0)
-            .filter(|g| *g > 0.0)
-            .collect();
-        if gaps.is_empty() {
-            continue;
-        }
-        gaps.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let cadence = gaps[gaps.len() / 2];
-        stars.push(CurveStar {
-            ra_deg,
-            dec_deg,
-            plx_mas,
-            cadence,
-            freq,
-            bin_width,
-            samples,
-        });
+    let Some(lsk) = crate::archivar::embedded_lsk() else {
+        return CurveSet { stars };
+    };
+    for c in crate::ztf::curves_from_csv(text, &lsk) {
+        push_curve_star(
+            &mut stars,
+            c.ra_deg,
+            c.dec_deg,
+            c.plx_mas,
+            c.freq,
+            c.bin_width,
+            c.samples,
+        );
     }
     CurveSet { stars }
 }
@@ -1136,24 +1190,21 @@ mod curve_set_tests {
     use super::*;
 
     #[test]
-    fn build_curve_set_parses_ztf1_bands() {
-        let curves = vec![crate::ztf::ZtfCurve {
-            ra_deg: 210.0,
-            dec_deg: 30.0,
-            plx_mas: 0.0,
-            freq: 6.0e14,
-            bin_width: 2.0e14,
-            samples: vec![(8.0e8, 1.0e-6), (8.1e8, 2.0e-6), (8.2e8, 3.0e-6)],
-        }];
-        let bytes = crate::ztf::write_ztf_bin(&curves).unwrap();
-        let set = build_curve_set(&bytes);
+    fn build_curve_set_parses_raw_ztf_csv_bands() {
+        let csv = "oid,expid,hjd,mjd,mag,magerr,catflags,filtercode,ra,dec,chi\n\
+ZTF18aaaaaag,1,58200.0,58199.6,15.2,0.03,0,zg,210.0,30.0,1.0\n\
+ZTF18aaaaaag,2,58201.0,58200.6,15.4,0.03,0,zg,210.0,30.0,1.0\n\
+ZTF18aaaaaag,3,58202.0,58201.6,15.3,0.03,0,zg,210.0,30.0,1.0\n";
+        let set = build_curve_set(csv.as_bytes());
         assert_eq!(set.stars.len(), 1);
         let s = &set.stars[0];
         assert_eq!(s.plx_mas, 0.0);
-        assert_eq!(s.freq, 6.0e14);
-        assert_eq!(s.bin_width, 2.0e14);
+        let (freq, width) = crate::ztf::band_freq_width("zg").unwrap();
+        assert_eq!(s.freq, freq);
+        assert_eq!(s.bin_width, width);
         assert_eq!(s.samples.len(), 3);
         assert!(s.cadence > 0.0);
+        assert!((s.samples[0].1 - crate::ztf::flux_from_mag(15.2) as f32).abs() < 1e-12);
     }
 
     #[test]

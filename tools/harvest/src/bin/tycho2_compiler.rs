@@ -1,14 +1,11 @@
+use omegaflow::archivar::spatial::{StarRec, write_star_tsv};
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::process::Command;
 
-const STAR_RECORD_STRIDE: usize = 56;
-
 const HIP_ABSENT: i32 = 0;
-
-const ABSENT_BP_RP_PAD: f32 = 0.0;
 
 struct StarRow {
     hip: i32,
@@ -111,12 +108,10 @@ fn opt_json(v: Option<f64>) -> String {
     }
 }
 
-const ABSENT_SIGMA_PAD: f32 = 0.0;
-
-fn sigma_slot(v: Option<f64>) -> f32 {
+fn sigma_slot(v: Option<f64>) -> Option<f64> {
     match v {
-        Some(x) if x.is_finite() && x > 0.0 => x as f32,
-        _ => ABSENT_SIGMA_PAD,
+        Some(x) if x.is_finite() && x > 0.0 => Some(x as f32 as f64),
+        _ => None,
     }
 }
 
@@ -382,20 +377,22 @@ fn crossmatch_rv(hips: &[i32]) -> HashMap<i32, f64> {
     out
 }
 
-fn encode(row: &StarRow, out: &mut Vec<u8>) {
-    out.extend_from_slice(&row.ra_deg.to_le_bytes());
-    out.extend_from_slice(&row.dec_deg.to_le_bytes());
-    out.extend_from_slice(&(row.pm_ra as f32).to_le_bytes());
-    out.extend_from_slice(&(row.pm_de as f32).to_le_bytes());
-    out.extend_from_slice(&(row.plx_mas as f32).to_le_bytes());
-    out.extend_from_slice(&(row.mag as f32).to_le_bytes());
-    out.extend_from_slice(&(10.0f64.powf(-0.4 * row.mag) as f32).to_le_bytes());
-    let bp_rp = row.bp_rp.map_or(ABSENT_BP_RP_PAD, |v| v as f32);
-    out.extend_from_slice(&bp_rp.to_le_bytes());
-    out.extend_from_slice(&(row.rv as f32).to_le_bytes());
-    out.extend_from_slice(&sigma_slot(row.sig_plx).to_le_bytes());
-    out.extend_from_slice(&sigma_slot(row.sig_pmra).to_le_bytes());
-    out.extend_from_slice(&sigma_slot(row.sig_pmdec).to_le_bytes());
+fn star_record(row: &StarRow) -> StarRec {
+    StarRec {
+        ra_deg: row.ra_deg,
+        dec_deg: row.dec_deg,
+        pm_ra_masyr: row.pm_ra as f32 as f64,
+        pm_de_masyr: row.pm_de as f32 as f64,
+        plx_mas: row.plx_mas as f32 as f64,
+        mag: row.mag as f32 as f64,
+        flux: 10.0f64.powf(-0.4 * row.mag) as f32 as f64,
+        color_index: row.bp_rp.map_or(0.0, |v| v as f32 as f64),
+        rv_m_s: row.rv as f32 as f64,
+        tau: 0.0,
+        sigma_plx_mas: sigma_slot(row.sig_plx),
+        sigma_pm_ra_masyr: sigma_slot(row.sig_pmra),
+        sigma_pm_de_masyr: sigma_slot(row.sig_pmdec),
+    }
 }
 
 fn bv_to_bp_rp(bv: f64) -> f64 {
@@ -407,33 +404,16 @@ fn bv_to_bp_rp(bv: f64) -> f64 {
         + 0.01916 * x.powi(5)
 }
 
-fn record_mag(rec: &[u8]) -> Option<f32> {
-    let m = f32::from_le_bytes([rec[28], rec[29], rec[30], rec[31]]);
-    if m.is_finite() { Some(m) } else { None }
-}
-
-fn sort_records_by_magnitude(buf: &mut [u8]) {
-    if buf.len() % STAR_RECORD_STRIDE != 0 {
-        return;
-    }
-    let n = buf.len() / STAR_RECORD_STRIDE;
-    let mut idx: Vec<(Option<f32>, usize)> = (0..n)
-        .map(|i| {
-            let rec = &buf[i * STAR_RECORD_STRIDE..(i + 1) * STAR_RECORD_STRIDE];
-            (record_mag(rec), i)
-        })
-        .collect();
-    idx.sort_by(|a, b| match (a.0, b.0) {
+fn sort_records_by_magnitude(records: &mut [StarRec]) {
+    records.sort_by(|a, b| match (
+        a.mag.is_finite().then_some(a.mag),
+        b.mag.is_finite().then_some(b.mag),
+    ) {
         (Some(x), Some(y)) => x.total_cmp(&y),
         (Some(_), None) => std::cmp::Ordering::Less,
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (None, None) => std::cmp::Ordering::Equal,
     });
-    let src = buf.to_vec();
-    for (k, &(_, i)) in idx.iter().enumerate() {
-        buf[k * STAR_RECORD_STRIDE..(k + 1) * STAR_RECORD_STRIDE]
-            .copy_from_slice(&src[i * STAR_RECORD_STRIDE..(i + 1) * STAR_RECORD_STRIDE]);
-    }
 }
 
 fn main() {
@@ -581,7 +561,7 @@ fn main() {
         } else {
             HashMap::new()
         };
-        let mut buf = Vec::with_capacity(rows.len() * STAR_RECORD_STRIDE);
+        let mut records: Vec<StarRec> = Vec::with_capacity(rows.len());
         let mut written = 0usize;
         let mut no_rv = 0usize;
         for mut row in rows {
@@ -593,21 +573,14 @@ fn main() {
                 continue;
             };
             row.rv = rv;
-            encode(&row, &mut buf);
+            records.push(star_record(&row));
             written += 1;
         }
-        sort_records_by_magnitude(&mut buf);
-        if written > 0 && written % 11 == 0 {
-            buf.truncate(buf.len() - STAR_RECORD_STRIDE);
-            written -= 1;
-            eprintln!(
-                "tgas: the record count collides with the legacy 44 B stride — the trailing record is withheld: {} records kept",
-                written
-            );
-        }
+        sort_records_by_magnitude(&mut records);
+        let text = write_star_tsv(&records);
         match std::fs::File::create(&out_path) {
             Ok(mut f) => {
-                if let Err(err) = f.write_all(&buf) {
+                if let Err(err) = f.write_all(text.as_bytes()) {
                     eprintln!("write {}: {}", out_path, err);
                     std::process::exit(1);
                 }
@@ -622,7 +595,7 @@ fn main() {
             written,
             no_rv,
             skipped,
-            buf.len(),
+            text.len(),
             out_path
         );
         if ci_mode && !keep_local("gea.esac.esa.int", &out_path) {
@@ -876,7 +849,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let mut buf = Vec::with_capacity(rows.len() * STAR_RECORD_STRIDE);
+    let mut records: Vec<StarRec> = Vec::with_capacity(rows.len());
     let mut written = 0usize;
     let mut no_plx = 0usize;
     let mut no_rv = 0usize;
@@ -930,21 +903,14 @@ fn main() {
             continue;
         };
         row.rv = rv;
-        encode(&row, &mut buf);
+        records.push(star_record(&row));
         written += 1;
     }
-    sort_records_by_magnitude(&mut buf);
-    if written > 0 && written % 11 == 0 {
-        buf.truncate(buf.len() - STAR_RECORD_STRIDE);
-        written -= 1;
-        eprintln!(
-            "tycho2: the record count collides with the legacy 44 B stride — the trailing record is withheld: {} records kept",
-            written
-        );
-    }
+    sort_records_by_magnitude(&mut records);
+    let text = write_star_tsv(&records);
     match std::fs::File::create(&out_path) {
         Ok(mut f) => {
-            if let Err(err) = f.write_all(&buf) {
+            if let Err(err) = f.write_all(text.as_bytes()) {
                 eprintln!("write {}: {}", out_path, err);
                 std::process::exit(1);
             }
@@ -962,7 +928,7 @@ fn main() {
         with_bp_rp,
         with_sig_plx,
         with_sig_pm,
-        buf.len(),
+        text.len(),
         out_path
     );
     if ci_mode && !keep_local("gea.esac.esa.int", &out_path) {
@@ -973,27 +939,33 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::sort_records_by_magnitude;
+    use super::*;
 
-    fn record(mag: f32) -> [u8; 56] {
-        let mut r = [0u8; 56];
-        r[28..32].copy_from_slice(&mag.to_le_bytes());
-        r
+    fn record(mag: f64) -> StarRec {
+        StarRec {
+            ra_deg: 10.0,
+            dec_deg: -20.0,
+            pm_ra_masyr: 0.0,
+            pm_de_masyr: 0.0,
+            plx_mas: 10.0,
+            mag,
+            flux: 10.0f64.powf(-0.4 * mag),
+            color_index: 0.8,
+            rv_m_s: 0.0,
+            tau: 0.0,
+            sigma_plx_mas: None,
+            sigma_pm_ra_masyr: None,
+            sigma_pm_de_masyr: None,
+        }
     }
 
     #[test]
     fn magnitude_sort_orders_ascending_and_keeps_nonfinite_last() {
-        let mut buf = Vec::new();
-        buf.extend_from_slice(&record(5.0));
-        buf.extend_from_slice(&record(f32::NAN));
-        buf.extend_from_slice(&record(1.0));
-        sort_records_by_magnitude(&mut buf);
-        let mags: Vec<Option<f32>> = buf
-            .chunks_exact(56)
-            .map(|r| {
-                let m = f32::from_le_bytes([r[28], r[29], r[30], r[31]]);
-                m.is_finite().then_some(m)
-            })
+        let mut records = vec![record(5.0), record(f64::NAN), record(1.0)];
+        sort_records_by_magnitude(&mut records);
+        let mags: Vec<Option<f64>> = records
+            .iter()
+            .map(|r| r.mag.is_finite().then_some(r.mag))
             .collect();
         assert_eq!(mags, vec![Some(1.0), Some(5.0), None]);
     }

@@ -1,11 +1,9 @@
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::keep_local;
 use omegaflow::odf;
 
 const BASE: &str = "https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/";
 const COLLECTION: &str =
     "https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/collection_data_trk234.csv";
-const NETLOC: &str = "pdssbn.astro.umd.edu";
 
 fn products(text: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
@@ -58,49 +56,39 @@ fn main() {
     let prods = products(text);
     eprintln!("dart tnf collection: {} products", prods.len());
     let mut paired: Vec<([f64; 9], Option<i64>)> = Vec::new();
+    let mut census = odf::TnfMergeCensus::default();
     for (name, year) in &prods {
         let url = format!("{BASE}{year}/{name}");
         let Some(bytes) = fetch_raw_bytes(&url) else {
             eprintln!("{name}: fetch void ({url})");
             continue;
         };
-        let Some((recs, rec_bands)) = odf::tnf_rows_bands(&bytes, &lsk) else {
+        let ((recs, rec_bands), part) =
+            odf::merge_tnf_sources(&[&bytes], &lsk, |r| r[odf::TNF_ROW_FORMAT] == 0.0);
+        if part.parsed == 0 {
             eprintln!("{name}: tnf scan void — {} B", bytes.len());
             continue;
-        };
-        paired.extend(
-            recs.into_iter()
-                .zip(rec_bands)
-                .filter(|(r, _)| r[odf::TNF_ROW_FORMAT] == 0.0),
-        );
+        }
+        paired.extend(recs.into_iter().zip(rec_bands));
+        census.sources += part.sources;
+        census.parsed += part.parsed;
+        census.kept += part.kept;
     }
     if paired.is_empty() {
         eprintln!("no dart TNF DT0 samples — the series stays unwritten (0 honored)");
+        if ci_mode {
+            std::process::exit(1);
+        }
         return;
     }
     paired.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    let (merged, bands): (Vec<[f64; 9]>, Vec<Option<i64>>) = paired.into_iter().unzip();
-    let out = "data/pdssbn.astro.umd.edu/dart_tnf.bin";
-    let bin = odf::write_podf_bin_bands(&merged, &bands);
-    if std::fs::write(out, &bin).is_err() {
-        eprintln!("write {out} void");
-        return;
-    }
-    match odf::parse_podf_bin(&bin) {
-        Some(parsed) => {
-            let d0 = parsed[0];
-            let d1 = parsed[parsed.len() - 1];
-            eprintln!(
-                "{out}: {} TNF DT0 samples (tdb {}..{}), {} B — roundtrip parses",
-                parsed.len(),
-                d0[0],
-                d1[0],
-                bin.len()
-            );
-        }
-        None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
-    }
-    if ci_mode && !keep_local(NETLOC, out) {
-        std::process::exit(1);
-    }
+    let (merged, _): (Vec<[f64; 9]>, Vec<Option<i64>>) = paired.into_iter().unzip();
+    eprintln!(
+        "dart_tnf: {} raw TNF sources, {} rows parsed, {} DT0 samples kept (tdb {}..{}) — raw TNF read at runtime",
+        census.sources,
+        census.parsed,
+        census.kept,
+        merged[0][0],
+        merged[merged.len() - 1][0]
+    );
 }

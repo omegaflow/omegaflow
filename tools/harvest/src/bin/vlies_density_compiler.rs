@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, parse_star_record, star_stride};
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow::cdn::{CDN_BASE, keep_local};
 use omegaflow::mathematikerin::healpix::ang2pix_nest;
 
@@ -42,7 +42,7 @@ impl Catalog {
 
 fn cdn_asset(kind: Catalog) -> (&'static str, &'static str) {
     match kind {
-        Catalog::Stars => ("ssd.jpl.nasa.gov", "dr3_stars.bin"),
+        Catalog::Stars => ("ssd.jpl.nasa.gov", "dr3_stars.tsv"),
         Catalog::Twomass => ("irsa.ipac.caltech.edu", "twomass_psc.bin"),
     }
 }
@@ -110,7 +110,7 @@ fn collect_inputs(args: &[String]) -> Result<Vec<(Catalog, String)>, String> {
             "--stars" => {
                 let Some(path) = args.get(i + 1) else {
                     return Err(
-                        "--stars <dr3_stars.bin>: the bin path is never silent — refused".into(),
+                        "--stars <dr3_stars.tsv>: the star table path is never silent — refused".into(),
                     );
                 };
                 inputs.push((Catalog::Stars, path.clone()));
@@ -132,7 +132,7 @@ fn collect_inputs(args: &[String]) -> Result<Vec<(Catalog, String)>, String> {
     }
     if inputs.is_empty() {
         return Err(
-            "usage: vlies_density_compiler (--stars <dr3_stars.bin> | --catalog <kind> <bin>)... --out <asset.vlde> [--ci-mode], kind in {stars, twomass} — refused"
+            "usage: vlies_density_compiler (--stars <dr3_stars.tsv> | --catalog <kind> <path>)... --out <asset.vlde> [--ci-mode], kind in {stars, twomass} — refused"
                 .into(),
         );
     }
@@ -184,25 +184,26 @@ fn count_into(counts: &mut [u64], bytes: &[u8], kind: Catalog) -> Result<(u64, u
     let mut skipped = 0u64;
     match kind {
         Catalog::Stars => {
-            let Some(stride) = star_stride(bytes) else {
+            let Some(parsed) = parse_star_tsv(bytes) else {
                 return Err(format!(
-                    "bin {} bytes carry no {}-byte star records — the density field stays unwritten",
-                    bytes.len(),
-                    STAR_RECORD_BYTES
+                    "table {} bytes carry no measured star TSV header/columns — the density field stays unwritten",
+                    bytes.len()
                 ));
             };
-            for chunk in bytes.chunks_exact(stride) {
-                records += 1;
-                let Some(rec) = parse_star_record(chunk) else {
-                    skipped += 1;
-                    continue;
-                };
+            records = std::str::from_utf8(bytes)
+                .map(|t| {
+                    t.lines()
+                        .filter(|l| !l.trim().is_empty())
+                        .count()
+                        .saturating_sub(1) as u64
+                })
+                .unwrap_or(parsed.len() as u64);
+            for rec in parsed {
                 if place_pixel(counts, rec.ra_deg, rec.dec_deg) {
                     counted += 1;
-                } else {
-                    skipped += 1;
                 }
             }
+            skipped = records.saturating_sub(counted);
         }
         Catalog::Twomass => {
             let Some(body) = twomass_body(bytes) else {
@@ -363,20 +364,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use omegaflow::archivar::spatial::STAR_TSV_HEADER;
     use omegaflow::archivar::twomass::write_bin;
 
-    fn star_rec(ra: f64, dec: f64, plx: f32) -> Vec<u8> {
-        let mut b = Vec::with_capacity(STAR_RECORD_BYTES);
-        b.extend_from_slice(&ra.to_le_bytes());
-        b.extend_from_slice(&dec.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&plx.to_le_bytes());
-        b.extend_from_slice(&11.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.8f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b
+    fn star_rec(ra: f64, dec: f64, plx: f32) -> String {
+        format!("{ra}\t{dec}\t0\t0\t{plx}\t11\t0\t0.8\t0\t\t\t")
+    }
+
+    fn star_table(rows: &[String]) -> Vec<u8> {
+        format!("{STAR_TSV_HEADER}\n{}\n", rows.join("\n")).into_bytes()
     }
 
     fn pixel_of(nside: i64, ra: f64, dec: f64) -> i64 {
@@ -397,11 +393,12 @@ mod tests {
             (0.0, 90.0),
             (200.0, -80.0),
         ];
-        let mut bin = Vec::new();
+        let mut rows = Vec::new();
         for (ra, dec) in dirs {
-            bin.extend(star_rec(ra, dec, 1.0));
-            bin.extend(star_rec(ra, dec, 2.0));
+            rows.push(star_rec(ra, dec, 1.0));
+            rows.push(star_rec(ra, dec, 2.0));
         }
+        let bin = star_table(&rows);
         let npix = (12 * NSIDE * NSIDE) as usize;
         let mut counts = vec![0u64; npix];
         let (records, counted, skipped) = count_into(&mut counts, &bin, Catalog::Stars).unwrap();
@@ -416,10 +413,12 @@ mod tests {
 
     #[test]
     fn non_finite_and_refused_records_are_skipped() {
-        let mut bin = star_rec(10.0, 10.0, 1.0);
-        bin.extend(star_rec(f64::NAN, 10.0, 1.0));
-        bin.extend(star_rec(10.0, f64::NEG_INFINITY, 1.0));
-        bin.extend(star_rec(10.0, 10.0, -1.0));
+        let bin = star_table(&[
+            star_rec(10.0, 10.0, 1.0),
+            star_rec(f64::NAN, 10.0, 1.0),
+            star_rec(10.0, f64::NEG_INFINITY, 1.0),
+            star_rec(10.0, 10.0, -1.0),
+        ]);
         let npix = (12 * NSIDE * NSIDE) as usize;
         let mut counts = vec![0u64; npix];
         let (_, counted, skipped) = count_into(&mut counts, &bin, Catalog::Stars).unwrap();
@@ -507,10 +506,11 @@ mod tests {
     #[test]
     fn multiple_catalogs_share_one_field() {
         let dirs = [(0.0, 0.0), (180.0, 0.0), (90.0, 60.0)];
-        let mut star_bin = Vec::new();
-        for (ra, dec) in dirs {
-            star_bin.extend(star_rec(ra, dec, 1.0));
-        }
+        let star_rows: Vec<String> = dirs
+            .iter()
+            .map(|&(ra, dec)| star_rec(ra, dec, 1.0))
+            .collect();
+        let star_bin = star_table(&star_rows);
         let twomass_rows: Vec<[f64; 8]> = dirs
             .iter()
             .map(|&(ra, dec)| [ra, dec, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0])

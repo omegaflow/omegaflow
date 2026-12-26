@@ -1,14 +1,4 @@
-use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
-use omegaflow::cdn::keep_local;
-use omegaflow::odf;
-
-const BASE: &str = "https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/DOPPLER";
-const FILES: &[&str] = &[
-    "74108o360_bj_archive_sc24.odf",
-    "77305o79259_bj_archive_sc24.odf",
-    "86002o90274_sc24.odf",
-];
-const UNIX_1950_OFFSET: f64 = 631152000.0;
+use omegaflow::odf::{OdfAsset, load_odf_asset};
 
 fn ls_peak(ts: &[f64], vs: &[f64], flo: f64, fhi: f64, step: f64) -> (f64, f64) {
     let m = ts.len() as f64;
@@ -114,96 +104,39 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let Some(lsk) = embedded_lsk() else {
-        eprintln!("naif0012 table void — the series stays unwritten (0 honored)");
-        return;
-    };
-    let mut merged: Vec<[f64; 9]> = Vec::new();
-    let mut uplink_bands: Vec<Option<i64>> = Vec::new();
-    for rel in FILES {
-        let url = format!("{BASE}/{rel}");
-        let Some(bytes) = fetch_raw_bytes(&url) else {
-            eprintln!("{rel}: fetch void ({url})");
-            continue;
-        };
-        let Some(recs) = odf::parse_odf(&bytes) else {
-            eprintln!("{rel}: parse void — {} B", bytes.len());
-            continue;
-        };
-        let mut kept = 0usize;
-        let mut skipped = 0usize;
-        for r in &recs {
-            if !r.valid || r.scid != 24 || !(11..=14).contains(&r.data_type) {
-                skipped += 1;
-                continue;
+    let loaded = match load_odf_asset(OdfAsset::Pioneer11) {
+        Ok(loaded) => loaded,
+        Err(reason) => {
+            eprintln!("pioneer11 raw ODF void ({reason}) — the series stays unwritten (0 honored)");
+            if ci_mode {
+                std::process::exit(1);
             }
-            let unix = r.t_since_1950 - UNIX_1950_OFFSET;
-            let Some(tdb) = lsk.unix_to_tdb(unix) else {
-                skipped += 1;
-                continue;
-            };
-            merged.push([
-                tdb,
-                r.observable_hz,
-                r.ref_hz,
-                r.dss_rx as f64,
-                r.dss_tx as f64,
-                r.data_type as f64,
-                r.downlink_band as f64,
-                r.scid as f64,
-                r.compression_s,
-            ]);
-            uplink_bands.push(if r.uplink_band == 0 {
-                None
-            } else {
-                Some(r.uplink_band)
-            });
-            kept += 1;
+            return;
         }
-        eprintln!(
-            "{rel}: {} orbit records, {kept} kept ({skipped} discarded)",
-            recs.len()
-        );
+    };
+    for name in &loaded.missing {
+        eprintln!("pioneer11 raw ODF source absent: {name}");
     }
+    let merged = loaded.rows;
+    eprintln!(
+        "pioneer11 raw ODF: {} sources, {} parsed, {} kept ({} skipped)",
+        loaded.census.sources, loaded.census.parsed, loaded.census.kept, loaded.census.skipped
+    );
     if merged.is_empty() {
         eprintln!("no P11-ODF samples — the series stays unwritten (0 honored)");
-        return;
-    }
-    let mut paired: Vec<([f64; 9], Option<i64>)> = merged.into_iter().zip(uplink_bands).collect();
-    paired.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
-    let (merged, uplink_bands): (Vec<[f64; 9]>, Vec<Option<i64>>) = paired.into_iter().unzip();
-    let out = "sources/spdf.gsfc.nasa.gov/pioneer11_odf.bin";
-    let bin = odf::write_podf_bin_bands(&merged, &uplink_bands);
-    if std::fs::write(out, &bin).is_err() {
-        eprintln!("write {out} void");
-        return;
-    }
-    let verified = match odf::parse_podf_bin(&bin) {
-        Some(parsed) => {
-            let d0 = parsed[0];
-            let d1 = parsed[parsed.len() - 1];
-            eprintln!(
-                "{out}: {} Samples, {}..{} (tdb), {:.0} B — roundtrip parses",
-                parsed.len(),
-                d0[0],
-                d1[0],
-                bin.len()
-            );
-            true
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void — the series stays unverified");
-            false
-        }
-    };
-    if ci_mode {
-        if !verified {
+        if ci_mode {
             std::process::exit(1);
         }
-        if !keep_local("spdf.gsfc.nasa.gov", out) {
-            std::process::exit(1);
-        }
+        return;
     }
+    let d0 = merged[0];
+    let d1 = merged[merged.len() - 1];
+    eprintln!(
+        "{} samples, {:.0}..{:.0} (tdb), raw ODF sources read at runtime",
+        merged.len(),
+        d0[0],
+        d1[0]
+    );
 
     let mut per: std::collections::BTreeMap<(i64, i64), (Vec<f64>, Vec<f64>)> =
         std::collections::BTreeMap::new();

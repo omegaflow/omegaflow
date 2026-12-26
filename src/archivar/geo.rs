@@ -45,7 +45,6 @@ pub const MAGIC_NOHR: [u8; 4] = *b"NOH1";
 pub const MAGIC_DECAPS: [u8; 4] = crate::decaps::MAGIC;
 pub const MAGIC_GOSAT: [u8; 4] = *b"G3L1";
 pub const MAGIC_ESACCI_SST: [u8; 4] = *b"ESS1";
-pub const MAGIC_ERSSTV5: [u8; 4] = *b"ERS1";
 pub const MAGIC_ASCAT: [u8; 4] = *b"ASC1";
 pub const MAGIC_CSES_LAP: [u8; 4] = *b"CSL1";
 pub const MAGIC_CSES_EFD: [u8; 4] = *b"CSE1";
@@ -64,6 +63,56 @@ pub const MAGIC_EAGLEI: [u8; 4] = *b"EGL1";
 pub const MAGIC_GOEV: [u8; 4] = *b"GOEV";
 pub const MAGIC_KPVT_MAP: [u8; 4] = *b"KPM1";
 pub const MAGIC_MWO_MAP: [u8; 4] = *b"MWM1";
+
+const ERSST_J2000_UNIX_OFFSET: f64 = 946_728_000.0;
+const ERSST_SECS_PER_DAY: f64 = 86_400.0;
+
+fn ersst_iso_to_tdb(lsk: &crate::lsk::LeapSeconds, iso: &str) -> Option<f64> {
+    let date = iso.get(0..10)?;
+    let (y, rest) = date.split_once('-')?;
+    let (m, d) = rest.split_once('-')?;
+    let year: i64 = y.parse().ok()?;
+    let month: i64 = m.parse().ok()?;
+    let day: i64 = d.parse().ok()?;
+    let days = crate::lsk::days_from_civil(year, month, day)?;
+    let unix = days as f64 * ERSST_SECS_PER_DAY;
+    let leap = lsk.leap_at(unix)?;
+    Some(unix + lsk.delta_t_a + leap - ERSST_J2000_UNIX_OFFSET)
+}
+
+pub fn parse_ersstv5_csv(text: &str, lsk: &crate::lsk::LeapSeconds) -> Vec<GeoRec> {
+    let mut records = Vec::new();
+    for line in text.lines().skip(2) {
+        let cols: Vec<&str> = line.split(',').collect();
+        if cols.len() < 5 {
+            continue;
+        }
+        let Some(t) = ersst_iso_to_tdb(lsk, cols[0].trim()) else {
+            continue;
+        };
+        let Some(lat) = cols[2].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+            continue;
+        };
+        let Some(lon) = cols[3].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+            continue;
+        };
+        let Some(ssta) = cols[4].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+            continue;
+        };
+        records.push(GeoRec {
+            t,
+            lat,
+            lon,
+            alt: 0.0,
+            freq: 0.0,
+            bin_width: 0.0,
+            val: ssta,
+            comp: COMP_ERSSTV5,
+            station: 0,
+        });
+    }
+    records
+}
 
 pub const REC_BYTES: usize = 60;
 pub const GBCO_REC_BYTES: usize = 24;
@@ -375,7 +424,6 @@ pub fn magic_of(format: &str) -> Option<[u8; 4]> {
         "decaps_dr2_stars" => Some(MAGIC_DECAPS),
         "gosat_tanso3" => Some(MAGIC_GOSAT),
         "esacci_sst_l4_cdr3" => Some(MAGIC_ESACCI_SST),
-        "ersstv5_nino34" => Some(MAGIC_ERSSTV5),
         "hadisst_sst" => Some(MAGIC_HADISST),
         "ascat_wind" => Some(MAGIC_ASCAT),
         "cses_lap" => Some(MAGIC_CSES_LAP),

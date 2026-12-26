@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use omegaflow::archivar::{BodyEphemeris, body_barycenter_position, parse_exact_ephemeris_named};
 use omegaflow::atdf::parse_resid_bin;
-use omegaflow::odf::parse_podf_bin;
+use omegaflow::odf::{OdfAsset, load_odf_asset};
 use omegaflow::odp::dsn_host;
 
 const DAY_S: f64 = 86400.0;
@@ -190,14 +190,21 @@ fn main() {
         bands.report(&format!("mode {mode}"));
     }
 
-    let Ok(odf_bytes) = std::fs::read("sources/pds-ppi.igpp.ucla.edu/galileo_odf.bin") else {
-        println!("== TRK-2-18 ODF == asset pending (nicht_gemessen) (0 honored)");
-        return;
+    let loaded = match load_odf_asset(OdfAsset::Galileo) {
+        Ok(loaded) => loaded,
+        Err(reason) => {
+            println!("== TRK-2-18 ODF == raw ODF pending (nicht_gemessen): {reason} (0 honored)");
+            return;
+        }
     };
-    let Some(orecs) = parse_podf_bin(&odf_bytes) else {
-        println!("== TRK-2-18 ODF == asset parse void");
-        return;
-    };
+    for name in &loaded.missing {
+        eprintln!("galileo raw ODF source absent: {name}");
+    }
+    let orecs = loaded.rows;
+    eprintln!(
+        "== TRK-2-18 raw ODF == {} sources, {} parsed, {} kept ({} skipped)",
+        loaded.census.sources, loaded.census.parsed, loaded.census.kept, loaded.census.skipped
+    );
     let mut oper: BTreeMap<(i64, i64), Vec<f64>> = BTreeMap::new();
     for r in &orecs {
         let dt = r[5] as i64;

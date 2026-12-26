@@ -1930,11 +1930,12 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let (epoch, stars) = match omegaflow::spectral::parse_xp_spectra_bin(&bytes) {
+                    let text = String::from_utf8_lossy(&bytes);
+                    let (epoch, stars) = match omegaflow::spectral::parse_xp_spectra_csv(&text) {
                         Some(x) => x,
                         None => {
                             eprintln!(
-                                "xp_spectra {}: bin reads void — {} B carry no xp_spectra.bin contract",
+                                "xp_spectra {}: CSV reads void — {} B carry no xp_spectra CSV contract",
                                 url,
                                 bytes.len()
                             );
@@ -4893,7 +4894,7 @@ pub fn main_flow() {
                         fetch_ok,
                         sample_ttl_override: None,
                     };
-                    let tmp_path = content_cache(&format!("omegaflow_allwise_psd_{src_idx}.bin"));
+                    let tmp_path = content_cache(&format!("omegaflow_allwise_psd_{src_idx}.vot"));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,

@@ -1,15 +1,11 @@
-use omegaflow::archivar::geo::{COMP_IMAGE_DXDT, GeoRec, MAGIC_IMAGE, parse_bin, write_bin};
+use omegaflow::archivar::fmi::{IMAGE_BASE, IMAGE_SAMPLE_RATE_S};
 use omegaflow::cdn::keep_local;
-use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
+use omegaflow::lsk::days_from_civil;
+use std::path::PathBuf;
 use std::process::Command;
 
-const BASE: &str = "https://space.fmi.fi/image/www/data_download.php";
 const NETLOC: &str = "space.fmi.fi";
-const LAT: f64 = 60.50;
-const LON: f64 = 24.65;
-const ALT: f64 = 0.0;
 const MAX_WINDOW_MIN: i64 = 14400;
-const DAY_S: f64 = 86400.0;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -54,112 +50,13 @@ fn download(url: &str) -> Option<Vec<u8>> {
     }
 }
 
-fn data_line(parts: &[&str]) -> Option<(i64, i64, i64, i64, i64, i64)> {
-    if parts.len() < 9 {
-        return None;
-    }
-    let year: i64 = parts[0].parse().ok()?;
-    if !(1982..=2100).contains(&year) {
-        return None;
-    }
-    let month: i64 = parts[1].parse().ok()?;
-    let day: i64 = parts[2].parse().ok()?;
-    let hh: i64 = parts[3].parse().ok()?;
-    let mm: i64 = parts[4].parse().ok()?;
-    let ss: i64 = parts[5].parse().ok()?;
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
-    if !(0..=23).contains(&hh) || !(0..=59).contains(&mm) || !(0..=60).contains(&ss) {
-        return None;
-    }
-    Some((year, month, day, hh, mm, ss))
-}
-
-fn collect_window(
-    text: &str,
-    sample_rate: f64,
-    out: &mut Vec<(f64, f64, f64)>,
-    prev: &mut Option<(f64, f64)>,
-) -> usize {
-    let mut samples = 0usize;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        let Some((year, month, day, hh, mm, ss)) = data_line(&parts) else {
-            continue;
-        };
-        let Some(base_days) = days_from_civil(year, month, day) else {
-            continue;
-        };
-        let Ok(x) = parts[6].parse::<f64>() else {
-            continue;
-        };
-        if !x.is_finite() {
-            continue;
-        }
-        let t = base_days as f64 * DAY_S + hh as f64 * 3600.0 + mm as f64 * 60.0 + ss as f64;
-        if let Some((pt, px)) = *prev {
-            let dt = t - pt;
-            if (dt - sample_rate).abs() <= 1.0 {
-                out.push((t, -(x - px), dt));
-            }
-        }
-        *prev = Some((t, x));
-        samples += 1;
-    }
-    samples
-}
-
-fn compile_window(
-    url: &str,
-    sample_rate: f64,
-    out: &mut Vec<(f64, f64, f64)>,
-    prev: &mut Option<(f64, f64)>,
-) -> usize {
-    let data = match download(url) {
-        Some(d) => d,
-        None => {
-            eprintln!("{url}: download void — the window stays unharvested");
-            return 0;
-        }
-    };
-    let Some(text) = String::from_utf8(data).ok() else {
-        eprintln!("{url}: body is not UTF-8 — the window stays unread");
-        return 0;
-    };
-    collect_window(&text, sample_rate, out, prev)
-}
-
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let out_bin = match arg_value(&args, "--out-bin") {
-        Some(v) => v,
-        None => {
-            eprintln!("--out-bin <path> required");
-            std::process::exit(1);
-        }
-    };
-    let lsk_text = match arg_value(&args, "--lsk")
-        .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
-    {
-        Some(t) => t,
-        None => {
-            eprintln!("--lsk absent — the TDB conversion stays void (no fabricated epoch)");
-            std::process::exit(1);
-        }
-    };
-    let lsk = match parse_lsk(&lsk_text) {
-        Some(l) => l,
-        None => {
-            eprintln!("--lsk parses void — the leap-second table stays unread");
-            std::process::exit(1);
-        }
+    let out_dir = match arg_value(&args, "--out-dir") {
+        Some(dir) => PathBuf::from(dir),
+        None => PathBuf::from("data/space.fmi.fi/fmi_image_mag_nur"),
     };
     let start = match arg_value(&args, "--start") {
         Some(v) => v,
@@ -211,17 +108,21 @@ fn main() {
                 std::process::exit(1);
             }
         },
-        None => 10.0,
+        None => IMAGE_SAMPLE_RATE_S,
     };
     let stations = match arg_value(&args, "--stations") {
         Some(v) => v,
         None => "NUR".to_string(),
     };
-    let limit: Option<usize> = arg_value(&args, "--limit").and_then(|v| v.parse().ok());
+    let format = match arg_value(&args, "--format") {
+        Some(v) => v,
+        None => "iaga".to_string(),
+    };
+    let extension = if format == "iaga" { "iaga" } else { "txt" };
     let url_arg = arg_value(&args, "--url");
 
-    let urls: Vec<String> = match url_arg {
-        Some(u) => vec![u],
+    let windows: Vec<(String, String)> = match url_arg {
+        Some(u) => vec![(u, format!("fmi_image_mag_{stations}.{extension}"))],
         None => {
             let mut out = Vec::new();
             let mut off = 0i64;
@@ -230,76 +131,46 @@ fn main() {
                 let (y, m, d) = civil_from_days(base_days + off);
                 let starttime = format!("{y:04}{m:02}{d:02}");
                 let length = chunk_days * 1440;
-                out.push(format!(
-                    "{BASE}?starttime={starttime}&length={length}&format=text2&stations={stations}&sample_rate={sample_rate}"
-                ));
+                let url = format!(
+                    "{IMAGE_BASE}?starttime={starttime}&length={length}&format={format}&stations={stations}&sample_rate={sample_rate}"
+                );
+                let name = format!(
+                    "fmi_image_mag_{stations}_{starttime}_{length}m.{extension}"
+                );
+                out.push((url, name));
                 off += chunk_days;
             }
             out
         }
     };
-
-    let mut records: Vec<(f64, f64, f64)> = Vec::new();
-    let mut prev: Option<(f64, f64)> = None;
-    let mut samples = 0usize;
-    for u in &urls {
-        samples += compile_window(u, sample_rate, &mut records, &mut prev);
-    }
-    if records.is_empty() {
-        eprintln!("fmi_image_mag: no measured -dX/dt sample — the bin stays unwritten (0 honored)");
+    if std::fs::create_dir_all(&out_dir).is_err() {
+        eprintln!("create {} returned void", out_dir.display());
         std::process::exit(1);
     }
-    records.sort_by(|a, b| a.0.total_cmp(&b.0));
-    records.dedup_by(|a, b| a.0 == b.0);
-    let mut geo: Vec<GeoRec> = Vec::with_capacity(records.len());
-    for (t, val, dt) in records {
-        let Some(tdb) = lsk.unix_to_tdb(t) else {
+    let mut written = 0usize;
+    let mut bytes_total = 0usize;
+    for (url, name) in &windows {
+        let Some(bytes) = download(url) else {
+            eprintln!("{url}: download void — the window stays unharvested");
             continue;
         };
-        geo.push(GeoRec {
-            t: tdb,
-            lat: LAT,
-            lon: LON,
-            alt: ALT,
-            freq: 0.0,
-            bin_width: dt,
-            val,
-            comp: COMP_IMAGE_DXDT,
-            station: 0,
-        });
-    }
-    if let Some(cap) = limit {
-        geo.truncate(cap);
-    }
-    if geo.is_empty() {
-        eprintln!(
-            "fmi_image_mag: no record survives the TDB conversion — the bin stays unwritten (0 honored)"
-        );
-        std::process::exit(1);
-    }
-    let bytes = write_bin(MAGIC_IMAGE, &geo);
-    if std::fs::write(&out_bin, &bytes).is_err() {
-        eprintln!("write {} returned void", out_bin);
-        std::process::exit(1);
-    }
-    match parse_bin(MAGIC_IMAGE, &bytes) {
-        Some(parsed) => eprintln!(
-            "{}: {} geo records ({} measured X samples → -dX/dt at {:.0} s cadence, {:.1} B), roundtrip parses",
-            out_bin,
-            parsed.len(),
-            samples,
-            sample_rate,
-            bytes.len() as f64
-        ),
-        None => {
-            eprintln!(
-                "{}: roundtrip parse void — the bin stays unverified",
-                out_bin
-            );
+        let path = out_dir.join(name);
+        if std::fs::write(&path, &bytes).is_err() {
+            eprintln!("write {} returned void", path.display());
+            std::process::exit(1);
+        }
+        written += 1;
+        bytes_total += bytes.len();
+        if ci_mode && !keep_local(NETLOC, path.to_string_lossy().as_ref()) {
             std::process::exit(1);
         }
     }
-    if ci_mode && !keep_local(NETLOC, &out_bin) {
+    if written == 0 {
+        eprintln!("fmi_image_mag: no raw response written (0 honored)");
         std::process::exit(1);
     }
+    eprintln!(
+        "{}: {written} raw response(s), {bytes_total} bytes copied verbatim",
+        out_dir.display()
+    );
 }

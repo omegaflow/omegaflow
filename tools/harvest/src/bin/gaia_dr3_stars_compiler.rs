@@ -1,11 +1,10 @@
 use omegaflow::archivar::sha256::sha256_hex;
+use omegaflow::archivar::spatial::{StarRec, parse_star_tsv, write_star_tsv};
 use omegaflow::archivar::{JsonVal, parse_json};
 use std::collections::HashMap;
 use std::io::Write;
 use std::process::Command;
 
-const STAR_BIN_STRIDE: usize = 56;
-const PENDING_SIGMA_PAD: f32 = 0.0;
 const MAG_LO: f64 = 1.94;
 const MAG_HI: f64 = 11.5;
 const HIP_BRIGHT_LIMIT: f64 = 1.94;
@@ -369,10 +368,10 @@ fn plan_bands(
     Some(bands)
 }
 
-fn sigma_slot(v: Option<f64>) -> f32 {
+fn sigma_slot(v: Option<f64>) -> Option<f64> {
     match v {
-        Some(x) if x.is_finite() && x > 0.0 => x as f32,
-        _ => PENDING_SIGMA_PAD,
+        Some(x) if x.is_finite() && x > 0.0 => Some(x as f32 as f64),
+        _ => None,
     }
 }
 
@@ -402,7 +401,7 @@ fn encode_star(
     sigma_plx: Option<f64>,
     sigma_pmra: Option<f64>,
     sigma_pmdec: Option<f64>,
-) -> Option<Vec<u8>> {
+) -> Option<StarRec> {
     if !ra.is_finite()
         || !dec.is_finite()
         || !pmra.is_finite()
@@ -415,24 +414,28 @@ fn encode_star(
     {
         return None;
     }
-    let flux = 10f64.powf(-0.4 * mag) as f32;
-    let mut out = Vec::with_capacity(STAR_BIN_STRIDE);
-    out.extend_from_slice(&ra.to_le_bytes());
-    out.extend_from_slice(&dec.to_le_bytes());
-    out.extend_from_slice(&(pmra as f32).to_le_bytes());
-    out.extend_from_slice(&(pmdec as f32).to_le_bytes());
-    out.extend_from_slice(&(plx_mas as f32).to_le_bytes());
-    out.extend_from_slice(&(mag as f32).to_le_bytes());
-    out.extend_from_slice(&flux.to_le_bytes());
-    out.extend_from_slice(&(color_index as f32).to_le_bytes());
-    out.extend_from_slice(&(rv_m_s as f32).to_le_bytes());
-    out.extend_from_slice(&sigma_slot(sigma_plx).to_le_bytes());
-    out.extend_from_slice(&sigma_slot(sigma_pmra).to_le_bytes());
-    out.extend_from_slice(&sigma_slot(sigma_pmdec).to_le_bytes());
-    Some(out)
+    let flux = 10f64.powf(-0.4 * mag) as f32 as f64;
+    Some(StarRec {
+        ra_deg: ra,
+        dec_deg: dec,
+        pm_ra_masyr: pmra as f32 as f64,
+        pm_de_masyr: pmdec as f32 as f64,
+        plx_mas: plx_mas as f32 as f64,
+        mag: mag as f32 as f64,
+        flux,
+        color_index: color_index as f32 as f64,
+        rv_m_s: rv_m_s as f32 as f64,
+        tau: 0.0,
+        sigma_plx_mas: sigma_slot(sigma_plx),
+        sigma_pm_ra_masyr: sigma_slot(sigma_pmra),
+        sigma_pm_de_masyr: sigma_slot(sigma_pmdec),
+    })
 }
 
-fn star_record_from_row(cells: &[JsonVal], columns: &[(String, usize)]) -> Option<Vec<u8>> {
+fn star_record_from_row(
+    cells: &[JsonVal],
+    columns: &[(String, usize)],
+) -> Option<StarRec> {
     let get = |key: &str| -> Option<f64> {
         columns
             .iter()
@@ -621,12 +624,11 @@ fn crossmatch_rv(sync_root: &str, hips: &[i32], poll_timeout_s: u64) -> Option<H
     Some(out)
 }
 
-fn mag_key(record: &[u8]) -> Option<f32> {
-    let m = f32::from_le_bytes([record[28], record[29], record[30], record[31]]);
-    m.is_finite().then_some(m)
+fn mag_key(record: &StarRec) -> Option<f64> {
+    record.mag.is_finite().then_some(record.mag)
 }
 
-fn sort_records_by_magnitude(records: &mut Vec<Vec<u8>>) {
+fn sort_records_by_magnitude(records: &mut [StarRec]) {
     records.sort_by(|a, b| match (mag_key(a), mag_key(b)) {
         (Some(x), Some(y)) => x.total_cmp(&y),
         (Some(_), None) => std::cmp::Ordering::Less,
@@ -653,7 +655,7 @@ fn main() {
         Some(v) => v,
         None => {
             eprintln!(
-                "--out <star bin> absent — usage: gaia_dr3_stars_compiler --tap URL --hip-main URL_OR_PATH --out inputs/dr3_stars.bin [--manifest PATH] [--max-rows N]"
+                "--out <star TSV> absent — usage: gaia_dr3_stars_compiler --tap URL --hip-main URL_OR_PATH --out inputs/dr3_stars.tsv [--manifest PATH] [--max-rows N]"
             );
             std::process::exit(2);
         }
@@ -702,7 +704,7 @@ fn main() {
     let bands = match plan_bands(&tap, MAG_LO, MAG_HI, max_rows, poll_timeout_s) {
         Some(v) => v,
         None => {
-            eprintln!("magnitude band plan returned void — no bin written");
+            eprintln!("magnitude band plan returned void — no table written");
             std::process::exit(1);
         }
     };
@@ -711,7 +713,7 @@ fn main() {
         bands.len()
     );
     let columns_sql = TAP_COLUMNS.join(", ");
-    let mut records: Vec<Vec<u8>> = Vec::new();
+    let mut records: Vec<StarRec> = Vec::new();
     let mut band_logs: Vec<BandLog> = Vec::new();
     let mut total_rows = 0usize;
     let mut total_accepted = 0usize;
@@ -750,7 +752,7 @@ fn main() {
             break;
         }
         let Some((names, rows)) = pair else {
-            eprintln!("band [{lo:.6}, {hi:.6}) returned void after 3 attempts — no bin written");
+            eprintln!("band [{lo:.6}, {hi:.6}) returned void after 3 attempts — no table written");
             std::process::exit(1);
         };
         let columns: Vec<(String, usize)> = [
@@ -796,17 +798,18 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        let mut band_bytes = Vec::new();
+        let mut band_records: Vec<StarRec> = Vec::new();
         let mut accepted = 0usize;
         for row in &rows {
             match star_record_from_row(row, &columns) {
                 Some(rec) => {
-                    band_bytes.extend_from_slice(&rec);
+                    band_records.push(rec);
                     accepted += 1;
                 }
                 None => {}
             }
         }
+        let band_bytes = write_star_tsv(&band_records).into_bytes();
         let band_sha = sha256_hex(&band_bytes);
         let skipped = rows.len() - accepted;
         println!(
@@ -827,11 +830,7 @@ fn main() {
         total_rows += rows.len();
         total_accepted += accepted;
         total_skipped += skipped;
-        let mut pos = 0usize;
-        while pos < band_bytes.len() {
-            records.push(band_bytes[pos..pos + STAR_BIN_STRIDE].to_vec());
-            pos += STAR_BIN_STRIDE;
-        }
+        records.extend(band_records);
     }
 
     let hip_bytes = match omegaflow::archivar::fetch::read_bytes_source(&hip_spec) {
@@ -846,11 +845,11 @@ fn main() {
     let rv_map = match crossmatch_rv(&tap, &hips, poll_timeout_s) {
         Some(m) => m,
         None => {
-            eprintln!("bright-star Gaia radial-velocity crossmatch returned void — no bin written");
+            eprintln!("bright-star Gaia radial-velocity crossmatch returned void — no table written");
             std::process::exit(1);
         }
     };
-    let mut bright_bytes = Vec::new();
+    let mut bright_records: Vec<StarRec> = Vec::new();
     let mut bright_accepted = 0usize;
     let mut bright_skipped = 0usize;
     for row in &hip_rows {
@@ -878,9 +877,10 @@ fn main() {
             bright_skipped += 1;
             continue;
         };
-        bright_bytes.extend_from_slice(&rec);
+        bright_records.push(rec);
         bright_accepted += 1;
     }
+    let bright_bytes = write_star_tsv(&bright_records).into_bytes();
     let bright_sha = sha256_hex(&bright_bytes);
     println!(
         "hip_main bright V < {HIP_BRIGHT_LIMIT}: {} rows, rv matched {}, accepted {bright_accepted}, skipped {bright_skipped}, bytes {}, sha256 {bright_sha}",
@@ -888,23 +888,11 @@ fn main() {
         rv_map.len(),
         bright_bytes.len()
     );
-    let mut pos = 0usize;
-    while pos < bright_bytes.len() {
-        records.push(bright_bytes[pos..pos + STAR_BIN_STRIDE].to_vec());
-        pos += STAR_BIN_STRIDE;
-    }
+    records.extend(bright_records);
 
     sort_records_by_magnitude(&mut records);
-    let mut withheld = false;
-    if !records.is_empty() && records.len() % 11 == 0 {
-        records.pop();
-        withheld = true;
-    }
     let total = records.len();
-    let mut bytes = Vec::with_capacity(total * STAR_BIN_STRIDE);
-    for rec in &records {
-        bytes.extend_from_slice(rec);
-    }
+    let bytes = write_star_tsv(&records).into_bytes();
     let sha = sha256_hex(&bytes);
     if let Some(parent) = std::path::Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
@@ -918,8 +906,15 @@ fn main() {
             std::process::exit(1);
         }
     }
+    match parse_star_tsv(&bytes) {
+        Some(parsed) if parsed.len() == total => {}
+        _ => {
+            eprintln!("written star TSV {out} does not parse back to {total} records");
+            std::process::exit(1);
+        }
+    }
     println!(
-        "compiled {total} star records ({} bytes) → {out}; gaia rows {total_rows}, accepted {total_accepted}, skipped {total_skipped}; bright accepted {bright_accepted}, skipped {bright_skipped}; trailing record withheld {withheld}; sha256 {sha}",
+        "compiled {total} star records ({} bytes) → {out}; gaia rows {total_rows}, accepted {total_accepted}, skipped {total_skipped}; bright accepted {bright_accepted}, skipped {bright_skipped}; sha256 {sha}",
         bytes.len()
     );
     if let Some(path) = manifest_path {
@@ -945,7 +940,7 @@ fn main() {
         }
         bands_json.push_str("  ]");
         let manifest = format!(
-            "{{\n  \"compiler\": \"gaia_dr3_stars_compiler\",\n  \"tap_sync\": \"{tap}\",\n  \"tap_async\": \"{}\",\n  \"table\": \"{TAP_FROM}\",\n  \"columns\": [{}],\n  \"selection\": {{\n    \"gaia_dr3_mag_band\": [{MAG_LO}, {MAG_HI}],\n    \"bright_source\": \"{hip_spec}\",\n    \"bright_mag_limit_v\": {HIP_BRIGHT_LIMIT},\n    \"adaptive_max_rows\": {max_rows},\n    \"record_stride_bytes\": {STAR_BIN_STRIDE},\n    \"record_epoch_yr\": 2016.0\n  }},\n  \"bands\": {bands_json},\n  \"gaia_rows\": {total_rows},\n  \"gaia_accepted\": {total_accepted},\n  \"gaia_skipped\": {total_skipped},\n  \"bright_hip_rows\": {},\n  \"bright_rv_matched\": {},\n  \"bright_accepted\": {bright_accepted},\n  \"bright_skipped\": {bright_skipped},\n  \"bright_sha256\": \"{bright_sha}\",\n  \"records\": {total},\n  \"bytes\": {},\n  \"trailing_record_withheld\": {withheld},\n  \"bin\": \"{out}\",\n  \"bin_sha256\": \"{sha}\"\n}}\n",
+            "{{\n  \"compiler\": \"gaia_dr3_stars_compiler\",\n  \"tap_sync\": \"{tap}\",\n  \"tap_async\": \"{}\",\n  \"table\": \"{TAP_FROM}\",\n  \"columns\": [{}],\n  \"selection\": {{\n    \"gaia_dr3_mag_band\": [{MAG_LO}, {MAG_HI}],\n    \"bright_source\": \"{hip_spec}\",\n    \"bright_mag_limit_v\": {HIP_BRIGHT_LIMIT},\n    \"adaptive_max_rows\": {max_rows},\n    \"record_epoch_yr\": 2016.0\n  }},\n  \"bands\": {bands_json},\n  \"gaia_rows\": {total_rows},\n  \"gaia_accepted\": {total_accepted},\n  \"gaia_skipped\": {total_skipped},\n  \"bright_hip_rows\": {},\n  \"bright_rv_matched\": {},\n  \"bright_accepted\": {bright_accepted},\n  \"bright_skipped\": {bright_skipped},\n  \"bright_sha256\": \"{bright_sha}\",\n  \"records\": {total},\n  \"bytes\": {},\n  \"tsv\": \"{out}\",\n  \"tsv_sha256\": \"{sha}\"\n}}\n",
             tap_async_url(&tap),
             TAP_COLUMNS
                 .iter()
@@ -977,7 +972,7 @@ mod tests {
     }
 
     #[test]
-    fn star_record_layout_is_56_bytes_with_sigma_slots() {
+    fn star_record_keeps_measured_fields_and_sigma_slots() {
         let rec = encode_star(
             10.0,
             -20.0,
@@ -992,23 +987,21 @@ mod tests {
             Some(0.3),
         )
         .expect("a finite star encodes");
-        assert_eq!(rec.len(), STAR_BIN_STRIDE);
-        let ra = f64::from_le_bytes(rec[0..8].try_into().expect("8 bytes"));
-        let dec = f64::from_le_bytes(rec[8..16].try_into().expect("8 bytes"));
-        let plx = f32::from_le_bytes(rec[24..28].try_into().expect("4 bytes"));
-        let color = f32::from_le_bytes(rec[36..40].try_into().expect("4 bytes"));
-        let sig = f32::from_le_bytes(rec[52..56].try_into().expect("4 bytes"));
-        assert_eq!(ra, 10.0);
-        assert_eq!(dec, -20.0);
-        assert_eq!(plx, 3.0);
-        assert!((color - 0.8).abs() < 1e-6);
-        assert_eq!(sig, 0.3);
+        assert_eq!(rec.ra_deg, 10.0);
+        assert_eq!(rec.dec_deg, -20.0);
+        assert_eq!(rec.plx_mas, 3.0);
+        assert!((rec.color_index - 0.8).abs() < 1e-6);
+        assert_eq!(rec.sigma_pm_de_masyr, Some(0.3));
+        let text = write_star_tsv(&[rec]);
+        let parsed = parse_star_tsv(text.as_bytes()).expect("TSV parses");
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0], rec);
     }
 
     #[test]
-    fn absent_sigma_slot_is_zero_pad() {
-        assert_eq!(sigma_slot(None), 0.0);
-        assert_eq!(sigma_slot(Some(-1.0)), 0.0);
-        assert_eq!(sigma_slot(Some(0.25)), 0.25);
+    fn absent_sigma_slot_is_none() {
+        assert_eq!(sigma_slot(None), None);
+        assert_eq!(sigma_slot(Some(-1.0)), None);
+        assert_eq!(sigma_slot(Some(0.25)), Some(0.25));
     }
 }

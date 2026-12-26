@@ -103,32 +103,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, parse_star_record};
+    use omegaflow::archivar::spatial::{STAR_TSV_HEADER, parse_star_tsv};
 
-    fn star_rec(ra: f64, dec: f64, plx: f32) -> Vec<u8> {
-        let mut b = Vec::with_capacity(STAR_RECORD_BYTES);
-        b.extend_from_slice(&ra.to_le_bytes());
-        b.extend_from_slice(&dec.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&plx.to_le_bytes());
-        b.extend_from_slice(&11.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.8f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b.extend_from_slice(&0.0f32.to_le_bytes());
-        b
+    fn star_rec(ra: f64, dec: f64, plx: f32) -> String {
+        format!("{ra}\t{dec}\t0\t0\t{plx}\t11\t0\t0.8\t0\t\t\t")
     }
 
     fn compile_counts(bytes: &[u8], nside: i64) -> Vec<u64> {
         let npix = (12 * nside * nside) as usize;
         let mut counts = vec![0u64; npix];
-        for chunk in bytes.chunks_exact(STAR_RECORD_BYTES) {
-            let Some(rec) = parse_star_record(chunk) else {
-                continue;
-            };
+        let Some(records) = parse_star_tsv(bytes) else {
+            return counts;
+        };
+        for rec in records {
             let theta = (90.0 - rec.dec_deg).to_radians();
             let phi = rec.ra_deg.to_radians();
             if let Some(pix) = ang2pix_nest(nside, theta, phi) {
@@ -159,11 +146,12 @@ mod tests {
             (266.405, -28.936),
             (0.0, 0.0),
         ];
-        let mut bin = Vec::new();
-        for (ra, dec) in dirs {
-            bin.extend(star_rec(ra, dec, 1.0));
-        }
-        bin.extend(star_rec(100.0, 20.0, -0.5));
+        let mut rows: Vec<String> = dirs
+            .iter()
+            .map(|&(ra, dec)| star_rec(ra, dec, 1.0))
+            .collect();
+        rows.push(star_rec(100.0, 20.0, -0.5));
+        let bin = format!("{STAR_TSV_HEADER}\n{}\n", rows.join("\n")).into_bytes();
         let counts = compile_counts(&bin, nside);
         let field = parse_asset(&asset_bytes(nside, &counts)).unwrap();
         assert_eq!(field.nside, nside);

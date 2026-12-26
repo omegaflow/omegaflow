@@ -1,9 +1,5 @@
 use crate::lsk::LeapSeconds;
 
-pub const MAGIC: [u8; 4] = *b"GSO1";
-pub const GROUP_HEADER_BYTES: usize = 8;
-pub const TRANSIT_STRIDE_BYTES: usize = 32;
-
 pub const J2010_JD: f64 = 2455197.5;
 pub const UNIX_JD_EPOCH: f64 = 2440587.5;
 
@@ -41,79 +37,6 @@ pub struct GaiaTransit {
 pub struct GaiaBody {
     pub number_mp: u32,
     pub transits: Vec<GaiaTransit>,
-}
-
-pub fn write_bin(bodies: &[GaiaBody]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(GROUP_HEADER_BYTES + bodies.len() * TRANSIT_STRIDE_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(bodies.len() as u32).to_le_bytes());
-    for b in bodies {
-        out.extend_from_slice(&b.number_mp.to_le_bytes());
-        out.extend_from_slice(&(b.transits.len() as u32).to_le_bytes());
-        for t in &b.transits {
-            if !t.tdb.is_finite() || !t.ra_deg.is_finite() || !t.dec_deg.is_finite() {
-                return None;
-            }
-            if !t.sigma_arcsec.is_finite() || t.sigma_arcsec <= 0.0 {
-                return None;
-            }
-            out.extend_from_slice(&t.tdb.to_le_bytes());
-            out.extend_from_slice(&t.ra_deg.to_le_bytes());
-            out.extend_from_slice(&t.dec_deg.to_le_bytes());
-            out.extend_from_slice(&t.sigma_arcsec.to_le_bytes());
-        }
-    }
-    Some(out)
-}
-
-fn f64_le(bytes: &[u8], off: usize) -> Option<f64> {
-    Some(f64::from_le_bytes(
-        bytes.get(off..off + 8)?.try_into().ok()?,
-    ))
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<GaiaBody>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let mut off = 8usize;
-    let mut bodies = Vec::with_capacity(count);
-    for _ in 0..count {
-        let number_mp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        let n = u32::from_le_bytes(bytes.get(off + 4..off + 8)?.try_into().ok()?) as usize;
-        off += 8;
-        let mut transits = Vec::with_capacity(n);
-        for _ in 0..n {
-            let tdb = f64_le(bytes, off)?;
-            let ra_deg = f64_le(bytes, off + 8)?;
-            let dec_deg = f64_le(bytes, off + 16)?;
-            let sigma_arcsec = f64_le(bytes, off + 24)?;
-            if !tdb.is_finite()
-                || !ra_deg.is_finite()
-                || !dec_deg.is_finite()
-                || !sigma_arcsec.is_finite()
-                || sigma_arcsec <= 0.0
-            {
-                return None;
-            }
-            off += TRANSIT_STRIDE_BYTES;
-            transits.push(GaiaTransit {
-                tdb,
-                ra_deg,
-                dec_deg,
-                sigma_arcsec,
-            });
-        }
-        bodies.push(GaiaBody {
-            number_mp,
-            transits,
-        });
-    }
-    if off != bytes.len() {
-        return None;
-    }
-    Some(bodies)
 }
 
 pub fn epoch_utc_days_to_unix(days: f64) -> Option<f64> {
@@ -387,58 +310,6 @@ mod tests {
         assert!(combined_sigma_arcsec(f64::NAN, 0.0, 0.0, 0.0).is_none());
         assert!(combined_sigma_arcsec(-1.0, 0.0, 0.0, 0.0).is_none());
         assert!(combined_sigma_arcsec(0.0, 0.0, 0.0, 0.0).is_none());
-    }
-
-    #[test]
-    fn bin_roundtrip_preserves_the_measured_transits() {
-        let bodies = vec![GaiaBody {
-            number_mp: 134340,
-            transits: vec![
-                GaiaTransit {
-                    tdb: 5.4e8,
-                    ra_deg: 290.6240245290491,
-                    dec_deg: -21.197720404727228,
-                    sigma_arcsec: 0.61,
-                },
-                GaiaTransit {
-                    tdb: 5.4e8 + 86400.0,
-                    ra_deg: 290.6,
-                    dec_deg: -21.2,
-                    sigma_arcsec: 0.62,
-                },
-            ],
-        }];
-        let bytes = write_bin(&bodies).unwrap();
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].number_mp, 134340);
-        assert_eq!(parsed[0].transits.len(), 2);
-        assert_eq!(parsed[0].transits[0].ra_deg, 290.6240245290491);
-        assert!((parsed[0].transits[0].sigma_arcsec - 0.61).abs() < 1e-12);
-    }
-
-    #[test]
-    fn bin_refuses_non_finite_and_zero_sigma() {
-        let bad = vec![GaiaBody {
-            number_mp: 134340,
-            transits: vec![GaiaTransit {
-                tdb: 5.4e8,
-                ra_deg: 290.6,
-                dec_deg: -21.2,
-                sigma_arcsec: 0.0,
-            }],
-        }];
-        assert!(write_bin(&bad).is_none());
-        let bad = vec![GaiaBody {
-            number_mp: 134340,
-            transits: vec![GaiaTransit {
-                tdb: f64::NAN,
-                ra_deg: 290.6,
-                dec_deg: -21.2,
-                sigma_arcsec: 0.5,
-            }],
-        }];
-        assert!(write_bin(&bad).is_none());
     }
 
     #[test]

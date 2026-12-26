@@ -82,7 +82,8 @@ pub fn parse_spectral_bin(bytes: &[u8]) -> Option<SpectralBin> {
     Some((epoch, bins))
 }
 
-pub const XP_SPECTRAL_VERSION: u8 = 0x02;
+pub const XP_CSV_HEADER: &str =
+    "epoch_tdb,source_id,ra,dec,plx_mas,freq_hz,bin_width_hz,flux";
 
 pub struct XpStar {
     pub source_id: u64,
@@ -109,85 +110,142 @@ pub fn xp_bins_from_flux_array(flux: &[f64]) -> Vec<(f64, f64, f64)> {
     bins_from_lambda_rows(&rows)
 }
 
-pub fn write_xp_spectra_bin(epoch_tdb: f64, stars: &[XpStar]) -> Vec<u8> {
-    let mut size = SPECTRAL_HEADER_BYTES;
+pub fn write_xp_spectra_csv(epoch_tdb: f64, stars: &[XpStar]) -> String {
+    let mut out = String::new();
+    out.push_str(XP_CSV_HEADER);
+    out.push('\n');
     for s in stars {
-        size += 36 + s.bins.len() * SPECTRAL_RECORD_BYTES;
-    }
-    let mut out = Vec::with_capacity(size);
-    out.extend_from_slice(&SPECTRAL_MAGIC);
-    out.push(XP_SPECTRAL_VERSION);
-    out.extend_from_slice(&epoch_tdb.to_le_bytes());
-    out.extend_from_slice(&(stars.len() as u32).to_le_bytes());
-    for s in stars {
-        out.extend_from_slice(&s.source_id.to_le_bytes());
-        out.extend_from_slice(&s.ra.to_le_bytes());
-        out.extend_from_slice(&s.dec.to_le_bytes());
-        out.extend_from_slice(&s.plx_mas.to_le_bytes());
-        out.extend_from_slice(&(s.bins.len() as u32).to_le_bytes());
+        if s.bins.is_empty() {
+            out.push_str(&format!(
+                "{epoch_tdb},{},{},{},{},,,\n",
+                s.source_id, s.ra, s.dec, s.plx_mas
+            ));
+            continue;
+        }
         for &(freq, bin_width, val) in &s.bins {
-            out.extend_from_slice(&freq.to_le_bytes());
-            out.extend_from_slice(&bin_width.to_le_bytes());
-            out.extend_from_slice(&val.to_le_bytes());
+            out.push_str(&format!(
+                "{epoch_tdb},{},{},{},{},{freq},{bin_width},{val}\n",
+                s.source_id, s.ra, s.dec, s.plx_mas
+            ));
         }
     }
     out
 }
 
-pub fn parse_xp_spectra_bin(bytes: &[u8]) -> Option<(f64, Vec<XpStar>)> {
-    if bytes.len() < SPECTRAL_HEADER_BYTES
-        || bytes[0] != SPECTRAL_MAGIC[0]
-        || bytes[1] != SPECTRAL_MAGIC[1]
-        || bytes[2] != XP_SPECTRAL_VERSION
-    {
+pub fn parse_xp_spectra_csv(text: &str) -> Option<(f64, Vec<XpStar>)> {
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let header = lines.next()?;
+    let cols: Vec<&str> = header.split(',').map(str::trim).collect();
+    let idx = |name: &str| cols.iter().position(|c| *c == name);
+    let (
+        Some(i_epoch),
+        Some(i_id),
+        Some(i_ra),
+        Some(i_dec),
+        Some(i_plx),
+        Some(i_freq),
+        Some(i_width),
+        Some(i_flux),
+    ) = (
+        idx("epoch_tdb"),
+        idx("source_id"),
+        idx("ra"),
+        idx("dec"),
+        idx("plx_mas"),
+        idx("freq_hz"),
+        idx("bin_width_hz"),
+        idx("flux"),
+    )
+    else {
         return None;
-    }
-    let epoch = f64::from_le_bytes(bytes[3..11].try_into().ok()?);
-    let count = u32::from_le_bytes(bytes[11..15].try_into().ok()?) as usize;
-    if !epoch.is_finite() {
-        return None;
-    }
-    let mut stars = Vec::with_capacity(count);
-    let mut off = SPECTRAL_HEADER_BYTES;
-    for _ in 0..count {
-        if off + 36 > bytes.len() {
+    };
+    let need = i_epoch
+        .max(i_id)
+        .max(i_ra)
+        .max(i_dec)
+        .max(i_plx)
+        .max(i_freq)
+        .max(i_width)
+        .max(i_flux);
+    let mut epoch: Option<f64> = None;
+    let mut stars: Vec<XpStar> = Vec::new();
+    let mut order: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();
+    let mut saw_row = false;
+    for line in lines {
+        let cells: Vec<&str> = line.split(',').map(str::trim).collect();
+        if cells.len() <= need {
             return None;
         }
-        let source_id = u64::from_le_bytes(bytes[off..off + 8].try_into().ok()?);
-        let ra = f64::from_le_bytes(bytes[off + 8..off + 16].try_into().ok()?);
-        let dec = f64::from_le_bytes(bytes[off + 16..off + 24].try_into().ok()?);
-        let plx_mas = f64::from_le_bytes(bytes[off + 24..off + 32].try_into().ok()?);
-        let n_bins = u32::from_le_bytes(bytes[off + 32..off + 36].try_into().ok()?) as usize;
-        if !ra.is_finite() || !dec.is_finite() || !plx_mas.is_finite() {
-            return None;
+        let this_epoch: f64 = cells[i_epoch]
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())?;
+        match epoch {
+            None => epoch = Some(this_epoch),
+            Some(prev) if prev == this_epoch => {}
+            Some(_) => return None,
         }
-        off += 36;
-        let mut bins = Vec::with_capacity(n_bins);
-        for _ in 0..n_bins {
-            if off + SPECTRAL_RECORD_BYTES > bytes.len() {
+        let source_id: u64 = cells[i_id].parse::<u64>().ok()?;
+        let ra: f64 = cells[i_ra]
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())?;
+        let dec: f64 = cells[i_dec]
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())?;
+        let plx_mas: f64 = cells[i_plx]
+            .parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())?;
+        let (freq_s, width_s, flux_s) = (cells[i_freq], cells[i_width], cells[i_flux]);
+        let bin = if freq_s.is_empty() && width_s.is_empty() && flux_s.is_empty() {
+            None
+        } else {
+            let freq: f64 = freq_s
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())?;
+            let width: f64 = width_s
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())?;
+            let flux: f64 = flux_s
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())?;
+            Some((freq, width, flux))
+        };
+        saw_row = true;
+        if let Some(&i) = order.get(&source_id) {
+            if stars[i].ra != ra || stars[i].dec != dec || stars[i].plx_mas != plx_mas {
                 return None;
             }
-            let freq = f64::from_le_bytes(bytes[off..off + 8].try_into().ok()?);
-            let bin_width = f64::from_le_bytes(bytes[off + 8..off + 16].try_into().ok()?);
-            let val = f64::from_le_bytes(bytes[off + 16..off + 24].try_into().ok()?);
-            if !freq.is_finite() || !bin_width.is_finite() || !val.is_finite() {
-                return None;
+            if let Some(b) = bin {
+                stars[i].bins.push(b);
             }
-            bins.push((freq, bin_width, val));
-            off += SPECTRAL_RECORD_BYTES;
+        } else {
+            let mut bins = Vec::new();
+            if let Some(b) = bin {
+                bins.push(b);
+            }
+            order.insert(source_id, stars.len());
+            stars.push(XpStar {
+                source_id,
+                ra,
+                dec,
+                plx_mas,
+                bins,
+            });
         }
-        stars.push(XpStar {
-            source_id,
-            ra,
-            dec,
-            plx_mas,
-            bins,
-        });
     }
-    if off != bytes.len() {
+    if !saw_row {
         return None;
     }
-    Some((epoch, stars))
+    Some((epoch?, stars))
 }
 
 fn is_leap(year: u32) -> bool {
@@ -925,8 +983,8 @@ mod tests {
                 bins: Vec::new(),
             },
         ];
-        let bytes = write_xp_spectra_bin(1781488800.0, &stars);
-        let (epoch, parsed) = parse_xp_spectra_bin(&bytes).unwrap();
+        let csv = write_xp_spectra_csv(1781488800.0, &stars);
+        let (epoch, parsed) = parse_xp_spectra_csv(&csv).unwrap();
         assert_eq!(epoch, 1781488800.0);
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].source_id, 424140906078848);
@@ -937,10 +995,10 @@ mod tests {
     }
 
     #[test]
-    fn xp_spectra_refuses_malformed() {
-        assert!(parse_xp_spectra_bin(&[0xCF, 0x86, 0x01]).is_none());
-        assert!(parse_xp_spectra_bin(&[0xCF, 0x86, 0x02]).is_none());
-        let bytes = write_xp_spectra_bin(
+    fn xp_spectra_csv_refuses_malformed_and_mixed_epochs() {
+        assert!(parse_xp_spectra_csv("").is_none());
+        assert!(parse_xp_spectra_csv("source_id,ra\n1,2\n").is_none());
+        let one = write_xp_spectra_csv(
             0.0,
             &[XpStar {
                 source_id: 1,
@@ -950,10 +1008,15 @@ mod tests {
                 bins: vec![(1.0, 2.0, 3.0)],
             }],
         );
-        assert!(parse_xp_spectra_bin(&bytes[..bytes.len() - 1]).is_none());
-        let mut wrong_nbins = bytes.clone();
-        wrong_nbins[47] = 2;
-        assert!(parse_xp_spectra_bin(&wrong_nbins).is_none());
+        assert!(parse_xp_spectra_csv(&one).is_some());
+        let bad = one.replace("0.0,1,0,0,0,", "0.0,1,0,0,0,not_a_number,");
+        assert!(parse_xp_spectra_csv(&bad).is_none());
+        let mixed = format!(
+            "{}{}",
+            one,
+            "1.0,2,10,20,0.5,4,5,6\n"
+        );
+        assert!(parse_xp_spectra_csv(&mixed).is_none());
     }
 
     fn planck_nu(nu: f64, t: f64) -> f64 {

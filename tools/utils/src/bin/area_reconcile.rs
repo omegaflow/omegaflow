@@ -649,7 +649,7 @@ mod tests {
     #[test]
     fn compiled_names_recognize_field_and_witness_types() {
         for name in [
-            "dr3_stars.bin",
+            "field_catalog.bin",
             "cmb_planck_smica_n64.json",
             "gebco_bathymetry.gbco",
             "skydirections.sky1",
@@ -685,11 +685,11 @@ mod tests {
     }
 
     #[test]
-    fn cdn_line_parts_extracts_tag_and_asset() {
-        let url = "local/data-argo.ifremer.fr/argo_bgc.bin";
+    fn cdn_line_parts_extracts_tag_and_raw_asset() {
+        let url = "local/data-argo.ifremer.fr/argo_bio-profile_index.txt.gz";
         let (tag, asset) = cdn_line_parts(url).expect("registered cdn line");
         assert_eq!(tag, "data-argo.ifremer.fr");
-        assert_eq!(asset, "argo_bgc.bin");
+        assert_eq!(asset, "argo_bio-profile_index.txt.gz");
     }
 
     #[test]

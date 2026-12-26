@@ -1,6 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::extract::geo_series_parse_bin;
-use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec};
+use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec, parse_ersstv5_csv};
 use omegaflow::archivar::omni_hro::{COMP_IMF_BZ_GSM, parse_bin};
 use omegaflow::archivar::usgs_comcat::{COMP_RATE, parse_bin as parse_comcat_bin};
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
@@ -140,7 +139,9 @@ fn monthly_sst(records: &[GeoRec]) -> Vec<(f64, f64)> {
 
 fn load_sst(path: &str) -> Option<Vec<(f64, f64)>> {
     let bytes = read_raw_file(path)?;
-    let recs = geo_series_parse_bin("ersstv5_nino34", &bytes)?;
+    let text = String::from_utf8_lossy(&bytes);
+    let lsk = embedded_lsk()?;
+    let recs = parse_ersstv5_csv(&text, &lsk);
     let months = monthly_sst(&recs);
     if months.is_empty() {
         None
@@ -556,14 +557,14 @@ fn main() {
     };
     let (
         Some(omni_bin),
-        Some(ersst_bin),
+        Some(ersst_csv),
         Some(tao_csv),
         Some(comcat_bin),
         Some(qbo_csv),
         Some(d20_csv),
     ) = (
         arg_val("--omni-bin"),
-        arg_val("--ersst-bin"),
+        arg_val("--ersst-csv"),
         arg_val("--tao-csv"),
         arg_val("--comcat-bin"),
         arg_val("--qbo-csv"),
@@ -571,7 +572,7 @@ fn main() {
     )
     else {
         eprintln!(
-            "raw-compiled channel paths absent — pass --omni-bin --ersst-bin --tao-csv --comcat-bin --qbo-csv --d20-csv (0 honored)"
+            "raw channel paths absent — pass --omni-bin --ersst-csv --tao-csv --comcat-bin --qbo-csv --d20-csv (0 honored)"
         );
         return;
     };
@@ -579,7 +580,7 @@ fn main() {
         eprintln!("Bz series carries no records — the run stays unmeasured");
         return;
     };
-    let Some(sst) = load_sst(&ersst_bin) else {
+    let Some(sst) = load_sst(&ersst_csv) else {
         eprintln!("SST series carries no records — the run stays unmeasured");
         return;
     };

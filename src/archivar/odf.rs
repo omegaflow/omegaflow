@@ -235,6 +235,371 @@ pub fn parse_podf_bin_bands(data: &[u8]) -> Option<PodfBands> {
     Some((rows, bands))
 }
 
+pub const ODF_UNIX_1950_OFFSET: f64 = 631152000.0;
+
+pub const PIONEER10_ODF_FILES: &[&str] = &["73288o74360_bj_sc23.odf", "86334o97343_sc23.odf"];
+pub const PIONEER11_ODF_FILES: &[&str] = &[
+    "74108o360_bj_archive_sc24.odf",
+    "77305o79259_bj_archive_sc24.odf",
+    "86002o90274_sc24.odf",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OdfAsset {
+    Pioneer10,
+    Pioneer11,
+    Galileo,
+    Mro,
+    Odyssey,
+    CassiniOdf,
+    JunoOcruOdf,
+    JunoOdf,
+    Vex,
+    MarsExpress,
+    Magellan,
+    Mgs,
+    Pathfinder,
+    MessengerOdf,
+    Dawn,
+}
+
+impl OdfAsset {
+    pub fn from_format(format: &str) -> Option<OdfAsset> {
+        Some(match format {
+            "pioneer10_odf" => OdfAsset::Pioneer10,
+            "pioneer11_odf" => OdfAsset::Pioneer11,
+            "galileo_odf" => OdfAsset::Galileo,
+            "mro_odf" => OdfAsset::Mro,
+            "odyssey_odf" => OdfAsset::Odyssey,
+            "cassini_odf" => OdfAsset::CassiniOdf,
+            "juno_ocru_odf" => OdfAsset::JunoOcruOdf,
+            "juno_odf" => OdfAsset::JunoOdf,
+            "vex_odf" => OdfAsset::Vex,
+            "mars_express_odf" => OdfAsset::MarsExpress,
+            "magellan_odf" => OdfAsset::Magellan,
+            "mgs_odf" => OdfAsset::Mgs,
+            "pathfinder_odf" => OdfAsset::Pathfinder,
+            "messenger_odf" => OdfAsset::MessengerOdf,
+            "dawn_odf" => OdfAsset::Dawn,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            OdfAsset::Pioneer10 => "pioneer10_odf",
+            OdfAsset::Pioneer11 => "pioneer11_odf",
+            OdfAsset::Galileo => "galileo_odf",
+            OdfAsset::Mro => "mro_odf",
+            OdfAsset::Odyssey => "odyssey_odf",
+            OdfAsset::CassiniOdf => "cassini_odf",
+            OdfAsset::JunoOcruOdf => "juno_ocru_odf",
+            OdfAsset::JunoOdf => "juno_odf",
+            OdfAsset::Vex => "vex_odf",
+            OdfAsset::MarsExpress => "mars_express_odf",
+            OdfAsset::Magellan => "magellan_odf",
+            OdfAsset::Mgs => "mgs_odf",
+            OdfAsset::Pathfinder => "pathfinder_odf",
+            OdfAsset::MessengerOdf => "messenger_odf",
+            OdfAsset::Dawn => "dawn_odf",
+        }
+    }
+
+    pub fn netloc(self) -> &'static str {
+        match self {
+            OdfAsset::Pioneer10 | OdfAsset::Pioneer11 => "spdf.gsfc.nasa.gov",
+            OdfAsset::Galileo | OdfAsset::MessengerOdf => "pds-ppi.igpp.ucla.edu",
+            OdfAsset::Mro
+            | OdfAsset::Odyssey
+            | OdfAsset::Magellan
+            | OdfAsset::Mgs
+            | OdfAsset::Pathfinder => "pds-geosciences.wustl.edu",
+            OdfAsset::CassiniOdf | OdfAsset::JunoOcruOdf | OdfAsset::JunoOdf | OdfAsset::Vex => {
+                "atmos.nmsu.edu"
+            }
+            OdfAsset::MarsExpress => "archives.esac.esa.int",
+            OdfAsset::Dawn => "sbnarchive.psi.edu",
+        }
+    }
+
+    pub fn base_url(self) -> &'static str {
+        match self {
+            OdfAsset::Pioneer10 => {
+                "https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer10/radio/Turyshev20170327_Pioneer-10/DOPPLER"
+            }
+            OdfAsset::Pioneer11 => {
+                "https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/DOPPLER"
+            }
+            OdfAsset::Galileo => "https://pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODF-V1.0/ODF",
+            OdfAsset::Mro => {
+                "https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf"
+            }
+            OdfAsset::Odyssey => "https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1",
+            OdfAsset::CassiniOdf => "https://atmos.nmsu.edu/pdsd/archive/data",
+            OdfAsset::JunoOcruOdf => "https://atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF",
+            OdfAsset::JunoOdf => "https://atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF",
+            OdfAsset::Vex => "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF",
+            OdfAsset::MarsExpress => "https://archives.esac.esa.int/psa/ftp/MARS-EXPRESS/MRS",
+            OdfAsset::Magellan => {
+                "https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/odf"
+            }
+            OdfAsset::Mgs => "https://pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1",
+            OdfAsset::Pathfinder => {
+                "https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1"
+            }
+            OdfAsset::MessengerOdf => "https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf",
+            OdfAsset::Dawn => {
+                "https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-raw-ceres/data-odf"
+            }
+        }
+    }
+
+    pub fn fixed_files(self) -> &'static [&'static str] {
+        match self {
+            OdfAsset::Pioneer10 => PIONEER10_ODF_FILES,
+            OdfAsset::Pioneer11 => PIONEER11_ODF_FILES,
+            _ => &[],
+        }
+    }
+
+    pub fn accepts(self, r: &OdOrbit) -> bool {
+        match self {
+            OdfAsset::Pioneer10 => r.valid && r.scid == 23 && (11..=14).contains(&r.data_type),
+            OdfAsset::Pioneer11 => r.valid && r.scid == 24 && (11..=14).contains(&r.data_type),
+            OdfAsset::Galileo => {
+                let delta_dor = matches!(r.data_type, 1 | 3 | 5 | 6);
+                let doppler = (11..=14).contains(&r.data_type);
+                r.valid && (delta_dor || doppler)
+            }
+            _ => r.valid && (11..=14).contains(&r.data_type),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OdfMergeCensus {
+    pub sources: usize,
+    pub parsed: usize,
+    pub kept: usize,
+    pub skipped: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct OdfRawLoaded {
+    pub rows: Vec<[f64; 9]>,
+    pub uplink_bands: Vec<Option<i64>>,
+    pub census: OdfMergeCensus,
+    pub missing: Vec<String>,
+}
+
+fn odf_tdb_row(
+    r: &OdOrbit,
+    lsk: &crate::archivar::lsk::LeapSeconds,
+) -> Option<([f64; 9], Option<i64>)> {
+    let unix = r.t_since_1950 - ODF_UNIX_1950_OFFSET;
+    let tdb = lsk.unix_to_tdb(unix)?;
+    let row = [
+        tdb,
+        r.observable_hz,
+        r.ref_hz,
+        r.dss_rx as f64,
+        r.dss_tx as f64,
+        r.data_type as f64,
+        r.downlink_band as f64,
+        r.scid as f64,
+        r.compression_s,
+    ];
+    let band = if r.uplink_band == 0 {
+        None
+    } else {
+        Some(r.uplink_band)
+    };
+    Some((row, band))
+}
+
+fn collect_odf_asset_rows(
+    asset: OdfAsset,
+    recs: &[OdOrbit],
+    lsk: &crate::archivar::lsk::LeapSeconds,
+    paired: &mut Vec<([f64; 9], Option<i64>)>,
+    census: &mut OdfMergeCensus,
+) {
+    census.parsed += recs.len();
+    for r in recs {
+        if !asset.accepts(r) {
+            census.skipped += 1;
+            continue;
+        }
+        let Some(row) = odf_tdb_row(r, lsk) else {
+            census.skipped += 1;
+            continue;
+        };
+        paired.push(row);
+        census.kept += 1;
+    }
+}
+
+fn sorted_podf_bands(mut paired: Vec<([f64; 9], Option<i64>)>) -> PodfBands {
+    paired.sort_by(|a, b| a.0[PODF_COL_TDB].total_cmp(&b.0[PODF_COL_TDB]));
+    paired.into_iter().unzip()
+}
+
+pub fn merge_odf_asset_sources(
+    asset: OdfAsset,
+    sources: &[&[u8]],
+    lsk: &crate::archivar::lsk::LeapSeconds,
+) -> (PodfBands, OdfMergeCensus) {
+    let mut census = OdfMergeCensus {
+        sources: sources.len(),
+        ..OdfMergeCensus::default()
+    };
+    let mut paired: Vec<([f64; 9], Option<i64>)> = Vec::new();
+    for bytes in sources {
+        let Some(recs) = parse_odf(bytes) else {
+            continue;
+        };
+        collect_odf_asset_rows(asset, &recs, lsk, &mut paired, &mut census);
+    }
+    (sorted_podf_bands(paired), census)
+}
+
+pub fn parse_odf_asset_bytes(
+    asset: OdfAsset,
+    bytes: &[u8],
+    lsk: &crate::archivar::lsk::LeapSeconds,
+) -> Option<PodfBands> {
+    let recs = parse_odf(bytes)?;
+    let mut census = OdfMergeCensus {
+        sources: 1,
+        ..OdfMergeCensus::default()
+    };
+    let mut paired: Vec<([f64; 9], Option<i64>)> = Vec::new();
+    collect_odf_asset_rows(asset, &recs, lsk, &mut paired, &mut census);
+    Some(sorted_podf_bands(paired))
+}
+
+pub fn odf_asset_series(asset: OdfAsset, bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let lsk = super::embedded_lsk()?;
+    let (rows, _) = parse_odf_asset_bytes(asset, bytes, &lsk)?;
+    Some(observable_series_of(&rows))
+}
+
+pub fn odf_listing_names(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for token in text.split("href=\"") {
+        let Some(end) = token.find('"') else {
+            continue;
+        };
+        let name = &token[..end];
+        if name.to_ascii_uppercase().ends_with(".ODF") {
+            out.push(name.to_string());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn local_odf_source(netloc: &str, name: &str) -> Option<Vec<u8>> {
+    let candidates = [
+        std::path::PathBuf::from("sources").join(netloc).join(name),
+        super::asset_path::raw(netloc, name),
+        std::path::PathBuf::from("sources")
+            .join(netloc)
+            .join("ODF")
+            .join(name),
+        super::asset_path::raw(netloc, &format!("ODF/{name}")),
+    ];
+    for path in candidates {
+        if let Ok(bytes) = std::fs::read(&path) {
+            return Some(bytes);
+        }
+    }
+    None
+}
+
+fn local_odf_names(netloc: &str) -> Vec<String> {
+    let dirs = [
+        std::path::PathBuf::from("sources").join(netloc),
+        super::asset_path::work_root().join("sources").join(netloc),
+    ];
+    let mut out = Vec::new();
+    for dir in dirs {
+        for candidate in [dir.clone(), dir.join("ODF")] {
+            let Ok(entries) = std::fs::read_dir(&candidate) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.to_ascii_uppercase().ends_with(".ODF") && entry.path().is_file() {
+                    out.push(name);
+                }
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn load_odf_asset_sources(
+    asset: OdfAsset,
+    fetch: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> (Vec<(String, Vec<u8>)>, Vec<String>) {
+    let mut sources: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut missing: Vec<String> = Vec::new();
+    let names: Vec<String> = if asset.fixed_files().is_empty() {
+        let local = local_odf_names(asset.netloc());
+        if local.is_empty() {
+            let listing_url = format!("{}/", asset.base_url());
+            let mut names = Vec::new();
+            if let Some(bytes) = fetch(&listing_url) {
+                if let Ok(text) = String::from_utf8(bytes) {
+                    names = odf_listing_names(&text);
+                }
+            }
+            names
+        } else {
+            local
+        }
+    } else {
+        asset
+            .fixed_files()
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect()
+    };
+    for name in names {
+        if let Some(bytes) = local_odf_source(asset.netloc(), &name) {
+            sources.push((name, bytes));
+            continue;
+        }
+        let url = format!("{}/{}", asset.base_url(), name);
+        match fetch(&url) {
+            Some(bytes) => sources.push((name, bytes)),
+            None => missing.push(name),
+        }
+    }
+    (sources, missing)
+}
+
+pub fn load_odf_asset(asset: OdfAsset) -> Result<OdfRawLoaded, String> {
+    let lsk = super::embedded_lsk()
+        .ok_or_else(|| "naif0012 table void — raw ODF time conversion pending".to_string())?;
+    let (sources, missing) = load_odf_asset_sources(asset, &super::fetch_raw_bytes);
+    if sources.is_empty() {
+        return Err(format!("{} raw ODF source void", asset.name()));
+    }
+    let slices: Vec<&[u8]> = sources.iter().map(|(_, bytes)| bytes.as_slice()).collect();
+    let ((rows, uplink_bands), census) = merge_odf_asset_sources(asset, &slices, &lsk);
+    Ok(OdfRawLoaded {
+        rows,
+        uplink_bands,
+        census,
+        missing,
+    })
+}
+
 fn observable_series_of(rows: &[[f64; 9]]) -> Vec<(f64, f64, u32)> {
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
@@ -2315,10 +2680,9 @@ pub fn tnf_rows_bands(bytes: &[u8], lsk: &crate::archivar::lsk::LeapSeconds) -> 
     Some((out, bands))
 }
 
-pub fn tnf_parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let rows = parse_podf_bin(bytes)?;
+pub fn tnf_dt0_series_rows(rows: &[[f64; 9]]) -> Vec<(f64, f64, u32)> {
     let mut out = Vec::with_capacity(rows.len());
-    for r in &rows {
+    for r in rows {
         if r[TNF_ROW_FORMAT] != 0.0 {
             continue;
         }
@@ -2329,7 +2693,59 @@ pub fn tnf_parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         }
         out.push((t, v, TNF_COMP_UL_PHASE));
     }
-    Some(out)
+    out
+}
+
+pub fn tnf_parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let rows = parse_podf_bin(bytes)?;
+    Some(tnf_dt0_series_rows(&rows))
+}
+
+pub fn tnf_parse_series_with_lsk(
+    bytes: &[u8],
+    lsk: &crate::archivar::lsk::LeapSeconds,
+) -> Option<Vec<(f64, f64, u32)>> {
+    let (rows, _) = tnf_rows_bands(bytes, lsk)?;
+    Some(tnf_dt0_series_rows(&rows))
+}
+
+pub fn tnf_parse_series_raw(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let lsk = super::embedded_lsk()?;
+    tnf_parse_series_with_lsk(bytes, &lsk)
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TnfMergeCensus {
+    pub sources: usize,
+    pub parsed: usize,
+    pub kept: usize,
+}
+
+pub fn merge_tnf_sources(
+    sources: &[&[u8]],
+    lsk: &crate::archivar::lsk::LeapSeconds,
+    accept: impl Fn(&[f64; 9]) -> bool,
+) -> (PodfBands, TnfMergeCensus) {
+    let mut census = TnfMergeCensus {
+        sources: sources.len(),
+        ..TnfMergeCensus::default()
+    };
+    let mut paired: Vec<([f64; 9], Option<i64>)> = Vec::new();
+    for bytes in sources {
+        let Some((rows, bands)) = tnf_rows_bands(bytes, lsk) else {
+            continue;
+        };
+        census.parsed += rows.len();
+        for (row, band) in rows.into_iter().zip(bands) {
+            if !accept(&row) {
+                continue;
+            }
+            paired.push((row, band));
+            census.kept += 1;
+        }
+    }
+    paired.sort_by(|a, b| a.0[TNF_ROW_TDB].total_cmp(&b.0[TNF_ROW_TDB]));
+    (paired.into_iter().unzip(), census)
 }
 
 pub fn carrier_phase_rad(cycles: f64) -> Option<f64> {
@@ -2350,10 +2766,9 @@ pub struct TnfPhaseRow {
     pub comp: u32,
 }
 
-pub fn tnf_phase_series(bytes: &[u8]) -> Option<Vec<TnfPhaseRow>> {
-    let rows = parse_podf_bin(bytes)?;
+pub fn tnf_phase_rows(rows: &[[f64; 9]]) -> Vec<TnfPhaseRow> {
     let mut out = Vec::with_capacity(rows.len());
-    for r in &rows {
+    for r in rows {
         if r[TNF_ROW_FORMAT] != 0.0 {
             continue;
         }
@@ -2377,7 +2792,25 @@ pub fn tnf_phase_series(bytes: &[u8]) -> Option<Vec<TnfPhaseRow>> {
             comp: TNF_COMP_UL_PHASE,
         });
     }
-    Some(out)
+    out
+}
+
+pub fn tnf_phase_series(bytes: &[u8]) -> Option<Vec<TnfPhaseRow>> {
+    let rows = parse_podf_bin(bytes)?;
+    Some(tnf_phase_rows(&rows))
+}
+
+pub fn tnf_phase_series_with_lsk(
+    bytes: &[u8],
+    lsk: &crate::archivar::lsk::LeapSeconds,
+) -> Option<Vec<TnfPhaseRow>> {
+    let (rows, _) = tnf_rows_bands(bytes, lsk)?;
+    Some(tnf_phase_rows(&rows))
+}
+
+pub fn tnf_phase_series_raw(bytes: &[u8]) -> Option<Vec<TnfPhaseRow>> {
+    let lsk = super::embedded_lsk()?;
+    tnf_phase_series_with_lsk(bytes, &lsk)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3565,5 +3998,338 @@ mod tests {
         let ramps = parse_odf_ramps(&block).expect("the block parses");
         assert_eq!(ramps.len(), 1);
         assert!((ramps[0].start_freq_hz - 7_167_991_440.0).abs() < 1.0e-6);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn raw_orbit_words(
+        t_since_1950: f64,
+        observable_hz: f64,
+        ref_hz: f64,
+        scid: i64,
+        data_type: i64,
+        downlink_band: i64,
+        uplink_band: i64,
+        valid: bool,
+        compression_s: f64,
+    ) -> [u32; 9] {
+        let mut w = [0u32; 9];
+        let t_int = t_since_1950.floor();
+        let t_frac = ((t_since_1950 - t_int) * 1.0e9).round() as i64;
+        w[0] = t_int as u32;
+        let ob_int = observable_hz.trunc();
+        let ob_frac = ((observable_hz - ob_int) * 1.0e9).round() as i64;
+        w[2] = ob_int as i64 as u32;
+        w[3] = ob_frac as i64 as u32;
+        set_bits(&mut w, 33, 64, t_frac);
+        set_bits(&mut w, 129, 131, 1);
+        set_bits(&mut w, 132, 138, 63);
+        set_bits(&mut w, 139, 145, 0);
+        set_bits(&mut w, 148, 149, downlink_band);
+        set_bits(&mut w, 150, 155, data_type);
+        set_bits(&mut w, 161, 167, scid);
+        set_bits(&mut w, 187, 188, uplink_band);
+        set_bits(&mut w, 200, 200, if valid { 0 } else { 1 });
+        set_bits(&mut w, 201, 224, (compression_s * 100.0).round() as i64);
+        let ref_tens = (ref_hz / 10.0).floor() as i64;
+        let ref_tenths = ((ref_hz - ref_tens as f64 * 10.0) / 0.1).round() as i64;
+        set_bits(&mut w, 225, 256, ref_tens);
+        set_bits(&mut w, 257, 264, ref_tenths);
+        w
+    }
+
+    fn raw_odf_block(records: &[[u32; 9]]) -> Vec<u8> {
+        let mut block = vec![0u8; PHYSICAL_RECORD];
+        put_header(&mut block, 0, PK_FILE_LABEL, 0);
+        put_header(&mut block, 2, PK_IDENTIFIER, 2);
+        put_header(&mut block, 4, PK_ORBIT_HEADER, 4);
+        for (i, words) in records.iter().enumerate() {
+            put_words(&mut block, 5 + i, *words);
+        }
+        let mut eof = [0u32; 9];
+        eof[0] = PK_SUMMARY;
+        put_words(&mut block, 5 + records.len(), eof);
+        block
+    }
+
+    #[test]
+    fn raw_odf_merge_keeps_filter_bands_and_tdb_values_in_order() {
+        let lsk = crate::archivar::embedded_lsk().expect("naif0012 parses");
+        let source_a = raw_odf_block(&[
+            raw_orbit_words(
+                1_812_103_240.0,
+                520_386.895,
+                2_299_812_410.7,
+                23,
+                12,
+                2,
+                1,
+                true,
+                60.0,
+            ),
+            raw_orbit_words(
+                1_812_103_241.0,
+                520_386.900,
+                2_299_812_410.7,
+                24,
+                12,
+                2,
+                1,
+                true,
+                60.0,
+            ),
+            raw_orbit_words(
+                1_812_103_242.0,
+                520_386.901,
+                2_299_812_410.7,
+                23,
+                1,
+                2,
+                1,
+                true,
+                60.0,
+            ),
+            raw_orbit_words(
+                1_812_103_243.0,
+                520_386.902,
+                2_299_812_410.7,
+                23,
+                12,
+                2,
+                1,
+                false,
+                60.0,
+            ),
+        ]);
+        let source_b = raw_odf_block(&[raw_orbit_words(
+            1_812_100_000.0,
+            520_000.125,
+            2_299_812_410.7,
+            23,
+            11,
+            1,
+            0,
+            true,
+            120.0,
+        )]);
+
+        let ((rows, bands), census) = merge_odf_asset_sources(
+            OdfAsset::Pioneer10,
+            &[&source_a, &source_b, b"not an odf block"],
+            &lsk,
+        );
+        assert_eq!(census.sources, 3);
+        assert_eq!(census.parsed, 5);
+        assert_eq!(census.kept, 2);
+        assert_eq!(census.skipped, 3);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(bands, vec![None, Some(1)]);
+
+        let t_b = lsk
+            .unix_to_tdb(1_812_100_000.0 - ODF_UNIX_1950_OFFSET)
+            .expect("TDB conversion");
+        let t_a = lsk
+            .unix_to_tdb(1_812_103_240.0 - ODF_UNIX_1950_OFFSET)
+            .expect("TDB conversion");
+        assert!((rows[0][PODF_COL_TDB] - t_b).abs() < 1.0e-9);
+        assert!((rows[1][PODF_COL_TDB] - t_a).abs() < 1.0e-9);
+        assert!(rows[0][PODF_COL_TDB] < rows[1][PODF_COL_TDB]);
+
+        assert!((rows[0][1] - 520_000.125).abs() < 1.0e-9);
+        assert!((rows[0][2] - 2_299_812_410.7).abs() < 1.0e-6);
+        assert_eq!(rows[0][3], 63.0);
+        assert_eq!(rows[0][4], 0.0);
+        assert_eq!(rows[0][5], 11.0);
+        assert_eq!(rows[0][6], 1.0);
+        assert_eq!(rows[0][7], 23.0);
+        assert_eq!(rows[0][8], 120.0);
+
+        assert!((rows[1][1] - 520_386.895).abs() < 1.0e-9);
+        assert!((rows[1][2] - 2_299_812_410.7).abs() < 1.0e-6);
+        assert_eq!(rows[1][3], 63.0);
+        assert_eq!(rows[1][4], 0.0);
+        assert_eq!(rows[1][5], 12.0);
+        assert_eq!(rows[1][6], 2.0);
+        assert_eq!(rows[1][7], 23.0);
+        assert_eq!(rows[1][8], 60.0);
+    }
+
+    #[test]
+    fn raw_odf_galileo_accepts_delta_dor_and_doppler_modes_only() {
+        let lsk = crate::archivar::embedded_lsk().expect("naif0012 parses");
+        let mut recs = Vec::new();
+        for (i, dt) in [1i64, 2, 3, 5, 6, 11, 12, 13, 14, 15]
+            .into_iter()
+            .enumerate()
+        {
+            recs.push(raw_orbit_words(
+                1_500_000_000.0 + i as f64 * 60.0,
+                4_000.0 + i as f64,
+                2_295_000_000.0,
+                77,
+                dt,
+                1,
+                1,
+                true,
+                900.0,
+            ));
+        }
+        let block = raw_odf_block(&recs);
+        let ((rows, _), census) = merge_odf_asset_sources(OdfAsset::Galileo, &[&block], &lsk);
+        assert_eq!(census.parsed, 10);
+        assert_eq!(census.kept, 8);
+        assert_eq!(census.skipped, 2);
+        let dts: Vec<i64> = rows.iter().map(|r| r[5] as i64).collect();
+        assert_eq!(dts, vec![1, 3, 5, 6, 11, 12, 13, 14]);
+        assert_eq!(rows[0][7], 77.0);
+        assert!((rows[0][1] - 4_000.0).abs() < 1.0e-9);
+    }
+
+    #[test]
+    fn odf_listing_names_takes_only_odf_hrefs_sorted_and_unique() {
+        let html = r#"<a href="6256256A.ODF">a</a><a href="6199199A.ODF">b</a>
+<a href="6199199A.ODF">dup</a><a href="../">up</a><a href="readme.txt">x</a>"#;
+        assert_eq!(
+            odf_listing_names(html),
+            vec!["6199199A.ODF".to_string(), "6256256A.ODF".to_string()]
+        );
+        assert!(
+            OdfAsset::Pioneer10
+                .fixed_files()
+                .iter()
+                .all(|name| !name.ends_with(".bin"))
+        );
+        assert!(
+            OdfAsset::Pioneer11
+                .fixed_files()
+                .iter()
+                .all(|name| !name.ends_with(".bin"))
+        );
+    }
+
+    #[test]
+    fn odf_asset_format_map_covers_remaining_raw_sources() {
+        let formats = [
+            "pioneer10_odf",
+            "pioneer11_odf",
+            "galileo_odf",
+            "mro_odf",
+            "odyssey_odf",
+            "cassini_odf",
+            "juno_ocru_odf",
+            "juno_odf",
+            "vex_odf",
+            "mars_express_odf",
+            "magellan_odf",
+            "mgs_odf",
+            "pathfinder_odf",
+            "messenger_odf",
+            "dawn_odf",
+        ];
+        for format in formats {
+            let asset = OdfAsset::from_format(format).expect("known ODF format");
+            assert_eq!(asset.name(), format);
+            assert!(!asset.base_url().ends_with(".bin"));
+        }
+        assert_eq!(OdfAsset::from_format("odf_serie"), None);
+
+        let valid = OdOrbit {
+            t_since_1950: 1_500_000_000.0,
+            observable_hz: 520_000.0,
+            dss_rx: 63,
+            dss_tx: 0,
+            data_type: 12,
+            downlink_band: 2,
+            uplink_band: 1,
+            valid: true,
+            scid: 74,
+            ref_hz: 2.299e9,
+            compression_s: 60.0,
+        };
+        assert!(OdfAsset::Mro.accepts(&valid));
+        let delta_dor = OdOrbit {
+            data_type: 1,
+            ..valid
+        };
+        assert!(!OdfAsset::Mro.accepts(&delta_dor));
+        assert!(OdfAsset::Galileo.accepts(&delta_dor));
+        let wrong_scid = OdOrbit { scid: 24, ..valid };
+        assert!(!OdfAsset::Pioneer10.accepts(&wrong_scid));
+        let invalid = OdOrbit {
+            valid: false,
+            ..valid
+        };
+        assert!(!OdfAsset::Mro.accepts(&invalid));
+    }
+
+    #[test]
+    fn raw_odf_asset_series_reads_observable_without_podf_bin() {
+        let lsk = crate::archivar::embedded_lsk().expect("naif0012 parses");
+        let block = raw_odf_block(&[
+            raw_orbit_words(
+                1_400_000_000.0,
+                321.5,
+                2_293_000_000.0,
+                74,
+                12,
+                2,
+                1,
+                true,
+                60.0,
+            ),
+            raw_orbit_words(
+                1_400_000_060.0,
+                322.25,
+                2_293_000_000.0,
+                74,
+                1,
+                2,
+                1,
+                true,
+                60.0,
+            ),
+        ]);
+        let (rows, bands) =
+            parse_odf_asset_bytes(OdfAsset::Mro, &block, &lsk).expect("raw MRO ODF block parses");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(bands, vec![Some(1)]);
+        assert_eq!(rows[0][1], 321.5);
+        assert_eq!(rows[0][5], 12.0);
+        assert_eq!(rows[0][7], 74.0);
+
+        let series = odf_asset_series(OdfAsset::Mro, &block).expect("raw series");
+        assert_eq!(series.len(), 1);
+        assert_eq!(series[0].1, 321.5);
+        assert_eq!(series[0].2, COMP_OBSERVABLE);
+        assert!(odf_asset_series(OdfAsset::Mro, b"X").is_none());
+    }
+
+    #[test]
+    fn raw_tnf_series_and_phase_rows_read_dt0_with_real_values() {
+        let lsk = test_lsk();
+        let bytes = unhex(NHREX_TNF_HEAD_2);
+        let rows = tnf_parse_series_with_lsk(&bytes, &lsk).expect("raw TNF DT0 series");
+        assert_eq!(rows.len(), 2);
+        let phase = 0x0042cd06u32 as f64 * 4_294_967_296.0
+            + 0x3881085au32 as f64
+            + 0x59b3cfd9u32 as f64 / 4_294_967_296.0;
+        assert_eq!(rows[0].1, phase);
+        assert_eq!(rows[0].2, TNF_COMP_UL_PHASE);
+        assert!(rows[0].0 < rows[1].0);
+
+        let phase_rows = tnf_phase_series_with_lsk(&bytes, &lsk).expect("raw TNF phase rows");
+        assert_eq!(phase_rows.len(), 2);
+        assert_eq!(phase_rows[0].value, phase);
+        assert!(phase_rows[0].freq > 0.0);
+        assert!(phase_rows[0].phase.is_some());
+
+        let ((merged, bands), census) =
+            merge_tnf_sources(&[&bytes], &lsk, |r| r[TNF_ROW_FORMAT] == 0.0);
+        assert_eq!(census.sources, 1);
+        assert_eq!(census.parsed, 2);
+        assert_eq!(census.kept, 2);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(bands, vec![Some(2), Some(2)]);
+        assert!(tnf_parse_series_raw(b"X").is_none());
+        assert!(tnf_phase_series_raw(b"X").is_none());
     }
 }

@@ -1,4 +1,4 @@
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, parse_star_record, star_stride};
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow::bayestar::{
     ASSET_HEADER_LEN, BE19_BINS, BE19_DMU, BE19_MU0, Be19Row, REC_BYTES, build_index, decode_rec,
     ebv_at, index_add, index_sort, leaf_record, mu_of_r_pc, parse_header,
@@ -918,12 +918,12 @@ fn main() {
     let planck_path = arg_value(&args, "--planck");
     let Some(map_path) = arg_value(&args, "--map") else {
         eprintln!(
-            "usage: dust_cleaning_3d_probe --map <bayestar.be19> --stars <dr3_stars.bin> [--slice <m_lo> <m_hi>] [--control [--planck <planck_dust_av_rq_n512.json>]]"
+            "usage: dust_cleaning_3d_probe --map <bayestar.be19> --stars <dr3_stars.tsv> [--slice <m_lo> <m_hi>] [--control [--planck <planck_dust_av_rq_n512.json>]]"
         );
         std::process::exit(1);
     };
     let Some(stars_path) = arg_value(&args, "--stars") else {
-        eprintln!("--stars <dr3_stars.bin>: the star sample is never silent");
+        eprintln!("--stars <dr3_stars.tsv>: the star sample is never silent");
         std::process::exit(1);
     };
     let (slice_lo, slice_hi) = match args.iter().position(|a| a == "--slice") {
@@ -989,16 +989,12 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let stride = match star_stride(&star_bytes) {
-        Some(s) => s,
-        None => {
-            eprintln!(
-                "star bin {} bytes: no {}-byte records — the probe stays dark",
-                star_bytes.len(),
-                STAR_RECORD_BYTES
-            );
-            std::process::exit(1);
-        }
+    let Some(records) = parse_star_tsv(&star_bytes) else {
+        eprintln!(
+            "star table {} bytes: no measured TSV header/columns — the probe stays dark",
+            star_bytes.len()
+        );
+        std::process::exit(1);
     };
 
     let mut s = FieldSample {
@@ -1036,10 +1032,7 @@ fn main() {
         grid: Vec::with_capacity(1 << 17),
     };
 
-    for chunk in star_bytes.chunks_exact(stride) {
-        let Some(rec) = parse_star_record(chunk) else {
-            continue;
-        };
+    for rec in records {
         if !(rec.mag.is_finite() && rec.mag > 0.0 && rec.mag < 30.0) {
             continue;
         }

@@ -35,9 +35,9 @@ html, body { height: 100%; background: #000; color: #c4b9a8; font-family: system
 // next to this page as omegaflow_bg.wasm.
 // Loaded dynamically so a missing bundle stays an honest black, not a blank page.
 
-const CATALOG_EPOCH_YR = 2016.0;       // Gaia DR3 reference epoch (dr3_stars.bin).
+const CATALOG_EPOCH_YR = 2016.0;       // Gaia DR3 reference epoch (dr3_stars.tsv).
                                        // The register declares catalog_epoch 2016.0
-                                       // (phi/sources.tsv, dr3_stars.bin) — Mountain's
+                                       // (phi/sources.tsv, dr3_stars.tsv) — Mountain's
                                        // verdict, applied 2026-10-06 (was 2000.0).
 const J2000_UNIX_S = 946728000;        // 2000-01-01T12:00:00 UTC — the query time origin
                                        // on UNIX (distinct from the catalog epoch)
@@ -47,7 +47,7 @@ const J2000_UNIX_S = 946728000;        // 2000-01-01T12:00:00 UTC — the query 
 // (membrane_bodies.txt) and the synthesized finite-extent body anchors
 // (all_body_anchor_samples) are removed — they reversed the Atom-8 object
 // tilgung (survey-2026-10-08-sonnen-render-archaeologie §3/§5). The star
-// catalog (dr3_stars.bin), a measured hull, is the field until the measured
+// catalog (dr3_stars.tsv), a measured hull, is the field until the measured
 // force-field asset (the enclosure query at the SSB) exists.
 
 // The exposure is data-carried, never body-carried: the carrier is the wire's
@@ -674,7 +674,7 @@ async function boot() {
 
   status("loading stars…");
   await paint();
-  const stars = await fetchBytes("/dr3_stars.bin", "loading stars…");
+  const stars = await fetchBytes("/dr3_stars.tsv", "loading stars…");
   if (stars) {
     lookup.add_stars(stars, CATALOG_EPOCH_YR);
   } else {

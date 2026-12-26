@@ -1,11 +1,11 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::cdn::keep_local;
 use omegaflow::gaia_sso::{
-    GAIA_SSO_TABLE, GAIA_TAP_SYNC, GaiaBody, parse_bin, parse_observation_csv, tno_table, write_bin,
+    GAIA_SSO_TABLE, GAIA_TAP_SYNC, GaiaBody, parse_observation_csv, tno_table,
 };
 use std::process::Command;
 const CDN_RELEASE: &str = "gea.esac.esa.int";
-const DEFAULT_OUT: &str = "sources/gea.esac.esa.int/gaia_sso_tno.bin";
+const DEFAULT_OUT: &str = "sources/gea.esac.esa.int/gaia_sso_tno.csv";
 
 const SELECT_COLUMNS: &str = "number_mp, epoch_utc, ra, dec, ra_error_random, dec_error_random, ra_error_systematic, dec_error_systematic";
 
@@ -64,7 +64,7 @@ fn main() {
             }
             "--ci-mode" => ci_mode = true,
             "--help" | "-h" => {
-                println!("usage: gaia_sso_compiler [--out <gaia_sso_tno.bin>] [--ci-mode]");
+                println!("usage: gaia_sso_compiler [--out <gaia_sso_tno.csv>] [--ci-mode]");
                 return;
             }
             _ => {}
@@ -77,7 +77,8 @@ fn main() {
         );
         std::process::exit(1);
     };
-    let mut all: Vec<GaiaBody> = Vec::new();
+    let mut header: Option<String> = None;
+    let mut raw_rows = String::new();
     let mut total_rows = 0usize;
     let mut total_emitted = 0usize;
     for (name, number_mp) in tno_table() {
@@ -115,11 +116,19 @@ fn main() {
                 );
                 total_rows += counts.rows;
                 total_emitted += counts.emitted;
-                for b in bodies {
-                    match all.iter_mut().find(|g| g.number_mp == b.number_mp) {
-                        Some(g) => g.transits.extend(b.transits),
-                        None => all.push(b),
+                let _: Vec<GaiaBody> = bodies;
+                let mut lines = text.lines();
+                if let Some(h) = lines.next() {
+                    if header.is_none() {
+                        header = Some(h.to_string());
                     }
+                }
+                for line in lines {
+                    if line.trim().is_empty() {
+                        continue;
+                    }
+                    raw_rows.push_str(line);
+                    raw_rows.push('\n');
                 }
             }
             None => {
@@ -130,39 +139,38 @@ fn main() {
             }
         }
     }
-    println!(
-        "gaia_sso: bodies {} | rows {total_rows} | emitted {total_emitted}",
-        all.len()
-    );
-    let bytes = match write_bin(&all) {
-        Some(b) => b,
-        None => {
-            eprintln!("gaia_sso: the measured transits do not encode to the fixed-stride asset");
+    let Some(header) = header else {
+        eprintln!("gaia_sso: no CSV header was measured — the asset stays unwritten");
+        std::process::exit(1);
+    };
+    let combined = format!("{header}\n{raw_rows}");
+    let parsed = match parse_observation_csv(&combined, &lsk) {
+        Some((bodies, counts)) if counts.emitted == total_emitted && !bodies.is_empty() => bodies,
+        _ => {
+            eprintln!(
+                "gaia_sso: the combined raw CSV does not roundtrip to the measured transits — the asset stays unverified"
+            );
             std::process::exit(1);
         }
     };
+    println!(
+        "gaia_sso: bodies {} | rows {total_rows} | emitted {total_emitted}",
+        parsed.len()
+    );
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out_path, &bytes).is_err() {
+    if std::fs::write(&out_path, combined.as_bytes()).is_err() {
         eprintln!("gaia_sso: write {} returned void", out_path);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            let transits: usize = parsed.iter().map(|b| b.transits.len()).sum();
-            println!(
-                "gaia_sso: {} B -> {} ({} bodies, {transits} transits, roundtrip verified)",
-                bytes.len(),
-                out_path,
-                parsed.len()
-            );
-        }
-        None => {
-            eprintln!("gaia_sso: roundtrip parse void — the bin stays unverified");
-            std::process::exit(1);
-        }
-    }
+    let transits: usize = parsed.iter().map(|b| b.transits.len()).sum();
+    println!(
+        "gaia_sso: {} B -> {} ({} bodies, {transits} transits, raw CSV verified)",
+        combined.len(),
+        out_path,
+        parsed.len()
+    );
     if ci_mode && !keep_local(CDN_RELEASE, &out_path) {
         eprintln!("gaia_sso: {} did not reach the CDN", out_path);
         std::process::exit(1);

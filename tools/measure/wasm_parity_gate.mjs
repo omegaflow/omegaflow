@@ -9,7 +9,7 @@ const arg = (name, def) => {
 };
 
 const pkgDir = arg("--pkg", "pkg");
-const stars = arg("--stars", "data/ssd.jpl.nasa.gov/dr3_stars.bin");
+const stars = arg("--stars", "data/ssd.jpl.nasa.gov/dr3_stars.tsv");
 const epoch = Number(arg("--epoch", "2000.0"));
 const now = Number(arg("--now", "8.443618e8"));
 const scratch = process.env.TMPDIR || "scratch";

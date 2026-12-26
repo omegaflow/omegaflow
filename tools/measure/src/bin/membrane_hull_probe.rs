@@ -136,7 +136,7 @@ fn usage() {
         "  the three ingress paths are driven against one resting presence hull — rho_star = C_LIGHT*(now - star_epoch_min) + pad, the center read from the resting presence slot (enclosure_presences of an empty presence map)"
     );
     println!(
-        "  defaults: eph-dir data/ssd.jpl.nasa.gov, stars data/ssd.jpl.nasa.gov/dr3_stars.bin, dastcom data/ssd.jpl.nasa.gov/dastcom_asteroids.bin, sources phi/measurements.φ, pad 1.0, now = the embedded-LSK system TDB (a missing input leaves that line pending (nicht_gemessen) — never fabricated)"
+        "  defaults: eph-dir data/ssd.jpl.nasa.gov, stars data/ssd.jpl.nasa.gov/dr3_stars.tsv, dastcom data/ssd.jpl.nasa.gov/dastcom_asteroids.bin, sources phi/measurements.φ, pad 1.0, now = the embedded-LSK system TDB (a missing input leaves that line pending (nicht_gemessen) — never fabricated)"
     );
 }
 
@@ -152,7 +152,7 @@ fn main() {
     };
     let stars_path = match arg_value(&args, "--stars") {
         Some(p) => p,
-        None => "sources/ssd.jpl.nasa.gov/dr3_stars.bin".to_string(),
+        None => "sources/ssd.jpl.nasa.gov/dr3_stars.tsv".to_string(),
     };
     let dastcom_path = match arg_value(&args, "--dastcom") {
         Some(p) => p,

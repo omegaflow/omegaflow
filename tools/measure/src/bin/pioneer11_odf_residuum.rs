@@ -4,7 +4,7 @@ use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
     light_time_worldline, parse_exact_ephemeris_named,
 };
-use omegaflow::odf::{parse_p11r_bin, parse_podf_bin, write_p11r_bin};
+use omegaflow::odf::{OdfAsset, load_odf_asset, parse_p11r_bin, write_p11r_bin};
 use omegaflow::odp::{C, downlink_rate_core, dsn_host, dsn_station, station_velocity};
 
 const SC_BODY: &str = "pioneer11_daily";
@@ -285,15 +285,21 @@ fn main() {
         eprintln!("p11-resid: dsn host declaration void");
         return;
     };
-    let podf = "sources/spdf.gsfc.nasa.gov/pioneer11_odf.bin";
-    let Ok(bytes) = std::fs::read(podf) else {
-        eprintln!("p11-resid PODF bin void ({podf})");
-        return;
+    let loaded = match load_odf_asset(OdfAsset::Pioneer11) {
+        Ok(loaded) => loaded,
+        Err(reason) => {
+            eprintln!("p11-resid raw ODF void ({reason})");
+            return;
+        }
     };
-    let Some(records) = parse_podf_bin(&bytes) else {
-        eprintln!("p11-resid PODF bin parse void");
-        return;
-    };
+    for name in &loaded.missing {
+        eprintln!("p11-resid raw ODF source absent: {name}");
+    }
+    let records = loaded.rows;
+    eprintln!(
+        "p11-resid raw ODF: {} sources, {} parsed, {} kept ({} skipped)",
+        loaded.census.sources, loaded.census.parsed, loaded.census.kept, loaded.census.skipped
+    );
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, SC_BODY] {
         let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");

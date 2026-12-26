@@ -1,5 +1,5 @@
 use omegaflow::archivar::json::{JsonVal, jnum, jstr, parse_json};
-use omegaflow::archivar::spatial::{STAR_RECORD_BYTES, parse_star_record, star_stride};
+use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow_measure::weberin::deredden::build_star_index;
 use std::collections::HashSet;
 
@@ -129,11 +129,6 @@ fn median_sorted(v: &[f64]) -> Option<f64> {
     }
 }
 
-fn record_plx(chunk: &[u8]) -> Option<f64> {
-    let bytes: [u8; 4] = chunk.get(24..28)?.try_into().ok()?;
-    Some(f32::from_le_bytes(bytes) as f64)
-}
-
 fn field_list(args: &[String], flag: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut taking = false;
@@ -242,7 +237,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(stars_path) = arg_after(&args, "--stars") else {
         eprintln!(
-            "usage: transient_distance_fraction --stars <dr3_stars.bin> --objects <alerts.json> [--objects <more.json> ...] --radius <arcsec> [--radius <arcsec> ...]"
+            "usage: transient_distance_fraction --stars <dr3_stars.tsv> --objects <alerts.json> [--objects <more.json> ...] --radius <arcsec> [--radius <arcsec> ...]"
         );
         return;
     };
@@ -276,21 +271,34 @@ fn main() {
             return;
         }
     };
-    let Some(stride) = star_stride(&star_bytes) else {
+    if parse_star_tsv(&star_bytes).is_none() {
         eprintln!(
-            "star bin {} bytes: no {}-byte records — the catalog stays unread",
-            star_bytes.len(),
-            STAR_RECORD_BYTES
+            "star table {} bytes: no measured TSV header/columns — the catalog stays unread",
+            star_bytes.len()
         );
         return;
+    }
+    let Ok(text) = std::str::from_utf8(&star_bytes) else {
+        return;
     };
-    let n_records = star_bytes.len() / stride;
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let Some(header) = lines.next() else {
+        return;
+    };
+    let delim = if header.contains('\t') { '\t' } else { ',' };
+    let cols: Vec<&str> = header.split(delim).map(str::trim).collect();
+    let Some(i_plx) = cols.iter().position(|c| *c == "plx_mas") else {
+        eprintln!("star table carries no plx_mas column — the catalog stays unread");
+        return;
+    };
+    let n_records = lines.clone().count();
     let mut parsed = 0usize;
     let mut plx_nonpositive = 0usize;
     let mut plx_nonfinite = 0usize;
     let mut other_skip = 0usize;
-    for chunk in star_bytes.chunks_exact(stride) {
-        let Some(plx) = record_plx(chunk) else {
+    for line in lines {
+        let cells: Vec<&str> = line.split(delim).map(str::trim).collect();
+        let Some(plx) = cells.get(i_plx).and_then(|s| s.parse::<f64>().ok()) else {
             other_skip += 1;
             continue;
         };
@@ -298,7 +306,8 @@ fn main() {
             plx_nonfinite += 1;
         } else if plx <= 0.0 {
             plx_nonpositive += 1;
-        } else if parse_star_record(chunk).is_none() {
+        } else if parse_star_tsv(format!("{header}\n{line}\n").as_bytes()).is_none_or(|v| v.is_empty())
+        {
             other_skip += 1;
         } else {
             parsed += 1;

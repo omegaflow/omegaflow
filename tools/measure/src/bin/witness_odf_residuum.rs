@@ -11,7 +11,7 @@ use omegaflow::mathematikerin::receiver::{
 };
 use omegaflow::mathematikerin::tropo::slant_delay_m;
 use omegaflow::odf::{
-    odf_turn_ratio, parse_p11r_bin, parse_podf_bin_bands, ref_uplink_hz, write_p11r_bin,
+    OdfAsset, load_odf_asset, odf_turn_ratio, parse_p11r_bin, ref_uplink_hz, write_p11r_bin,
 };
 use omegaflow::odp::{dsn_host, dsn_station};
 
@@ -54,26 +54,23 @@ fn tropo_slant_m(product: &Vmf3Product, station_km: [f64; 3], target_km: [f64; 3
 #[derive(Clone, Copy)]
 struct Witness {
     body: &'static str,
-    odf_path: &'static str,
+    asset: OdfAsset,
     residuum_path: &'static str,
     tag: &'static str,
-    parser: fn(&[u8]) -> Option<(Vec<[f64; 9]>, Vec<Option<i64>>)>,
 }
 
 const WITNESSES: [Witness; 2] = [
     Witness {
         body: "pioneer10_daily",
-        odf_path: "sources/spdf.gsfc.nasa.gov/pioneer10_odf.bin",
+        asset: OdfAsset::Pioneer10,
         residuum_path: "sources/spdf.gsfc.nasa.gov/pioneer10_residuum.bin",
         tag: "w10-resid",
-        parser: parse_podf_bin_bands,
     },
     Witness {
         body: "galileo_e1",
-        odf_path: "sources/pds-ppi.igpp.ucla.edu/galileo_odf.bin",
+        asset: OdfAsset::Galileo,
         residuum_path: "sources/pds-ppi.igpp.ucla.edu/galileo_residuum.bin",
         tag: "gal-resid",
-        parser: parse_podf_bin_bands,
     },
 ];
 
@@ -104,7 +101,7 @@ const BEAT_BOUND: f64 = 5.0e5;
 
 const METRES_PER_KM: f64 = 1000.0;
 
-const ODF_DOPPLER_CONVENTION: &str = "the ODF observable is a residual frequency in Hz; the receiver chain returns an absolute downlink observable_hz, so the comparable modeled residual is observable_hz - f_ref_hz * turn_ratio; the per-pass fit consumes the equivalent two-way range-rate (nominal_hz - observable_hz) * C_LIGHT / nominal_hz with nominal_hz = f_ref_hz * turn_ratio (positive receding, m/s), which is the retired downlink_rate_core + uplink_rate sum; f_ref_hz = ref_uplink_hz(data_type, odf_ref_hz); turn_ratio follows the (uplink, downlink) band pair per JPL 810-005 module 201 Rev F Table 1 (S/S 240/221, S/X 880/221, X/S 240/749, X/X 880/749); the uplink band id travels in the companion BND1 section of the ODF bin (pending (nicht_gemessen) -> no model, 0 honored) — the downlink band alone does not determine the ratio (channel 28: S- or X-uplink with a coherent X-downlink); a one-way observation (data_type 11) uses the chain's downlink_hz leg; station and target ICRS vectors are metres and are scaled into km for the receiver chain; the gravitator worldline is declared per act (--gravitator <body>, loaded from ephemeris_<body>.bin) at the bounce epoch; the Shapiro GM is GM_SUN_M3_S2";
+const ODF_DOPPLER_CONVENTION: &str = "the ODF observable is a residual frequency in Hz; the receiver chain returns an absolute downlink observable_hz, so the comparable modeled residual is observable_hz - f_ref_hz * turn_ratio; the per-pass fit consumes the equivalent two-way range-rate (nominal_hz - observable_hz) * C_LIGHT / nominal_hz with nominal_hz = f_ref_hz * turn_ratio (positive receding, m/s), which is the retired downlink_rate_core + uplink_rate sum; f_ref_hz = ref_uplink_hz(data_type, odf_ref_hz); turn_ratio follows the (uplink, downlink) band pair per JPL 810-005 module 201 Rev F Table 1 (S/S 240/221, S/X 880/221, X/S 240/749, X/X 880/749); the uplink band id travels with each raw ODF orbit record (pending (nicht_gemessen) -> no model, 0 honored) — the downlink band alone does not determine the ratio (channel 28: S- or X-uplink with a coherent X-downlink); a one-way observation (data_type 11) uses the chain's downlink_hz leg; station and target ICRS vectors are metres and are scaled into km for the receiver chain; the gravitator worldline is declared per act (--gravitator <body>, loaded from ephemeris_<body>.bin) at the bounce epoch; the Shapiro GM is GM_SUN_M3_S2";
 
 fn jd_date(tdb: f64) -> String {
     let jd = tdb / 86400.0 + 2451545.0;
@@ -369,15 +366,22 @@ fn run(witness: Witness, gravitator: &str) {
             "{tag} tropo grid: {VMF3_GRID_PATH} pending (nicht_gemessen) or unparsed — the troposphere stays pending (nicht_gemessen) (named, 0 honored)"
         ),
     }
-    let podf = witness.odf_path;
-    let Ok(bytes) = std::fs::read(podf) else {
-        eprintln!("{tag} ODF bin void ({podf})");
-        return;
+    let loaded = match load_odf_asset(witness.asset) {
+        Ok(loaded) => loaded,
+        Err(reason) => {
+            eprintln!("{tag} raw ODF void ({reason})");
+            return;
+        }
     };
-    let Some((records, bands)) = (witness.parser)(&bytes) else {
-        eprintln!("{tag} ODF bin parse void ({podf})");
-        return;
-    };
+    for name in &loaded.missing {
+        eprintln!("{tag} raw ODF source absent: {name}");
+    }
+    eprintln!(
+        "{tag} raw ODF: {} sources, {} parsed, {} kept ({} skipped)",
+        loaded.census.sources, loaded.census.parsed, loaded.census.kept, loaded.census.skipped
+    );
+    let records = loaded.rows;
+    let bands = loaded.uplink_bands;
     let mut eph: HashMap<String, BodyEphemeris> = HashMap::new();
     for body in [host, sc_body, gravitator] {
         let p = format!("sources/ssd.jpl.nasa.gov/ephemeris_{body}.slice");
@@ -885,11 +889,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn witness_source_names_registered_bodies() {
-        for name in ["pioneer10_daily", "galileo_e1"] {
+    fn witness_source_names_registered_raw_odf_assets() {
+        let expected = [
+            ("pioneer10_daily", OdfAsset::Pioneer10),
+            ("galileo_e1", OdfAsset::Galileo),
+        ];
+        for (name, asset) in expected {
             let w = witness_source(name).expect("registered body resolves");
             assert_eq!(w.body, name);
-            assert!(w.odf_path.ends_with(".bin"));
+            assert_eq!(w.asset, asset);
             assert!(w.residuum_path.ends_with(".bin"));
         }
         assert!(witness_source("unregistered_body").is_none());

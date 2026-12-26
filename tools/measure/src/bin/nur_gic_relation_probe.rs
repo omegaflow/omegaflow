@@ -1,10 +1,10 @@
-use omegaflow::archivar::geo::{GeoRec, MAGIC_GIC, parse_bin};
+use omegaflow::archivar::fmi::{self, GicGrain};
+use omegaflow::archivar::geo::GeoRec;
 use omegaflow::archivar::{fetch_asset_bytes, fetch_raw};
 use omegaflow::lsk::days_from_civil;
 use std::collections::BTreeMap;
 
 const NUR_BASE: &str = "https://space.fmi.fi/image/www/data_download.php";
-const GIC_HOURLY_URL: &str = "space.fmi.fi/fmi_gic.bin";
 const DAY_S: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
@@ -225,11 +225,13 @@ fn main() {
     }
     let nur_hour = hourly_peak_from_samples(&dbdt);
 
-    let gic_recs =
-        match cached_bytes(GIC_HOURLY_URL, "fmi_gic.bin").and_then(|b| parse_bin(MAGIC_GIC, &b)) {
-            Some(r) => r,
-            None => Vec::new(),
-        };
+    let gic_year: i64 = start.get(0..4).and_then(|y| y.parse().ok()).unwrap_or(2003);
+    let gic_recs = match cached_bytes(&fmi::gic_year_url(gic_year), &fmi::gic_year_file(gic_year))
+        .and_then(|b| fmi::parse_gic_raw(&b, GicGrain::Hour.bucket_s(), GicGrain::Hour))
+    {
+        Some((r, _)) => r,
+        None => Vec::new(),
+    };
     let gic_hour = hourly_peak_from_geo(&gic_recs);
 
     let nur_lo = match dbdt.first() {

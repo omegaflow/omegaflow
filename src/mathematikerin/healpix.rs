@@ -494,15 +494,15 @@ mod tests {
 
     #[test]
     fn gaia_source_pixel_agrees_with_position() {
-        let path = std::path::Path::new("sources/dc.g-vo.org/xp_pilot_p6144.bin");
-        let bytes = match std::fs::read(path) {
-            Ok(b) => b,
+        let path = std::path::Path::new("sources/dc.g-vo.org/xp_pilot_p6144.csv");
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
             Err(_) => {
                 eprintln!("{} absent — position agreement skipped", path.display());
                 return;
             }
         };
-        let Some((_epoch, stars)) = crate::spectral::parse_xp_spectra_bin(&bytes) else {
+        let Some((_epoch, stars)) = crate::spectral::parse_xp_spectra_csv(&text) else {
             eprintln!("{} parse void — position agreement skipped", path.display());
             return;
         };

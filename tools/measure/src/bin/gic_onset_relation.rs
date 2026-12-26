@@ -1,6 +1,7 @@
 use omegaflow::archivar::bpa_gic;
 use omegaflow::archivar::fetch_asset_bytes;
-use omegaflow::archivar::geo::{GeoRec, MAGIC_GIC, parse_bin as parse_geo};
+use omegaflow::archivar::fmi::{self, GicGrain};
+use omegaflow::archivar::geo::GeoRec;
 use omegaflow::archivar::mcon_event::{parse_bin as parse_mcon, unix_from_jd};
 use std::collections::BTreeMap;
 
@@ -11,7 +12,7 @@ const PRE_S: f64 = 3600.0;
 fn default_mcon() -> &'static str {
     omegaflow::temp_path("mcpherron_onsets.bin")
 }
-const DEFAULT_GIC: &str = "space.fmi.fi/fmi_gic_1min.bin";
+const DEFAULT_GIC: &str = "space.fmi.fi/fmi_gic_1min_man_ascii";
 const DEFAULT_GIC2: &str = "transmission.bpa.gov/bpa_gic.bin";
 const SURROGATE_OFFSETS_H: [f64; 10] = [-24.0, -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0, 24.0];
 
@@ -306,18 +307,29 @@ fn main() {
         _ => println!("onset range: absent"),
     }
 
-    let gic_bytes = match read_bytes(gic_arg) {
-        Some(b) => b,
-        None => {
+    let recs = if gic_arg.starts_with("http://") || gic_arg.starts_with("https://") {
+        let Some(gic_bytes) = read_bytes(gic_arg) else {
             println!("GIC: no bytes at {gic_arg} — the relation stays pending");
             std::process::exit(0);
+        };
+        match fmi::parse_gic_raw(
+            &gic_bytes,
+            GicGrain::Minute.bucket_s(),
+            GicGrain::Minute,
+        ) {
+            Some((r, _)) => r,
+            None => {
+                println!("GIC: raw bytes carry no measured GIC records — the relation stays pending");
+                std::process::exit(0);
+            }
         }
-    };
-    let recs = match parse_geo(MAGIC_GIC, &gic_bytes) {
-        Some(r) => r,
-        None => {
-            println!("GIC: bytes carry no GIC1 records — the relation stays pending");
-            std::process::exit(0);
+    } else {
+        match fmi::parse_gic_grain_path(std::path::Path::new(gic_arg), GicGrain::Minute) {
+            Some((r, _)) => r,
+            None => {
+                println!("GIC: raw man_ascii data unreadable or void at {gic_arg} — the relation stays pending");
+                std::process::exit(0);
+            }
         }
     };
     let series = station_series(&recs);
