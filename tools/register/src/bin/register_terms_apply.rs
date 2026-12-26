@@ -158,8 +158,8 @@ fn main() {
     );
 
     if write {
-        match fs::write(&path, out) {
-            Ok(()) => {}
+        match omegaflow::gate_client::write(&path, &out) {
+            Ok(_) => {}
             Err(e) => {
                 eprintln!("register_terms_apply: write {}: {}", path, e);
                 exit(2);

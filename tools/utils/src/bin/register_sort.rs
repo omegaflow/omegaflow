@@ -414,7 +414,7 @@ fn rewrite(path: &str, content: &str, blocks: &[Block]) -> Result<(), String> {
         .zip(order.iter())
         .filter(|(a, b)| a != b)
         .count();
-    fs::write(path, &out).map_err(|e| format!("write {}: {}", path, e))?;
+    omegaflow::gate_client::write(path, &out)?;
     println!(
         "register {} rewritten sorted by (ttl asc, url asc): {} block(s) changed position, {} exact duplicate(s) removed",
         path, moved, removed

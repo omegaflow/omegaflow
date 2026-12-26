@@ -2,6 +2,8 @@
 pub mod archivar;
 #[cfg(feature = "commit_gate")]
 pub mod gate;
+#[path = "gate/gate_client.rs"]
+pub mod gate_client;
 pub mod mathematikerin;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;

@@ -104,8 +104,8 @@ fn main() {
     eprintln!("register_block_remove: {n_blocks} blocks, {removed} removed (pattern '{pattern}')");
 
     if write {
-        match fs::write(&path, out) {
-            Ok(()) => {}
+        match omegaflow::gate_client::write(&path, &out) {
+            Ok(_) => {}
             Err(e) => {
                 eprintln!("register_block_remove: write {path}: {e}");
                 exit(2);

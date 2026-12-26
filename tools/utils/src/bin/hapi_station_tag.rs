@@ -35,7 +35,7 @@ fn main() {
 
     let tag = tag_blocks(&content);
     if tag.inserted > 0 {
-        if let Err(e) = fs::write(&path, &tag.rendered) {
+        if let Err(e) = omegaflow::gate_client::write(&path, &tag.rendered) {
             eprintln!("hapi_station_tag: write {}: {}", path, e);
             std::process::exit(2);
         }

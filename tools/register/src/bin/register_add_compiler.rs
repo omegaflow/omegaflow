@@ -80,7 +80,7 @@ fn main() {
         "register_add_compiler {path}: {inserted} pds3_fixed_width block(s) without a compiler directive"
     );
     if write {
-        if let Err(e) = fs::write(&path, &out) {
+        if let Err(e) = omegaflow::gate_client::write(&path, &out) {
             eprintln!("register_add_compiler: write {}: {}", path, e);
             std::process::exit(2);
         }
