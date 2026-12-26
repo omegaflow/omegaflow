@@ -4753,13 +4753,12 @@ format ionex
 wasQuotedFrom format ionex - -
 wasGeneratedBy tools/harvest/src/bin/ionex_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ionex_compiler.rs - -
-harvest harvest tools/harvest/src/bin/ionex_compiler.rs --url https://navigation-office.esa.int/products/gnss-products/2449/ESA0OPSRAP_20263500000_01D_02H_GIM.INX.gz --out ionex_tec_gim.bin
-Dataset sha256:28170a5ba262a404c45c3b4435173f0c2134102e7d100263640bcfc3dea35770
-title cddis.nasa.gov/ionex_tec_gim.bin
+harvest tools/harvest/src/bin/ionex_compiler.rs --url https://navigation-office.esa.int/products/gnss-products/2449/ESA0OPSRAP_20263500000_01D_02H_GIM.INX.gz --out ionex_tec_gim.INX.gz
+title navigation-office.esa.int/products/gnss-products/2449/ESA0OPSRAP_20263500000_01D_02H_GIM.INX.gz
 accessURL https://navigation-office.esa.int/products/gnss-products/2449/ESA0OPSRAP_20263500000_01D_02H_GIM.INX.gz
 publisher https://cddis.nasa.gov/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType application/gzip
 
 observedProperty cf:dew_point_temperature copernicus_air_dewpoint K
 wasQuotedFrom observedProperty cf:dew_point_temperature copernicus_air_dewpoint K 2026-12-09 "https://cds.climate.copernicus.eu/datasets/insitu-comprehensive-upper-air-observation-network — Air dewpoint K Temperature at which a parcel of air reaches saturation upon being cooled at constant pressure"
@@ -6859,8 +6858,7 @@ format eea_aq_parquet
 wasQuotedFrom format eea_aq_parquet - -
 wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs - -
-harvest tools/harvest/src/bin/url_fetch_compiler.rs --url 'https://eeadmz1batchservice02.blob.core.windows.net/airquality-p/DE/SPO.DE_DEBW009_PM1_dataGroup1.parquet' --out eea_aq_parquet.bin --format eea_aq_parquet
-Dataset sha256:8e102f2e862a4da9177f6f91e576333a65920f5ca22546478479a454baee84aa
+harvest tools/harvest/src/bin/url_fetch_compiler.rs --url 'https://eeadmz1batchservice02.blob.core.windows.net/airquality-p/DE/SPO.DE_DEBW009_PM1_dataGroup1.parquet' --out eea_aq_parquet.parquet --format eea_aq_parquet
 title eeadmz1-downloads-api-appservice.azurewebsites.net/ParquetFile/urls
 accessURL https://eeadmz1batchservice02.blob.core.windows.net/airquality-p/DE/SPO.DE_DEBW009_PM1_dataGroup1.parquet
 wasQuotedFrom accessURL https://eeadmz1-downloads-api-appservice.azurewebsites.net/ParquetFile/urls - -
@@ -7256,13 +7254,12 @@ format jwst_spectra
 wasQuotedFrom format jwst_spectra - -
 wasGeneratedBy tools/harvest/src/bin/jwst_spectra_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/jwst_spectra_compiler.rs - -
-harvest tools/harvest/src/bin/jwst_spectra_compiler.rs --out curated48_spectra.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --curated --workdir phi/jwst_harvest --budget 340
-Dataset sha256:c20b12e6fb07256348ea118a2d40ea9605a337995431a7ce71ae05a8c0886695
-title exoplanetarchive.ipac.caltech.edu/curated48_spectra.bin
+harvest tools/harvest/src/bin/jwst_spectra_compiler.rs --out curated48_spectra.csv --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --curated --workdir phi/jwst_harvest --budget 340
+title exoplanetarchive.ipac.caltech.edu/curated48_spectra.csv
 accessURL https://exoplanetarchive.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+p.hostname%2C+s.pl_name%2C+s.bibcode%2C+s.minwavelng%2C+s.maxwavelng%2C+s.instrument+FROM+spectra+s%2C+ps+p+WHERE+s.pl_name+%3D+p.pl_name+AND+p.default_flag+%3D+1+AND+p.ra+IS+NOT+NULL+AND+p.dec+IS+NOT+NULL+AND+s.facility+LIKE+%27%25James+Webb+Space+Telescope%25%27+AND+s.spec_type+%3D+%27Transmission%27+AND+%28s.instrument+LIKE+%27%25NIRSpec%25%27+OR+s.instrument+LIKE+%27%25NIRISS%25%27+OR+s.instrument+LIKE+%27%25MIRI%25%27%29
 publisher https://exoplanetarchive.ipac.caltech.edu/
 license LicenseRef-other-attribution https://exoplanetarchive.ipac.caltech.edu/docs/acknowledge.html
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty qudt:Power dsn_s_down_power dBm
 wasQuotedFrom observedProperty qudt:Power dsn_s_down_power dBm 2026-12-08 "https://qudt.org/vocab/quantitykind/Power — rdfs:label "Power"@en"
@@ -20474,14 +20471,13 @@ format jwst_spectra
 wasQuotedFrom format jwst_spectra - -
 wasGeneratedBy tools/harvest/src/bin/jades_spectra_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/jades_spectra_compiler.rs - -
-harvest tools/harvest/src/bin/jades_spectra_compiler.rs --out jades_spectra.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --workdir phi/jades_harvest --budget 340 --origin https://jades.herts.ac.uk/DR4/Combined_DR4_external_v1.2.1.fits
-Dataset sha256:f48ee11a8e4e08fa01cf0efc3fce20ef57f4216750c55e5e739f1810129986c2
-title jades.herts.ac.uk/jades_spectra.bin
+harvest tools/harvest/src/bin/jades_spectra_compiler.rs --out jades_spectra.csv --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --workdir phi/jades_harvest --budget 340 --origin https://jades.herts.ac.uk/DR4/Combined_DR4_external_v1.2.1.fits
+title jades.herts.ac.uk/jades_spectra.csv
 accessURL https://jades.herts.ac.uk/DR4/Combined_DR4_external_v1.2.1.fits
 checksum 4b4e7fd4306208ee801406c7ed73fdab895a2e67184af7f639a91e5f9c8ab7d4
 publisher https://jades.herts.ac.uk/
 license CC-BY-4.0 https://archive.stsci.edu/hlsp/jades
-mediaType application/octet-stream
+mediaType text/csv
 
 procedure EDGAR
 wasQuotedFrom procedure EDGAR 2026-12-19 "https://edgar.jrc.ec.europa.eu/ — EDGAR provides both emissions as national totals and gridmaps at 0.1 x 0.1 degree resolution at global level"
@@ -40745,9 +40741,8 @@ format pds3_ring_occ
 wasQuotedFrom format pds3_ring_occ - -
 wasGeneratedBy tools/harvest/src/bin/pds3_ring_occ_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/pds3_ring_occ_compiler.rs - -
-harvest tools/harvest/src/bin/pds3_ring_occ_compiler.rs --out data/pds-rings.seti.org/pds3_ring_occ.bin
-Dataset sha256:4bc3f353b2c59f37a4a7b910daa4ff768da737d0896e9646c466416d5c042dce
-title pds-rings.seti.org/pds3_ring_occ.bin
+harvest tools/harvest/src/bin/pds3_ring_occ_compiler.rs
+title pds-rings.seti.org/holdings/volumes/VG_28xx/VG_2803/S_RINGS/EDITDATA/RS1D1SCI.DAT
 accessURL https://pds-rings.seti.org/holdings/volumes/VG_28xx/VG_2803/S_RINGS/EDITDATA/RS1D1SCI.DAT
 accessURL https://pds-rings.seti.org/holdings/volumes/VG_28xx/VG_2803/S_RINGS/EDITDATA/RS1D1SCI.LBL
 accessURL https://pds-rings.seti.org/holdings/volumes/VG_28xx/VG_2803/S_RINGS/EDITDATA/RS1D1SCP.DAT
@@ -67623,13 +67618,12 @@ format jwst_spectra
 wasQuotedFrom format jwst_spectra - -
 wasGeneratedBy tools/harvest/src/bin/jwst_spectra_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/jwst_spectra_compiler.rs - -
-harvest tools/harvest/src/bin/jwst_spectra_compiler.rs --out curated48_spectra.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --curated --workdir phi/jwst_harvest --budget 340
-Dataset sha256:c20b12e6fb07256348ea118a2d40ea9605a337995431a7ce71ae05a8c0886695
-title ssd.jpl.nasa.gov/jwst_spectra.bin
+harvest tools/harvest/src/bin/jwst_spectra_compiler.rs --out jwst_spectra.csv --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --curated --workdir phi/jwst_harvest --budget 340
+title ssd.jpl.nasa.gov/jwst_spectra.csv
 accessURL https://archive.stsci.edu/missions-and-data/jwst
 publisher https://mast.stsci.edu/
 license LicenseRef-PD https://archive.stsci.edu/publishing/data-use
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty ucd:phot.flux.density;em.radio nvss_1_4ghz_flux_w_m2_hz W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.radio nvss_1_4ghz_flux_w_m2_hz W/m2/Hz 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Flux density (per wl/freq/energy interval)"
@@ -78166,14 +78160,13 @@ format jwst_spectra
 wasQuotedFrom format jwst_spectra - -
 wasGeneratedBy tools/harvest/src/bin/ceers_spectra_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ceers_spectra_compiler.rs - -
-harvest tools/harvest/src/bin/ceers_spectra_compiler.rs --out ceers_spectra.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --workdir phi/ceers_harvest --msa 323 --nirspec 4 --disperser prism
-Dataset sha256:c20b12e6fb07256348ea118a2d40ea9605a337995431a7ce71ae05a8c0886695
-title web.corral.tacc.utexas.edu/ceers_spectra.bin
+harvest tools/harvest/src/bin/ceers_spectra_compiler.rs --out ceers_spectra.csv --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --workdir phi/ceers_harvest --msa 323 --nirspec 4 --disperser prism
+title web.corral.tacc.utexas.edu/ceers_spectra.csv
 accessURL http://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/nirspec4/prism/hlsp_ceers_jwst_nirspec_nirspec4-000323_prism_v0.7_x1d.fits
 accessURL https://web.corral.tacc.utexas.edu/ceersdata/DR07/NIRSpec/nirspec4/prism/hlsp_ceers_jwst_nirspec_nirspec4-000323_prism_v0.7_x1d.fits
 publisher https://web.corral.tacc.utexas.edu/
 license CC-BY-4.0 https://zenodo.org/records/15472354
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty qudt:EarthquakeMagnitude geosphere_earthquake_mag 1
 wasQuotedFrom observedProperty qudt:EarthquakeMagnitude geosphere_earthquake_mag 1 2026-12-06 "https://qudt.org/vocab/quantitykind/EarthquakeMagnitude — "rdfs:label "Earthquake Magnitude"@en""
@@ -83696,3 +83689,4 @@ accessURL https://irsa.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&QUERY
 license PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
 publisher https://irsa.ipac.caltech.edu/
 mediaType application/x-votable+xml
+
