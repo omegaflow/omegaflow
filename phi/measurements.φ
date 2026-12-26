@@ -740,8 +740,7 @@ wasQuotedFrom format mars_express_odf - -
 wasGeneratedBy tools/harvest/src/bin/mars_express_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/mars_express_odf_compiler.rs - -
 harvest tools/harvest/src/bin/mars_express_odf_compiler.rs
-Dataset sha256:b92b207627a2dc4a854d60cfccf1645394602805d97ca2592e1cec250dc8742a
-title archives.esac.esa.int/mars_express_odf.bin
+title pds-geosciences.wustl.edu/mex/mex-m-mrs-1_2_3-ext1-v1/mexmrs_0743/data/level1a/closed_loop/dsn/odf/m00odf0l1a_odf_060040325_00.dat
 accessURL https://pds-geosciences.wustl.edu/mex/mex-m-mrs-1_2_3-ext1-v1/mexmrs_0743/data/level1a/closed_loop/dsn/odf/m00odf0l1a_odf_060040325_00.dat
 accessURL https://pds-geosciences.wustl.edu/mex/mex-m-mrs-1_2_3-ext1-v1/mexmrs_0743/data/level1a/closed_loop/dsn/odf/m00odf0l1a_odf_060040325_01.dat
 accessURL https://pds-geosciences.wustl.edu/mex/mex-m-mrs-1_2_3-ext1-v1/mexmrs_0745/data/level1a/closed_loop/dsn/odf/m00odf0l1a_odf_060042335_00.dat
@@ -2549,7 +2548,7 @@ accessURL https://pds-geosciences.wustl.edu/mex/mex-m-mrs-1_2_3-v1/mexmrs_0735/d
 accessURL https://pds-geosciences.wustl.edu/mex/mex-m-mrs-1_2_3-v1/mexmrs_0735/data/level1a/closed_loop/dsn/odf/m00odf0l1a_odf_053651844_02.dat
 publisher https://archives.esac.esa.int/
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/esdc/terms-and-conditions
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy 10*-29.W/m2/Hz
 wasQuotedFrom observedProperty ucd:phot.flux.density;em.mm planck_ercsc_857ghz_flux_mjy mJy 2026-12-06 "https://arxiv.org/pdf/1101.2041 — The FLUX and FLUX ERR columns in the ERCSC FITS files give the flux densities measured in a circular aperture of radius given by the nominal sky-averaged FWHM."
@@ -2623,8 +2622,7 @@ wasQuotedFrom format cassini_odf - -
 wasGeneratedBy tools/harvest/src/bin/cassini_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/cassini_odf_compiler.rs - -
 harvest tools/harvest/src/bin/cassini_odf_compiler.rs
-Dataset sha256:e812146d8a0d21e085240d271777bf1e08c4754807f6b8466373b45efd94022a
-title atmos.nmsu.edu/cassini_odf.bin
+title atmos.nmsu.edu/pdsd/archive/data/co-ss-rss-1-scc1-v10/cors_0129/scc1_202/odf/s12easc2005_202_1515x25mv1.odf
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-ss-rss-1-scc1-v10/cors_0129/scc1_202/odf/s12easc2005_202_1515x25mv1.odf
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-ss-rss-1-scc1-v10/cors_0129/scc1_203/odf/s12easc2005_203_1445x26mv1.odf
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-ss-rss-1-scc1-v10/cors_0129/scc1_204/odf/s12easc2005_204_1445x25mv1.odf
@@ -2885,7 +2883,7 @@ accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-ss-rss-1-sce1-v10/cors_002
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-ss-rss-1-sce1-v10/cors_0028/sce1_185/odf/c32easc2002_185_0000xmmmv0.odf
 publisher https://atmos.nmsu.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.count cassini_rsr_i_count {count}
 wasQuotedFrom observedProperty ucd:phot.count cassini_rsr_i_count {count} 2026-12-06 "https://pds-rings.seti.org/cassini/rss/Cassini%20Radio%20Science%20Users%20Guide%20-%2030%20Sep%202018.pdf — The data stream is separated into eight decimated data streams that are fed into two sets of filters, one set produces In-phase (I) data while the other produces Quadrature-phase (Q) data."
@@ -2938,8 +2936,7 @@ wasQuotedFrom format cassini_tnf - -
 wasGeneratedBy tools/harvest/src/bin/cassini_tnf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/cassini_tnf_compiler.rs - -
 harvest tools/harvest/src/bin/cassini_tnf_compiler.rs
-Dataset sha256:f591478a53381ef35288c7b9beea480d6e984968943ede6293928047651fff32
-title atmos.nmsu.edu/cassini_tnf.bin
+title atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc1-v10/cors_0104/sroc1_123/tnf/s10sroc2005_122_1954nnnmv1.tnf
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc1-v10/cors_0104/sroc1_123/tnf/s10sroc2005_122_1954nnnmv1.tnf
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc1-v10/cors_0104/sroc1_141/tnf/s11sroc2005_141_0810nnn1v1.tnf
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc1-v10/cors_0104/sroc1_159/tnf/s11sroe2005_159_1715nnn1v1.tnf
@@ -2978,7 +2975,7 @@ accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc8-v10/cors_024
 accessURL https://atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc9-v10/cors_0261/sroc9_291/tnf/s44sroc2008_291_0347xmmmv1.tnf
 publisher https://atmos.nmsu.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Frequency juno_ocru_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency juno_ocru_odf_doppler_hz Hz 2026-12-08 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -2993,8 +2990,7 @@ wasQuotedFrom format juno_ocru_odf - -
 wasGeneratedBy tools/harvest/src/bin/juno_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/juno_odf_compiler.rs - -
 harvest tools/harvest/src/bin/juno_odf_compiler.rs
-Dataset sha256:e812146d8a0d21e085240d271777bf1e08c4754807f6b8466373b45efd94022a
-title atmos.nmsu.edu/juno_ocru_odf.bin
+title atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF/GRV_OCRU_2013284_1527XMMMC005V01.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF/GRV_OCRU_2013284_1527XMMMC005V01.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF/GRV_OCRU_2014002_1842XMMMC005V01.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF/GRV_OCRU_2015007_1001XMMMC005V01.ODF
@@ -3018,7 +3014,7 @@ accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF/GRV_OCRU_2016109_
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_0001/DATA/ODF/GRV_OCRU_2016137_2141M25MC001V01.ODF
 publisher https://atmos.nmsu.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Frequency juno_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency juno_odf_doppler_hz Hz 2026-12-09 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -3032,8 +3028,7 @@ wasQuotedFrom format juno_odf - -
 wasGeneratedBy tools/harvest/src/bin/juno_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/juno_odf_compiler.rs - -
 harvest tools/harvest/src/bin/juno_odf_compiler.rs
-Dataset sha256:e812146d8a0d21e085240d271777bf1e08c4754807f6b8466373b45efd94022a
-title atmos.nmsu.edu/juno_odf.bin
+title atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF/GRV_JUGR_2016185_1057XMMMC005V01.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF/GRV_JUGR_2016185_1057XMMMC005V01.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF/GRV_JUGR_2016240_0835X55MC001V01.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF/GRV_JUGR_2016240_1831XMMMC005V01.ODF
@@ -3052,7 +3047,7 @@ accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF/GRV_JUGR_2017192_
 accessURL https://atmos.nmsu.edu/PDS/data/jnogrv_1001/DATA/ODF/GRV_JUGR_2017244_1728MMMMC001V01.ODF
 publisher https://atmos.nmsu.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.count sroc15_rsr_dn 1
 wasQuotedFrom observedProperty ucd:phot.count sroc15_rsr_dn 1 2026-12-19 "https://atmos.nmsu.edu/pdsd/archive/data/co-s-rss-1-sroc15-v10/cors_0366/SROC15_156/158/S73SROI2012_156_1930_014563.LBL — Data number, the raw value reported by the sensor or other data source."
@@ -3082,8 +3077,7 @@ wasQuotedFrom format vex_odf - -
 wasGeneratedBy tools/harvest/src/bin/vex_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/vex_odf_compiler.rs - -
 harvest tools/harvest/src/bin/vex_odf_compiler.rs
-Dataset sha256:e812146d8a0d21e085240d271777bf1e08c4754807f6b8466373b45efd94022a
-title atmos.nmsu.edu/vex_odf.bin
+title atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031B.ODF
 accessURL https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8033033A.ODF
@@ -3227,7 +3221,7 @@ accessURL https://atmos.nmsu.edu/PDS/data/VXRS_1104/ODF/C349349B.ODF
 publisher https://atmos.nmsu.edu/
 temporal 2008-01-31T04:17:09.999Z..2012-12-14T06:10:45.001Z
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty cf:air_temperature metar_temp_c Cel
 wasQuotedFrom observedProperty cf:air_temperature metar_temp_c Cel 2026-12-06 "https://aviationweather.gov/help/data/ — Temperature is the degree of hotness or coldness of the ambient air, as measured by a suitable instrument."
@@ -4855,15 +4849,14 @@ wasQuotedFrom at sun - -
 no-sampling
 format catalog_des_y6
 wasQuotedFrom format catalog_des_y6 - -
-wasGeneratedBy tools/harvest/src/bin/des_y6_compiler.rs
+wasGeneratedBy tools/harvest/src/bin/url_fetch_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/des_y6_compiler.rs - -
-harvest tools/harvest/src/bin/des_y6_compiler.rs
-Dataset sha256:43ccc88065f2bb26dc65df04676194168e6cd2d87efc72a6ccf78ebc452883a3
-title cdsarc.cds.unistra.fr/des_y6_tno.bin
+harvest tools/harvest/src/bin/url_fetch_compiler.rs --url 'https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=J/ApJS/258/41/catalog&-out.max=unlimited' --out data/vizier.idia.ac.za/des_y6_tno.tsv --format raw
+title vizier.idia.ac.za/des_y6_tno.tsv
 accessURL https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=J/ApJS/258/41/catalog&-out.max=unlimited
 publisher https://cdsarc.cds.unistra.fr/
 license CC-BY-4.0 https://doi.org/10.3847/1538-4365/ac3914
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty ucd:pos.galactic.lon ebhis_glon_deg deg
 wasQuotedFrom observedProperty ucd:pos.galactic.lon ebhis_glon_deg deg 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — "Longitude in galactic coordinates""
@@ -5018,13 +5011,12 @@ wasQuotedFrom format ersstv5_nino34 - -
 wasGeneratedBy tools/harvest/src/bin/ersstv5_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ersstv5_compiler.rs - -
 harvest tools/harvest/src/bin/ersstv5_compiler.rs
-Dataset sha256:ace4cc8ee1bcf7a844c0889f9100cad06a6f2b2d29743b71d5121fa3bc3fd24c
-title coastwatch.pfeg.noaa.gov/ersstv5_nino34.bin
+title coastwatch.pfeg.noaa.gov/ersstv5_nino34.csv
 accessURL https://coastwatch.pfeg.noaa.gov/erddap/griddap/nceiErsstv5.csv?ssta[(last):1:(last)][(0.0):1:(0.0)][(-5.0):1:(5.0)][(190.0):1:(240.0)]
 checksum 956e36d19e8191019b2c0dc777ddc2a13f08f2d4dbd7d6b1459a6e1ecdefe58b
 publisher https://coastwatch.pfeg.noaa.gov/
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty cf:surface_eastward_sea_water_velocity hfrnet_rtv_eastward_m_s m/s
 wasQuotedFrom observedProperty cf:surface_eastward_sea_water_velocity hfrnet_rtv_eastward_m_s m/s 2026-12-03 "'Department of Commerce.\'], [\'attribute\', \'NC_GLOBAL\', \'publisher_type\', \'String\', \'institution\'], [\'attribute\', \'NC_GLOBAL\', \'publisher_url\', \'String\', \'https://www.ospo.noaa.gov\'], [\'attribute\', \'NC_GLOBAL\', \'references\', \'String\', \'Terrill, E.'"
@@ -5348,14 +5340,13 @@ format argo_bgc
 wasQuotedFrom format argo_bgc - -
 wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs - -
-harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --out-bin argo_bgc.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
-Dataset sha256:c874086c341a73b5ae460d42bf710a9775815bc18537124c23389d742ee9d087
-title data-argo.ifremer.fr/argo_bgc.bin
+harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+title data-argo.ifremer.fr/argo_bio-profile_index.txt.gz
 accessURL https://data-argo.ifremer.fr/argo_bio-profile_index.txt.gz
 checksum 274886f94bd2f5c84208a31f00ba8a1f0aa06b2237fb29e37e05bcc677403a53
 publisher https://data-argo.ifremer.fr/
 license LicenseRef-argo-free https://argo.ucsd.edu/data/
-mediaType application/octet-stream
+mediaType application/gzip
 
 observedProperty cf:sea_water_temperature argo_bgc_ocean_temperature_c Cel
 wasQuotedFrom observedProperty cf:sea_water_temperature argo_bgc_ocean_temperature_c Cel 2026-12-06 "https://data-argo.ifremer.fr/dac/aoml/1902800/1902800_Sprof.nc — Sea temperature in-situ ITS-90 scale"
@@ -5375,7 +5366,7 @@ format argo_index
 wasQuotedFrom format argo_index - -
 wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs - -
-harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --out-bin argo_bgc.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
 Dataset sha256:97f4adb5046783a6afa7b1246c134af5d5e053c6bbbe6d1d615b58cf0348bbb0
 title data-argo.ifremer.fr/argo_bgc_synthetic_profile_index.txt
 accessURL https://data-argo.ifremer.fr/argo_synthetic-profile_index.txt
@@ -5409,7 +5400,7 @@ format netcdf
 wasQuotedFrom format netcdf - -
 wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs - -
-harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --out-bin argo_bgc.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
 Dataset sha256:dd612d606343905a9a20d2bf976bf1a6f51a06d1e1bd68fafe28e035bd03b4ad
 title data-argo.ifremer.fr/dac/aoml/1901614/1901614_Sprof.nc
 accessURL https://data-argo.ifremer.fr/dac/aoml/1901614/1901614_Sprof.nc
@@ -5445,7 +5436,7 @@ format netcdf
 wasQuotedFrom format netcdf - -
 wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs - -
-harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --out-bin argo_bgc.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
 Dataset sha256:dd612d606343905a9a20d2bf976bf1a6f51a06d1e1bd68fafe28e035bd03b4ad
 title data-argo.ifremer.fr/dac/aoml/1901614/profiles/BR1901614_022.nc
 accessURL https://data-argo.ifremer.fr/dac/aoml/1901614/profiles/BR1901614_022.nc
@@ -5479,7 +5470,7 @@ format netcdf
 wasQuotedFrom format netcdf - -
 wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/argo_bgc_profile_compiler.rs - -
-harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --out-bin argo_bgc.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+harvest tools/harvest/src/bin/argo_bgc_profile_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
 Dataset sha256:cddce788709d07ba3cb55d39acf41fbddefbc3ef0554b23b6f3c97c19ee69d9c
 title data-argo.ifremer.fr/dac/aoml/1901843/profiles/R1901843_357.nc
 accessURL https://data-argo.ifremer.fr/dac/aoml/1901843/profiles/R1901843_357.nc
@@ -5508,13 +5499,12 @@ format esacci_sst_l4_cdr3
 wasQuotedFrom format esacci_sst_l4_cdr3 - -
 wasGeneratedBy tools/harvest/src/bin/esacci_sst_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/esacci_sst_compiler.rs - -
-harvest tools/harvest/src/bin/esacci_sst_compiler.rs --date 2000-01-01 --out data/data.ceda.ac.uk-eocis-sst/esacci_sst.bin
-Dataset sha256:579dce160762ab35443a9e073759340effc8b21c414cc6657ab6b722559e8ae4
-title data.ceda.ac.uk-eocis-sst/esacci_sst.bin
+harvest tools/harvest/src/bin/esacci_sst_compiler.rs --date 2000-01-01
+title dap.ceda.ac.uk/neodc/eocis/data/global_and_regional/sea_surface_temperature/CDR_v3/Analysis/L4/v3.0.1/2000/01/01/20000101120000-ESACCI-L4_GHRSST-SSTdepth-OSTIA-GLOB_CDR3.0-v02.0-fv01.0.nc
 accessURL https://dap.ceda.ac.uk/neodc/eocis/data/global_and_regional/sea_surface_temperature/CDR_v3/Analysis/L4/v3.0.1/2000/01/01/20000101120000-ESACCI-L4_GHRSST-SSTdepth-OSTIA-GLOB_CDR3.0-v02.0-fv01.0.nc
 publisher https://dap.ceda.ac.uk/
 license CC-BY-4.0 https://artefacts.ceda.ac.uk/licences/specific_licences/esacci_sst_terms_and_conditions_v2.pdf
-mediaType application/octet-stream
+mediaType application/x-netcdf
 
 observedProperty ucd:meta.number START_STEP {count}
 wasQuotedFrom observedProperty ucd:meta.number START_STEP {count} 2026-12-19 "https://data.darts.isas.jaxa.jp/pub/pds3/sln-l-lrs-2-sndr-waveform-high-v1.0/20071120/data/LRS_SW_WF_00N_007080E.lbl — NAME = START_STEP"
@@ -7902,7 +7892,6 @@ publisher https://gea.esac.esa.int/
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/gaia-users/license
 mediaType application/json
 
-
 observedProperty ucd:phot.mag;em.opt gaia_rrl_g_mag mag
 wasQuotedFrom observedProperty ucd:phot.mag;em.opt gaia_rrl_g_mag mag 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Photometric magnitude"
 observedProperty ucd:pos.parallax.trig gaia_rrl_parallax_mas m''
@@ -7939,13 +7928,12 @@ wasQuotedFrom format catalog_gaia_sso - -
 wasGeneratedBy tools/harvest/src/bin/gaia_sso_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gaia_sso_compiler.rs - -
 harvest-workflow .github/workflows/harvest.yml
-Dataset sha256:c10c9100078e47d64c8c19277f83ca788034f9f12c1d440e1087901c7a9ecdb9
-title gea.esac.esa.int/gaia_sso_tno.bin
+title gea.esac.esa.int/gaia_sso_tno.csv
 accessURL https://gea.esac.esa.int/tap-server/tap/sync
 checksum e590ec040d2f84854853c0e70168e2b65d70de11963854c1f89ffca5e6f768f5
 publisher https://gea.esac.esa.int/
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/esdc/terms-and-conditions
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty ucd:phot.mag;em.opt gaia_dr3_g_mag mag
 wasQuotedFrom observedProperty ucd:phot.mag;em.opt gaia_dr3_g_mag mag 2026-12-06 "https://www.ivoa.net/rdf/ucd/ — Photometric magnitude"
@@ -8034,13 +8022,12 @@ format xp_spectra
 wasQuotedFrom format xp_spectra - -
 wasGeneratedBy tools/harvest/src/bin/gaia_xp_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gaia_xp_compiler.rs - -
-harvest harvest tools/harvest/src/bin/gaia_xp_compiler.rs --epoch-tdb 504921600 --source-range 0 5000 --out data/gea.esac.esa.int/xp_spectra.bin
-Dataset sha256:5e9fb4e12953a648a5668f8b70bbddea99da5e0db3f3e6d671fbf38cfdc0dca4
-title gea.esac.esa.int/xp_spectra.bin
+harvest harvest tools/harvest/src/bin/gaia_xp_compiler.rs --epoch-tdb 504921600 --source-range 0 5000 --out data/gea.esac.esa.int/xp_spectra.csv
+title gea.esac.esa.int/xp_spectra.csv
 accessURL https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=SELECT+TOP+5000+source_id,bp_n_relevant_bases,rp_n_relevant_bases+FROM+gaiadr3.xp_summary
 publisher https://dc.g-vo.org/
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/esdc/terms-and-conditions
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty cf:air_temperature worldclim_tavg K
 wasQuotedFrom observedProperty cf:air_temperature worldclim_tavg K 2026-12-09 "https://www.worldclim.org/data/monthlywth.html — The variables available are average minimum temperature (°C), average maximum temperature (°C) and total precipitation (mm)."
@@ -20141,14 +20128,13 @@ format catalog_allwise_psd
 wasQuotedFrom format catalog_allwise_psd - -
 wasGeneratedBy tools/harvest/src/bin/allwise_tap_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/allwise_tap_compiler.rs - -
-harvest tools/harvest/src/bin/allwise_tap_compiler.rs --out allwise_psd.bin
-Dataset sha256:5faca8e415599977381316030c9435e596af941a45095c2d65dea7d332c43f61
-title irsa.ipac.caltech.edu/allwise_psd.bin
+harvest tools/harvest/src/bin/allwise_tap_compiler.rs --out allwise_psd.vot
+title irsa.ipac.caltech.edu/allwise_psd.vot
 accessURL https://irsa.ipac.caltech.edu/TAP/async
 publisher https://irsa.ipac.caltech.edu/
 wasQuotedFrom publisher https://irsa.ipac.caltech.edu/TAP/async - -
 license LicenseRef-PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
-mediaType application/octet-stream
+mediaType application/x-votable+xml
 temporal 2057-01-14T19:58:50.816Z..2057-01-14T19:58:50.816Z
 checksum 66659a77c4dca0f25d8db66fe04c3101663e2b2baa6252728f4090d2c0031b35
 
@@ -20408,15 +20394,14 @@ featureOfInterest at sun
 wasQuotedFrom at sun - -
 wasGeneratedBy tools/harvest/src/bin/ztf_lightcurves_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/ztf_lightcurves_compiler.rs - -
-harvest tools/harvest/src/bin/ztf_lightcurves_compiler.rs --catalog dr3_stars.bin --out ztf_lightcurves.bin --radius 0.02
+harvest tools/harvest/src/bin/ztf_lightcurves_compiler.rs --catalog dr3_stars.tsv --out ztf_lightcurves.csv --radius 0.02
 format lightcurve
 wasQuotedFrom format lightcurve - -
-Dataset sha256:b7799aa91acf16a32707c9d211c28ac6705e3f557edc8a3a354f6cfe333ba64b
-title irsa.ipac.caltech.edu/ztf_lightcurves.bin
+title irsa.ipac.caltech.edu/ztf_lightcurves.csv
 accessURL https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves?POS=CIRCLE+266.4051+28.9362+0.001&FORMAT=csv
 publisher https://irsa.ipac.caltech.edu/
 license LicenseRef-PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
-mediaType application/octet-stream
+mediaType text/csv
 
 observedProperty qudt:EarthquakeMagnitude isc_bulletin_magnitude Mw
 wasQuotedFrom observedProperty qudt:EarthquakeMagnitude isc_bulletin_magnitude Mw 2026-12-06 "https://qudt.org/vocab/quantitykind/EarthquakeMagnitude — rdfs:label "Earthquake Magnitude"@en"
@@ -24683,9 +24668,8 @@ format glm_l2
 wasQuotedFrom format glm_l2 - -
 wasGeneratedBy tools/harvest/src/bin/glm_l2_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/glm_l2_compiler.rs - -
-harvest tools/harvest/src/bin/glm_l2_compiler.rs --granule https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010000000_e20260010000200_c20260010000218.nc --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/noaa-goes18/glm_l2.bin
-Dataset sha256:99d3340ca542c25cb912f656307ed7f2db1ef104525d58a6963b290a7edaec82
-title noaa-goes18/glm_l2.bin
+harvest tools/harvest/src/bin/glm_l2_compiler.rs --granule https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010000000_e20260010000200_c20260010000218.nc --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
+title noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010000000_e20260010000200_c20260010000218.nc
 accessURL https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010000000_e20260010000200_c20260010000218.nc
 accessURL https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010000200_e20260010000400_c20260010000411.nc
 accessURL https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010000400_e20260010001000_c20260010001019.nc
@@ -24868,7 +24852,7 @@ accessURL https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2
 accessURL https://noaa-goes18.s3.amazonaws.com/GLM-L2-LCFA/2026/001/00/OR_GLM-L2-LCFA_G18_s20260010059400_e20260010100000_c20260010100016.nc
 publisher https://noaa-goes18.s3.amazonaws.com/
 license LicenseRef-noaa-nodd-open https://registry.opendata.aws/noaa-goes/
-mediaType application/octet-stream
+mediaType application/x-netcdf
 
 observedProperty qudt:SpectralRadiance goes_abi_radiance W/m2/sr/um
 wasQuotedFrom observedProperty qudt:SpectralRadiance goes_abi_radiance W/m2/sr/um 2026-12-08 "https://noaa-goes19.s3.amazonaws.com/ABI-L1b-RadM/2024/292/16/OR_ABI-L1b-RadM1-M6C01_G19_s20242921654248_e20242921654306_c20242921654341.nc — attr long_name = ABI L1b Radiances data quality flags attr percent_conditionally_usable_pixel_qf = 0 attr _FillValue = class 0 1 B attr percent_good_pixel_qf = 1 attr flag_meanings = good_pixel_qf conditionally_usable_pixel_qf out_of_range_pixel_qf no_value_pixel_qf focal_plane_temperature_threshold_exceeded_qf attr flag_values = class 0 5 B attr percent_focal_plane_temperature_threshold_exceeded_qf = 0 attr _Unsigned = true attr standard_name = status_flag attr cell_methods = t: point area: point attr _Netcdf4Dimid = 0 attr units = 1 attr number_of_qf_values = class 0 1 B attr grid_mapping = goes_imager_projection attr coordinates = band_id band_wavelength t y x attr valid_range = class 0 2 B attr DIMENSION_LIST = class 9 0 B dataset valid_pixel_count (0) [] attr long_name = number of good and conditionally usable pixels attr _FillValue = -1 attr units = count attr coordinates = band_id band_wavelength t y_image x_image attr grid_mapping = goes_imager_projection attr cell_methods = t: sum area: sum (interval: 0.000028 rad comment: good and conditionally usable quality pixels only) dataset yaw_flip_flag (0) [] attr long_name = Flag indicating the spacecraft is operating in yaw flip configuration attr _Unsigned = true attr _FillValue = class 0 1 B attr valid_range = class 0 2 B attr units = 1 attr coordinates = t attr flag_values = class 0 2 B attr flag_meanings = false true dataset t (1) [] attr long_name = J2000 epoch mid-point between the start and end image scan in seconds attr standard_name = time attr units = seconds since 2000-01-01 12:00:00 attr axis = T attr bounds = time_bounds dataset number_of_image_bounds (1) [2] attr CLASS = DIMENSION_SCALE attr _Netcdf4Dimid = 4 attr NAME = This is a netCDF dimension but not a netCDF variable. 2 attr REFERENCE_LIST = class 6 32 B dataset num_star_looks (1) [24] attr CLASS = DIMENSION_SCALE attr NAME = This is a netCDF dimension but not a netCDF variable. 24 attr REFERENCE_LIST = class 6 48 B dataset maximum_focal_plane_temperature (1) [] attr long_name = maximum focal plane temperature value attr _FillValue = -999 attr valid_range = attr units = K dataset y_image (1) [] attr long_name = GOES-R fixed grid projection y-coordinate center of image attr standard_name = projection_y_coordinate attr units = rad attr axis = Y dataset max_radiance_value_of_valid_pixels (1) [] attr long_name = maximum radiance value of pixels attr standard_name = toa_outgoing_radiance_per_unit_wavelength attr _FillValue = -999 attr valid_range = attr units = W m-2 sr-1 um-1"
@@ -29165,8 +29149,7 @@ wasQuotedFrom format magellan_odf - -
 wasGeneratedBy tools/harvest/src/bin/magellan_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/magellan_odf_compiler.rs - -
 harvest tools/harvest/src/bin/magellan_odf_compiler.rs
-Dataset sha256:0c648db720816f9e74fff8db3324be74321d99da41dcd90bc17b65f8256bc703
-title pds-geosciences.wustl.edu/magellan_odf.bin
+title pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/odf/2113004a.odf
 accessURL https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/odf/2113004a.odf
 accessURL https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/odf/2262011a.odf
 accessURL https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/odf/3004003a.odf
@@ -29175,7 +29158,7 @@ accessURL https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/
 accessURL https://pds-geosciences.wustl.edu/mgn/mgn-v-rss-1-tracking-v1/mg_2601/odf/4003285b.odf
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Frequency mgs_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency mgs_odf_doppler_hz Hz 2026-12-08 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -29190,8 +29173,7 @@ wasQuotedFrom format mgs_odf - -
 wasGeneratedBy tools/harvest/src/bin/mgs_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/mgs_odf_compiler.rs - -
 harvest tools/harvest/src/bin/mgs_odf_compiler.rs
-Dataset sha256:0c648db720816f9e74fff8db3324be74321d99da41dcd90bc17b65f8256bc703
-title pds-geosciences.wustl.edu/mgs_odf.bin
+title pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1/mors_0201/odf/7223224b.odf
 accessURL https://pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1/mors_0201/odf/7223224b.odf
 accessURL https://pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1/mors_0201/odf/7244245a.odf
 accessURL https://pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1/mors_0201/odf/7245246a.odf
@@ -30447,7 +30429,7 @@ accessURL https://pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1/mors_0359/odf
 accessURL https://pds-geosciences.wustl.edu/mgs/mgs-m-rss-1-moi-v1/mors_0359/odf/9067068a.odf
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Frequency mro_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency mro_odf_doppler_hz Hz 2026-12-09 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -30462,21 +30444,7 @@ wasQuotedFrom format mro_odf - -
 wasGeneratedBy tools/harvest/src/bin/mro_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/mro_odf_compiler.rs - -
 harvest tools/harvest/src/bin/mro_odf_compiler.rs
-Dataset sha256:34c1c6a96a1ed64d4f1e84eaddfd71222c8ff083702498082b98023b450969a6
-title pds-geosciences.wustl.edu/mro_odf_t210176230_237739612.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t237739613_260662939.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t260662940_280238586.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t280238587_304154246.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t304154247_322754571.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t322754572_343479074.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t343479074_371260333.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t371260334_397062602.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t397062603_424347865.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t424347866_450824107.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t450824108_472506285.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t472506286_496474244.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t496474245_522967272.bin
-Dataset pds-geosciences.wustl.edu/mro_odf_t522967273_546637287.bin
+title pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/mromagr2006_242_0216xmmmv1.odf
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/mromagr2006_242_0216xmmmv1.odf
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/mromagr2006_244_0800xmmmv1.odf
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/mromagr2006_244_1553xmmmv1.odf
@@ -34033,59 +34001,59 @@ accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/o
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/mromagr2017_117_0745xmmmv1.odf
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/mro/mro-m-rss-1-magr-v1/mrors_0xxx/odf/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Frequency odyssey_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency odyssey_odf_doppler_hz Hz 2026-12-09 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -34100,11 +34068,7 @@ wasQuotedFrom format odyssey_odf - -
 wasGeneratedBy tools/harvest/src/bin/odyssey_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/odyssey_odf_compiler.rs - -
 harvest-workflow .github/workflows/harvest.yml
-Dataset sha256:34c1c6a96a1ed64d4f1e84eaddfd71222c8ff083702498082b98023b450969a6
-title pds-geosciences.wustl.edu/odyssey_odf_t261261447_508869542.bin
-Dataset pds-geosciences.wustl.edu/odyssey_odf_t49912566_66317462.bin
-Dataset pds-geosciences.wustl.edu/odyssey_odf_t508869552_550631778.bin
-Dataset pds-geosciences.wustl.edu/odyssey_odf_t66317463_261261437.bin
+title pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/odrs_0001/odf/2006007a.odf
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/odrs_0001/odf/2006007a.odf
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/odrs_0001/odf/2007007a.odf
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/odrs_0001/odf/2007009a.odf
@@ -38203,19 +38167,19 @@ accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/odrs_0236/odf
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/odrs_0238/odf/7163164b.odf
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://pds-geosciences.wustl.edu/ody/ody-m-rss-1-raw-v1/
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Frequency pathfinder_odf_doppler_hz Hz
 wasQuotedFrom observedProperty qudt:Frequency pathfinder_odf_doppler_hz Hz 2026-12-09 "https://atmos.nmsu.edu/PDS/data/VXRS_1101/ODF/8031031A.LBL — The Doppler observable (in Hertz) is computed according to the following equation."
@@ -38230,8 +38194,7 @@ wasQuotedFrom format pathfinder_odf - -
 wasGeneratedBy tools/harvest/src/bin/pathfinder_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/pathfinder_odf_compiler.rs - -
 harvest tools/harvest/src/bin/pathfinder_odf_compiler.rs
-Dataset sha256:96f8e05151df69cc1059625e3d99d577f484efd378cfbc18fb3a9396964cd524
-title pds-geosciences.wustl.edu/pathfinder_odf.bin
+title pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/mprs_0001/odf/7185186a.odf
 accessURL https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/mprs_0001/odf/7185186a.odf
 accessURL https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/mprs_0001/odf/7186187a.odf
 accessURL https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/mprs_0001/odf/7187188a.odf
@@ -38284,7 +38247,7 @@ accessURL https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/mprs
 accessURL https://pds-geosciences.wustl.edu/mpf/mpf-m-rss-1-5-radiotrack-v1/mprs_0002/odf/7275280a.odf
 publisher https://pds-geosciences.wustl.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phys.size.radius mola_mars_radius m
 wasQuotedFrom observedProperty ucd:phys.size.radius mola_mars_radius m 2026-12-10 "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-3-prdr-l1a-v1/mgslr_xxxx/label/RAMAPPING.FMT — The magnitude of the vector from the center of mass of Mars to the detector boresight target point, in meters, averaged at the frame midpoint."
@@ -38936,8 +38899,7 @@ wasQuotedFrom format galileo_odf - -
 wasGeneratedBy tools/harvest/src/bin/galileo_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/galileo_odf_compiler.rs - -
 harvest tools/harvest/src/bin/galileo_odf_compiler.rs
-Dataset sha256:34c1c6a96a1ed64d4f1e84eaddfd71222c8ff083702498082b98023b450969a6
-title pds-ppi.igpp.ucla.edu/galileo_odf.bin
+title pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODF-V1.0/ODF/6199199A.ODF
 accessURL https://pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODF-V1.0/ODF/6199199A.ODF
 accessURL https://pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODF-V1.0/ODF/6228228A.ODF
 accessURL https://pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODF-V1.0/ODF/6256256A.ODF
@@ -38964,7 +38926,7 @@ accessURL https://pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODF-V1.0/ODF/7344344A.O
 publisher https://pds-ppi.igpp.ucla.edu/
 temporal 1996-07-17T02:40:20.000Z..1997-12-10T03:19:31.001Z
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.count galileo_odr_ad1_count {count}
 wasQuotedFrom observedProperty ucd:phot.count galileo_odr_ad1_count {count} 2026-12-09 "https://pds-ppi.igpp.ucla.edu/annex/GO-J-RSS-1-ODR-V1.0/ODR/72130631.LBL — The DATA STRUCTURE container holds repeating sets of samples from analog-to-digital converters AD1, AD2, AD3, and AD4."
@@ -39058,8 +39020,7 @@ wasQuotedFrom format messenger_odf - -
 wasGeneratedBy tools/harvest/src/bin/messenger_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/messenger_odf_compiler.rs - -
 harvest tools/harvest/src/bin/messenger_odf_compiler.rs
-Dataset sha256:34c1c6a96a1ed64d4f1e84eaddfd71222c8ff083702498082b98023b450969a6
-title pds-ppi.igpp.ucla.edu/messenger_odf.bin
+title pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf/2007/mess_rs_07155_156_10s_odf.dat
 accessURL https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf/2007/mess_rs_07155_156_10s_odf.dat
 accessURL https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf/2007/mess_rs_07155_156_60s_odf.dat
 accessURL https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf/2007/mess_rs_07156_158_10s_odf.dat
@@ -40587,7 +40548,7 @@ accessURL https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf/2015/mess_rs_1
 accessURL https://pds-ppi.igpp.ucla.edu/data/mess-rs-raw/data-odf/2015/mess_rs_15120_120_odf.dat
 publisher https://pds-ppi.igpp.ucla.edu/
 license LicenseRef-PD-USGov-PDS https://pds-ppi.igpp.ucla.edu/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.count voyager_odr_sample_count {count}
 wasQuotedFrom observedProperty ucd:phot.count voyager_odr_sample_count {count} 2026-12-19 "https://pds-ppi.igpp.ucla.edu/data/VG2-S-RSS-1-ROCC-V1.0/CATALOG/VG2_S_RSS_DS.CAT — 5000 8-bit samples of receiver output voltage"
@@ -43863,8 +43824,7 @@ wasQuotedFrom format dart_tnf - -
 wasGeneratedBy tools/harvest/src/bin/dart_tnf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dart_tnf_compiler.rs - -
 harvest tools/harvest/src/bin/dart_tnf_compiler.rs
-Dataset sha256:488c638f8f35dc0fe96ca68aa3501137fbf147e24d358f8b92ac808720d0da8e
-title pdssbn.astro.umd.edu/dart_tnf.bin
+title pds-smallbodies.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032120_v01.dat
 accessURL https://pds-smallbodies.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032120_v01.dat
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032120_v01.dat
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2021/dart_hga_tnf_20211124T032621_v01.dat
@@ -44269,7 +44229,7 @@ accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2022/
 accessURL https://pdssbn.astro.umd.edu/holdings/pds4-dart:data_trk234-v1.0/2022/dart_hga_tnf_20220926T090018_v01.dat
 publisher https://pdssbn.astro.umd.edu/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:Acceleration bidsleep_mx_ms2 m/s2
 wasQuotedFrom observedProperty qudt:Acceleration bidsleep_mx_ms2 m/s2 2026-12-06 "https://physionet.org/content/bidsleep-dataset/1.0.0/ — A Multi-Night Instantaneous Heart Rate and Accelerometry Dataset with EEG Sleep Stage Labels"
@@ -46198,13 +46158,12 @@ wasQuotedFrom format dawn_odf - -
 wasGeneratedBy tools/harvest/src/bin/dawn_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/dawn_odf_compiler.rs - -
 harvest tools/harvest/src/bin/dawn_odf_compiler.rs
-Dataset sha256:e812146d8a0d21e085240d271777bf1e08c4754807f6b8466373b45efd94022a
-title sbnarchive.psi.edu/dawn_odf.bin
+title pds.nasa.gov/data/pds4/releases/sbn/dawn-rss-raw-ceres-20220906/
 accessURL https://pds.nasa.gov/data/pds4/releases/sbn/dawn-rss-raw-ceres-20220906/
 publisher https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-raw-ceres/data-odf/ + https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-raw-vesta/data-odf/
 wasQuotedFrom publisher https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-raw-ceres/data-odf/ + https://sbnarchive.psi.edu/pds4/dawn/gravity/dawn-rss-raw-vesta/data-odf/ - -
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
-mediaType application/octet-stream
+mediaType text/plain
 temporal 2011-07-10T08:49:58.000Z..2016-09-06T10:15:09.001Z
 
 observedProperty ucd:pos.distance nlr_range m
@@ -47301,15 +47260,14 @@ format fmi_gic
 wasQuotedFrom format fmi_gic - -
 wasGeneratedBy tools/harvest/src/bin/fmi_gic_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/fmi_gic_compiler.rs - -
-harvest tools/harvest/src/bin/fmi_gic_compiler.rs --out-bin fmi_gic.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
-Dataset sha256:016fd7142218ae84acae8bdfb802bf83b2f8f0d1b4ff474d277f1b82e741a481
-title space.fmi.fi/fmi_gic.bin
+harvest tools/harvest/src/bin/fmi_gic_compiler.rs --out-dir data/space.fmi.fi
+title space.fmi.fi/gic/man_ascii
 accessURL https://space.fmi.fi/gic/man_ascii
 checksum e89d51cc37c6308af47e8c04211cacec782b560aa13c2a8a46db78ed38656d94
 publisher https://space.fmi.fi/
 temporal 1999-01-01T00:32:40.000Z..2023-09-30T23:52:40.002Z
 license CC-BY-4.0 https://en.ilmatieteenlaitos.fi/open-data-licence
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty qudt:ElectricCurrent fmi_gic_1min_a A
 wasQuotedFrom observedProperty qudt:ElectricCurrent fmi_gic_1min_a A 2026-12-19 "https://space.fmi.fi/gic/index.php?page=gasum_final — Such data plots have the vertical axis label "GIC [A] (filtered)"."
@@ -47324,15 +47282,14 @@ format fmi_gic_1min
 wasQuotedFrom format fmi_gic_1min - -
 wasGeneratedBy tools/harvest/src/bin/fmi_gic_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/fmi_gic_compiler.rs - -
-harvest tools/harvest/src/bin/fmi_gic_compiler.rs --out-bin fmi_gic_1min.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --grain minute
-Dataset sha256:016fd7142218ae84acae8bdfb802bf83b2f8f0d1b4ff474d277f1b82e741a481
-title space.fmi.fi/fmi_gic_1min.bin
+harvest tools/harvest/src/bin/fmi_gic_compiler.rs --out-dir data/space.fmi.fi
+title space.fmi.fi/gic/man_ascii/
 accessURL https://space.fmi.fi/gic/man_ascii/
 accessURL https://space.fmi.fi/gic/man_ascii/man202301-09.zip
 checksum e89d51cc37c6308af47e8c04211cacec782b560aa13c2a8a46db78ed38656d94
 publisher https://space.fmi.fi/
 license CC-BY-4.0 https://en.ilmatieteenlaitos.fi/open-data-licence
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phys.magField;arith.rate fmi_image_mag_dxdt nT
 wasQuotedFrom observedProperty ucd:phys.magField;arith.rate fmi_image_mag_dxdt nT 2026-12-08 "https://space.fmi.fi/gic/index.php?page=gasum_final — Time derivative of the geographic north component of the magnetic field"
@@ -47347,14 +47304,13 @@ format fmi_image_mag
 wasQuotedFrom format fmi_image_mag - -
 wasGeneratedBy tools/harvest/src/bin/image_mag_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/image_mag_compiler.rs - -
-harvest tools/harvest/src/bin/image_mag_compiler.rs --start 20240101 --days 30 --stations NUR --sample-rate 10 --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out-bin data/space.fmi.fi/fmi_image_mag_nur.bin
-Dataset sha256:09435c9b6adc803987ddbf365a0f5c50e723275fb1874fe05a3a0344e43219fc
-title space.fmi.fi/fmi_image_mag_nur.bin
+harvest tools/harvest/src/bin/image_mag_compiler.rs --start 20240101 --days 30 --stations NUR --sample-rate 10 --out-dir data/space.fmi.fi
+title space.fmi.fi/image/www/data_download.php?starttime=20180305&length=4320&format=iaga&sample_rate=60&stations=NUR
 accessURL https://space.fmi.fi/image/www/data_download.php?starttime=20180305&length=4320&format=iaga&sample_rate=60&stations=NUR
 checksum c80f96843bac5a8e267e865b713c8350a35465fc8a147f2334ad795c6a678136
 publisher https://space.fmi.fi/
 license CC-BY-4.0 https://en.ilmatieteenlaitos.fi/open-data-licence
-mediaType application/octet-stream
+mediaType text/plain
 
 observedProperty ucd:phot.count keogram_brightness 1
 wasQuotedFrom observedProperty ucd:phot.count keogram_brightness 1 2026-12-08 "https://space.fmi.fi/MIRACLE/ASC/?page=read%20keograms — A keogram is a time-versus-latitude plot created from the individual images captured during the night."
@@ -47459,13 +47415,12 @@ wasQuotedFrom format pioneer10_odf - -
 wasGeneratedBy tools/harvest/src/bin/pioneer10_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/pioneer10_odf_compiler.rs - -
 harvest tools/harvest/src/bin/pioneer10_odf_compiler.rs
-Dataset sha256:818f4efeeb4dffe3a33b7bbdb46604c827374aed78a407be94a09d08c3e529cc
-title spdf.gsfc.nasa.gov/pioneer10_odf.bin
+title spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer10/radio/Turyshev20170327_Pioneer-10/DOPPLER/
 accessURL https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer10/radio/Turyshev20170327_Pioneer-10/DOPPLER/
 publisher https://spdf.gsfc.nasa.gov/
 temporal 1973-10-15T04:55:32.002Z..1998-07-20T15:09:30.000Z
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer10/radio/Turyshev20170327_Pioneer-10/DOPPLER
 
 observedProperty qudt:Frequency pioneer_sky_frequency_hz Hz
@@ -47523,13 +47478,12 @@ wasQuotedFrom format pioneer11_odf - -
 wasGeneratedBy tools/harvest/src/bin/pioneer11_odf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/pioneer11_odf_compiler.rs - -
 harvest tools/harvest/src/bin/pioneer11_odf_compiler.rs
-Dataset sha256:818f4efeeb4dffe3a33b7bbdb46604c827374aed78a407be94a09d08c3e529cc
-title spdf.gsfc.nasa.gov/pioneer11_odf.bin
+title spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/DOPPLER/
 accessURL https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/DOPPLER/
 publisher https://spdf.gsfc.nasa.gov/
 temporal 1974-04-18T12:16:31.998Z..1990-10-01T11:30:30.002Z
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
-mediaType application/octet-stream
+mediaType text/plain
 accessURL https://spdf.gsfc.nasa.gov/pub/data/pioneer/pioneer11/radio/Turyshev20170327_Pioneer-11/DOPPLER
 
 observedProperty qudt:Velocity ae_e_nate_wind_ua_ms m/s
@@ -66590,13 +66544,12 @@ format catalog_tycho
 wasQuotedFrom format catalog_tycho - -
 wasGeneratedBy tools/harvest/src/bin/tycho2_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/tycho2_compiler.rs - -
-harvest tools/harvest/src/bin/tycho2_compiler.rs --source bright --input https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat --out data/ssd.jpl.nasa.gov-gaia/dr3_stars.bin --xmatch
-Dataset sha256:b6c974ee386525fd506bf277c3380bf88c4c7cf97b27736419915de799f63469
-title ssd.jpl.nasa.gov-gaia/dr3_stars.bin
+harvest tools/harvest/src/bin/tycho2_compiler.rs --source bright --input https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat --out data/ssd.jpl.nasa.gov-gaia/dr3_stars.tsv --xmatch
+title ssd.jpl.nasa.gov-gaia/dr3_stars.tsv
 accessURL https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat
 publisher https://cdsarc.cds.unistra.fr/
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/esdc/terms-and-conditions
-mediaType application/octet-stream
+mediaType text/tab-separated-values
 
 observedProperty ucd:stat.probability icecat_sky1 1
 wasQuotedFrom observedProperty ucd:stat.probability icecat_sky1 1 2026-12-06 "https://docs.ligo.org/brandon.piotrzkowski/userguide/-/blob/v9/tutorial/multiorder_skymaps.rst — The ``PROB`` column has been renamed to ``PROBDENSITY``, and the units have change from probability to probability per steradian."
@@ -83794,3 +83747,4 @@ accessURL https://irsa.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&QUERY
 license PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
 publisher https://irsa.ipac.caltech.edu/
 mediaType application/x-votable+xml
+
