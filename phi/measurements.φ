@@ -4526,7 +4526,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/omni2_compiler.rs - -
 harvest tools/harvest/src/bin/omni2_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/cdaweb.gsfc.nasa.gov/omni2_serie.bin
 Dataset sha256:3dada3689af1e2279e318df7f1a6b1a80143ee973821d77574b05569648dd987
 title cdaweb.gsfc.nasa.gov/omni2_serie.bin
-accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI2_H0_MRG1HR&time.min=1963-11-27T12:00:00Z&time.max=2026-08-06T12:00:00Z&parameters=V1800,N1800,T1800,BX_GSE1800,BY_GSM1800,BZ_GSM1800,Pressure1800&format=csv
+accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI2_H0_MRG1HR&time.min=1963-11-27T12:00:00Z&time.max=2026-08-06T12:00:00Z&parameters=BX_GSE1800,BY_GSM1800,BZ_GSM1800,T1800,N1800,V1800,Pressure1800&format=csv
 publisher https://cdaweb.gsfc.nasa.gov/
 temporal 1963-11-27T12:00:00.001Z..2026-08-06T12:00:00.001Z
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
@@ -4559,7 +4559,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/omni2_compiler.rs - -
 harvest tools/harvest/src/bin/omni2_compiler.rs --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls --out data/cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin
 Dataset sha256:3dada3689af1e2279e318df7f1a6b1a80143ee973821d77574b05569648dd987
 title cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin
-accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI2_H0_MRG1HR&time.min=1963-11-27T12:30:00Z&time.max=2026-08-06T23:30:00Z&parameters=V1800,N1800,T1800,BX_GSE1800,BY_GSM1800,BZ_GSM1800,Pressure1800&format=csv
+accessURL https://cdaweb.gsfc.nasa.gov/hapi/data?id=OMNI2_H0_MRG1HR&time.min=1963-11-27T12:30:00Z&time.max=2026-08-06T23:30:00Z&parameters=BX_GSE1800,BY_GSM1800,BZ_GSM1800,T1800,N1800,V1800,Pressure1800&format=csv
 publisher https://cdaweb.gsfc.nasa.gov/
 temporal 1963-11-27T12:30:00.001Z..2026-08-06T23:30:00.001Z
 license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html
@@ -5032,10 +5032,10 @@ format hfrnet_rtv
 wasQuotedFrom format hfrnet_rtv - -
 wasGeneratedBy tools/harvest/src/bin/hfrnet_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/hfrnet_compiler.rs - -
-harvest tools/harvest/src/bin/ionex_compiler.rs --url https://navigation-office.esa.int/products/gnss-products/2449/ESA0OPSRAP_20263500000_01D_02H_GIM.INX.gz --out ionex_tec_gim.bin
+harvest tools/harvest/src/bin/hfrnet_compiler.rs --out-bin data/coastwatch.pfeg.noaa.gov/hfrnet_rtv.bin
 Dataset sha256:ca16b90c4824278e35c5bee251092f3c205b37459b453df110e19f6cb6619f69
 title coastwatch.pfeg.noaa.gov/hfrnet_rtv.bin
-accessURL https://coastwatch.pfeg.noaa.gov/erddap/griddap/ucsdHfrW1_Lon0360.csv?water_u[(last)][(30.25):32:(49.99204)][(229.64):32:(244.19443)],water_v[(last)][(30.25):32:(49.99204)][(229.64):32:(244.19443)]
+accessURL https://coastwatch.pfeg.noaa.gov/erddap/griddap/ucsdHfrW1_Lon0360.csv?water_u%5B(last)%5D%5B(30.25):32:(49.99204)%5D%5B(229.64):32:(244.19443)%5D%2Cwater_v%5B(last)%5D%5B(30.25):32:(49.99204)%5D%5B(229.64):32:(244.19443)%5D
 publisher https://coastwatch.pfeg.noaa.gov/
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
 mediaType application/octet-stream
@@ -5610,12 +5610,12 @@ format emtf_impedance
 wasQuotedFrom format emtf_impedance - -
 wasGeneratedBy tools/harvest/src/bin/emtf_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/emtf_compiler.rs - -
-harvest tools/harvest/src/bin/cosmic_ro_compiler.rs --out-bin --tarball https://data.cosmic.ucar.edu/gnss-ro/cosmic2/nrt/level2/2026/297/wetPf2_nrt_2026_297.tar.gz --var Temp --out data/cosmic.ucar.edu/cosmic_ro_temp.bin
+harvest tools/harvest/src/bin/emtf_compiler.rs --url https://data.earthscope.org/archive/seismology/products/emtf/surveys/2010/MT_TF_USArray.CAO01.2010/USArray.CAO01.2010.xml --out data/data.earthscope.org/emtf_usarray_cao01_2010.bin
 Dataset sha256:b2e737b0fb6ef837237e4462e90731998dae1056d699d276a8127851d6ce1e90
 title data.earthscope.org/emtf_usarray_cao01_2010.bin
-accessURL https://doi.org/10.17611/DP/EMTF/USARRAY/TA
-publisher https://doi.org/
-wasQuotedFrom publisher https://doi.org/10.17611/DP/EMTF/USARRAY/TA - -
+accessURL https://data.earthscope.org/archive/seismology/products/emtf/surveys/2010/MT_TF_USArray.CAO01.2010/USArray.CAO01.2010.xml
+publisher https://data.earthscope.org/
+wasQuotedFrom publisher https://data.earthscope.org/archive/seismology/products/emtf/surveys/2010/MT_TF_USArray.CAO01.2010/USArray.CAO01.2010.xml - -
 license CC-BY-4.0 https://www.earthscope.org/sponsored-open-data/
 mediaType application/octet-stream
 checksum 040870112380be4710476aa3d76a10c267ecab84457a3cd40afb6c2b9f94cb23
@@ -5989,7 +5989,7 @@ wasQuotedFrom wasGeneratedBy tools/measure/src/bin/themis_asi_frame_onset.rs - -
 harvest tools/measure/src/bin/themis_asi_frame_onset.rs --skymap https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/skymaps/kapu/kapu_20240909/themis_skymap_kapu_20240909-%2B_v02.sav --station kapu_themis21 --date 20240510 --start-hour 06 --stop-hour 08 --out data/data.phys.ucalgary.ca/themis_asi_fodg_20240510_kapu_themis21_onset.bin --onset-report --search-from 2024-05-10T07:50:00Z
 Dataset sha256:4f10b7fe28e91f6d8d2d6ca5d1373a751cb80d9c76a003fd3969aed945bdc3cb
 title data.phys.ucalgary.ca/themis_asi_fodg_20240510_kapu_themis21_onset.bin
-accessURL https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/<YYYY>/<MM>/<DD>/<label>/ut<HH>/<YYYYMMDD>_<HHMM>_<label>_full.pgm.gz
+accessURL https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/2024/05/10/kapu_themis21/ut06/20240510_0600_kapu_themis21_full.pgm.gz
 checksum db8c28f0fe8577424e5dce73e46db61652d71ecba061d964f54799c6aecb2758
 publisher https://data.phys.ucalgary.ca/
 license LicenseRef-ucalgary-open https://data.phys.ucalgary.ca/data/how_to_cite.html
@@ -6009,7 +6009,7 @@ format themis_asi_timed_keogram
 wasQuotedFrom format themis_asi_timed_keogram - -
 Dataset sha256:4f10b7fe28e91f6d8d2d6ca5d1373a751cb80d9c76a003fd3969aed945bdc3cb
 title data.phys.ucalgary.ca/themis_asi_timed_keogram_20240510_kapu_themis21.bin
-accessURL https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/<YYYY>/<MM>/<DD>/<label>/ut<HH>/<YYYYMMDD>_<HHMM>_<label>_full.pgm.gz
+accessURL https://data.phys.ucalgary.ca/sort_by_project/THEMIS/asi/stream0/2024/05/10/kapu_themis21/ut02/20240510_0221_kapu_themis21_full.pgm.gz
 checksum db8c28f0fe8577424e5dce73e46db61652d71ecba061d964f54799c6aecb2758
 publisher https://data.phys.ucalgary.ca/
 license LicenseRef-ucalgary-open https://data.phys.ucalgary.ca/data/how_to_cite.html
@@ -7769,7 +7769,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/pcn_compiler.rs - -
 harvest tools/harvest/src/bin/pcn_compiler.rs --year 2015 --out data/ftp.space.dtu.dk/pcn_2015.bin
 Dataset sha256:e797d041649fc70a300dc8996039014991af1ff509939d9add3cbff6ac6a492e
 title ftp.space.dtu.dk/pcn_2015.bin
-accessURL https://ftp.space.dtu.dk/WDC/indices/pcn/PCN_definitive/pcn2015d.dat
+accessURL https://web.archive.org/web/20240603044559id_/https://ftp.space.dtu.dk/WDC/indices/pcn/PCN_definitive/pcn2015d.dat
 checksum 791f74210af2a441ec4ae29452ab1c924055f10de8c263dca22948072564fc20
 publisher https://ftp.space.dtu.dk/
 license CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily
@@ -7894,7 +7894,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gaia_rrl_compiler.rs - -
 harvest tools/harvest/src/bin/gaia_rrl_compiler.rs
 Dataset sha256:e05d9f47a99da95f67579d5bf92bc48ef7f9c7ceba05fee402abc01ec244e592
 title gea.esac.esa.int/gaia_rrl.bin
-accessURL https://gea.esac.esa.int/tap-server/tap/sync
+accessURL https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+g.source_id%2C+g.ra%2C+g.dec%2C+g.phot_g_mean_mag%2C+g.parallax%2C+g.bp_rp%2C+v.best_class_name+FROM+gaiadr3.vari_classifier_result+AS+v+JOIN+gaiadr3.gaia_source+AS+g+ON+g.source_id+%3D+v.source_id+WHERE+v.best_class_name+%3D+%27RR%27
 publisher https://gea.esac.esa.int/
 wasQuotedFrom publisher https://gea.esac.esa.int/tap-server/tap/sync - -
 license CC-BY-NC-3.0-IGO https://www.cosmos.esa.int/web/esdc/terms-and-conditions
@@ -14413,11 +14413,35 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gfc_compiler.rs - -
 harvest tools/harvest/src/bin/gfc_compiler.rs --url https://icgem.gfz.de/getmodel/gfc/c50128797a9cb62e936337c890e4425f03f0461d7329b09a8cc8561504465340/EGM2008.gfc --max-degree 360 --ttl no-sampling --epoch 2008-01-01T00:00:00 --out data/icgem.gfz.de/egm2008.bin
 Dataset sha256:4811d182c8f2df41b5aa876e8185f1ba33abc6db472d996d01d681e94bb28f82
 title icgem.gfz.de/egm2008.bin
-Dataset icgem.gfz.de/egm96.bin
 accessURL https://icgem.gfz.de/getmodel/gfc/c50128797a9cb62e936337c890e4425f03f0461d7329b09a8cc8561504465340/EGM2008.gfc
 publisher https://icgem.gfz.de/
 license CC-BY-4.0 https://doi.org/10.5880/ICGEM.2019.007
 mediaType application/octet-stream
+
+observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_c 1
+wasQuotedFrom observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_c 1 2026-12-08 "https://icgem.gfz.de/files/6defd9f87a64b16ec96bd657a74d0292ae3447cc7418da5104441102d8cb2b58.pdf — degree, order, Clm, Slm, sigmaC sigmaS"
+observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_s 1
+wasQuotedFrom observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_s 1 2026-12-08 "https://icgem.gfz.de/files/6defd9f87a64b16ec96bd657a74d0292ae3447cc7418da5104441102d8cb2b58.pdf — degree, order, Clm, Slm, sigmaC sigmaS"
+observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_c_time_variable 1
+wasQuotedFrom observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_c_time_variable 1 2026-12-08 "https://icgem.gfz.de/files/6defd9f87a64b16ec96bd657a74d0292ae3447cc7418da5104441102d8cb2b58.pdf — degree, order, Clm, Slm, sigmaC, sigmaS, time (yyyymmdd)"
+observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_s_time_variable 1
+wasQuotedFrom observedProperty qudt:DimensionlessRatio spherical_harmonic_coefficient_s_time_variable 1 2026-12-08 "https://icgem.gfz.de/files/6defd9f87a64b16ec96bd657a74d0292ae3447cc7418da5104441102d8cb2b58.pdf — degree, order, Clm, Slm, sigmaC, sigmaS, time (yyyymmdd)"
+procedure gravity_field_model
+wasQuotedFrom procedure gravity_field_model 2026-12-19 "https://icgem.gfz.de/getmodel/gfc/8e01a2aba4f291ac0638b79a390155713b70fdc9b266981023c756839c11c9b8/XGM2019e.gfc — XGM2019e is a combined global gravity field model represented through spheroidal harmonics up to d/o 5399, corresponding to a spatial resolution of 2’ (~4 km)."
+featureOfInterest at earth
+wasQuotedFrom at earth - -
+no-sampling
+gm 398600441500000
+radius 6378136.3
+norm fully_normalized
+tide tide_free
+max_degree 360
+format gfc
+wasQuotedFrom format gfc - -
+wasGeneratedBy tools/harvest/src/bin/gfc_compiler.rs
+wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gfc_compiler.rs - -
+harvest tools/harvest/src/bin/gfc_compiler.rs --url https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc --max-degree 360 --ttl no-sampling --epoch 2008-01-01T00:00:00 --out data/icgem.gfz.de/egm96.bin
+title icgem.gfz.de/egm96.bin
 accessURL https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc
 checksum 5247a9e9c316dd2c8f8fd491d53be0e163cb5cb3676b021754240cc9e44cb43b
 publisher https://icgem.gfz.de/
@@ -20591,7 +20615,7 @@ wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/mdi_polar_compiler.rs - -
 harvest tools/harvest/src/bin/mdi_polar_compiler.rs
 Dataset sha256:5723856c1cd7be9796a5fa7768c5dbf373a6794278c990da9d9acf1501370da5
 title jsoc.stanford.edu/mdi_polar.bin
-accessURL http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info?op=rs_list&ds=mdi.synoptic_Mr_polfil_96m
+accessURL http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info?ds=mdi.synoptic_Mr_polfil_96m&op=rs_list&key=CAR_ROT%2CT_OBS
 checksum d75d21731c2f2b42b61f82880a342d254db283165c067cfc7118dc57c0f79b06
 publisher http://jsoc.stanford.edu/
 license CC0-1.0 http://jsoc.stanford.edu/JSOC_Data_Policy.html
@@ -21241,11 +21265,11 @@ wasGeneratedBy tools/harvest/src/bin/noaa_ghcn_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/noaa_ghcn_compiler.rs - -
 harvest tools/harvest/src/bin/noaa_ghcn_compiler.rs --station USW00094728 --year 2025 --month 03 --out data/ncdc.noaa.gov/ghcn_d_USW00094728_2025-03.bin --lsk https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
 Dataset sha256:4c674035952d2b94da846b671e2541f07ce858a9779e236cb606d5054d637dd6
-title ncdc.noaa.gov/cdo-web/api/v2/data?datasetid=GHCND&startdate={week_ago}&enddate={yesterday}&datatypeid=TMAX&stationid={station}&limit=1&units=metric
+title noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/USW00094728.csv
 accessURL https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/USW00094728.csv
-wasQuotedFrom accessURL https://www.ncdc.noaa.gov/cdo-web/api/v2/data?datasetid=GHCND&startdate={week_ago}&enddate={yesterday}&datatypeid=TMAX&stationid={station}&limit=1&units=metric - -
-publisher https://www.ncdc.noaa.gov/cdo-web/api/v2/data?datasetid=GHCND&startdate={week_ago}&enddate={yesterday}&datatypeid=TMAX&stationid={station}&limit=1&units=metric
-wasQuotedFrom publisher https://www.ncdc.noaa.gov/cdo-web/api/v2/data?datasetid=GHCND&startdate={week_ago}&enddate={yesterday}&datatypeid=TMAX&stationid={station}&limit=1&units=metric - -
+wasQuotedFrom accessURL https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/USW00094728.csv - -
+publisher https://noaa-ghcn-pds.s3.amazonaws.com/
+wasQuotedFrom publisher https://noaa-ghcn-pds.s3.amazonaws.com/ - -
 license LicenseRef-PD-USGov https://gml.noaa.gov/about/disclaimer.html
 
 observedProperty cf:air_pressure igra_air_pressure_hpa hPa
@@ -46401,12 +46425,12 @@ format gsfc_ssi
 wasQuotedFrom format gsfc_ssi - -
 wasGeneratedBy tools/harvest/src/bin/gsfc_ssi_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/gsfc_ssi_compiler.rs - -
-harvest tools/harvest/src/bin/gsfc_ssi_compiler.rs summary --out susim.bin --source https://disc.gsfc.nasa.gov/datasets/UARSU3BS_022/summary
+harvest tools/harvest/src/bin/gsfc_ssi_compiler.rs --out susim.bin --source https://sbuv.gsfc.nasa.gov/solar/compositev2/susim_v22_1nm.h5
 Dataset sha256:4a9e12f6ea1678c771d86c92a550647bf5fece26e220bcc2cc29f885ade23457
 title sbuv.gsfc.nasa.gov/susim.bin
-accessURL https://disc.gsfc.nasa.gov/datasets/UARSU3BS_022/summary
+accessURL https://sbuv.gsfc.nasa.gov/solar/compositev2/susim_v22_1nm.h5
 checksum a10b966a94e6093b3e483538d9f23cfb21e413bd238c18a1819be9152685ced9
-publisher https://disc.gsfc.nasa.gov/
+publisher https://sbuv.gsfc.nasa.gov/
 license LicenseRef-PD-USGov https://sti.nasa.gov/disclaimers/
 mediaType application/octet-stream
 
@@ -67599,8 +67623,8 @@ wasGeneratedBy tools/harvest/src/bin/hmi_polar_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/hmi_polar_compiler.rs - -
 harvest tools/harvest/src/bin/hmi_polar_compiler.rs --out hmi_polar.bin
 Dataset sha256:c191a2dd99616851209f03c0cacd7e51b8b3f00466575f42ca9a3516399da040
-title ssd.jpl.nasa.gov/hmi_polar.bin
-accessURL http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_fetch?ds=hmi.synoptic_mr_polfil_720s&op=exp_request&protocol=fits&method=url_quick
+title jsoc.stanford.edu/hmi_polar.bin
+accessURL http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info?ds=hmi.synoptic_mr_polfil_720s&op=rs_list&key=CAR_ROT%2CT_OBS
 checksum 27277a7dfa710ab3e74e144d3e7da13e7748062c8ba439ef3184b3165c25198e
 publisher http://jsoc.stanford.edu/
 license CC0-1.0 http://jsoc.stanford.edu/JSOC_Data_Policy.html
@@ -67654,7 +67678,7 @@ wasGeneratedBy tools/harvest/src/bin/radio_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/radio_compiler.rs - -
 harvest tools/harvest/src/bin/radio_compiler.rs
 Dataset sha256:98ae410bb53891257cfa155c919cb458fd243f948363f22d610b1fa1874d368e
-title ssd.jpl.nasa.gov/radio.bin
+title vizier.idia.ac.za/radio.bin
 accessURL https://vizier.idia.ac.za/viz-bin/asu-tsv?-source=VIII/65/nvss&-out.max=unlimited
 wasQuotedFrom accessURL https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync - -
 publisher https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync table=VIII/65/nvss xmatch=V/154/sdss16
@@ -69371,7 +69395,7 @@ wasGeneratedBy tools/harvest/src/bin/substorm_compiler.rs
 wasQuotedFrom wasGeneratedBy tools/harvest/src/bin/substorm_compiler.rs - -
 harvest tools/harvest/src/bin/substorm_compiler.rs --list all --start 2020-01-01 --stop 2020-01-02 --out data/supermag.jhuapl.edu/substorm_all.bin
 Dataset sha256:e421fc27b0cd6372ecf227c10d5f62b4822db732cb278b99ad1109083832a097
-title supermag.jhuapl.edu/lib/services/?service=substorms&downloadtype=substorm_list&fmt=csv&start={start}&end={stop}&list={list}
+title supermag.jhuapl.edu/substorm_all.bin
 accessURL https://supermag.jhuapl.edu/lib/services/?service=substorms&downloadtype=substorm_list&fmt=csv&start=2020-01-01&end=2020-01-02&list=all
 wasQuotedFrom accessURL https://supermag.jhuapl.edu/lib/services/?service=substorms&downloadtype=substorm_list&fmt=csv&start={start}&end={stop}&list={list} - -
 publisher https://supermag.jhuapl.edu/lib/services/
@@ -78354,7 +78378,7 @@ quantity fibermag_g source-parameter
 wasQuotedFrom quantity fibermag_g source-parameter 2026-12-19 "https://www.lamost.org/dr10/v2.0/voservice/tap/sync — <TR><TD>xmatch_obs.sdssdr14</TD><TD>fibermag_g</TD></TR>"
 quantity fibermag_r source-parameter
 wasQuotedFrom quantity fibermag_r source-parameter 2026-12-19 "https://www.lamost.org/dr10/v2.0/voservice/tap/sync — <TR><TD>xmatch_obs.sdssdr14</TD><TD>fibermag_r</TD></TR>"
-accessURL https://www.lamost.org/dr10/v2.0/voservice/tap/sync
+accessURL https://www.lamost.org/dr10/v2.0/voservice/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=votable&QUERY=SELECT+lamost_ra%2C+lamost_dec%2C+cz%2C+fibermag_u%2C+fibermag_g%2C+fibermag_r+FROM+xmatch_obs.sdssdr14+WHERE+fibermag_g+IS+NOT+NULL
 checksum 5fd9d0febffa1a868208359b91af27849091c054bae100cb976b5b6a9c54725e
 license CC-BY-4.0 https://www.lamost.org/dr10/
 publisher https://www.lamost.org/
@@ -83689,4 +83713,3 @@ accessURL https://irsa.ipac.caltech.edu/TAP/sync?REQUEST=doQuery&LANG=ADQL&QUERY
 license PD-USGov https://irsa.ipac.caltech.edu/data_use_terms.html
 publisher https://irsa.ipac.caltech.edu/
 mediaType application/x-votable+xml
-
