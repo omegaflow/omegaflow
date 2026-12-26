@@ -1,7 +1,8 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::geo::{
-    COMP_GOEV_DURATION_H, COMP_GOEV_MAX_CUSTOMERS, GeoRec, MAGIC_GOEV, parse_bin, write_bin,
+    COMP_GOEV_DURATION_H, COMP_GOEV_MAX_CUSTOMERS, GeoRec, parse_geo_records_tsv,
+    write_geo_records_tsv,
 };
 use omegaflow::archivar::grid_outage::{COMP_CAUSE_CLASS, cause_code, component_name};
 use omegaflow::archivar::sha256::sha256_hex;
@@ -16,7 +17,7 @@ const DEFAULT_URL: &str = "https://data.openei.org/files/6458/Outage_Dataset_R1.
 const GAZETTEER_URL: &str = "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_counties_national.zip";
 const COMPILER: &str = "tools/harvest/src/bin/grid_outage_event_compiler.rs";
 const FORMAT: &str = "grid_outage_event";
-const OUT_PATH: &str = "grid_outage_events.bin";
+const OUT_PATH: &str = "grid_outage_events.tsv";
 const TTL: f64 = 604800.0;
 const SAMPLE_TAU_S: f64 = 3600.0;
 
@@ -324,15 +325,16 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     records.sort_by(|a, b| a.t.total_cmp(&b.t));
 
-    let bin = write_bin(MAGIC_GOEV, &records);
+    let text = write_geo_records_tsv(&records)
+        .ok_or_else(|| format!("{out}: TSV write returned void"))?;
     if let Some(parent) = Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).map_err(|e| format!("create parent void: {e}"))?;
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} returned void: {e}"))?;
+    std::fs::write(&out, &text).map_err(|e| format!("write {out} returned void: {e}"))?;
 
-    match parse_bin(MAGIC_GOEV, &bin) {
+    match parse_geo_records_tsv(&text) {
         Some(parsed) if parsed.len() == records.len() => {}
         Some(parsed) => {
             return Err(format!(
@@ -344,7 +346,7 @@ fn run(args: &[String]) -> Result<(), String> {
         None => return Err(format!("{out}: roundtrip parse returned void")),
     }
 
-    let sha = sha256_hex(&bin);
+    let sha = sha256_hex(text.as_bytes());
     let t_min = records.iter().map(|r| r.t).fold(f64::INFINITY, f64::min);
     let t_max = records
         .iter()
@@ -370,7 +372,7 @@ fn run(args: &[String]) -> Result<(), String> {
         duration,
         customers,
         causes,
-        bin.len(),
+        text.len(),
         sha
     );
     eprintln!(
@@ -487,7 +489,7 @@ Nowhere-0,Nowhere,2023-01-12 14:00:00,2023-01-13 03:00:00,Other,99000,Nowhere,No
     }
 
     #[test]
-    fn the_frame_carries_the_event_magic_and_roundtrips_with_cause() {
+    fn the_frame_roundtrips_with_cause() {
         let mut r = GeoRec {
             t: 1.0,
             lat: 32.5,
@@ -500,10 +502,10 @@ Nowhere-0,Nowhere,2023-01-12 14:00:00,2023-01-13 03:00:00,Other,99000,Nowhere,No
             station: 0,
         };
         omegaflow::archivar::grid_outage::set_cause(&mut r, cause_code("Severe Weather"));
-        let bytes = write_bin(MAGIC_GOEV, &[r]);
-        assert_eq!(&bytes[0..4], MAGIC_GOEV.as_slice());
-        let parsed = parse_bin(MAGIC_GOEV, &bytes).expect("the packed bin parses");
+        let text = write_geo_records_tsv(&[r]).expect("the tsv writes");
+        let parsed = parse_geo_records_tsv(&text).expect("the tsv parses");
         assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].t, 1.0);
         assert_eq!(parsed[0].comp, COMP_GOEV_DURATION_H);
         assert_eq!(
             omegaflow::archivar::grid_outage::cause_of(&parsed[0]),

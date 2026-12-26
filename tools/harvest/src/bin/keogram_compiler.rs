@@ -1,6 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
-use omegaflow::keogram::{brightness_columns, parse_bin, write_bin};
+use omegaflow::keogram::{brightness_columns, parse_csv};
 use omegaflow::lsk::days_from_civil;
 use omegaflow::spectral::civil_from_days;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -213,7 +213,7 @@ fn main() {
     }
     let out = match arg_value(&args, "--out") {
         Some(o) => o,
-        None => format!("keogram_{station}.bin"),
+        None => format!("keogram_{station}.csv"),
     };
     let mut rows: Vec<(f64, u32, f64)> = Vec::new();
     for day in start_day..=stop_day {
@@ -224,21 +224,24 @@ fn main() {
         eprintln!("no columns across {start}..{stop} — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&rows);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut text = String::from("t,comp,mean\n");
+    for (t, comp, mean) in &rows {
+        text.push_str(&format!("{t:.6},{comp},{mean:.12e}\n"));
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
+    match parse_csv(text.as_bytes()) {
+        Some(parsed) if parsed.len() == rows.len() => {
             eprintln!(
-                "{out}: {} columns, roundtrip parses ({} B)",
+                "{out}: {} columns, raw CSV parses ({} B)",
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
+        _ => {
+            eprintln!("{out}: raw CSV parse void");
             std::process::exit(1);
         }
     }

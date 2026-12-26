@@ -3,7 +3,6 @@ use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 
-const MAGIC: &[u8; 4] = b"PCN1";
 const FIELDS: usize = 4;
 const NETLOC: &str = "ftp.space.dtu.dk";
 const BASE: &str = "https://ftp.space.dtu.dk/WDC/indices/pcn/PCN_definitive";
@@ -148,59 +147,27 @@ fn to_records(file: &PcnFile) -> Vec<[f64; FIELDS]> {
     out
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
-}
-
 fn emit(text: &str, out: &str, source: &str) {
     let Some(file) = parse_pcn(text) else {
-        eprintln!("{source}: IAGA-2002 PCN text parses void — the bin stays unwritten (0 honored)");
+        eprintln!("{source}: IAGA-2002 PCN text parses void — the raw file stays unwritten (0 honored)");
         std::process::exit(1);
     };
     let mut records = to_records(&file);
     records.sort_by(|a, b| a[0].total_cmp(&b[0]));
     if records.is_empty() {
         eprintln!(
-            "{source}: {} samples carry no present PCN value — the bin stays unwritten (0 honored)",
+            "{source}: {} samples carry no present PCN value — the raw file stays unwritten (0 honored)",
             file.samples.len()
         );
         std::process::exit(1);
     }
-    let bytes_out = write_bin(&records);
+    let bytes_out = text.as_bytes();
     if let Some(parent) = std::path::Path::new(out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(out, &bytes_out).is_err() {
+    if std::fs::write(out, bytes_out).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
@@ -231,21 +198,14 @@ fn emit(text: &str, out: &str, source: &str) {
     eprintln!(
         "  {} bytes, sha256 {}",
         bytes_out.len(),
-        sha256_hex(&bytes_out)
+        sha256_hex(bytes_out)
     );
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
+    match omegaflow::archivar::pcn::parse_series(text) {
+        Some(parsed) if parsed.len() == records.len() => {
+            eprintln!("  raw parse: {} records read, identical count", parsed.len());
         }
-        Some(parsed) => {
-            eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("  raw parse void — the raw file stays unverified");
             std::process::exit(1);
         }
     }
@@ -256,7 +216,7 @@ fn emit(text: &str, out: &str, source: &str) {
     println!("url local/{NETLOC}/{out_name}");
     println!("origin {source}");
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(bytes_out));
     println!("format pcn");
     println!("ttl {}", TTL_S as u64);
     println!(
@@ -278,7 +238,7 @@ fn main() {
     };
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => format!("pcn_{year}.bin"),
+        None => format!("pcn_{year}.dat"),
     };
     let url = match arg_value(&args, "--url") {
         Some(v) => v,
@@ -383,22 +343,11 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![
-            [0.0, 77.467, -69.233, -0.23],
-            [60.0, 77.467, -69.233, -0.28],
-        ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
-    }
-
-    #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"PCN1").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn raw_series_reads_the_measured_records() {
+        let series = omegaflow::archivar::pcn::parse_series(&measured()).expect("raw parses");
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].2, omegaflow::archivar::pcn::COMP_MVM);
+        assert!((series[0].1 - -0.23).abs() < 1e-12);
+        assert!((series[1].1 - -0.28).abs() < 1e-12);
     }
 }

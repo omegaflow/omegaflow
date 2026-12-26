@@ -2,7 +2,6 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdf::{CdfFile, is_epoch_type, value_present};
 
-const MAGIC: &[u8; 4] = b"CRTI";
 const FIELDS: usize = 4;
 const NETLOC: &str = "cdaweb.gsfc.nasa.gov";
 const BASE_URL: &str = "https://cdaweb.gsfc.nasa.gov/pub/data/gps/roti15min_jpl/";
@@ -133,38 +132,6 @@ fn parse_records(file: &CdfFile, bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
     Some(out)
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for record in records {
-        for v in record {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut record = [0.0f64; FIELDS];
-        for (j, slot) in record.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(record);
-    }
-    Some(out)
-}
-
 fn list_cdf_urls(html: &str, base: &str) -> Vec<String> {
     let mut out = Vec::new();
     for part in html.split("href=\"").skip(1) {
@@ -210,7 +177,16 @@ fn emit_records(records: &[[f64; FIELDS]], out: &str, origin: Option<&str>, void
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes_out = write_bin(records);
+    let mut text = String::from("lat,lon,t_unix,roti_tecu_min\n");
+    for r in records {
+        text.push_str(&format!("{},{},{},{}\n", r[0], r[1], r[2], r[3]));
+    }
+    let bytes_out = text.as_bytes().to_vec();
+    if let Some(parent) = std::path::Path::new(out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
     if std::fs::write(out, &bytes_out).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
@@ -242,19 +218,12 @@ fn emit_records(records: &[[f64; FIELDS]], out: &str, origin: Option<&str>, void
         bytes_out.len(),
         sha256_hex(&bytes_out)
     );
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
+    match omegaflow::cdaweb_roti::parse_csv(&text) {
+        Some(parsed) if parsed.len() == records.len() => {
+            eprintln!("  raw CSV: {} records parse", parsed.len());
         }
-        Some(parsed) => {
-            eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("  raw CSV parse void — the CSV stays unverified");
             std::process::exit(1);
         }
     }
@@ -348,10 +317,10 @@ fn compile_day(day: &str, out: &str) {
     let html = String::from_utf8_lossy(&html);
     let days = list_day_urls(&base, &html);
     let Some((_, url)) = days.iter().find(|(d, _)| d == day) else {
-        eprintln!("{day}: no source cdf in {base} — the bin stays unwritten (0 honored)");
+        eprintln!("{day}: no source cdf in {base} — the CDF stays unwritten (0 honored)");
         std::process::exit(1);
     };
-    emit_urls(std::slice::from_ref(url), out, Some(url));
+    compile_url(url, out);
 }
 
 fn list_days(year: &str) {
@@ -367,7 +336,24 @@ fn list_days(year: &str) {
 }
 
 fn compile_url(url: &str, out: &str) {
-    emit_urls(&[url.to_string()], out, Some(url));
+    let Some(bytes) = fetch_raw_bytes(url) else {
+        eprintln!("{url}: fetch void — the raw CDF stays unwritten (0 honored)");
+        std::process::exit(1);
+    };
+    let Some(records) = omegaflow::cdaweb_roti::parse_cdf(&bytes) else {
+        eprintln!("{url}: {ROTI_VAR} or Epoch absent — the raw CDF stays unwritten (0 honored)");
+        std::process::exit(1);
+    };
+    if let Some(parent) = std::path::Path::new(out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(out, &bytes).is_err() {
+        eprintln!("write {out} returned void");
+        std::process::exit(1);
+    }
+    eprintln!("{out}: {} records, raw CDF {} B", records.len(), bytes.len());
 }
 
 fn compile_file(path: &str, out: &str) {
@@ -375,18 +361,20 @@ fn compile_file(path: &str, out: &str) {
         eprintln!("{path}: the file stays unread");
         std::process::exit(1);
     };
-    let file = match CdfFile::parse(&bytes) {
-        Ok(f) => f,
-        Err(note) => {
-            eprintln!("{path}: {:?}", note);
-            std::process::exit(1);
-        }
-    };
-    let Some(records) = parse_records(&file, &bytes) else {
-        eprintln!("{path}: {ROTI_VAR} or Epoch absent — the bin stays unwritten (0 honored)");
+    let Some(records) = omegaflow::cdaweb_roti::parse_cdf(&bytes) else {
+        eprintln!("{path}: {ROTI_VAR} or Epoch absent — the raw CDF stays unwritten (0 honored)");
         std::process::exit(1);
     };
-    emit_records(&records, out, Some(path), 0);
+    if let Some(parent) = std::path::Path::new(out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(out, &bytes).is_err() {
+        eprintln!("write {out} returned void");
+        std::process::exit(1);
+    }
+    eprintln!("{out}: {} records, raw CDF {} B", records.len(), bytes.len());
 }
 
 fn main() {
@@ -400,8 +388,8 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => match arg_value(&args, "--day") {
-            Some(day) => format!("cdaweb_roti_{day}.bin"),
-            None => "cdaweb_roti.bin".to_string(),
+            Some(day) => format!("cdaweb_roti_{day}.cdf"),
+            None => "cdaweb_roti.csv".to_string(),
         },
     };
     if args.iter().any(|a| a == "--list-days") {
@@ -460,23 +448,17 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![
-            [-90.0, -180.0, 1_354_416_000.0, 1.5],
-            [87.5, 175.0, 1_354_416_900.0, 0.0],
-        ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
+    fn raw_csv_preserves_records() {
+        let text = "-90,-180,1354416000,1.5\n87.5,175,1354416900,0\n";
+        let parsed = omegaflow::cdaweb_roti::parse_csv(text).expect("raw CSV parses");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].lat, -90.0);
+        assert_eq!(parsed[0].roti_tecu_min, 1.5);
     }
 
     #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"CRTI").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn cdf_reader_rejects_foreign_bytes() {
+        assert!(omegaflow::cdaweb_roti::parse_cdf(b"XXXX").is_none());
     }
 
     #[test]

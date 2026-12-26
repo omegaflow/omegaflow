@@ -1,9 +1,5 @@
 use crate::archivar::hapi_csv::parse_iso_seconds;
 
-pub const MAGIC: [u8; 4] = *b"GIFC";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 8 + 1 + 8 + 8;
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct GiroRecord {
     pub t_unix: f64,
@@ -44,72 +40,20 @@ pub fn parse_text(text: &str) -> Vec<GiroRecord> {
     out
 }
 
-pub fn write_bin(records: &[GiroRecord]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let records = parse_text(text);
+    let lsk = crate::archivar::embedded_lsk()?;
+    let mut out = Vec::new();
     for r in records {
-        let (fof2, has_fof2) = match r.fof2_mhz {
-            Some(v) => (v, true),
-            None => (0.0, false),
+        let Some(t) = lsk.unix_to_tdb(r.t_unix) else {
+            continue;
         };
-        let (cs, has_cs) = match r.cs {
-            Some(v) => (v, true),
-            None => (0, false),
-        };
-        let mut present = 0u8;
-        if has_fof2 {
-            present |= 1;
+        if let Some(v) = r.fof2_mhz {
+            out.push((t, v, 1));
         }
-        if has_cs {
-            present |= 2;
-        }
-        buf.extend_from_slice(&r.t_unix.to_le_bytes());
-        buf.push(present);
-        buf.extend_from_slice(&fof2.to_le_bytes());
-        buf.extend_from_slice(&cs.to_le_bytes());
     }
-    buf
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<GiroRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        if !t_unix.is_finite() {
-            return None;
-        }
-        let present = *bytes.get(off)?;
-        off += 1;
-        let fof2_raw = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let cs_raw = i64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let fof2_mhz = if present & 1 != 0 {
-            if !fof2_raw.is_finite() {
-                return None;
-            }
-            Some(fof2_raw)
-        } else {
-            None
-        };
-        let cs = if present & 2 != 0 { Some(cs_raw) } else { None };
-        out.push(GiroRecord {
-            t_unix,
-            fof2_mhz,
-            cs,
-        });
-    }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -148,17 +92,15 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_keeps_present_and_absent_values() {
-        let records = parse_text(FASTCHAR);
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), HEADER_BYTES + 3 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes), Some(records));
+    fn raw_series_carries_only_present_fof2() {
+        let rows = parse_series(FASTCHAR.as_bytes()).expect("raw text parses");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].2, 1);
     }
 
     #[test]
-    fn a_truncated_or_foreign_asset_is_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&parse_text(FASTCHAR));
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn foreign_or_error_text_is_void() {
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(ERROR.as_bytes()).is_none());
     }
 }

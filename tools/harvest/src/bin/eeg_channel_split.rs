@@ -1,7 +1,7 @@
 use std::env;
 use std::process::exit;
 
-use omegaflow::archivar::openneuro_eeg::{channel_index, channel_series, parse_bin};
+use omegaflow::archivar::openneuro_eeg::{channel_index, channel_series, parse_bin, parse_raw};
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -32,7 +32,10 @@ fn run(args: &[String]) -> Result<String, String> {
     let selector = arg_value(args, "--channel")
         .ok_or("--channel <label|1-based index> required (see --help)")?;
     let bytes = std::fs::read(&bin).map_err(|e| format!("read {bin} returned void: {e}"))?;
-    let eeg = parse_bin(&bytes).ok_or_else(|| format!("{bin}: no compact EEGB asset"))?;
+    let eeg = match parse_raw(&bytes) {
+        Some(eeg) => eeg,
+        None => parse_bin(&bytes).ok_or_else(|| format!("{bin}: no EEG asset"))?,
+    };
     let index = channel_index(&eeg, &selector)
         .ok_or_else(|| format!("{bin}: channel '{selector}' is absent"))?;
     let series = channel_series(&eeg, &selector).ok_or_else(|| {

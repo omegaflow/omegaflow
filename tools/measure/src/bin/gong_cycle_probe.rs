@@ -1,4 +1,4 @@
-use omegaflow::archivar::f107::parse_bin as parse_f107;
+use omegaflow::archivar::f107::parse_days as parse_f107;
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::gong_series::parse_bin as parse_gong;
 use omegaflow::spectral::civil_from_days;
@@ -7,7 +7,7 @@ use omegaflow_measure::absent;
 use std::collections::HashMap;
 
 const GONG_CDN: &str = "ssd.jpl.nasa.gov/gong_series.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.csv";
 const RUN_HALF_WINDOW: i64 = 18;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;
@@ -45,11 +45,11 @@ fn main() {
         return;
     };
     let Some(f107_bytes) = load_bin(&args, "--f107-bin", F107_CDN) else {
-        eprintln!("f107_penticton.bin absent or carries no F107 contract");
+        eprintln!("f107_penticton.csv absent or carries no F107 contract");
         return;
     };
     let Some(f107) = parse_f107(&f107_bytes) else {
-        eprintln!("f107_penticton.bin: F107-contract void");
+        eprintln!("f107_penticton.csv: F107-contract void");
         return;
     };
     if gong.is_empty() || f107.is_empty() {

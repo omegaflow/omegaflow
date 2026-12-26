@@ -1,9 +1,9 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::cdn::keep_local;
-use omegaflow::spectral::{parse_spectral_bin, write_spectral_bin};
+use omegaflow::spectral::{parse_spectral_csv, write_spectral_csv};
 
 const NETLOC: &str = "loco.lab.asu.edu";
-const DEFAULT_OUT: &str = "edges.bin";
+const DEFAULT_OUT: &str = "edges.csv";
 const EDGES_EPOCH_UNIX: f64 = 1_473_292_800.0;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -206,14 +206,15 @@ fn run(
 ) -> Result<usize, String> {
     let text = std::fs::read_to_string(input).map_err(|e| format!("read {input}: {e}"))?;
     let bins = parse_edges_csv(&text, requested)?;
-    let bytes = write_spectral_bin(epoch, &bins);
-    std::fs::write(out, &bytes).map_err(|e| format!("write {out}: {e}"))?;
-    match parse_spectral_bin(&bytes) {
+    let text = write_spectral_csv(epoch, &bins)
+        .ok_or_else(|| format!("{out}: CSV write returned void"))?;
+    std::fs::write(out, &text).map_err(|e| format!("write {out}: {e}"))?;
+    match parse_spectral_csv(&text) {
         Some((parsed_epoch, parsed)) => {
             eprintln!(
                 "{out}: {} bins, epoch {parsed_epoch} — roundtrip parses ({} B)",
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
         None => return Err(format!("{out}: roundtrip parse void")),

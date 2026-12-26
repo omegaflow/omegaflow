@@ -1,9 +1,7 @@
-pub const MAGIC: [u8; 4] = *b"2MPS";
-pub const RECORD_BYTES: usize = 64;
 pub const PSC_FIELDS: usize = 60;
 pub const PSC_FILE_COUNT: usize = 92;
-pub const ABSENT_MAG: f64 = 0.0;
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct PscRow {
     pub ra_deg: f64,
     pub dec_deg: f64,
@@ -112,51 +110,87 @@ impl Selection {
     }
 }
 
-pub fn row_record(row: &PscRow) -> [f64; 8] {
-    [
-        row.ra_deg,
-        row.dec_deg,
-        row.jmag.unwrap_or(ABSENT_MAG),
-        row.e_jmag.unwrap_or(ABSENT_MAG),
-        row.hmag.unwrap_or(ABSENT_MAG),
-        row.e_hmag.unwrap_or(ABSENT_MAG),
-        row.kmag.unwrap_or(ABSENT_MAG),
-        row.e_kmag.unwrap_or(ABSENT_MAG),
-    ]
+const TSV_HEADER: &str = "ra_deg\tdec_deg\tjmag\te_jmag\thmag\te_hmag\tkmag\te_kmag";
+
+fn opt_cell(v: Option<f64>) -> String {
+    match v {
+        Some(x) => format!("{x:.17e}"),
+        None => String::new(),
+    }
 }
 
-pub fn write_bin(records: &[[f64; 8]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
+fn parse_opt_cell(cell: &str) -> Option<Option<f64>> {
+    let t = cell.trim();
+    if t.is_empty() {
+        return Some(None);
     }
-    out
+    match t.parse::<f64>() {
+        Ok(v) if v.is_finite() && v > 0.0 => Some(Some(v)),
+        _ => None,
+    }
 }
 
-pub fn read_bin(data: &[u8]) -> Option<Vec<[f64; 8]>> {
-    if data.len() < 8 || data[0..4] != MAGIC {
+pub fn write_tsv(rows: &[PscRow]) -> Option<String> {
+    if rows.is_empty() {
         return None;
     }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * RECORD_BYTES;
-        let mut r = [0.0f64; 8];
-        for k in 0..8 {
-            let mut buf = [0u8; 8];
-            buf.copy_from_slice(&data[base + k * 8..base + k * 8 + 8]);
-            r[k] = f64::from_le_bytes(buf);
+    let mut out = String::from(TSV_HEADER);
+    out.push('\n');
+    for row in rows {
+        if !row.ra_deg.is_finite()
+            || !row.dec_deg.is_finite()
+            || !(0.0..360.0).contains(&row.ra_deg)
+            || !(-90.0..=90.0).contains(&row.dec_deg)
+        {
+            return None;
         }
-        out.push(r);
+        out.push_str(&format!(
+            "{:.17e}\t{:.17e}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            row.ra_deg,
+            row.dec_deg,
+            opt_cell(row.jmag),
+            opt_cell(row.e_jmag),
+            opt_cell(row.hmag),
+            opt_cell(row.e_hmag),
+            opt_cell(row.kmag),
+            opt_cell(row.e_kmag),
+        ));
     }
     Some(out)
+}
+
+pub fn parse_tsv(text: &str) -> Option<Vec<PscRow>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() || line.starts_with('#') || line == TSV_HEADER {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 8 {
+            return None;
+        }
+        let ra_deg = cells[0].trim().parse::<f64>().ok()?;
+        let dec_deg = cells[1].trim().parse::<f64>().ok()?;
+        if !ra_deg.is_finite()
+            || !dec_deg.is_finite()
+            || !(0.0..360.0).contains(&ra_deg)
+            || !(-90.0..=90.0).contains(&dec_deg)
+        {
+            return None;
+        }
+        out.push(PscRow {
+            ra_deg,
+            dec_deg,
+            jmag: parse_opt_cell(cells[2])?,
+            e_jmag: parse_opt_cell(cells[3])?,
+            hmag: parse_opt_cell(cells[4])?,
+            e_hmag: parse_opt_cell(cells[5])?,
+            kmag: parse_opt_cell(cells[6])?,
+            e_kmag: parse_opt_cell(cells[7])?,
+        });
+    }
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub const COMP_J: u32 = 1;
@@ -179,20 +213,15 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn component_value(record: &[f64; 8], comp: u32) -> Option<f64> {
-    let v = match comp {
-        COMP_J => record[2],
-        COMP_E_J => record[3],
-        COMP_H => record[4],
-        COMP_E_H => record[5],
-        COMP_K => record[6],
-        COMP_E_K => record[7],
-        _ => return None,
-    };
-    if v.is_finite() && v > 0.0 {
-        Some(v)
-    } else {
-        None
+pub fn component_value(record: &PscRow, comp: u32) -> Option<f64> {
+    match comp {
+        COMP_J => record.jmag,
+        COMP_E_J => record.e_jmag,
+        COMP_H => record.hmag,
+        COMP_E_H => record.e_hmag,
+        COMP_K => record.kmag,
+        COMP_E_K => record.e_kmag,
+        _ => None,
     }
 }
 
@@ -293,25 +322,35 @@ mod tests {
     }
 
     #[test]
-    fn test_bin_roundtrip() {
+    fn test_tsv_roundtrip() {
         let records = vec![
-            [1.0, -2.0, 11.4, 0.03, 0.0, 0.0, 10.5, 0.04],
-            [300.0, 89.0, 9.9, 0.02, 9.1, 0.03, 8.9, 0.03],
+            PscRow {
+                ra_deg: 1.0,
+                dec_deg: -2.0,
+                jmag: Some(11.4),
+                e_jmag: Some(0.03),
+                hmag: None,
+                e_hmag: None,
+                kmag: Some(10.5),
+                e_kmag: Some(0.04),
+            },
+            PscRow {
+                ra_deg: 300.0,
+                dec_deg: 89.0,
+                jmag: Some(9.9),
+                e_jmag: Some(0.02),
+                hmag: Some(9.1),
+                e_hmag: Some(0.03),
+                kmag: Some(8.9),
+                e_kmag: Some(0.03),
+            },
         ];
-        let bin = write_bin(&records);
-        assert_eq!(bin.len(), 8 + 2 * RECORD_BYTES);
-        let parsed = read_bin(&bin).expect("roundtrip parses");
+        let text = write_tsv(&records).unwrap();
+        let parsed = parse_tsv(&text).expect("roundtrip parses");
         assert_eq!(parsed.len(), 2);
-        for (a, b) in parsed.iter().zip(records.iter()) {
-            for k in 0..8 {
-                assert_eq!(a[k], b[k]);
-            }
-        }
-        assert!(read_bin(&bin[..7]).is_none());
-        assert!(read_bin(&bin[..9]).is_none());
-        let mut wrong = bin.clone();
-        wrong[0] = b'X';
-        assert!(read_bin(&wrong).is_none());
+        assert_eq!(parsed, records);
+        assert!(parse_tsv("2MPS").is_none());
+        assert!(parse_tsv("XXXX").is_none());
     }
 
     #[test]

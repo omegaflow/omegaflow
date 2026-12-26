@@ -1,82 +1,100 @@
-pub const MAGIC: &[u8; 4] = b"BCPL";
+const DATA_TYPES: [u8; 2] = [2, 40];
+const CHANNELS: usize = 5;
 
 pub fn component_name(comp: u32) -> String {
     format!("bepicolombo_d{}_{:03}", comp >> 8, comp & 0xff)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
+fn unit_of(dtype: u8) -> Option<&'static str> {
+    match dtype {
+        2 => Some("Hz"),
+        40 => Some("km"),
+        _ => None,
     }
-    let mut pos = 4usize;
-    let n = u32::from_le_bytes(bytes.get(pos..pos + 4)?.try_into().ok()?) as usize;
-    pos += 4;
-    let mut out: Vec<(f64, f64, u32)> = Vec::new();
-    for _ in 0..n {
-        let dtype = *bytes.get(pos)?;
-        let channel = *bytes.get(pos + 1)?;
-        pos += 2;
-        bytes.get(pos..pos + 2)?;
-        pos += 2;
-        let count = u32::from_le_bytes(bytes.get(pos..pos + 4)?.try_into().ok()?) as usize;
-        pos += 4;
-        let comp = (dtype as u32) << 8 | channel as u32;
-        for _ in 0..count {
-            let t = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            let v = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            if !t.is_finite() || !v.is_finite() {
-                return None;
+}
+
+struct PlasmaRow {
+    dtype: u8,
+    epoch: f64,
+    values: [f64; CHANNELS],
+}
+
+fn parse_rows(text: &str) -> Option<Vec<PlasmaRow>> {
+    let mut rows: Vec<PlasmaRow> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut it = line.split_whitespace();
+        let Some(dtype) = it.next().and_then(|t| t.parse::<u8>().ok()) else {
+            continue;
+        };
+        if unit_of(dtype).is_none() {
+            continue;
+        }
+        let Some(epoch) = it.next().and_then(|t| t.parse::<f64>().ok()) else {
+            continue;
+        };
+        if !epoch.is_finite() {
+            continue;
+        }
+        let mut values = [0.0f64; CHANNELS];
+        let mut complete = true;
+        for slot in values.iter_mut() {
+            match it.next().and_then(|t| t.parse::<f64>().ok()) {
+                Some(v) if v.is_finite() => *slot = v,
+                _ => {
+                    complete = false;
+                    break;
+                }
             }
-            out.push((t, v, comp));
+        }
+        if !complete || it.next().is_some() {
+            continue;
+        }
+        rows.push(PlasmaRow {
+            dtype,
+            epoch,
+            values,
+        });
+    }
+    if rows.is_empty() { None } else { Some(rows) }
+}
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let rows = parse_rows(text)?;
+    let mut out = Vec::new();
+    for dtype in DATA_TYPES {
+        for channel in 0..CHANNELS {
+            let comp = (dtype as u32) << 8 | channel as u32;
+            for r in rows.iter().filter(|r| r.dtype == dtype) {
+                out.push((r.epoch, r.values[channel], comp));
+            }
         }
     }
-    if pos != bytes.len() {
-        return None;
-    }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    type BinSeries = (u8, u8, Vec<(f64, f64)>);
-
-    fn write_bin(series: &[BinSeries]) -> Vec<u8> {
-        let mut out: Vec<u8> = Vec::new();
-        out.extend_from_slice(MAGIC);
-        out.extend_from_slice(&(series.len() as u32).to_le_bytes());
-        for (dtype, channel, pairs) in series {
-            out.push(*dtype);
-            out.push(*channel);
-            out.extend_from_slice(&0u16.to_le_bytes());
-            out.extend_from_slice(&(pairs.len() as u32).to_le_bytes());
-            for (t, v) in pairs {
-                out.extend_from_slice(&t.to_le_bytes());
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
+    fn measured() -> &'static str {
+        " 2   668655362.000   0.04883576   0.00000000   0.00809027   0.04156590   0.00000000\n\
+         2   668655422.000   0.04346983   0.00000000   0.00719753   0.03699875   0.00000000\n\
+         40  668655362.000   0.00100000   0.00000000   0.00020000   0.00080000   0.00000000\n\
+         7   668655362.000   0.00000000   0.00000000   0.00000000   0.00000000   0.00000000\n"
     }
 
     #[test]
-    fn bin_roundtrip_flattens_each_series_with_composite_comp() {
-        let series = vec![
-            (2u8, 0u8, vec![(1.0, 2.0), (3.0, 4.0)]),
-            (40u8, 2u8, vec![(5.0, 6.0)]),
-        ];
-        let bytes = write_bin(&series);
-        let rows = parse_bin(&bytes).expect("series parses");
-        assert_eq!(
-            rows,
-            vec![
-                (1.0, 2.0, 2u32 << 8),
-                (3.0, 4.0, 2u32 << 8),
-                (5.0, 6.0, (40u32 << 8) | 2),
-            ]
-        );
+    fn raw_text_flattens_series_with_composite_comp() {
+        let rows = parse_series(measured().as_bytes()).expect("raw text parses");
+        assert_eq!(rows.len(), 15);
+        assert!(rows.iter().any(|r| r.2 == (2u32 << 8)));
+        assert!(rows.iter().any(|r| r.2 == ((40u32 << 8) | 2)));
+        assert!(rows.iter().any(|r| r.0 == 668655362.0 && r.1 == 0.04883576 && r.2 == (2u32 << 8)));
     }
 
     #[test]
@@ -86,20 +104,9 @@ mod tests {
     }
 
     #[test]
-    fn parse_rejects_foreign_truncated_and_non_finite() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(MAGIC).is_none());
-        let bytes = write_bin(&[(2u8, 0u8, vec![(1.0, 2.0)])]);
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        let nan = write_bin(&[(2u8, 0u8, vec![(f64::NAN, 2.0)])]);
-        assert!(parse_bin(&nan).is_none());
-    }
-
-    #[test]
-    fn parse_rejects_leftover_bytes() {
-        let mut bytes = write_bin(&[(2u8, 0u8, vec![(1.0, 2.0)])]);
-        bytes.push(0);
-        assert!(parse_bin(&bytes).is_none());
+    fn parse_rejects_foreign_or_empty_text() {
+        assert!(parse_series(b"").is_none());
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(b"7 668655362 0 0 0 0 0\n").is_none());
     }
 }

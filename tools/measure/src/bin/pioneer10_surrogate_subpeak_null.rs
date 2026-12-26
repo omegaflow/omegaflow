@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
     light_time_worldline,
-    omni2::{COMP_N1800, parse_bin as parse_omni2},
+    omni2::{COMP_N1800, parse_tsv as parse_omni2},
     parse_exact_ephemeris_named,
 };
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 use omegaflow::odp::{downlink_rate_core, dsn_host, dsn_station, station_velocity};
 
 const SC_BODY: &str = "pioneer10_daily";
@@ -513,7 +513,7 @@ fn main() {
         eprintln!("retrace: dsn host declaration void");
         return;
     };
-    let sky = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq_6file.bin";
+    let sky = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq_6file.csv";
     let Ok(bytes) = std::fs::read(sky) else {
         eprintln!("retrace: 6-file skyfreq bin void ({sky})");
         return;
@@ -545,7 +545,7 @@ fn main() {
         ))
     };
 
-    let omni2_path = ["omni2_serie.bin", "omni2_serie_1h.bin"]
+    let omni2_path = ["omni2_serie.tsv", "omni2_serie_1h.tsv"]
         .iter()
         .map(|p| omegaflow::archivar::content_dir().join(p))
         .map(|p| p.to_string_lossy().into_owned())

@@ -1,32 +1,5 @@
 use crate::archivar::pds4::{XElem, parse_xml};
 
-pub const MAGIC: [u8; 4] = *b"P4TB";
-pub const COLUMN_NAME_BYTES: usize = 64;
-pub const COLUMN_UNIT_BYTES: usize = 16;
-pub const COLUMN_TYPE_BYTES: usize = 32;
-pub const COLUMN_SP_NAME_BYTES: usize = 16;
-pub const COLUMN_SP_UNIT_BYTES: usize = 16;
-const UNIT_OFFSET: usize = COLUMN_NAME_BYTES;
-const TYPE_OFFSET: usize = UNIT_OFFSET + COLUMN_UNIT_BYTES;
-const SP_NAME_OFFSET: usize = TYPE_OFFSET + COLUMN_TYPE_BYTES;
-const SP_UNIT_OFFSET: usize = SP_NAME_OFFSET + COLUMN_SP_NAME_BYTES;
-const MISSING_OFFSET: usize = SP_UNIT_OFFSET + COLUMN_SP_UNIT_BYTES;
-const SP_MIN_OFFSET: usize = MISSING_OFFSET + 8;
-const SP_MAX_OFFSET: usize = SP_MIN_OFFSET + 8;
-const START_OFFSET: usize = SP_MAX_OFFSET + 8;
-const NBYTES_OFFSET: usize = START_OFFSET + 4;
-const FLAGS_OFFSET: usize = NBYTES_OFFSET + 4;
-pub const COLUMN_META_BYTES: usize = FLAGS_OFFSET + 4;
-pub const ROW_VALUE_BYTES: usize = 8;
-pub const ROW_PRESENCE_BYTES: usize = 8;
-
-const FLAG_MISSING: u32 = 1;
-const FLAG_SP_MIN: u32 = 2;
-const FLAG_SP_MAX: u32 = 4;
-
-const START_BYTE_ABSENT: u32 = 0;
-const NBYTES_ABSENT: u32 = 0;
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pds4BinaryColumn {
     pub name: String,
@@ -374,218 +347,418 @@ pub fn decode_rows(bytes: &[u8], meta: &Pds4BinaryMeta) -> Option<DecodeOutput> 
     Some((rows, skipped, trailing))
 }
 
-pub fn pack(table: &Pds4BinaryTable) -> Vec<u8> {
-    let cols = table.columns.len();
-    let words = cols.div_ceil(64);
-    let mut bin = vec![
-        0u8;
-        12 + cols * COLUMN_META_BYTES
-            + table.rows.len()
-                * (cols * ROW_VALUE_BYTES + words * ROW_PRESENCE_BYTES)
-    ];
-    bin[0..4].copy_from_slice(&MAGIC);
-    bin[4..8].copy_from_slice(&(cols as u32).to_le_bytes());
-    bin[8..12].copy_from_slice(&(table.rows.len() as u32).to_le_bytes());
-    for (i, c) in table.columns.iter().enumerate() {
-        let base = 12 + i * COLUMN_META_BYTES;
-        let name = c.name.as_bytes();
-        let n = name.len().min(COLUMN_NAME_BYTES);
-        bin[base..base + n].copy_from_slice(&name[..n]);
-        if let Some(unit) = &c.unit {
-            let unit = unit.as_bytes();
-            let u = unit.len().min(COLUMN_UNIT_BYTES);
-            bin[base + UNIT_OFFSET..base + UNIT_OFFSET + u].copy_from_slice(&unit[..u]);
-        }
-        if let Some(data_type) = &c.data_type {
-            let dt = data_type.as_bytes();
-            let d = dt.len().min(COLUMN_TYPE_BYTES);
-            bin[base + TYPE_OFFSET..base + TYPE_OFFSET + d].copy_from_slice(&dt[..d]);
-        }
-        let sn = c.sampling_name.as_bytes();
-        let snl = sn.len().min(COLUMN_SP_NAME_BYTES);
-        bin[base + SP_NAME_OFFSET..base + SP_NAME_OFFSET + snl].copy_from_slice(&sn[..snl]);
-        let su = c.sampling_unit.as_bytes();
-        let sul = su.len().min(COLUMN_SP_UNIT_BYTES);
-        bin[base + SP_UNIT_OFFSET..base + SP_UNIT_OFFSET + sul].copy_from_slice(&su[..sul]);
-        if let Some(v) = c.missing_constant {
-            bin[base + MISSING_OFFSET..base + MISSING_OFFSET + 8].copy_from_slice(&v.to_le_bytes());
-        }
-        if let Some(v) = c.sampling_min {
-            bin[base + SP_MIN_OFFSET..base + SP_MIN_OFFSET + 8].copy_from_slice(&v.to_le_bytes());
-        }
-        if let Some(v) = c.sampling_max {
-            bin[base + SP_MAX_OFFSET..base + SP_MAX_OFFSET + 8].copy_from_slice(&v.to_le_bytes());
-        }
-        let start_byte = match c.start_byte {
-            Some(v) => v as u32,
-            None => START_BYTE_ABSENT,
-        };
-        bin[base + START_OFFSET..base + START_OFFSET + 4]
-            .copy_from_slice(&start_byte.to_le_bytes());
-        let nbytes = match c.bytes {
-            Some(v) => v as u32,
-            None => NBYTES_ABSENT,
-        };
-        bin[base + NBYTES_OFFSET..base + NBYTES_OFFSET + 4].copy_from_slice(&nbytes.to_le_bytes());
-        let mut flags = 0u32;
-        if c.missing_constant.is_some() {
-            flags |= FLAG_MISSING;
-        }
-        if c.sampling_min.is_some() {
-            flags |= FLAG_SP_MIN;
-        }
-        if c.sampling_max.is_some() {
-            flags |= FLAG_SP_MAX;
-        }
-        bin[base + FLAGS_OFFSET..base + FLAGS_OFFSET + 4].copy_from_slice(&flags.to_le_bytes());
-    }
-    let data_base = 12 + cols * COLUMN_META_BYTES;
-    for (r, row) in table.rows.iter().enumerate() {
-        let at = data_base + r * (cols * ROW_VALUE_BYTES + words * ROW_PRESENCE_BYTES);
-        let mut pw = vec![0u64; words];
-        for (j, v) in row.values.iter().enumerate() {
-            if let Some(x) = v {
-                bin[at + j * 8..at + j * 8 + 8].copy_from_slice(&x.to_le_bytes());
-                pw[j / 64] |= 1u64 << (j % 64);
-            }
-        }
-        for (w, word) in pw.iter().enumerate() {
-            let wb = at + cols * ROW_VALUE_BYTES + w * 8;
-            bin[wb..wb + 8].copy_from_slice(&word.to_le_bytes());
-        }
-    }
-    bin
+fn esc(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n")
 }
 
-fn str_field(bytes: &[u8], from: usize, to: usize) -> Option<String> {
-    let field = bytes.get(from..to)?;
-    let end = match field.iter().position(|b| *b == 0) {
-        Some(p) => p,
-        None => field.len(),
-    };
-    String::from_utf8(field[..end].to_vec()).ok()
+fn unesc(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('t') => out.push('\t'),
+                Some('n') => out.push('\n'),
+                Some('\\') => out.push('\\'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn opt_str_text(v: &Option<String>) -> String {
+    match v {
+        Some(s) => esc(s),
+        None => String::new(),
+    }
+}
+
+fn opt_num_text(v: Option<f64>) -> String {
+    match v {
+        Some(x) if x.is_finite() => x.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn opt_usize_text(v: Option<usize>) -> String {
+    match v {
+        Some(x) => x.to_string(),
+        None => String::new(),
+    }
+}
+
+fn parse_opt_str(cell: &str) -> Option<String> {
+    let raw = unesc(cell);
+    if raw.is_empty() { None } else { Some(raw) }
+}
+
+fn parse_opt_num(cell: &str) -> Option<Option<f64>> {
+    let t = cell.trim();
+    if t.is_empty() {
+        return Some(None);
+    }
+    match t.parse::<f64>() {
+        Ok(v) if v.is_finite() => Some(Some(v)),
+        Ok(_) => Some(None),
+        Err(_) => None,
+    }
+}
+
+fn parse_opt_usize(cell: &str) -> Option<Option<usize>> {
+    let t = cell.trim();
+    if t.is_empty() {
+        return Some(None);
+    }
+    match t.parse::<usize>() {
+        Ok(v) => Some(Some(v)),
+        Err(_) => None,
+    }
+}
+
+pub fn write_table(table: &Pds4BinaryTable) -> String {
+    let mut out = String::new();
+    for c in &table.columns {
+        out.push_str(&format!(
+            "#col\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            esc(&c.name),
+            opt_str_text(&c.unit),
+            opt_str_text(&c.data_type),
+            opt_num_text(c.missing_constant),
+            esc(&c.sampling_name),
+            esc(&c.sampling_unit),
+            opt_num_text(c.sampling_min),
+            opt_num_text(c.sampling_max),
+            opt_usize_text(c.start_byte),
+            opt_usize_text(c.bytes)
+        ));
+    }
+    for (i, c) in table.columns.iter().enumerate() {
+        if i > 0 {
+            out.push('\t');
+        }
+        out.push_str(&esc(&c.name));
+    }
+    out.push('\n');
+    for row in &table.rows {
+        for (j, v) in row.values.iter().enumerate() {
+            if j > 0 {
+                out.push('\t');
+            }
+            out.push_str(&opt_num_text(*v));
+        }
+        out.push('\n');
+    }
+    out
 }
 
 pub fn parse_table(bytes: &[u8]) -> Option<Pds4BinaryTable> {
-    if bytes.len() < 12 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let cols = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let row_count = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    if cols == 0 {
-        return None;
-    }
-    let words = cols.div_ceil(64);
-    let expected = 12
-        + cols * COLUMN_META_BYTES
-        + row_count * (cols * ROW_VALUE_BYTES + words * ROW_PRESENCE_BYTES);
-    if bytes.len() != expected {
-        return None;
-    }
-    let mut columns = Vec::with_capacity(cols);
-    for i in 0..cols {
-        let base = 12 + i * COLUMN_META_BYTES;
-        let name = str_field(bytes, base, base + COLUMN_NAME_BYTES)?;
-        let unit = str_field(
-            bytes,
-            base + UNIT_OFFSET,
-            base + UNIT_OFFSET + COLUMN_UNIT_BYTES,
-        )
-        .filter(|s| !s.is_empty());
-        let data_type = str_field(
-            bytes,
-            base + TYPE_OFFSET,
-            base + TYPE_OFFSET + COLUMN_TYPE_BYTES,
-        )
-        .filter(|s| !s.is_empty());
-        let sampling_name = str_field(
-            bytes,
-            base + SP_NAME_OFFSET,
-            base + SP_NAME_OFFSET + COLUMN_SP_NAME_BYTES,
-        )?;
-        let sampling_unit = str_field(
-            bytes,
-            base + SP_UNIT_OFFSET,
-            base + SP_UNIT_OFFSET + COLUMN_SP_UNIT_BYTES,
-        )?;
-        let missing = f64::from_le_bytes(
-            bytes[base + MISSING_OFFSET..base + MISSING_OFFSET + 8]
-                .try_into()
-                .ok()?,
-        );
-        let sp_min = f64::from_le_bytes(
-            bytes[base + SP_MIN_OFFSET..base + SP_MIN_OFFSET + 8]
-                .try_into()
-                .ok()?,
-        );
-        let sp_max = f64::from_le_bytes(
-            bytes[base + SP_MAX_OFFSET..base + SP_MAX_OFFSET + 8]
-                .try_into()
-                .ok()?,
-        );
-        let start_byte = match u32::from_le_bytes(
-            bytes[base + START_OFFSET..base + START_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        ) {
-            0 => None,
-            v => Some(v as usize),
-        };
-        let nbytes = match u32::from_le_bytes(
-            bytes[base + NBYTES_OFFSET..base + NBYTES_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        ) {
-            0 => None,
-            v => Some(v as usize),
-        };
-        let flags = u32::from_le_bytes(
-            bytes[base + FLAGS_OFFSET..base + FLAGS_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        );
-        columns.push(Pds4BinaryColumn {
-            name,
-            unit,
-            data_type,
-            missing_constant: if flags & FLAG_MISSING != 0 {
-                Some(missing)
-            } else {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut columns: Vec<Pds4BinaryColumn> = Vec::new();
+    let mut header: Option<Vec<String>> = None;
+    let mut rows: Vec<Pds4BinaryRow> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end_matches('\r');
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("#col\t") {
+            let cells: Vec<&str> = rest.split('\t').collect();
+            if cells.len() < 10 {
+                return None;
+            }
+            columns.push(Pds4BinaryColumn {
+                name: unesc(cells[0]),
+                unit: parse_opt_str(cells[1]),
+                data_type: parse_opt_str(cells[2]),
+                missing_constant: match parse_opt_num(cells[3]) {
+                    Some(v) => v,
+                    None => return None,
+                },
+                sampling_name: unesc(cells[4]),
+                sampling_unit: unesc(cells[5]),
+                sampling_min: match parse_opt_num(cells[6]) {
+                    Some(v) => v,
+                    None => return None,
+                },
+                sampling_max: match parse_opt_num(cells[7]) {
+                    Some(v) => v,
+                    None => return None,
+                },
+                start_byte: match parse_opt_usize(cells[8]) {
+                    Some(v) => v,
+                    None => return None,
+                },
+                bytes: match parse_opt_usize(cells[9]) {
+                    Some(v) => v,
+                    None => return None,
+                },
+            });
+            continue;
+        }
+        if line.starts_with('#') {
+            continue;
+        }
+        if header.is_none() {
+            let names: Vec<String> = line
+                .split('\t')
+                .map(unesc)
+                .collect();
+            if columns.is_empty() {
+                columns = names
+                    .iter()
+                    .map(|name| Pds4BinaryColumn {
+                        name: name.clone(),
+                        unit: None,
+                        data_type: None,
+                        missing_constant: None,
+                        sampling_name: String::new(),
+                        sampling_unit: String::new(),
+                        sampling_min: None,
+                        sampling_max: None,
+                        start_byte: None,
+                        bytes: None,
+                    })
+                    .collect();
+            } else if columns.len() != names.len() {
+                return None;
+            }
+            header = Some(names);
+            continue;
+        }
+        if header.is_none() || columns.is_empty() {
+            return None;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != columns.len() {
+            return None;
+        }
+        let mut values = Vec::with_capacity(cells.len());
+        for cell in cells {
+            let t = cell.trim();
+            let value = if t.is_empty() {
                 None
-            },
-            sampling_name,
-            sampling_unit,
-            sampling_min: if flags & FLAG_SP_MIN != 0 {
-                Some(sp_min)
             } else {
-                None
-            },
-            sampling_max: if flags & FLAG_SP_MAX != 0 {
-                Some(sp_max)
-            } else {
-                None
-            },
-            start_byte,
-            bytes: nbytes,
-        });
-    }
-    let data_base = 12 + cols * COLUMN_META_BYTES;
-    let mut rows = Vec::with_capacity(row_count);
-    for r in 0..row_count {
-        let at = data_base + r * (cols * ROW_VALUE_BYTES + words * ROW_PRESENCE_BYTES);
-        let mut values = Vec::with_capacity(cols);
-        for j in 0..cols {
-            let wb = at + cols * ROW_VALUE_BYTES + (j / 64) * 8;
-            let present = u64::from_le_bytes(bytes[wb..wb + 8].try_into().ok()?);
-            let v = f64::from_le_bytes(bytes[at + j * 8..at + j * 8 + 8].try_into().ok()?);
-            let value = if present & (1u64 << (j % 64)) != 0 && v.is_finite() {
-                Some(v)
-            } else {
-                None
+                match t.parse::<f64>() {
+                    Ok(v) if v.is_finite() => Some(v),
+                    Ok(_) => None,
+                    Err(_) => return None,
+                }
             };
             values.push(value);
         }
         rows.push(Pds4BinaryRow { values });
+    }
+    if columns.is_empty() || header.is_none() || rows.is_empty() {
+        return None;
+    }
+    Some(Pds4BinaryTable { columns, rows })
+}
+
+struct RawGroupField {
+    location: usize,
+    bytes: usize,
+}
+
+struct RawGroup {
+    repetitions: usize,
+    location: usize,
+    length: usize,
+    fields: Vec<RawGroupField>,
+}
+
+fn raw_group(doc: &XElem) -> Option<RawGroup> {
+    let fao = local_child(doc, "File_Area_Observational")?;
+    let table = local_child(fao, "Table_Binary")?;
+    let record = local_child(table, "Record_Binary")?;
+    let g = local_child(record, "Group_Field_Binary")?;
+    let repetitions = local_text(g, "repetitions")?.parse().ok()?;
+    let location = local_text(g, "group_location")?.parse().ok()?;
+    let length = local_text(g, "group_length")?.parse().ok()?;
+    let mut fields = Vec::new();
+    for f in local_children(g, "Field_Binary") {
+        let location = match local_text(f, "field_location").and_then(|s| s.parse().ok()) {
+            Some(v) => v,
+            None => return None,
+        };
+        let bytes = match local_text(f, "field_length").and_then(|s| s.parse().ok()) {
+            Some(v) => v,
+            None => return None,
+        };
+        fields.push(RawGroupField { location, bytes });
+    }
+    if fields.len() < 2 {
+        return None;
+    }
+    Some(RawGroup {
+        repetitions,
+        location,
+        length,
+        fields,
+    })
+}
+
+fn split_scale(unit: &str) -> (f64, String) {
+    let u = unit.trim();
+    if u.is_empty() || u.eq_ignore_ascii_case("none") {
+        return (1.0, "1".to_string());
+    }
+    let end = match u.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')) {
+        Some(v) => v,
+        None => u.len(),
+    };
+    if end > 0
+        && let Ok(scale) = u[..end].parse::<f64>()
+        && scale.is_finite()
+        && scale != 0.0
+    {
+        return (scale, u[end..].to_string());
+    }
+    (1.0, u.to_string())
+}
+
+fn decode_group_f32(bytes: &[u8], at: usize) -> Option<f64> {
+    let raw: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
+    let v = f32::from_le_bytes(raw) as f64;
+    if v.is_finite() { Some(v) } else { None }
+}
+
+pub fn parse_raw(data: &[u8], label: &str) -> Option<Pds4BinaryTable> {
+    let meta = parse_label(label)?;
+    if meta.columns.is_empty() {
+        return None;
+    }
+    let doc = parse_xml(label)?;
+    let group = raw_group(&doc);
+    if group.is_none() {
+        let (raw_rows, _, _) = decode_rows(data, &meta)?;
+        let rows: Vec<Pds4BinaryRow> = raw_rows
+            .into_iter()
+            .map(|values| Pds4BinaryRow { values })
+            .collect();
+        if rows.is_empty() {
+            return None;
+        }
+        return Some(Pds4BinaryTable {
+            columns: meta.columns,
+            rows,
+        });
+    }
+    let group = match group {
+        Some(g) => g,
+        None => return None,
+    };
+    if group.length == 0 || group.repetitions == 0 || group.length % group.repetitions != 0 {
+        return None;
+    }
+    let substride = group.length / group.repetitions;
+    let record_length = meta.record_length?;
+    let records = match meta.rows.or(meta.file_records) {
+        Some(v) => v,
+        None => return None,
+    };
+    if record_length == 0 || records == 0 || data.len() < records * record_length {
+        return None;
+    }
+    let group_start = group.location.saturating_sub(1);
+    for f in &group.fields {
+        let loc = f.location.saturating_sub(1);
+        if loc + f.bytes > substride {
+            return None;
+        }
+    }
+    if group.fields[0].location.saturating_sub(1) + group.fields[0].bytes > substride {
+        return None;
+    }
+    if group.fields[1].location.saturating_sub(1) + group.fields[1].bytes > substride {
+        return None;
+    }
+    let mut columns = meta.columns.clone();
+    let mut scales = Vec::with_capacity(columns.len());
+    for c in columns.iter_mut() {
+        let (scale, unit) = split_scale(c.unit.as_deref().unwrap_or(""));
+        scales.push(scale);
+        c.unit = Some(unit);
+    }
+    for (i, _) in group.fields.iter().enumerate() {
+        let name = if i == 0 {
+            "Scientific_Data_R".to_string()
+        } else if i == 1 {
+            "Scientific_Data_I".to_string()
+        } else {
+            format!("group_field_{i}")
+        };
+        columns.push(Pds4BinaryColumn {
+            name,
+            unit: Some("1".to_string()),
+            data_type: Some("f64".to_string()),
+            missing_constant: None,
+            sampling_name: String::new(),
+            sampling_unit: String::new(),
+            sampling_min: None,
+            sampling_max: None,
+            start_byte: None,
+            bytes: None,
+        });
+    }
+    columns.push(Pds4BinaryColumn {
+        name: "spectral_bin".to_string(),
+        unit: Some("1".to_string()),
+        data_type: Some("f64".to_string()),
+        missing_constant: None,
+        sampling_name: String::new(),
+        sampling_unit: String::new(),
+        sampling_min: None,
+        sampling_max: None,
+        start_byte: None,
+        bytes: None,
+    });
+    let r_loc = group.fields[0].location.saturating_sub(1);
+    let i_loc = group.fields[1].location.saturating_sub(1);
+    let mut rows = Vec::with_capacity(records.saturating_mul(group.repetitions));
+    for r in 0..records {
+        let base = r * record_length;
+        let rec = data.get(base..base + record_length)?;
+        let mut top = Vec::with_capacity(meta.columns.len());
+        for c in &meta.columns {
+            let v = match (c.start_byte, c.bytes, c.data_type.as_deref()) {
+                (Some(start), Some(n), Some(dt)) => rec
+                    .get(start.saturating_sub(1)..start.saturating_sub(1) + n)
+                    .and_then(|f| parse_binary_cell(f, dt, c.missing_constant).ok()),
+                _ => None,
+            };
+            top.push(v);
+        }
+        for k in 0..group.repetitions {
+            let at = base + group_start + k * substride;
+            let rv = decode_group_f32(data, at + r_loc);
+            let iv = decode_group_f32(data, at + i_loc);
+            let mut vals = Vec::with_capacity(columns.len());
+            for (j, v) in top.iter().enumerate() {
+                let scale = match scales.get(j) {
+                    Some(s) => *s,
+                    None => 1.0,
+                };
+                vals.push(v.map(|x| x * scale));
+            }
+            if group.fields.len() == 2 {
+                vals.push(rv);
+                vals.push(iv);
+            } else {
+                for f in group.fields.iter() {
+                    let loc = f.location.saturating_sub(1);
+                    vals.push(decode_group_f32(data, at + loc));
+                }
+            }
+            vals.push(Some(k as f64));
+            rows.push(Pds4BinaryRow { values: vals });
+        }
+    }
+    if rows.is_empty() {
+        return None;
     }
     Some(Pds4BinaryTable { columns, rows })
 }
@@ -913,7 +1086,7 @@ mod tests {
     }
 
     #[test]
-    fn pack_and_roundtrip_hold_with_missing_cells() {
+    fn table_roundtrip_holds_with_missing_cells_and_units() {
         let meta = parse_label(BINARY_LABEL).expect("label parses");
         let (rows, _, _) = decode_rows(&two_records(), &meta).expect("rows");
         let columns = meta.columns.clone();
@@ -924,9 +1097,8 @@ mod tests {
                 .map(|values| Pds4BinaryRow { values })
                 .collect(),
         };
-        let bin = pack(&table);
-        assert_eq!(&bin[0..4], b"P4TB");
-        let parsed = parse_table(&bin).expect("packed table parses");
+        let text = write_table(&table);
+        let parsed = parse_table(text.as_bytes()).expect("standard table parses");
         assert_eq!(parsed, table);
     }
 
@@ -945,8 +1117,8 @@ mod tests {
                 .map(|values| Pds4BinaryRow { values })
                 .collect(),
         };
-        let mut bin = pack(&table);
-        bin.truncate(bin.len() - 1);
-        assert!(parse_table(&bin).is_none());
+        let text = write_table(&table);
+        let broken = text.replacen("1.5\t123\t7", "1.5\tbad\t7", 1);
+        assert!(parse_table(broken.as_bytes()).is_none());
     }
 }

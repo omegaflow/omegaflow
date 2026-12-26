@@ -1,5 +1,3 @@
-pub const MAGIC: [u8; 4] = *b"AIA1";
-
 pub const COMP_94: u32 = 0;
 pub const COMP_131: u32 = 1;
 pub const COMP_171: u32 = 2;
@@ -21,62 +19,56 @@ pub fn band_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / 20 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let comp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        band_name(comp)?;
+pub fn parse_csv(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() < 3 {
+            continue;
+        }
+        let (Ok(t), Ok(val), Ok(comp)) = (
+            cells[0].trim().parse::<f64>(),
+            cells[1].trim().parse::<f64>(),
+            cells[2].trim().parse::<u32>(),
+        ) else {
+            continue;
+        };
+        if !t.is_finite() || !val.is_finite() || band_name(comp).is_none() {
+            return None;
+        }
         out.push((t, val, comp));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    parse_csv(bytes)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-        let mut buf = Vec::with_capacity(8 + records.len() * 20);
-        buf.extend_from_slice(&MAGIC);
-        buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for (t, val, comp) in records {
-            buf.extend_from_slice(&t.to_le_bytes());
-            buf.extend_from_slice(&val.to_le_bytes());
-            buf.extend_from_slice(&comp.to_le_bytes());
-        }
-        buf
+    #[test]
+    fn raw_csv_roundtrip() {
+        let text = "tdb,value,component\n10,2.5e-9,0\n20,3.0e-9,2\n";
+        let parsed = parse_csv(text.as_bytes()).expect("raw CSV parses");
+        assert_eq!(parsed, vec![(10.0, 2.5e-9, COMP_94), (20.0, 3.0e-9, COMP_171)]);
     }
 
     #[test]
-    fn roundtrip() {
-        let records = vec![(10.0, 2.5e-9, COMP_94), (20.0, 3.0e-9, COMP_171)];
-        let bytes = bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed, records);
-    }
-
-    #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"AIA1abc").is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_series(b"X").is_none());
+        assert!(parse_series(b"AIA1abc").is_none());
     }
 
     #[test]
     fn rejects_unknown_band() {
-        let bytes = bin(&[(10.0, 1.0, 7)]);
-        assert!(parse_bin(&bytes).is_none());
+        assert!(parse_csv(b"10,1,7\n").is_none());
     }
 }

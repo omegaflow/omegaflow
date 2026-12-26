@@ -1,6 +1,6 @@
 use crate::archivar::pds3_table::odl_kv;
 
-pub const MAGIC: [u8; 4] = *b"P3IM";
+pub const PACK_HEADER: &str = "P3IM-TSV";
 pub const BAND_NAME_BYTES: usize = 64;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -587,85 +587,108 @@ pub fn decode_envi(bytes: &[u8], meta: &ImgMeta) -> Result<ImgRaster, ImgReject>
     })
 }
 
-pub fn pack(raster: &ImgRaster) -> Vec<u8> {
-    let n = raster.bands * raster.lines * raster.samples;
-    let words = n.div_ceil(64);
-    let mut bin = vec![0u8; 16 + raster.bands * BAND_NAME_BYTES + n * 8 + words * 8];
-    bin[0..4].copy_from_slice(&MAGIC);
-    bin[4..8].copy_from_slice(&(raster.bands as u32).to_le_bytes());
-    bin[8..12].copy_from_slice(&(raster.lines as u32).to_le_bytes());
-    bin[12..16].copy_from_slice(&(raster.samples as u32).to_le_bytes());
-    for i in 0..raster.bands {
-        let base = 16 + i * BAND_NAME_BYTES;
-        if let Some(name) = raster.band_names.get(i) {
-            let b = name.as_bytes();
-            let l = b.len().min(BAND_NAME_BYTES);
-            bin[base..base + l].copy_from_slice(&b[..l]);
-        }
-    }
-    let data_base = 16 + raster.bands * BAND_NAME_BYTES;
-    let mut pw = vec![0u64; words];
-    for (i, v) in raster.values.iter().enumerate() {
-        if let Some(x) = v {
-            bin[data_base + i * 8..data_base + i * 8 + 8].copy_from_slice(&x.to_le_bytes());
-            pw[i / 64] |= 1u64 << (i % 64);
-        }
-    }
-    for (w, word) in pw.iter().enumerate() {
-        let wb = data_base + n * 8 + w * 8;
-        bin[wb..wb + 8].copy_from_slice(&word.to_le_bytes());
-    }
-    bin
+fn safe_name(text: &str) -> bool {
+    !text.contains('\t') && !text.contains('\n') && !text.contains('\r')
 }
 
-fn str_field(bytes: &[u8], from: usize, to: usize) -> Option<String> {
-    let field = bytes.get(from..to)?;
-    let end = field.iter().position(|b| *b == 0).unwrap_or(field.len());
-    String::from_utf8(field[..end].to_vec()).ok()
+pub fn pack(raster: &ImgRaster) -> Option<String> {
+    if raster.bands == 0 || raster.lines == 0 || raster.samples == 0 {
+        return None;
+    }
+    if raster.band_names.len() != raster.bands
+        || raster.values.len() != raster.bands * raster.lines * raster.samples
+    {
+        return None;
+    }
+    if raster.band_names.iter().any(|n| !safe_name(n)) {
+        return None;
+    }
+    let mut out = format!(
+        "{PACK_HEADER}\t{}\t{}\t{}",
+        raster.bands, raster.lines, raster.samples
+    );
+    for name in &raster.band_names {
+        out.push('\t');
+        out.push_str(name);
+    }
+    out.push('\n');
+    out.push_str("band\tline\tsample\tvalue\n");
+    let per_band = raster.lines * raster.samples;
+    for i in 0..raster.values.len() {
+        let band = i / per_band;
+        let rest = i % per_band;
+        let line = rest / raster.samples;
+        let sample = rest % raster.samples;
+        out.push_str(&format!("{band}\t{line}\t{sample}\t"));
+        if let Some(v) = raster.values[i] {
+            if !v.is_finite() {
+                return None;
+            }
+            out.push_str(&format!("{v}"));
+        }
+        out.push('\n');
+    }
+    Some(out)
 }
 
 pub fn parse_image(bytes: &[u8]) -> Option<ImgRaster> {
-    if bytes.len() < 16 || bytes[0..4] != MAGIC {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let meta_line = lines.next()?;
+    let meta: Vec<&str> = meta_line.trim_end_matches('\r').split('\t').collect();
+    if meta.len() < 4 || meta[0] != PACK_HEADER {
         return None;
     }
-    let bands = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let lines = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let samples = u32::from_le_bytes(bytes[12..16].try_into().ok()?) as usize;
-    if bands == 0 || lines == 0 || samples == 0 {
+    let bands = meta[1].parse::<usize>().ok()?;
+    let line_count = meta[2].parse::<usize>().ok()?;
+    let samples = meta[3].parse::<usize>().ok()?;
+    if bands == 0 || line_count == 0 || samples == 0 || meta.len() != 4 + bands {
         return None;
     }
-    let n = bands.checked_mul(lines)?.checked_mul(samples)?;
-    let words = n.div_ceil(64);
-    let data_base = 16 + bands * BAND_NAME_BYTES;
-    let expected = data_base + n * 8 + words * 8;
-    if bytes.len() != expected {
+    let band_names: Vec<String> = meta[4..].iter().map(|s| (*s).to_string()).collect();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != "band\tline\tsample\tvalue" {
         return None;
     }
-    let mut band_names = Vec::with_capacity(bands);
-    for i in 0..bands {
-        let base = 16 + i * BAND_NAME_BYTES;
-        let name = str_field(bytes, base, base + BAND_NAME_BYTES)?;
-        band_names.push(name);
-    }
-    let mut values = Vec::with_capacity(n);
-    for i in 0..n {
-        let wb = data_base + n * 8 + (i / 64) * 8;
-        let present = u64::from_le_bytes(bytes[wb..wb + 8].try_into().ok()?);
-        let v = f64::from_le_bytes(
-            bytes[data_base + i * 8..data_base + i * 8 + 8]
-                .try_into()
-                .ok()?,
-        );
-        let value = if present & (1u64 << (i % 64)) != 0 && v.is_finite() {
-            Some(v)
+    let total = bands.checked_mul(line_count)?.checked_mul(samples)?;
+    let mut values = vec![None; total];
+    let mut seen = vec![false; total];
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 4 {
+            return None;
+        }
+        let band = cols[0].trim().parse::<usize>().ok()?;
+        let r = cols[1].trim().parse::<usize>().ok()?;
+        let c = cols[2].trim().parse::<usize>().ok()?;
+        if band >= bands || r >= line_count || c >= samples {
+            return None;
+        }
+        let idx = band * line_count * samples + r * samples + c;
+        if seen[idx] {
+            return None;
+        }
+        seen[idx] = true;
+        let cell = cols[3].trim();
+        if cell.is_empty() {
+            values[idx] = None;
         } else {
-            None
-        };
-        values.push(value);
+            let v = cell.parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            values[idx] = Some(v);
+        }
+    }
+    if seen.iter().any(|s| !s) {
+        return None;
     }
     Some(ImgRaster {
         bands,
-        lines,
+        lines: line_count,
         samples,
         band_names,
         values,
@@ -1000,12 +1023,12 @@ data ignore value = -99.0
     fn pack_roundtrip_and_band_means_hold() {
         let meta = parse_label(MINIRF_LABEL).expect("label parses");
         let raster = decode_raster(&minirf_raster(), &meta).expect("raster decodes");
-        let bin = pack(&raster);
-        let parsed = parse_image(&bin).expect("packed image parses");
+        let text = pack(&raster).expect("tsv writes");
+        let parsed = parse_image(text.as_bytes()).expect("packed image parses");
         assert_eq!(parsed, raster);
         let means = band_means(&parsed).expect("band means");
         assert_eq!(means, vec![(0.0, 2.5, 0)]);
-        let series = parse_series(&bin).expect("series");
+        let series = parse_series(text.as_bytes()).expect("series");
         assert_eq!(series, vec![(0.0, 2.5, 0)]);
     }
 
@@ -1021,8 +1044,8 @@ data ignore value = -99.0
             raw.extend_from_slice(&v.to_le_bytes());
         }
         let raster = decode_raster(&raw, &meta).expect("raster decodes");
-        let bin = pack(&raster);
-        let parsed = parse_image(&bin).expect("packed image parses");
+        let text = pack(&raster).expect("tsv writes");
+        let parsed = parse_image(text.as_bytes()).expect("packed image parses");
         assert_eq!(parsed, raster);
     }
 

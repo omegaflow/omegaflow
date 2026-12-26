@@ -1,35 +1,47 @@
-pub const MAGIC: [u8; 4] = *b"BCM1";
 pub const FIELDS_PER_RECORD: usize = 7;
-pub const RECORD_BYTES: usize = FIELDS_PER_RECORD * 8;
+pub const HEADER: &str = "c0\tc1\tc2\tc3\tc4\tc5\tc6";
 
-pub fn write_bin(records: &[[f64; FIELDS_PER_RECORD]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn write_tsv(records: &[[f64; FIELDS_PER_RECORD]]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
+        if r.iter().any(|v| !v.is_finite()) {
+            return None;
         }
+        for (k, v) in r.iter().enumerate() {
+            if k > 0 {
+                out.push('\t');
+            }
+            out.push_str(&format!("{v}"));
+        }
+        out.push('\n');
     }
-    out
+    Some(out)
 }
 
-pub fn parse_bin(data: &[u8]) -> Option<Vec<[f64; FIELDS_PER_RECORD]>> {
-    if data.len() < 8 || data[0..4] != MAGIC {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<[f64; FIELDS_PER_RECORD]>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * RECORD_BYTES;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != FIELDS_PER_RECORD {
+            return None;
+        }
         let mut r = [0.0f64; FIELDS_PER_RECORD];
-        for k in 0..FIELDS_PER_RECORD {
-            let mut buf = [0u8; 8];
-            buf.copy_from_slice(&data[base + k * 8..base + k * 8 + 8]);
-            r[k] = f64::from_le_bytes(buf);
+        for (k, col) in cols.iter().enumerate() {
+            let v = col.trim().parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            r[k] = v;
         }
         out.push(r);
     }
@@ -56,15 +68,15 @@ mod tests {
                 1579.239,
             ],
         ];
-        let bin = write_bin(&records);
-        let parsed = parse_bin(&bin).unwrap();
+        let text = write_tsv(&records).unwrap();
+        let parsed = parse_tsv(text.as_bytes()).unwrap();
         assert_eq!(parsed, records);
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"BCM1abc").is_none());
-        assert!(parse_bin(&[b'B', b'C', b'M', b'1', 0, 0, 0, 0, 0, 0, 0, 0]).is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_tsv(b"X").is_none());
+        assert!(parse_tsv(b"BCM1abc").is_none());
+        assert!(parse_tsv(b"c0\tc1\tc2\tc3\tc4\tc5\tc6\n0\t0\t0\t0\t0\t0\n").is_none());
     }
 }

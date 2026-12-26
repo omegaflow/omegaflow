@@ -1,12 +1,12 @@
-use omegaflow::archivar::f107::parse_bin as parse_f107;
+use omegaflow::archivar::f107::parse_days as parse_f107;
 use omegaflow::archivar::fetch_asset_bytes;
-use omegaflow::hmi_polar::parse_bin as parse_hmi;
+use omegaflow::hmi_polar::parse_tsv as parse_hmi;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const HMI_CDN: &str = "ssd.jpl.nasa.gov/hmi_polar.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const HMI_CDN: &str = "ssd.jpl.nasa.gov/hmi_polar.tsv";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.txt";
 const STRIDE_DAYS: i64 = 30;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;
@@ -30,7 +30,7 @@ fn load_bin(args: &[String], arg: &str, cdn: &str) -> Option<Vec<u8>> {
     match arg_value(args, arg) {
         Some(p) => std::fs::read(&p).ok(),
         None => std::fs::read(if arg == "--hmi-bin" {
-            "hmi_polar.bin"
+            "hmi_polar.tsv"
         } else {
             ""
         })
@@ -42,19 +42,19 @@ fn load_bin(args: &[String], arg: &str, cdn: &str) -> Option<Vec<u8>> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(hmi_bytes) = load_bin(&args, "--hmi-bin", HMI_CDN) else {
-        eprintln!("hmi_polar.bin absent or carries no HMP1 contract");
+        eprintln!("hmi_polar.tsv absent or carries no HMP1 TSV contract");
         return;
     };
     let Some(hmi) = parse_hmi(&hmi_bytes) else {
-        eprintln!("hmi_polar.bin: HMP1-contract void");
+        eprintln!("hmi_polar.tsv: HMP1-TSV-contract void");
         return;
     };
     let Some(f107_bytes) = load_bin(&args, "--f107-bin", F107_CDN) else {
-        eprintln!("f107_penticton.bin absent or carries no F107 contract");
+        eprintln!("f107_penticton.csv absent or carries no F107 contract");
         return;
     };
     let Some(f107) = parse_f107(&f107_bytes) else {
-        eprintln!("f107_penticton.bin: F107-contract void");
+        eprintln!("f107_penticton.csv: F107-contract void");
         return;
     };
     if hmi.is_empty() || f107.is_empty() {

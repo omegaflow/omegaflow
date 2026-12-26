@@ -5,7 +5,7 @@ use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 use std::collections::HashMap;
 
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.csv";
 const JUPITER_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_jupiter.slice";
 const SATURN_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_saturn.slice";
 const GM_J: f64 = 1.26686534e17;
@@ -81,7 +81,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let f107_path = match arg_value(&args, "--f107-bin") {
         Some(p) => p,
-        None => "tmp/f107_penticton.bin".to_string(),
+        None => "tmp/f107_penticton.csv".to_string(),
     };
     let mut f107 = read_f107(&f107_path);
     if f107.is_empty()

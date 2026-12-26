@@ -1,9 +1,5 @@
 use crate::archivar::FieldConfig;
 
-pub const MAGIC: [u8; 4] = *b"G2CB";
-pub const HEADER_BYTES: usize = 8;
-pub const REC_BYTES: usize = 24;
-
 pub const GATE_UNIT: &str = "none";
 
 pub fn gate_name(comp: u32) -> String {
@@ -26,45 +22,46 @@ pub fn gate_field(comp: u32, tau: f64) -> Option<FieldConfig> {
     })
 }
 
-fn le_f64(data: &[u8], offset: usize) -> Option<f64> {
-    Some(f64::from_le_bytes(
-        data.get(offset..offset + 8)?.try_into().ok()?,
-    ))
-}
-
-pub fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn write_table(records: &[(f64, f64, u32)]) -> String {
+    let mut out = String::from("epoch\tvalue\tgate\n");
     for (t, v, comp) in records {
-        out.extend_from_slice(&t.to_le_bytes());
-        out.extend_from_slice(&v.to_le_bytes());
-        out.extend_from_slice(&comp.to_le_bytes());
-        out.extend_from_slice(&[0u8; 4]);
+        if t.is_finite() && v.is_finite() {
+            out.push_str(&format!("{t}\t{v}\t{comp}\n"));
+        }
     }
     out
 }
 
 pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if data.len() < HEADER_BYTES || data[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != HEADER_BYTES + count * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = HEADER_BYTES + i * REC_BYTES;
-        let t = le_f64(data, base)?;
-        let v = le_f64(data, base + 8)?;
-        let comp = u32::from_le_bytes(data[base + 16..base + 20].try_into().ok()?);
-        if !t.is_finite() || !v.is_finite() {
+    let text = std::str::from_utf8(data).ok()?;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = if line.contains('\t') {
+            line.split('\t').collect()
+        } else if line.contains(',') {
+            line.split(',').collect()
+        } else {
+            line.split_whitespace().collect()
+        };
+        if cells.len() < 3 {
             return None;
         }
+        let t = match cells[0].trim().parse::<f64>() {
+            Ok(v) if v.is_finite() => v,
+            _ => return None,
+        };
+        let v = match cells[1].trim().parse::<f64>() {
+            Ok(v) if v.is_finite() => v,
+            _ => return None,
+        };
+        let comp = cells[2].trim().parse::<u32>().ok()?;
         out.push((t, v, comp));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -72,10 +69,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrip_carries_time_value_and_channel() {
+    fn table_roundtrip_carries_time_value_and_channel() {
         let records = vec![(1.5e9, 2.5, 0u32), (1.5e9 + 1.0, -3.5, 1u32)];
-        let bytes = write_bin(&records);
-        let series = parse_series(&bytes).expect("series parses");
+        let bytes = write_table(&records);
+        let series = parse_series(bytes.as_bytes()).expect("series parses");
         assert_eq!(series, records);
     }
 
@@ -84,12 +81,10 @@ mod tests {
         assert!(parse_series(b"").is_none());
         assert!(parse_series(b"XXXX").is_none());
         assert!(parse_series(b"G2CB").is_none());
-        let bytes = write_bin(&[(1.0, 2.0, 0)]);
-        assert!(parse_series(&bytes[..bytes.len() - 1]).is_none());
-        let mut nan = write_bin(&[(f64::NAN, 2.0, 0)]);
-        assert!(parse_series(&nan).is_none());
-        nan = write_bin(&[(1.0, f64::INFINITY, 0)]);
-        assert!(parse_series(&nan).is_none());
+        let table = write_table(&[(1.0, 2.0, 0)]);
+        assert!(parse_series(table[..table.len() - 2].as_bytes()).is_none());
+        assert!(parse_series(b"epoch\tvalue\tgate\nNaN\t2.0\t0\n").is_none());
+        assert!(parse_series(b"epoch\tvalue\tgate\n1.0\tinf\t0\n").is_none());
     }
 
     #[test]

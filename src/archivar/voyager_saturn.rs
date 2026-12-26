@@ -219,38 +219,53 @@ pub fn to_bin_row(r: &VoyagerSaturnRecord) -> [f64; VSAT_STRIDE] {
     ]
 }
 
-pub fn write_vsat_bin(records: &[[f64; VSAT_STRIDE]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * VSAT_STRIDE * 8);
-    out.extend_from_slice(b"VSAT");
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
+const VSAT_TSV_HEADER: &str = "kind\tyear\tday_of_year\thour\tminute\tsecond\tspacecraft_id\tnetwork\tstation\tdownlink\tground_mode\trange_type\tangle_type\tsample_time_cs\tcounter_word\tvalue_word\tsecondary_word\tstatus_a\tstatus_b";
+
+pub fn write_tsv(records: &[[f64; VSAT_STRIDE]]) -> Option<String> {
+    if records.is_empty() {
+        return None;
     }
-    out
+    let mut out = String::from(VSAT_TSV_HEADER);
+    out.push('\n');
+    for r in records {
+        if r.iter().any(|v| !v.is_finite()) {
+            return None;
+        }
+        for (i, v) in r.iter().enumerate() {
+            if i > 0 {
+                out.push('\t');
+            }
+            out.push_str(&format!("{v:.17e}"));
+        }
+        out.push('\n');
+    }
+    Some(out)
 }
 
-pub fn parse_vsat_bin(data: &[u8]) -> Option<Vec<[f64; VSAT_STRIDE]>> {
-    if data.len() < 8 || &data[0..4] != b"VSAT" {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * VSAT_STRIDE * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * VSAT_STRIDE * 8;
+pub fn parse_tsv(text: &str) -> Option<Vec<[f64; VSAT_STRIDE]>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line == VSAT_TSV_HEADER {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != VSAT_STRIDE {
+            return None;
+        }
         let mut r = [0.0f64; VSAT_STRIDE];
-        for k in 0..VSAT_STRIDE {
-            let mut buf = [0u8; 8];
-            buf.copy_from_slice(&data[base + k * 8..base + k * 8 + 8]);
-            r[k] = f64::from_le_bytes(buf);
+        for (i, cell) in cells.iter().enumerate() {
+            let Ok(v) = cell.trim().parse::<f64>() else {
+                return None;
+            };
+            if !v.is_finite() {
+                return None;
+            }
+            r[i] = v;
         }
         out.push(r);
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 fn row_epoch(r: &[f64; VSAT_STRIDE]) -> Option<f64> {
@@ -259,8 +274,8 @@ fn row_epoch(r: &[f64; VSAT_STRIDE]) -> Option<f64> {
     Some(days * 86400.0 + r[3] * 3600.0 + r[4] * 60.0 + r[5])
 }
 
-pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let rows = parse_vsat_bin(data)?;
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let rows = parse_tsv(text)?;
     let mut out = Vec::with_capacity(rows.len() * 2);
     for r in &rows {
         let t = row_epoch(r)?;
@@ -402,20 +417,20 @@ mod tests {
     }
 
     #[test]
-    fn vsat_bin_roundtrip() {
+    fn vsat_tsv_roundtrip() {
         let recs = vec![[0.0; VSAT_STRIDE]];
-        let bytes = write_vsat_bin(&recs);
-        let parsed = parse_vsat_bin(&bytes).unwrap();
+        let text = write_tsv(&recs).unwrap();
+        let parsed = parse_tsv(&text).unwrap();
         assert_eq!(parsed, recs);
-        assert!(parse_vsat_bin(b"X").is_none());
+        assert!(parse_tsv("X").is_none());
     }
 
     #[test]
     fn series_dispatch_splits_sub_a_doppler() {
         let words = sub_words(&SUB_A).unwrap();
         let r = record(&words).unwrap();
-        let bytes = write_vsat_bin(&[to_bin_row(&r)]);
-        let series = parse_series(&bytes).unwrap();
+        let text = write_tsv(&[to_bin_row(&r)]).unwrap();
+        let series = parse_series(&text).unwrap();
         assert_eq!(series.len(), 2);
         let expected_t = (super::super::ymd_to_days(1980, 1, 1).unwrap() as f64 + 296.0 - 1.0)
             * 86400.0
@@ -447,8 +462,8 @@ mod tests {
         angle_words[16] = 222;
         let angle_rec = record(&angle_words).unwrap();
 
-        let bytes = write_vsat_bin(&[to_bin_row(&range_rec), to_bin_row(&angle_rec)]);
-        let series = parse_series(&bytes).unwrap();
+        let text = write_tsv(&[to_bin_row(&range_rec), to_bin_row(&angle_rec)]).unwrap();
+        let series = parse_series(&text).unwrap();
         assert_eq!(series.len(), 2);
         assert_eq!(series[0].1, 111.0);
         assert_eq!(series[0].2, COMP_ANGLE_A);

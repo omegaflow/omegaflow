@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::eve::{MAGIC, parse_bin, parse_l2_10s_fits};
+use omegaflow::archivar::eve::{parse_l2_10s_fits, parse_tsv, write_tsv};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
@@ -38,7 +38,7 @@ fn url_of(year: i64, doy: i64, hour: i64) -> String {
 
 fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let out = arg_value(args, "--out").ok_or("--out <eve_l2_10s.bin> absent — refused")?;
+    let out = arg_value(args, "--out").ok_or("--out <eve_l2_10s.tsv> absent — refused")?;
     let lsk = embedded_lsk().ok_or("the embedded leap-second table stays unread")?;
     let mut records: Vec<(f64, f64, u32)> = Vec::new();
     let mut files = 0usize;
@@ -90,20 +90,14 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: no records from {files} file(s) — the bin stays unwritten (0 honored)"
         ));
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, v, idx) in &records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&idx.to_le_bytes());
-    }
+    let buf = write_tsv(&records)
+        .ok_or_else(|| format!("{out}: TSV write returned void"))?;
     std::fs::write(&out, &buf).map_err(|e| format!("write {out}: {e}"))?;
     let read = std::fs::read(&out).map_err(|e| format!("read {out}: {e}"))?;
-    if read != buf {
+    if read != buf.as_bytes() {
         return Err(format!("{out}: read-back differs from the compiled bytes"));
     }
-    let back = parse_bin(&read).ok_or_else(|| format!("{out}: EVL1 read-back returned void"))?;
+    let back = parse_tsv(&read).ok_or_else(|| format!("{out}: TSV read-back returned void"))?;
     if back.len() != records.len() {
         return Err(format!(
             "{out}: read-back carries {} of {} records",

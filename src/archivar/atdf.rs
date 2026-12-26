@@ -487,8 +487,95 @@ pub fn gll_component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
+pub const SKYFREQ_COLUMNS: [&str; 14] = [
+    "tdb_s",
+    "fsky_hz",
+    "doppler_ref_hz",
+    "sampler_time_s",
+    "doppler_bias",
+    "data_type",
+    "station",
+    "doppler_cnt",
+    "doppler_resid",
+    "slipped_cycle",
+    "signal_strength",
+    "ramp_rate",
+    "file_id",
+    "mode",
+];
+
+pub fn format_skyfreq_csv(records: &[[f64; 14]]) -> String {
+    let mut out = SKYFREQ_COLUMNS.join(",");
+    out.push('\n');
+    for r in records {
+        for (i, v) in r.iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str(&format!("{v:.12e}"));
+        }
+        out.push('\n');
+    }
+    out
+}
+
+pub fn parse_skyfreq_csv(bytes: &[u8]) -> Option<Vec<[f64; 14]>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut index = [0usize; 14];
+    let mut seen = [false; 14];
+    let mut lines = text.lines();
+    let mut first_nonempty: Option<&str> = None;
+    for line in lines.by_ref() {
+        let t = line.trim();
+        if !t.is_empty() && !t.starts_with('#') {
+            first_nonempty = Some(t);
+            break;
+        }
+    }
+    let first_nonempty = first_nonempty?;
+    let header: Vec<&str> = first_nonempty.split(',').map(str::trim).collect();
+    for (i, name) in SKYFREQ_COLUMNS.iter().enumerate() {
+        if let Some(pos) = header.iter().position(|h| h.eq_ignore_ascii_case(name)) {
+            index[i] = pos;
+            seen[i] = true;
+        }
+    }
+    if !seen.iter().all(|v| *v) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for raw in lines {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        let mut row = [0.0f64; 14];
+        let mut ok = true;
+        for (i, slot) in row.iter_mut().enumerate() {
+            let Some(cell) = cells.get(index[i]) else {
+                ok = false;
+                break;
+            };
+            let Ok(v) = cell.trim().parse::<f64>() else {
+                ok = false;
+                break;
+            };
+            if !v.is_finite() {
+                ok = false;
+                break;
+            }
+            *slot = v;
+        }
+        if ok {
+            out.push(row);
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let rows = parse_bin(bytes)?;
+    let rows = parse_skyfreq_csv(bytes)?;
     let out: Vec<(f64, f64, u32)> = rows
         .into_iter()
         .filter(|r| r[0].is_finite() && r[1].is_finite() && r[1] > 0.0)

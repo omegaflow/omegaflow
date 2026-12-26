@@ -1,12 +1,6 @@
+use crate::archivar::cdf::{CdfFile, value_present};
 use crate::archivar::{Aperture, FieldConfig};
-
-pub const MAGIC: [u8; 4] = *b"POES";
-pub const HEADER_BYTES: usize = 8;
-pub const FIELDS: usize = 3;
-pub const RECORD_BYTES: usize = FIELDS * 8;
-
-pub const ORBIT_MAGIC: [u8; 4] = *b"POEO";
-pub const ORBIT_RECORD_BYTES: usize = 32;
+use std::collections::HashMap;
 
 pub const COMP_ELE_FLUX: u32 = 0;
 pub const COMP_PRO_P6_FLUX: u32 = 1;
@@ -40,65 +34,66 @@ impl Poes19MepedRecord {
     }
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<Poes19MepedRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
+fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f64>> {
+    let var = file.var(name)?;
+    let records = file.var_records(bytes, var).ok()?;
+    let mut map = HashMap::with_capacity(records.len());
+    for (rec, vals) in records {
+        if let Some(v) = vals.first().copied() {
+            map.insert(rec, v);
+        }
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let ele_flux = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let pro_p6_flux = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        if !t_unix.is_finite() || !ele_flux.is_finite() || !pro_p6_flux.is_finite() {
-            return None;
+    Some(map)
+}
+
+pub fn parse_cdf(bytes: &[u8]) -> Option<Vec<Poes19MepedRecord>> {
+    let file = CdfFile::parse(bytes).ok()?;
+    let epoch_var = file.var("Epoch")?;
+    let epoch = file.epoch_map(bytes, epoch_var).ok()?;
+    let ele = scalar_map(&file, bytes, "mep_ele_flux")?;
+    let pro = scalar_map(&file, bytes, "mep_pro_flux_p6")?;
+    let mut out = Vec::with_capacity(epoch.len());
+    for (rec, t) in &epoch {
+        let (Some(&e), Some(&p)) = (ele.get(rec), pro.get(rec)) else {
+            continue;
+        };
+        if !value_present(*t) || !value_present(e) || !value_present(p) {
+            continue;
         }
         out.push(Poes19MepedRecord {
-            t_unix,
-            ele_flux,
-            pro_p6_flux,
+            t_unix: *t,
+            ele_flux: e,
+            pro_p6_flux: p,
         });
     }
-    Some(out)
+    out.sort_by(|a, b| a.t_unix.total_cmp(&b.t_unix));
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn parse_orbit(bytes: &[u8]) -> Option<Vec<OrbitSample>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != ORBIT_MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * ORBIT_RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lat_deg = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lon_deg = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let alt_m = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        if !t.is_finite() || !lat_deg.is_finite() || !lon_deg.is_finite() || !alt_m.is_finite() {
-            return None;
+    let file = CdfFile::parse(bytes).ok()?;
+    let epoch_var = file.var("Epoch")?;
+    let epoch = file.epoch_map(bytes, epoch_var).ok()?;
+    let lat = scalar_map(&file, bytes, "lat")?;
+    let lon = scalar_map(&file, bytes, "lon")?;
+    let alt = scalar_map(&file, bytes, "alt")?;
+    let mut out = Vec::new();
+    for (rec, t) in &epoch {
+        let (Some(&la), Some(&lo), Some(&al)) = (lat.get(rec), lon.get(rec), alt.get(rec)) else {
+            continue;
+        };
+        if !value_present(*t) || !value_present(la) || !value_present(lo) || !value_present(al) {
+            continue;
         }
         out.push(OrbitSample {
-            t,
-            lat_deg,
-            lon_deg,
-            alt_m,
+            t: *t,
+            lat_deg: la,
+            lon_deg: lo,
+            alt_m: al * 1000.0,
         });
     }
-    Some(out)
+    out.sort_by(|a, b| a.t.total_cmp(&b.t));
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -124,7 +119,7 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let records = parse_cdf(bytes)?;
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::with_capacity(records.len() * 2);
     for r in records {
@@ -135,62 +130,25 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
             out.push((t, v, comp));
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
-
-    fn pack_orbit(records: &[[f64; 4]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&ORBIT_MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
+    #[test]
+    fn foreign_cdf_is_void() {
+        assert!(parse_cdf(b"XXXX").is_none());
+        assert!(parse_cdf(b"CDF").is_none());
+        assert!(parse_orbit(b"XXXX").is_none());
     }
 
     #[test]
-    fn roundtrip_holds_for_the_compiler_layout() {
-        let records = [[1_700_000_000.0, 12.5, 3.25], [1_700_000_002.0, 0.0, 0.0]];
-        let parsed = parse_bin(&pack(&records)).expect("bin parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].t_unix, 1_700_000_000.0);
-        assert_eq!(parsed[0].ele_flux, 12.5);
-        assert_eq!(parsed[0].pro_p6_flux, 3.25);
-        assert_eq!(parsed[1].ele_flux, 0.0);
-    }
-
-    #[test]
-    fn foreign_magic_and_short_body_are_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"POES").is_none());
-        let good = pack(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
-    }
-
-    #[test]
-    fn an_absent_value_is_never_a_fabricated_zero() {
-        let mut bytes = pack(&[[100.0, 1.0, 2.0]]);
-        let pro = 8 + 16;
-        bytes[pro..pro + 8].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_bin(&bytes).is_none());
+    fn absent_value_is_not_a_record() {
+        assert!(!value_present(f64::NAN));
+        assert!(!value_present(f64::INFINITY));
+        assert!(value_present(0.0));
     }
 
     #[test]
@@ -205,47 +163,5 @@ mod tests {
         assert_eq!(fields.len(), 2);
         assert_eq!(fields[0].name, "poes19_meped_ele_flux");
         assert_eq!(fields[1].unit, "pfu");
-    }
-
-    #[test]
-    fn parse_series_yields_both_channels_per_epoch() {
-        let bytes = pack(&[[1_700_000_000.0, 12.5, 3.25]]);
-        let series = parse_series(&bytes).expect("series parses");
-        assert_eq!(series.len(), 2);
-        assert_eq!(series[0].2, COMP_ELE_FLUX);
-        assert_eq!(series[0].1, 12.5);
-        assert_eq!(series[1].2, COMP_PRO_P6_FLUX);
-        assert_eq!(series[1].1, 3.25);
-    }
-
-    #[test]
-    fn orbit_roundtrip_holds_and_void_bytes_stay_void() {
-        let records = [
-            [
-                1_743_292_806.057,
-                69.35800170898438,
-                300.8970031738281,
-                866_200.0122070312,
-            ],
-            [1_743_292_808.0, -12.5, 45.25, 800_000.0],
-        ];
-        let parsed = parse_orbit(&pack_orbit(&records)).expect("orbit parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(
-            parsed[0],
-            OrbitSample {
-                t: 1_743_292_806.057,
-                lat_deg: 69.35800170898438,
-                lon_deg: 300.8970031738281,
-                alt_m: 866_200.0122070312,
-            }
-        );
-        assert_eq!(parsed[1].lat_deg, -12.5);
-        assert_eq!(parsed[1].lon_deg, 45.25);
-        let good = pack_orbit(&records);
-        assert!(parse_orbit(&good[..good.len() - 1]).is_none());
-        let mut foreign = good.clone();
-        foreign[0..4].copy_from_slice(b"XXXX");
-        assert!(parse_orbit(&foreign).is_none());
     }
 }

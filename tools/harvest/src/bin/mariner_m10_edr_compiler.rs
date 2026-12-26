@@ -88,7 +88,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(args, "--out-bin") {
         Some(v) => v,
-        None => "mariner_m10_edr.bin".to_string(),
+        None => "mariner_m10_edr.tsv".to_string(),
     };
 
     let gz = match arg_value(args, "--in") {
@@ -118,8 +118,8 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err("no images parsed — the bin stays unwritten (0 honored)".to_string());
     }
     let bin =
-        mariner_m10_edr::write_bin(&images).ok_or_else(|| format!("{out}: bin does not encode"))?;
-    if mariner_m10_edr::parse_bin(&bin).is_none() {
+        mariner_m10_edr::write_tsv(&images).ok_or_else(|| format!("{out}: TSV does not encode"))?;
+    if mariner_m10_edr::parse_tsv(bin.as_bytes()).is_none() {
         return Err(format!("{out}: roundtrip parse void"));
     }
     std::fs::write(&out, &bin).map_err(|e| format!("write {out} returned void: {e}"))?;
@@ -128,7 +128,7 @@ fn run(args: &[String]) -> Result<(), String> {
         images.len(),
         PIXELS,
         bin.len(),
-        sha256_hex(&bin)
+        sha256_hex(bin.as_bytes())
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));

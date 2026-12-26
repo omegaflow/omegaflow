@@ -5,10 +5,9 @@ use omegaflow::inflate::inflate;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
 
-const MAGIC: &[u8; 4] = b"AMPF";
 const FIELDS: usize = 5;
 const NETLOC: &str = "zenodo.org";
-const OUT_PATH: &str = "ampere_fac.bin";
+const OUT_PATH: &str = "ampere_fac.tsv";
 const COMPILER: &str = "tools/harvest/src/bin/ampere_fac_compiler.rs";
 const TTL: f64 = 86400.0;
 const ANCHOR: &str = "query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC";
@@ -219,32 +218,38 @@ fn build_records(
     records
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+const HEADER: &str = "lat_deg\tlon_deg\tr_km\tt_unix\tfac_uam2";
+
+fn write_bin(records: &[[f64; FIELDS]]) -> String {
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
+        out.push_str(&format!("{}\t{}\t{}\t{}\t{}\n", r[0], r[1], r[2], r[3], r[4]));
     }
     out
 }
 
 fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    if lines.next()?.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != FIELDS {
+            return None;
+        }
         let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        for (j, col) in cols.iter().enumerate() {
+            r[j] = col.trim().parse::<f64>().ok()?;
+            if !r[j].is_finite() {
+                return None;
+            }
         }
         out.push(r);
     }
@@ -332,9 +337,9 @@ fn emit(nc: &[u8], out: &str, source: Option<&str>) {
     eprintln!(
         "  records {} bytes, sha256 {}",
         bytes_out.len(),
-        sha256_hex(&bytes_out)
+        sha256_hex(bytes_out.as_bytes())
     );
-    match parse_bin(&bytes_out) {
+    match parse_bin(bytes_out.as_bytes()) {
         Some(parsed) if parsed == records => {
             eprintln!("  roundtrip: {} records parse, identical", parsed.len());
         }
@@ -359,7 +364,7 @@ fn emit(nc: &[u8], out: &str, source: Option<&str>) {
         println!("origin {src}");
     }
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(bytes_out.as_bytes()));
     println!("format ampere_fac");
     println!("ttl {}", TTL as u64);
     println!("{ANCHOR}");
@@ -455,9 +460,9 @@ mod tests {
             [80.0, 100.0, 6800.0, 1_672_531_200.0, 1.25],
             [75.0, 250.0, 6900.0, 1_672_531_320.0, -0.5],
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
+        let text = write_bin(&records);
+        assert!(text.starts_with(HEADER));
+        assert_eq!(parse_bin(text.as_bytes()).as_deref(), Some(records.as_slice()));
     }
 
     #[test]
@@ -465,7 +470,7 @@ mod tests {
         assert!(parse_bin(b"AMPF").is_none());
         assert!(parse_bin(b"XXXX").is_none());
         let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
+        let short = good.as_bytes()[..good.len() - 2].to_vec();
         assert!(parse_bin(&short).is_none());
     }
 
@@ -511,7 +516,7 @@ mod tests {
     #[test]
     fn the_block_carries_the_measured_grid_address() {
         let block = format!(
-            "url https://example.org/ampere_fac.bin\n\
+            "url https://example.org/ampere_fac.tsv\n\
              terms CC0-1.0 https://zenodo.org/records/22345897\n\
              ttl 86400\n\
              {ANCHOR}\n\

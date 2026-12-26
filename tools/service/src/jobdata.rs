@@ -757,7 +757,7 @@ mod tests {
     fn year_extraction() {
         assert_eq!(
             extract_year(
-                "/home/omegaflow/data/jsoc.stanford.edu/aia2013_fullyear.bin --confound goes"
+                "/home/omegaflow/data/jsoc.stanford.edu/aia2013_fullyear.csv --confound goes"
             ),
             Some("2013".to_string())
         );

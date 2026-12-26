@@ -1,13 +1,9 @@
 use crate::archivar::json::{JsonVal, jnum, jpath_val, parse_json};
+use crate::archivar::text_table;
 use crate::archivar::{Aperture, FieldConfig};
-use std::collections::BTreeMap;
 
 pub const COMP_EX: u32 = 0;
 pub const COMP_EY: u32 = 1;
-
-pub const MAGIC: [u8; 4] = *b"SWEF";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 8 + 1 + 2 * 8;
 
 const COLUMNS: &[(u32, &str, &str, &str)] = &[
     (COMP_EX, "swpc_efield_ex", "v/m", "Ex"),
@@ -70,65 +66,20 @@ pub fn parse_frame(bytes: &[u8]) -> Option<(Option<f64>, Option<f64>)> {
     }
 }
 
-pub fn write_bin(rows: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut grouped: BTreeMap<u64, (u8, [f64; 2])> = BTreeMap::new();
-    for &(t, val, comp) in rows {
-        if comp > COMP_EY {
-            continue;
-        }
-        let slot = grouped.entry(t.to_bits()).or_insert((0u8, [0.0; 2]));
-        slot.0 |= 1 << comp;
-        slot.1[comp as usize] = val;
+pub fn write_tsv(rows: &[(f64, f64, u32)]) -> Option<String> {
+    if rows.iter().any(|&(_, _, c)| c > COMP_EY) {
+        return None;
     }
-    let mut buf = Vec::with_capacity(HEADER_BYTES + grouped.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(grouped.len() as u32).to_le_bytes());
-    for (bits, (present, vals)) in grouped {
-        buf.extend_from_slice(&f64::from_bits(bits).to_le_bytes());
-        buf.push(present);
-        for x in vals {
-            buf.extend_from_slice(&x.to_le_bytes());
-        }
-    }
-    buf
+    text_table::write_series(rows)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let rows = text_table::parse_series(text)?;
+    if rows.iter().any(|&(_, _, c)| c > COMP_EY) {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n * 2);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        if !t.is_finite() {
-            return None;
-        }
-        let present = *bytes.get(off)?;
-        off += 1;
-        if present & !0b11 != 0 {
-            return None;
-        }
-        let ex = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let ey = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        for (comp, bit, v) in [(COMP_EX, 1u8, ex), (COMP_EY, 2u8, ey)] {
-            if present & bit == 0 {
-                continue;
-            }
-            if !v.is_finite() {
-                return None;
-            }
-            out.push((t, v, comp));
-        }
-    }
-    Some(out)
+    Some(rows)
 }
 
 #[cfg(test)]
@@ -192,23 +143,21 @@ mod tests {
             (100.0, -2.0, COMP_EY),
             (200.0, 0.5, COMP_EX),
         ];
-        let bytes = write_bin(&rows);
-        assert_eq!(bytes.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes), Some(rows));
+        let text = write_tsv(&rows).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()), Some(rows));
     }
 
     #[test]
     fn an_absent_component_stays_absent_through_the_roundtrip() {
-        let bytes = write_bin(&[(100.0, 1.5, COMP_EX)]);
-        let parsed = parse_bin(&bytes).unwrap();
+        let text = write_tsv(&[(100.0, 1.5, COMP_EX)]).unwrap();
+        let parsed = parse_tsv(text.as_bytes()).unwrap();
         assert_eq!(parsed, vec![(100.0, 1.5, COMP_EX)]);
     }
 
     #[test]
     fn a_truncated_or_foreign_asset_is_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&[(100.0, 1.5, COMP_EX)]);
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+        assert!(parse_tsv(b"XXXX").is_none());
+        assert!(parse_tsv(b"tdb_s\tvalue\tcomp\n100\t1.5\n").is_none());
     }
 
     #[test]

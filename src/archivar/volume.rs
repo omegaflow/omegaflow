@@ -262,6 +262,58 @@ impl Volume {
         buf
     }
 
+    pub fn parse_fits(bytes: &[u8]) -> Option<Volume> {
+        let (image, _) = crate::archivar::fits::FitsImage::parse(bytes, 0)?;
+        let (header, _) = crate::archivar::fits::FitsHeader::parse(bytes, 0)?;
+        if image.dims.iter().any(|d| *d == 0) {
+            return None;
+        }
+        let axis_of = |n: usize| -> Option<Axis> {
+            let origin = header.f64(&format!("CRVAL{n}"))?;
+            let step = header.f64(&format!("CDELT{n}"))?;
+            if !origin.is_finite() || !step.is_finite() || step == 0.0 {
+                return None;
+            }
+            Some(Axis {
+                kind: AxisKind::Uniform,
+                values: vec![origin, step],
+            })
+        };
+        let axes = [axis_of(1)?, axis_of(2)?, axis_of(3)?];
+        let dims = [
+            image.dims[0] as u32,
+            image.dims[1] as u32,
+            image.dims[2] as u32,
+        ];
+        let cells = dims[0] as usize * dims[1] as usize * dims[2] as usize;
+        let mut data = vec![f32::NAN; cells];
+        let mut mask = vec![0u8; cells.div_ceil(8)];
+        for k in 0..dims[2] as usize {
+            for j in 0..dims[1] as usize {
+                for i in 0..dims[0] as usize {
+                    let linear = (k * dims[1] as usize + j) * dims[0] as usize + i;
+                    let f = match image.value_f64(bytes, [i, j, k]) {
+                        Some(v) if v.is_finite() => v as f32,
+                        _ => f32::NAN,
+                    };
+                    if f.is_finite() {
+                        data[linear] = f;
+                    } else {
+                        data[linear] = f32::NAN;
+                        mask[linear / 8] |= 1 << (linear % 8);
+                    }
+                }
+            }
+        }
+        Some(Volume {
+            dims,
+            axes,
+            data,
+            mask,
+            frame_body: None,
+        })
+    }
+
     pub fn read_bin(bytes: &[u8]) -> Option<Volume> {
         if bytes.len() < HEADER_LEN {
             return None;

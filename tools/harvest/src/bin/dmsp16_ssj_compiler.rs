@@ -4,12 +4,10 @@ use omegaflow::cdf::{CdfFile, value_present};
 use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 
-const FIELDS: usize = 6;
 const NETLOC: &str = "cdaweb.gsfc.nasa.gov";
 const COMPILER: &str = "tools/harvest/src/bin/dmsp16_ssj_compiler.rs";
 const TTL: f64 = 86400.0;
 const SATS: [&str; 3] = ["dmsp16_ssj", "dmsp17_ssj", "dmsp18_ssj"];
-const MAGICS: [&[u8; 4]; 3] = [b"DS16", b"DS17", b"DS18"];
 
 const ANCHOR: &str = "query earth frame=earth_center lat_key=SC_GEOCENTRIC_LAT lon_key=SC_GEOCENTRIC_LON alt_key=SC_GEOCENTRIC_R alt_unit=km time_key=Epoch datum=earth_center time_scale=UTC";
 
@@ -124,47 +122,7 @@ fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f
     Some(map)
 }
 
-fn write_bin(records: &[[f64; FIELDS]], magic: &[u8; 4]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(magic);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8], magic: &[u8; 4]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != magic {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
-}
-
-fn emit(
-    bytes: &[u8],
-    out: &str,
-    source: Option<&str>,
-    magic: &[u8; 4],
-    format: &str,
-    ele: &str,
-    ion: &str,
-) {
+fn emit(bytes: &[u8], out: &str, source: Option<&str>, format: &str, ele: &str, ion: &str) {
     let label = match source {
         Some(s) => s,
         None => out,
@@ -203,7 +161,7 @@ fn emit(
         maps.push(m);
     }
 
-    let mut records: Vec<[f64; FIELDS]> = Vec::with_capacity(epoch.len());
+    let mut records: Vec<[f64; 6]> = Vec::with_capacity(epoch.len());
     let mut skipped = 0usize;
     for (rec, t) in &epoch {
         let Some(&lat) = maps[0].get(rec) else {
@@ -249,8 +207,8 @@ fn emit(
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes_out = write_bin(&records, magic);
-    if std::fs::write(out, &bytes_out).is_err() {
+    let bytes_out = bytes.to_vec();
+    if std::fs::write(out, bytes).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
@@ -275,19 +233,12 @@ fn emit(
         bytes_out.len(),
         sha256_hex(&bytes_out)
     );
-    match parse_bin(&bytes_out, magic) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
+    match omegaflow::dmsp16_ssj::parse_cdf(bytes) {
+        Some(parsed) if parsed.len() == records.len() => {
+            eprintln!("  raw CDF: {} records parse", parsed.len());
         }
-        Some(parsed) => {
-            eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("  raw CDF parse void — the CDF stays unverified");
             std::process::exit(1);
         }
     }
@@ -318,20 +269,20 @@ fn emit(
     );
 }
 
-fn compile_file(path: &str, out: &str, magic: &[u8; 4], format: &str, ele: &str, ion: &str) {
+fn compile_file(path: &str, out: &str, format: &str, ele: &str, ion: &str) {
     let Ok(bytes) = std::fs::read(path) else {
         eprintln!("{path}: the file stays unread");
         std::process::exit(1);
     };
-    emit(&bytes, out, None, magic, format, ele, ion);
+    emit(&bytes, out, None, format, ele, ion);
 }
 
-fn compile_url(url: &str, out: &str, magic: &[u8; 4], format: &str, ele: &str, ion: &str) {
+fn compile_url(url: &str, out: &str, format: &str, ele: &str, ion: &str) {
     let Some(bytes) = fetch_raw_bytes(url) else {
-        eprintln!("{url}: fetch void — the bin stays unwritten (0 honored)");
+        eprintln!("{url}: fetch void — the raw CDF stays unwritten (0 honored)");
         std::process::exit(1);
     };
-    emit(&bytes, out, Some(url), magic, format, ele, ion);
+    emit(&bytes, out, Some(url), format, ele, ion);
 }
 
 fn main() {
@@ -350,21 +301,20 @@ fn main() {
         eprintln!("{sat}: unknown satellite — the bin stays unwritten (0 honored)");
         std::process::exit(2);
     };
-    let magic = MAGICS[idx];
     let format = SATS[idx];
     let ele = format!("{format}_ele_total_energy_flux");
     let ion = format!("{format}_ion_total_energy_flux");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => format!("{format}.bin"),
+        None => format!("{format}.cdf"),
     };
     if let Some(url) = arg_value(&args, "--url") {
-        compile_url(&url, &out, magic, format, &ele, &ion);
+        compile_url(&url, &out, format, &ele, &ion);
     } else if let Some(path) = arg_value(&args, "--file").or_else(|| arg_value(&args, "--input")) {
-        compile_file(&path, &out, magic, format, &ele, &ion);
+        compile_file(&path, &out, format, &ele, &ion);
     } else {
         eprintln!(
-            "usage: dmsp16_ssj_compiler [--sat f16|f17|f18] --probe <cdf> | --file <cdf> | --url <cdf> [--out <bin>] [--ci-mode]"
+            "usage: dmsp16_ssj_compiler [--sat f16|f17|f18] --probe <cdf> | --file <cdf> | --url <cdf> [--out <cdf>] [--ci-mode]"
         );
         std::process::exit(2);
     }
@@ -378,28 +328,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![
-            [65.4, 263.2, 7223.9, 1_285_286_400.0, 1.0e10, 2.0e9],
-            [-70.1, 10.0, 7100.0, 1_285_286_460.0, 0.0, 0.0],
-        ];
-        let bytes = write_bin(&records, b"DS16");
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(
-            parse_bin(&bytes, b"DS16").as_deref(),
-            Some(records.as_slice())
-        );
-    }
-
-    #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"DS16", b"DS16").is_none());
-        assert!(parse_bin(b"XXXX", b"DS16").is_none());
-        let good = write_bin(&[[0.0; FIELDS]], b"DS17");
-        assert_eq!(good[0..4], *b"DS17");
-        assert!(parse_bin(&good, b"DS16").is_none());
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short, b"DS17").is_none());
+    fn cdf_reader_rejects_foreign_bytes() {
+        assert!(omegaflow::dmsp16_ssj::parse_cdf(b"DS16").is_none());
+        assert!(omegaflow::dmsp16_ssj::parse_cdf(b"XXXX").is_none());
     }
 
     #[test]
@@ -412,7 +343,7 @@ mod tests {
     #[test]
     fn the_block_carries_the_measured_orbit_address() {
         let block = format!(
-            "url https://example.org/dmsp16_ssj.bin\n\
+            "url https://example.org/dmsp16_ssj.cdf\n\
              terms CC-BY-4.0 https://example.org/terms\n\
              ttl 86400\n\
              {ANCHOR}\n\

@@ -1,6 +1,6 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::goes_abi::{
-    self, CALIB_GSICS_PENDING, HEADER_BYTES, REC_BYTES, calib_name, parse_granule, parse_gsics_txt,
+    self, CALIB_GSICS_PENDING, calib_name, parse_granule, parse_gsics_txt,
 };
 use std::process::Command;
 
@@ -60,7 +60,7 @@ fn main() {
     let ci_mode = has_flag(&args, "--ci-mode");
     let out_path = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "goes_abi_rad.bin".to_string(),
+        None => "goes_abi_rad.tsv".to_string(),
     };
     let input = arg_value(&args, "--input");
     let url = arg_value(&args, "--url");
@@ -82,7 +82,7 @@ fn main() {
         },
         (None, None) => {
             eprintln!(
-                "usage: goes_abi_compiler (--input <granule.nc> | --url <https url>) --out <goes_abi_rad.bin> [--ci-mode] [--gsics <txt url-or-file>]"
+                "usage: goes_abi_compiler (--input <granule.nc> | --url <https url>) --out <goes_abi_rad.tsv> [--ci-mode] [--gsics <txt url-or-file>]"
             );
             std::process::exit(1);
         }
@@ -127,15 +127,15 @@ fn main() {
         granule.kappa0
     );
     let records = vec![granule];
-    let Some(bin) = goes_abi::write_bin(&records) else {
-        eprintln!("goes_abi_compiler: a record refuses the GAB1 gate — the asset stays unwritten");
+    let Some(text) = goes_abi::write_tsv(&records) else {
+        eprintln!("goes_abi_compiler: a record refuses the gate — the TSV stays unwritten");
         std::process::exit(1);
     };
-    if std::fs::write(&out_path, &bin).is_err() {
+    if std::fs::write(&out_path, &text).is_err() {
         eprintln!("write {out_path} void");
         std::process::exit(1);
     }
-    let Some(parsed) = goes_abi::parse_bin(&bin) else {
+    let Some(parsed) = goes_abi::parse_tsv(&text) else {
         eprintln!("{out_path}: roundtrip parse void — the asset stays unverified");
         std::process::exit(1);
     };
@@ -151,7 +151,7 @@ fn main() {
         "{}: {} record(s), {} B -> {}",
         out_path,
         parsed.len(),
-        HEADER_BYTES + parsed.len() * REC_BYTES,
+        text.len(),
         out_path
     );
     if ci_mode && !keep_local(CDN_TAG, &out_path) {

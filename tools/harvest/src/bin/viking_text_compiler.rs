@@ -1,20 +1,17 @@
+use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::viking_text;
-use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::cdn::keep_local;
 
 const RANGE_URL: &str = "https://ssd.jpl.nasa.gov/dat/planets/vikingrange.txt";
 const DIFFERENCED_URL: &str = "https://ssd.jpl.nasa.gov/dat/planets/vikingdoppler.txt";
 const FAMILY_TAG: &str = "ssd.jpl.nasa.gov-planets";
-const OUT: &str = "sources/ssd.jpl.nasa.gov/viking_lander_tracking.bin";
+const OUT: &str = "sources/ssd.jpl.nasa.gov/viking_lander_tracking.txt";
 
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let ci_mode = std::env::args().any(|a| a == "--ci-mode");
-    let Some(lsk) = embedded_lsk() else {
-        eprintln!("naif0012 table void — the series stays unwritten (0 honored)");
-        return;
-    };
-    let mut merged: Vec<(f64, f64, u32)> = Vec::new();
+    let mut raw = Vec::new();
+    let mut total = 0usize;
     for (label, url) in [("range", RANGE_URL), ("differenced", DIFFERENCED_URL)] {
         let Some(bytes) = fetch_raw_bytes(url) else {
             eprintln!("{label}: fetch void ({url})");
@@ -24,50 +21,40 @@ fn main() {
             eprintln!("{label}: parse void — {} B", bytes.len());
             continue;
         };
-        let mut kept = 0usize;
-        let mut skipped = 0usize;
-        for (unix, value, comp) in rows {
-            let Some(tdb) = lsk.unix_to_tdb(unix) else {
-                skipped += 1;
-                continue;
-            };
-            merged.push((tdb, value, comp));
-            kept += 1;
+        total += rows.len();
+        raw.extend_from_slice(&bytes);
+        if !raw.ends_with(b"\n") {
+            raw.push(b'\n');
         }
-        eprintln!("{label}: {kept} samples kept ({skipped} without TDB)");
+        eprintln!("{label}: {} samples in raw text", rows.len());
     }
-    if merged.is_empty() {
-        eprintln!("no Viking tracking samples — the series stays unwritten (0 honored)");
+    if total == 0 {
+        eprintln!("no Viking tracking samples — the raw text stays unwritten (0 honored)");
         return;
     }
-    merged.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let bin = viking_text::write_series(&merged);
-    if std::fs::write(OUT, &bin).is_err() {
+    if let Some(parent) = std::path::Path::new(OUT).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(OUT, &raw).is_err() {
         eprintln!("write {OUT} void");
         return;
     }
-    let verified = match viking_text::parse_series(&bin) {
-        Some(parsed) => {
-            eprintln!(
-                "{OUT}: {} samples, tdb {:.0}..{:.0}, {:.0} B — roundtrip parses",
-                parsed.len(),
-                parsed[0].0,
-                parsed[parsed.len() - 1].0,
-                bin.len()
-            );
-            true
-        }
+    let parsed = match viking_text::parse_series(&raw) {
+        Some(rows) => rows,
         None => {
-            eprintln!("{OUT}: roundtrip parse void — the series stays unverified");
-            false
+            eprintln!("{OUT}: raw parse void — the series stays unverified");
+            if ci_mode {
+                std::process::exit(2);
+            }
+            return;
         }
     };
-    if ci_mode {
-        if !verified {
-            std::process::exit(2);
-        }
-        if !keep_local(FAMILY_TAG, OUT) {
-            std::process::exit(2);
-        }
+    eprintln!(
+        "{OUT}: {} samples, {} B — raw text parses",
+        parsed.len(),
+        raw.len()
+    );
+    if ci_mode && !keep_local(FAMILY_TAG, OUT) {
+        std::process::exit(2);
     }
 }

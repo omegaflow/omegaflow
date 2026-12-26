@@ -1,5 +1,5 @@
 use omegaflow::archivar::fetch_raw;
-use omegaflow::archivar::geo::{MAGIC_GHCN, parse_bin, write_bin};
+use omegaflow::archivar::geo::{parse_geo_records_tsv, write_geo_records_tsv};
 use omegaflow::archivar::noaa_nodd::{filter_window, parse_ghcn, parse_ghcn_stations, tdb_window};
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::parse as parse_lsk;
@@ -62,7 +62,7 @@ fn main() {
     let anchor = match anchors.get(&station).copied() {
         Some(a) => a,
         None => {
-            eprintln!("{station}: no anchor in ghcnd-stations.txt — the bin stays unwritten");
+            eprintln!("{station}: no anchor in ghcnd-stations.txt — the TSV stays unwritten");
             std::process::exit(1);
         }
     };
@@ -77,32 +77,35 @@ fn main() {
     let (start, end) = match tdb_window(year, month, &lsk) {
         Some(w) => w,
         None => {
-            eprintln!("{station}: window reads void — the bin stays unwritten");
+            eprintln!("{station}: window reads void — the TSV stays unwritten");
             std::process::exit(1);
         }
     };
     let records = filter_window(records, start, end);
     if records.is_empty() {
         eprintln!(
-            "{station}: no measured records in the window — the bin stays unwritten (0 honored)"
+            "{station}: no measured records in the window — the TSV stays unwritten (0 honored)"
         );
         std::process::exit(1);
     }
-    let bytes = write_bin(MAGIC_GHCN, &records);
+    let Some(text) = write_geo_records_tsv(&records) else {
+        eprintln!("{out}: a record is not finite — the TSV stays unwritten");
+        std::process::exit(1);
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(MAGIC_GHCN, &bytes) {
-        Some(parsed) => eprintln!(
+    match parse_geo_records_tsv(&text) {
+        Some(parsed) if parsed.len() == records.len() => eprintln!(
             "{station}: {} geo records written, roundtrip parses",
             parsed.len()
         ),
-        None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("{out}: roundtrip parse void — the TSV stays unverified");
             std::process::exit(1);
         }
     }

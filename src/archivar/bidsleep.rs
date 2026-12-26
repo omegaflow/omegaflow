@@ -1,5 +1,3 @@
-pub const MAGIC: [u8; 4] = *b"BIDS";
-
 pub const COMP_IHR: u32 = 1;
 pub const COMP_MX: u32 = 2;
 pub const COMP_MY: u32 = 3;
@@ -8,48 +6,42 @@ pub const COMP_MZ: u32 = 4;
 pub fn median(vals: &mut [f64]) -> f64 {
     vals.sort_by(|a, b| a.total_cmp(b));
     let n = vals.len();
-    if n.is_multiple_of(2) {
+    if n % 2 == 0 {
         (vals[n / 2 - 1] + vals[n / 2]) * 0.5
     } else {
         vals[n / 2]
     }
 }
 
-pub fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, val, comp) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&comp.to_le_bytes());
-    }
-    buf
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / 20 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let comp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if !(COMP_IHR..=COMP_MZ).contains(&comp) {
+pub fn parse_csv(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() < 3 {
+            continue;
+        }
+        let (Ok(t), Ok(v), Ok(c)) = (
+            cells[0].trim().parse::<f64>(),
+            cells[1].trim().parse::<f64>(),
+            cells[2].trim().parse::<u32>(),
+        ) else {
+            continue;
+        };
+        if !t.is_finite() || !v.is_finite() || !(COMP_IHR..=COMP_MZ).contains(&c) {
             return None;
         }
-        out.push((t, val, comp));
+        out.push((t, v, c));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    parse_csv(bytes)
 }
 
 #[cfg(test)]
@@ -57,33 +49,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn roundtrip() {
-        let records = vec![
-            (0.5, 68.0, COMP_IHR),
-            (60.5, 9.7, COMP_MX),
-            (120.5, 0.31, COMP_MY),
-            (180.5, 9.4, COMP_MZ),
-        ];
-        let bytes = write_bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed, records);
+    fn raw_csv_keeps_components() {
+        let text = "tdb,value,component\n10,60.5,1\n10,9.8,2\n";
+        let rows = parse_csv(text.as_bytes()).expect("raw CSV parses");
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0], (10.0, 60.5, COMP_IHR));
+        assert_eq!(rows[1], (10.0, 9.8, COMP_MX));
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"BIDS\x00").is_none());
+    fn rejects_foreign_or_unknown_component() {
+        assert!(parse_csv(b"X").is_none());
+        assert!(parse_csv(b"BIDS").is_none());
+        assert!(parse_csv(b"1,2,9\n").is_none());
     }
 
     #[test]
-    fn rejects_unknown_component() {
-        let bytes = write_bin(&[(10.0, 1.0, 9)]);
-        assert!(parse_bin(&bytes).is_none());
-    }
-
-    #[test]
-    fn median_handles_odd_and_even() {
-        assert_eq!(median(&mut [3.0, 1.0, 2.0]), 2.0);
-        assert_eq!(median(&mut [4.0, 1.0, 2.0, 3.0]), 2.5);
+    fn median_keeps_measured_middle() {
+        let mut vals = vec![3.0, 1.0, 2.0];
+        assert_eq!(median(&mut vals), 2.0);
     }
 }

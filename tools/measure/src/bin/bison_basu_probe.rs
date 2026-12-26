@@ -1,4 +1,4 @@
-use omegaflow::archivar::f107::parse_bin as parse_f107;
+use omegaflow::archivar::f107::parse_days as parse_f107;
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::bison_basu::parse_bin as parse_basu;
 use omegaflow::spectral::civil_from_days;
@@ -6,7 +6,7 @@ use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_e
 use omegaflow_measure::absent;
 
 const BASU_CDN: &str = "ssd.jpl.nasa.gov/bison_basu.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.csv";
 const HALF_WINDOW: i64 = 45;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;
@@ -52,11 +52,11 @@ fn main() {
         return;
     };
     let Some(f107_bytes) = load_bin(&args, "--f107-bin", F107_CDN) else {
-        eprintln!("f107_penticton.bin absent or carries no F107 contract");
+        eprintln!("f107_penticton.csv absent or carries no F107 contract");
         return;
     };
     let Some(f107) = parse_f107(&f107_bytes) else {
-        eprintln!("f107_penticton.bin: F107-contract void");
+        eprintln!("f107_penticton.csv: F107-contract void");
         return;
     };
     let series: Vec<(i64, f64)> = basu

@@ -2,13 +2,12 @@ use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 
-const MAGIC: &[u8; 4] = b"BCPL";
 const CHANNELS: [&str; 5] = ["xx", "xka", "kaka", "up", "down"];
 const DATA_TYPES: [u8; 2] = [2, 40];
 const NETLOC: &str = "zenodo.org";
 const COMPILER: &str = "tools/harvest/src/bin/bepicolombo_plasma_compiler.rs";
 const DEFAULT_URL: &str = "https://zenodo.org/api/records/17813314/files/SCE1_2021_HGA_MEANR4ONR6_KaTSelfCal_DST1Cal_60s_XX_KK_MT_plasmacalib.txt/content";
-const DEFAULT_OUT: &str = "sources/zenodo.org/bepicolombo_plasma.bin";
+const DEFAULT_OUT: &str = "sources/zenodo.org/bepicolombo_plasma.txt";
 
 #[derive(Clone, Debug, PartialEq)]
 struct PlasmaRow {
@@ -103,60 +102,6 @@ fn to_series(rows: &[PlasmaRow]) -> Vec<Series> {
     out
 }
 
-fn write_bin(series: &[Series]) -> Vec<u8> {
-    let mut out: Vec<u8> = Vec::new();
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(series.len() as u32).to_le_bytes());
-    for s in series {
-        out.push(s.dtype);
-        out.push(s.channel);
-        out.extend_from_slice(&0u16.to_le_bytes());
-        out.extend_from_slice(&(s.pairs.len() as u32).to_le_bytes());
-        for (t, v) in &s.pairs {
-            out.extend_from_slice(&t.to_le_bytes());
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<Series>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let mut pos = 4usize;
-    let head = bytes.get(pos..pos + 4)?;
-    let n = u32::from_le_bytes(head.try_into().ok()?) as usize;
-    pos += 4;
-    let mut out: Vec<Series> = Vec::with_capacity(n);
-    for _ in 0..n {
-        let dtype = *bytes.get(pos)?;
-        let channel = *bytes.get(pos + 1)?;
-        pos += 2;
-        bytes.get(pos..pos + 2)?;
-        pos += 2;
-        let count = u32::from_le_bytes(bytes.get(pos..pos + 4)?.try_into().ok()?) as usize;
-        pos += 4;
-        let mut pairs: Vec<(f64, f64)> = Vec::with_capacity(count);
-        for _ in 0..count {
-            let t = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            let v = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            pairs.push((t, v));
-        }
-        out.push(Series {
-            dtype,
-            channel,
-            pairs,
-        });
-    }
-    if pos != bytes.len() {
-        return None;
-    }
-    Some(out)
-}
-
 fn emit(text: &str, out: &str, source: &str) {
     let Some(rows) = parse_text(text) else {
         eprintln!("{source}: no 7-column plasma row parses — the bin stays unwritten (0 honored)");
@@ -169,34 +114,27 @@ fn emit(text: &str, out: &str, source: &str) {
         );
         std::process::exit(1);
     }
-    let bytes_out = write_bin(&series);
     if let Some(parent) = std::path::Path::new(out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(out, &bytes_out).is_err() {
+    let raw = text.as_bytes();
+    if std::fs::write(out, raw).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == series => {
+    match omegaflow::bepicolombo::parse_series(raw) {
+        Some(parsed) if parsed.len() == rows.len() * CHANNELS.len() => {
             eprintln!(
-                "{out}: {} rows, {} series, {} bytes, roundtrip parses identical",
+                "{out}: {} rows, {} series, {} bytes, raw text parses",
                 rows.len(),
                 series.len(),
-                bytes_out.len()
+                raw.len()
             );
         }
-        Some(parsed) => {
-            eprintln!(
-                "{out}: roundtrip parses {} series but differs from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("{out}: raw text parse void — the text stays unverified");
             std::process::exit(1);
         }
     }
@@ -207,7 +145,7 @@ fn emit(text: &str, out: &str, source: &str) {
     println!("url local/{NETLOC}/{out_name}");
     println!("origin {source}");
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(text.as_bytes()));
     println!("format bepicolombo_plasma");
     println!("epoch seconds past J2000 (as published)");
     for s in &series {
@@ -315,20 +253,17 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_series() {
+    fn raw_text_roundtrip_preserves_series() {
         let rows = parse_text(measured()).unwrap();
         let series = to_series(&rows);
-        let bytes = write_bin(&series);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(series.as_slice()));
+        let parsed = omegaflow::bepicolombo::parse_series(measured().as_bytes()).unwrap();
+        assert_eq!(parsed.len(), rows.len() * CHANNELS.len());
+        assert_eq!(series.len(), 10);
     }
 
     #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"BCPL").is_none());
-        let rows = parse_text(measured()).unwrap();
-        let good = write_bin(&to_series(&rows));
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn raw_text_reader_rejects_foreign_text() {
+        assert!(omegaflow::bepicolombo::parse_series(b"XXXX").is_none());
+        assert!(omegaflow::bepicolombo::parse_series(b"BCPL").is_none());
     }
 }

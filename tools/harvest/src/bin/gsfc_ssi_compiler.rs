@@ -1,12 +1,13 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::archivar::embedded_lsk;
+use omegaflow::archivar::gsfc_ssi;
+use omegaflow::archivar::series_tsv;
 use omegaflow::hdf5::{Hdf5File, decode_f32};
 use omegaflow::lsk::days_from_civil;
 use std::env;
 use std::fs;
 
 const NETLOC: &str = "sbuv.gsfc.nasa.gov";
-const MAGIC: [u8; 4] = *b"GSI1";
 
 const N07_WAVELENGTHS: [f64; 3] = [205.5, 280.5, 380.5];
 const UV_WAVELENGTHS: [f64; 3] = [121.5, 205.5, 280.5];
@@ -216,7 +217,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let out = match arg_value(args, "--out") {
         Some(v) => v,
         None => {
-            let path = compiled(NETLOC, &format!("gsfc_ssi_{}.bin", product.label()));
+            let path = compiled(NETLOC, &format!("gsfc_ssi_{}.tsv", product.label()));
             if let Some(dir) = path.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
@@ -253,24 +254,21 @@ fn run(args: &[String]) -> Result<(), String> {
     records.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
     records.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
     if records.is_empty() {
-        return Err(format!("{source}: no records — the bin stays unwritten"));
+        return Err(format!("{source}: no records — the TSV stays unwritten"));
     }
-
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, v, idx) in &records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&idx.to_le_bytes());
+    let Some(text) = series_tsv::write_triples(&records) else {
+        return Err(format!("{out}: a record is not finite — the TSV stays unwritten"));
+    };
+    if gsfc_ssi::parse_series(&text).is_none() {
+        return Err(format!("{out}: roundtrip parse void — the TSV stays unverified"));
     }
-    fs::write(&out, &buf).map_err(|e| format!("{out}: write void ({e})"))?;
+    fs::write(&out, &text).map_err(|e| format!("{out}: write void ({e})"))?;
     let (t0, _, _) = records[0];
     let (t1, _, _) = records[records.len() - 1];
     eprintln!(
         "{out}: {} records ({} B), product {}, epoch_tdb {:.0}..{:.0}",
         records.len(),
-        buf.len(),
+        text.len(),
         product.label(),
         t0,
         t1
@@ -282,7 +280,7 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "usage: gsfc_ssi_compiler <n07|susim|sorcesols>.h5 [--out <bin>] [--source <path|url>] [--product n07|susim|sorcesols] [--inspect]"
+            "usage: gsfc_ssi_compiler <n07|susim|sorcesols>.h5 [--out <tsv>] [--source <path|url>] [--product n07|susim|sorcesols] [--inspect]"
         );
         return;
     }

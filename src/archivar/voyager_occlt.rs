@@ -1,6 +1,4 @@
-pub const PACK_MAGIC: [u8; 4] = *b"VOCC";
-pub const PACK_ENTRY_BYTES: usize = 84;
-pub const PACK_YEAR_OFFSET: usize = 80;
+pub const PACK_HEADER: &str = "name\tyear\tsha256\traw_hex";
 
 pub const LEN_PREFIX_BYTES: usize = 2;
 
@@ -191,68 +189,95 @@ pub struct PackedVocc {
     pub files: Vec<VoccFile>,
 }
 
-pub fn pack(raw: &[u8], name: &str) -> Vec<u8> {
+fn hex_of(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(DIGITS[(b >> 4) as usize] as char);
+        out.push(DIGITS[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn byte_of_hex(hi: u8, lo: u8) -> Option<u8> {
+    let v = |c: u8| -> Option<u8> {
+        match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        }
+    };
+    Some((v(hi)? << 4) | v(lo)?)
+}
+
+fn bytes_of_hex(text: &str) -> Option<Vec<u8>> {
+    let raw = text.as_bytes();
+    if !raw.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(raw.len() / 2);
+    for pair in raw.chunks_exact(2) {
+        out.push(byte_of_hex(pair[0], pair[1])?);
+    }
+    Some(out)
+}
+
+pub fn pack(raw: &[u8], name: &str) -> String {
     pack_many(&[(raw, name, 0)])
 }
 
-pub fn pack_many(files: &[(&[u8], &str, u32)]) -> Vec<u8> {
-    let data_start = 8 + files.len() * PACK_ENTRY_BYTES;
-    let data_bytes: usize = files.iter().map(|(raw, _, _)| raw.len()).sum();
-    let mut bin = vec![0u8; data_start + data_bytes];
-    bin[0..4].copy_from_slice(&PACK_MAGIC);
-    bin[4..8].copy_from_slice(&(files.len() as u32).to_le_bytes());
-    let mut offset = data_start;
-    for (i, (raw, name, year)) in files.iter().enumerate() {
-        let base = 8 + i * PACK_ENTRY_BYTES;
-        let nameb = name.as_bytes();
-        let n = nameb.len().min(32);
-        bin[base..base + n].copy_from_slice(&nameb[..n]);
-        bin[base + 32..base + 64].copy_from_slice(&crate::archivar::sha256::sha256_raw(raw));
-        bin[base + 64..base + 72].copy_from_slice(&(offset as u64).to_le_bytes());
-        bin[base + 72..base + 80].copy_from_slice(&(raw.len() as u64).to_le_bytes());
-        bin[base + PACK_YEAR_OFFSET..base + PACK_YEAR_OFFSET + 4]
-            .copy_from_slice(&year.to_le_bytes());
-        bin[offset..offset + raw.len()].copy_from_slice(raw);
-        offset += raw.len();
+pub fn pack_many(files: &[(&[u8], &str, u32)]) -> String {
+    let mut out = String::from(PACK_HEADER);
+    out.push('\n');
+    for (raw, name, year) in files {
+        let sha = crate::archivar::sha256::sha256_hex(raw);
+        let safe_name: String = name
+            .chars()
+            .map(|c| if c == '\t' || c == '\n' || c == '\r' { '_' } else { c })
+            .collect();
+        out.push_str(&format!("{safe_name}\t{year}\t{sha}\t{}\n", hex_of(raw)));
     }
-    bin
+    out
 }
 
 pub fn parse_packed(bytes: &[u8]) -> Option<PackedVocc> {
-    if bytes.len() < 8 + PACK_ENTRY_BYTES || bytes[0..4] != PACK_MAGIC {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != PACK_HEADER {
         return None;
     }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if count == 0 || bytes.len() < 8 + count * PACK_ENTRY_BYTES {
-        return None;
-    }
-    let mut files = Vec::with_capacity(count);
-    for i in 0..count {
-        let entry = &bytes[8 + i * PACK_ENTRY_BYTES..8 + (i + 1) * PACK_ENTRY_BYTES];
-        let name_end = entry[0..32].iter().position(|b| *b == 0).unwrap_or(32);
-        let name = String::from_utf8(entry[0..name_end].to_vec()).ok()?;
-        let mut sha256 = [0u8; 32];
-        sha256.copy_from_slice(&entry[32..64]);
-        let data_offset = u64::from_le_bytes(entry[64..72].try_into().ok()?) as usize;
-        let data_length = u64::from_le_bytes(entry[72..80].try_into().ok()?) as usize;
-        let year = u32::from_le_bytes(
-            entry[PACK_YEAR_OFFSET..PACK_YEAR_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        );
-        if data_offset + data_length > bytes.len() {
+    let mut files = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 4 || cols[0].is_empty() {
             return None;
         }
-        let raw = &bytes[data_offset..data_offset + data_length];
-        if crate::archivar::sha256::sha256_raw(raw) != sha256 {
+        let year = cols[1].trim().parse::<u32>().ok()?;
+        let sha_text = cols[2].trim();
+        let sha_bytes = bytes_of_hex(sha_text)?;
+        if sha_bytes.len() != 32 {
+            return None;
+        }
+        let mut sha256 = [0u8; 32];
+        sha256.copy_from_slice(&sha_bytes);
+        let raw = bytes_of_hex(cols[3].trim())?;
+        if crate::archivar::sha256::sha256_raw(&raw) != sha256 {
             return None;
         }
         files.push(VoccFile {
-            name,
+            name: cols[0].to_string(),
             sha256,
             year,
-            raw: raw.to_vec(),
+            raw,
         });
+    }
+    if files.is_empty() {
+        return None;
     }
     Some(PackedVocc { files })
 }
@@ -389,7 +414,7 @@ mod tests {
     fn pack_roundtrips_raw_members_with_sha256() {
         let raw = sample_mediumband_record();
         let bin = pack(&raw, "DD059817_F1.DAT");
-        let parsed = parse_packed(&bin).unwrap();
+        let parsed = parse_packed(bin.as_bytes()).unwrap();
         assert_eq!(parsed.files.len(), 1);
         assert_eq!(parsed.files[0].name, "DD059817_F1.DAT");
         assert_eq!(parsed.files[0].raw, raw);
@@ -404,12 +429,12 @@ mod tests {
     fn parse_packed_voids_on_wrong_magic_and_corruption() {
         let raw = sample_mediumband_record();
         let bin = pack(&raw, "DD059817_F1.DAT");
-        let mut wrong_magic = bin.clone();
+        let mut wrong_magic = bin.clone().into_bytes();
         wrong_magic[0] = b'X';
         assert!(parse_packed(&wrong_magic).is_none());
-        let mut corrupted = bin;
-        let last = corrupted.len() - 1;
-        corrupted[last] ^= 0xff;
+        let mut corrupted = bin.into_bytes();
+        let last = corrupted.len() - 2;
+        corrupted[last] = if corrupted[last] == b'0' { b'1' } else { b'0' };
         assert!(parse_packed(&corrupted).is_none());
     }
 
@@ -417,7 +442,7 @@ mod tests {
     fn parse_series_keeps_mediumband_rows_pending_until_epoch_anchor() {
         let raw = sample_mediumband_record();
         let bin = pack(&raw, "DD059817_F1.DAT");
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series(bin.as_bytes()).unwrap();
         assert!(series.is_empty());
         assert!(parse_series(b"X").is_none());
     }
@@ -426,9 +451,9 @@ mod tests {
     fn parse_series_builds_epoch_from_packed_year() {
         let raw = sample_mediumband_record();
         let bin = pack_many(&[(&raw[..], "DD059817_F1.DAT", 1980)]);
-        let parsed = parse_packed(&bin).unwrap();
+        let parsed = parse_packed(bin.as_bytes()).unwrap();
         assert_eq!(parsed.files[0].year, 1980);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series(bin.as_bytes()).unwrap();
         assert_eq!(series.len(), 3);
         assert_eq!(series[0].0, 315_532_800.0 + 316.0 * 86_400.0);
         assert_eq!(series[0].2, COMP_AMP_MIN);
@@ -461,7 +486,7 @@ mod tests {
     fn parse_series_keeps_narrowband_rows_pending() {
         let bytes = sample_narrowband_file(2);
         let bin = pack(&bytes, "DD059825_F1.DAT");
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series(bin.as_bytes()).unwrap();
         assert!(series.is_empty());
     }
 
@@ -475,7 +500,7 @@ mod tests {
             (&nb[..], "DD059825_F1.DAT", 0),
             (&zero[..], "S0A.DAT", 0),
         ]);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series(bin.as_bytes()).unwrap();
         assert!(series.is_empty());
     }
 }

@@ -1,6 +1,6 @@
 use omegaflow::archivar::bpa_gic;
 use omegaflow::archivar::fmi::{self, GicGrain};
-use omegaflow::archivar::geo::{self, MAGIC_GOEV};
+use omegaflow::archivar::geo;
 use omegaflow::archivar::intermagnet;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -213,7 +213,7 @@ struct OutageStats {
 
 fn load_outages(path: &str) -> Option<(Vec<Event>, OutageStats)> {
     let bytes = std::fs::read(path).ok()?;
-    let recs = geo::parse_bin(MAGIC_GOEV, &bytes)?;
+    let recs = std::str::from_utf8(&bytes).ok().and_then(geo::parse_geo_records_tsv)?;
     let mut stats = OutageStats {
         records: recs.len(),
         duration_recs: 0,
@@ -255,7 +255,7 @@ fn load_outages(path: &str) -> Option<(Vec<Event>, OutageStats)> {
 }
 
 fn bpa_daily(bytes: &[u8]) -> Option<Vec<BTreeMap<i64, f64>>> {
-    let recs = bpa_gic::parse_bin(bytes)?;
+    let recs = bpa_gic::parse_text(std::str::from_utf8(bytes).ok()?);
     let mut out: Vec<BTreeMap<i64, f64>> = vec![BTreeMap::new(); bpa_gic::CHANNELS];
     for r in &recs {
         let day = unix_day(r.t_unix);
@@ -461,9 +461,9 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let outage_path = omegaflow::or_temp(
         arg_after(&args, "--outage"),
-        "outage_kante/grid_outage_events.bin",
+        "outage_kante/grid_outage_events.tsv",
     );
-    let bpa_path = omegaflow::or_temp(arg_after(&args, "--bpa"), "outage_kante/bpa_gic.bin");
+    let bpa_path = omegaflow::or_temp(arg_after(&args, "--bpa"), "outage_kante/bpa_gic.txt");
     let abk_path = omegaflow::or_temp(arg_after(&args, "--abk"), "outage_kante/abk_dbdt_1h.bin");
     let sod_path = omegaflow::or_temp(arg_after(&args, "--sod"), "outage_kante/sod_dbdt_1h.bin");
     let nur_path = omegaflow::or_temp(
@@ -646,7 +646,7 @@ fn main() {
     );
     if paired_days_in_window == 0 {
         println!(
-            "BPA riss: the released bpa_gic.bin is a rolling {} - {} snapshot; it carries no day of the outage window, so the county pairing cannot be measured in time",
+            "BPA riss: the released bpa_gic raw text is a rolling {} - {} snapshot; it carries no day of the outage window, so the county pairing cannot be measured in time",
             iso_day(bpa_min),
             iso_day(bpa_max)
         );

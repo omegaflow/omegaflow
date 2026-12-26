@@ -1766,11 +1766,14 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let (epoch, bins) = match omegaflow::spectral::parse_spectral_bin(&bytes) {
+                    let (epoch, bins) = match std::str::from_utf8(&bytes)
+                        .ok()
+                        .and_then(omegaflow::spectral::parse_spectral_csv)
+                    {
                         Some(x) => x,
                         None => {
                             eprintln!(
-                                "spectral {}: bin reads void — {} B carry no spectra.bin contract",
+                                "spectral {}: table reads void — {} B carry no spectra CSV contract",
                                 url,
                                 bytes.len()
                             );
@@ -2085,11 +2088,11 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let bin = match omegaflow::archivar::emtf::parse_bin(&bytes) {
+                    let bin = match omegaflow::archivar::emtf::parse_xml(&bytes) {
                         Some(b) => b,
                         None => {
                             eprintln!(
-                                "emtf_impedance {}: bin reads void — {} B carry no emtf_impedance contract",
+                                "emtf_impedance {}: xml reads void — {} B carry no emtf_impedance contract",
                                 url,
                                 bytes.len()
                             );
@@ -2117,7 +2120,7 @@ pub fn main_flow() {
                         } => {
                             let Some(alt) = *alt else {
                                 eprintln!(
-                                    "emtf_impedance {}: frame carries no measured alt — the bin stays unmanifested",
+                                    "emtf_impedance {}: frame carries no measured alt — the measurement stays unmanifested",
                                     url
                                 );
                                 let _ = ftx.send(empty(true));
@@ -2814,7 +2817,96 @@ pub fn main_flow() {
                         let _ = ftx.send(empty(true));
                         return;
                     }
-                    let (records, names) = if fmt == "pds3_ring_occ" && lower_url.ends_with(".dat")
+                    let (records, names) = if fmt == "pds4_binary"
+                        && (lower_url.ends_with(".2cl")
+                            || lower_url.ends_with(".2cl/content")
+                            || lower_url.ends_with(".2c")
+                            || lower_url.ends_with(".2c/content"))
+                    {
+                        let is_label = lower_url.ends_with(".2cl")
+                            || lower_url.ends_with(".2cl/content");
+                        let marker = if is_label { ".2cl" } else { ".2c" };
+                        let idx = match lower_url.find(marker) {
+                            Some(i) => i,
+                            None => {
+                                let _ = ftx.send(empty(true));
+                                return;
+                            }
+                        };
+                        let pair_url = if is_label {
+                            format!("{}.2C{}", &url[..idx], &url[idx + 4..])
+                        } else {
+                            format!("{}.2CL{}", &url[..idx], &url[idx + 3..])
+                        };
+                        let (label_owned, dat_owned) = if is_label {
+                            (bytes.clone(), match fetch_raw_bytes(&pair_url) {
+                                Some(b) => b,
+                                None => {
+                                    eprintln!(
+                                        "{} {}: data fetch void ({}) — retry in ttl/PHI·2ⁿ",
+                                        fmt, url, pair_url
+                                    );
+                                    let _ = ftx.send(empty(false));
+                                    return;
+                                }
+                            })
+                        } else {
+                            (match fetch_raw_bytes(&pair_url) {
+                                Some(b) => b,
+                                None => {
+                                    eprintln!(
+                                        "{} {}: label fetch void ({}) — retry in ttl/PHI·2ⁿ",
+                                        fmt, url, pair_url
+                                    );
+                                    let _ = ftx.send(empty(false));
+                                    return;
+                                }
+                            }, bytes.clone())
+                        };
+                        let label_text = match std::str::from_utf8(&label_owned) {
+                            Ok(t) => t,
+                            Err(_) => {
+                                eprintln!(
+                                    "{} {}: label carries no UTF-8 — the raw series stays unread",
+                                    fmt, pair_url
+                                );
+                                let _ = ftx.send(empty(true));
+                                return;
+                            }
+                        };
+                        let data_url = if is_label {
+                            pair_url
+                        } else {
+                            url.clone()
+                        };
+                        let table = match omegaflow::archivar::pds4_binary::parse_raw(
+                            &dat_owned, label_text,
+                        ) {
+                            Some(t) => t,
+                            None => {
+                                eprintln!(
+                                    "{} {}: raw PDS4 binary table reads void — {} B carry no measured row",
+                                    fmt,
+                                    data_url,
+                                    dat_owned.len()
+                                );
+                                let _ = ftx.send(empty(true));
+                                return;
+                            }
+                        };
+                        let text = omegaflow::archivar::pds4_binary::write_table(&table);
+                        match series_named("pds4_binary", text.as_bytes()) {
+                            Some(ns) => (ns.rows, ns.names),
+                            None => {
+                                eprintln!(
+                                    "{} {}: raw PDS4 binary table carries no series row",
+                                    fmt, data_url
+                                );
+                                let _ = ftx.send(empty(true));
+                                return;
+                            }
+                        }
+                    } else if fmt == "pds3_ring_occ" && lower_url.ends_with(".dat")
                     {
                         let label_url = format!("{}.LBL", &url[..url.len() - 4]);
                         let label_bytes = match fetch_raw_bytes(&label_url) {
@@ -3050,8 +3142,12 @@ pub fn main_flow() {
                         );
                         let _ = ftx.send(empty(true));
                     } else {
-                        let Some(bin) = omegaflow::archivar::openneuro_eeg::parse_bin(&bytes)
-                        else {
+                        let parsed = if fmt == "openneuro_eeg" {
+                            omegaflow::archivar::openneuro_eeg::parse_raw(&bytes)
+                        } else {
+                            omegaflow::archivar::openneuro_eeg::parse_bin(&bytes)
+                        };
+                        let Some(bin) = parsed else {
                             eprintln!(
                                 "{} {}: bin reads void — {} B carry no EEGB contract",
                                 fmt,
@@ -3908,10 +4004,14 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let Some(mut volume) = omegaflow::archivar::volume::Volume::read_bin(&bytes)
-                    else {
+                    let parsed_volume = if bytes.starts_with(b"SIMPLE") {
+                        omegaflow::archivar::volume::Volume::parse_fits(&bytes)
+                    } else {
+                        omegaflow::archivar::volume::Volume::read_bin(&bytes)
+                    };
+                    let Some(mut volume) = parsed_volume else {
                         eprintln!(
-                            "{} {}: volume-bin reads void — {} B carry no grid contract",
+                            "{} {}: volume reads void — {} B carry no grid contract",
                             fmt,
                             url,
                             bytes.len()
@@ -4274,11 +4374,11 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let records = match omegaflow::wind::parse_bin(&bytes) {
+                    let records = match omegaflow::wind::parse_tsv(&bytes) {
                         Some(r) => r,
                         None => {
                             eprintln!(
-                                "{} {}: bin reads void — {} B carry no WAV1 contract",
+                                "{} {}: table reads void — {} B carry no wind_waves TSV contract",
                                 fmt,
                                 url,
                                 bytes.len()
@@ -4424,11 +4524,11 @@ pub fn main_flow() {
                             return;
                         }
                     };
-                    let modes = match omegaflow::gong::parse_bin(&bytes) {
+                    let modes = match omegaflow::gong::parse_tsv(&bytes) {
                         Some(m) => m,
                         None => {
                             eprintln!(
-                                "gong {}: bin reads void — {} B carry no gong_modes.bin contract",
+                                "gong {}: table reads void — {} B carry no gong_modes TSV contract",
                                 url,
                                 bytes.len()
                             );
@@ -4905,7 +5005,7 @@ pub fn main_flow() {
                         fetch_ok,
                         sample_ttl_override: None,
                     };
-                    let tmp_path = content_cache(&format!("omegaflow_decaps_dr2_{src_idx}.bin"));
+                    let tmp_path = content_cache(&format!("omegaflow_decaps_dr2_{src_idx}.tsv"));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,
@@ -5027,7 +5127,7 @@ pub fn main_flow() {
                         fetch_ok,
                         sample_ttl_override: None,
                     };
-                    let tmp_path = content_cache(&format!("omegaflow_twomass_psc_{src_idx}.bin"));
+                    let tmp_path = content_cache(&format!("omegaflow_twomass_psc_{src_idx}.tsv"));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,
@@ -5147,7 +5247,7 @@ pub fn main_flow() {
                         fetch_ok,
                         sample_ttl_override: None,
                     };
-                    let tmp_path = content_cache(&format!("omegaflow_{fmt}_{src_idx}.bin"));
+                    let tmp_path = content_cache(&format!("omegaflow_{fmt}_{src_idx}.dat"));
                     if !cache_fresh(&tmp_path, src_clone.ttl) {
                         let bytes = match fetch_raw_bytes(&src_clone.url) {
                             Some(b) => b,

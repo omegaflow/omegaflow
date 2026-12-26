@@ -1,5 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::mariner4_odg;
+use omegaflow::archivar::series_tsv;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::{gunzip, tar_members};
@@ -146,7 +147,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(args, "--out-bin") {
         Some(v) => v,
-        None => "mariner4_odg.bin".to_string(),
+        None => "mariner4_odg.tsv".to_string(),
     };
 
     let raws: Vec<Vec<u8>> = match arg_value(args, "--in") {
@@ -167,21 +168,23 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     if rows.is_empty() {
         return Err(format!(
-            "no observables parsed ({skipped} records without a measured code word) — the bin stays unwritten (0 honored)"
+            "no observables parsed ({skipped} records without a measured code word) — the TSV stays unwritten (0 honored)"
         ));
     }
-    let bin = mariner4_odg::write_bin(&rows);
-    if mariner4_odg::parse_bin(&bin).is_none() {
+    let Some(text) = series_tsv::write_triples(&rows) else {
+        return Err(format!("{out}: a value is non-finite — the TSV stays unwritten"));
+    };
+    if mariner4_odg::parse_series(&text).as_deref() != Some(rows.as_slice()) {
         return Err(format!("{out}: roundtrip parse void"));
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} void: {e}"))?;
+    std::fs::write(&out, &text).map_err(|e| format!("write {out} void: {e}"))?;
     let t_min = rows.iter().map(|r| r.0).fold(f64::INFINITY, f64::min);
     let t_max = rows.iter().map(|r| r.0).fold(f64::NEG_INFINITY, f64::max);
     eprintln!(
         "{out}: {} observables, {} records skipped, t [{t_min:.0}..{t_max:.0}] unix, format {FORMAT}, sha256 {}",
         rows.len(),
         skipped,
-        sha256_hex(&bin)
+        sha256_hex(text.as_bytes())
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
@@ -194,7 +197,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: mariner4_odg_compiler [--in <F1.DAT|tar>] [--out-bin <name>] [--ci-mode]"
+            "usage: mariner4_odg_compiler [--in <F1.DAT|tar>] [--out-bin <name.tsv>] [--ci-mode]"
         );
         std::process::exit(2);
     }

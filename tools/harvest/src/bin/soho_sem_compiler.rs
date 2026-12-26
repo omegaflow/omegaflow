@@ -3,10 +3,10 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::inflate::{gunzip, tar_members};
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
-use omegaflow::soho_sem::{Record, parse_bin, write_bin};
+use omegaflow::soho_sem::{Record, parse_tsv, write_tsv};
 
 const NETLOC: &str = "spdf.gsfc.nasa.gov";
-const DEFAULT_OUT: &str = "soho_sem_daily.bin";
+const DEFAULT_OUT: &str = "soho_sem_daily.tsv";
 const DEFAULT_URL: &str =
     "https://spdf.gsfc.nasa.gov/pub/data/soho/celias/ascii/CELIAS_SEM_daily_avg.tar.gz";
 
@@ -120,16 +120,22 @@ fn main() {
         std::process::exit(1);
     }
     let flat: Vec<Record> = records.iter().map(|(_, r)| *r).collect();
-    let bytes = write_bin(&flat);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = match write_tsv(&flat) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => eprintln!(
             "{out}: {} records, roundtrip parses ({} B)",
             parsed.len(),
-            bytes.len()
+            text.len()
         ),
         None => {
             eprintln!("{out}: roundtrip parse void");
@@ -182,7 +188,7 @@ mod tests {
             (20454, 162.07, 11309.39, 130.91, 1.43652e10, 2.92961e10),
             (20455, 160.91, 10584.87, 130.25, 1.42298e10, 2.88664e10),
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), records);
     }
 }

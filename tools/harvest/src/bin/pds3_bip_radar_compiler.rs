@@ -83,7 +83,7 @@ fn asset_name(img_spec: &str) -> String {
     let base = img_spec.rsplit('/').next().unwrap_or(img_spec);
     let last = base.split_once('?').map(|(h, _)| h).unwrap_or(base);
     let stem = last.split('.').next().unwrap_or(last);
-    format!("pds3_bip_{}.bin", stem.to_ascii_lowercase())
+    format!("pds3_bip_{}.tsv", stem.to_ascii_lowercase())
 }
 
 fn print_register_lines(
@@ -148,8 +148,9 @@ fn compile(
         raster.bands, raster.lines, raster.samples, raster.band_names
     );
     let asset = asset_name(img_spec);
-    let bin = pack(&raster);
-    match parse_image(&bin) {
+    let text = pack(&raster)
+        .ok_or_else(|| format!("{asset}: pack returned void"))?;
+    match parse_image(text.as_bytes()) {
         Some(parsed) if parsed == raster => {}
         _ => {
             return Err(format!(
@@ -167,11 +168,11 @@ fn compile(
                 .map_err(|e| format!("create {} void: {e}", parent.display()))?;
         }
     }
-    std::fs::write(&out_path, &bin).map_err(|e| format!("write {out_path} void: {e}"))?;
-    let sha = sha256_hex(&bin);
+    std::fs::write(&out_path, &text).map_err(|e| format!("write {out_path} void: {e}"))?;
+    let sha = sha256_hex(text.as_bytes());
     eprintln!(
         "{out_path}: {} byte(s), sha256 {sha}, roundtrip holds",
-        bin.len()
+        text.len()
     );
     print_register_lines(&asset, label_spec, img_spec, &sha, &raster);
     if ci_mode && !keep_local(NETLOC, &out_path) {
@@ -211,12 +212,18 @@ fn selftest() {
         );
         std::process::exit(1);
     }
-    let bin = pack(&raster);
-    if parse_image(&bin) != Some(raster) {
+    let text = match pack(&raster) {
+        Some(t) => t,
+        None => {
+            eprintln!("selftest: the TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    if parse_image(text.as_bytes()) != Some(raster) {
         eprintln!("selftest: the packed roundtrip does not hold");
         std::process::exit(1);
     }
-    eprintln!("pds3_bip_radar_compiler: selftest passes (SAMPLE_INTERLEAVED → band-major P3IM)");
+    eprintln!("pds3_bip_radar_compiler: selftest passes (SAMPLE_INTERLEAVED → band-major TSV)");
 }
 
 fn main() {
@@ -228,7 +235,7 @@ fn main() {
     }
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: pds3_bip_radar_compiler --label <pds3.lbl> --img <file.img|url> [--out <file.bin>] [--ci-mode] | --selftest"
+            "usage: pds3_bip_radar_compiler --label <pds3.lbl> --img <file.img|url> [--out <file.tsv>] [--ci-mode] | --selftest"
         );
         std::process::exit(2);
     }

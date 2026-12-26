@@ -45,6 +45,15 @@ fn read_records(path: &str, magic: &[u8; 4]) -> Vec<(f64, f64, u32)> {
         eprintln!("{path} reads void");
         return Vec::new();
     };
+    if magic == b"AIA1" {
+        return match omegaflow::archivar::aia::parse_csv(&bytes) {
+            Some(rows) => rows,
+            None => {
+                eprintln!("{path} carries no AIA CSV rows");
+                Vec::new()
+            }
+        };
+    }
     if bytes.len() < 8 || &bytes[0..4] != magic {
         eprintln!(
             "{path} carries no {} contract",
@@ -120,7 +129,14 @@ fn main() {
         let Some(path) = arg_value(&args, flag) else {
             continue;
         };
-        let records = read_records(&path, magic);
+        let records = if magic == b"EVL1" {
+            match std::fs::read(&path).ok().and_then(|b| omegaflow::archivar::eve::parse_tsv(&b)) {
+                Some(r) => r,
+                None => Vec::new(),
+            }
+        } else {
+            read_records(&path, magic)
+        };
         if records.is_empty() {
             continue;
         }

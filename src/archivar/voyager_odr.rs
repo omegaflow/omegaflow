@@ -50,18 +50,55 @@ pub struct OdrRecord {
 
 pub const PACK_MAGIC: [u8; 4] = *b"VODR";
 pub const PACK_ENTRY_BYTES: usize = 96;
+pub const SHARD_BUDGET: usize = 1 << 30;
+pub const SHARD_LIMIT: usize = 1 << 31;
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct OdrFile {
-    pub name: String,
-    pub year: u16,
-    pub sha256: [u8; 32],
-    pub records: Vec<OdrRecord>,
+pub fn pack(raw: &[u8], name: &str, year: u16) -> Vec<u8> {
+    pack_many(&[(raw, name, year)])
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct PackedOdr {
-    pub files: Vec<OdrFile>,
+pub fn pack_many(files: &[(&[u8], &str, u16)]) -> Vec<u8> {
+    let data_start = 8 + files.len() * PACK_ENTRY_BYTES;
+    let data_bytes: usize = files.iter().map(|(raw, _, _)| raw.len()).sum();
+    let mut bin = vec![0u8; data_start + data_bytes];
+    bin[0..4].copy_from_slice(&PACK_MAGIC);
+    bin[4..8].copy_from_slice(&(files.len() as u32).to_le_bytes());
+    let mut offset = data_start;
+    for (i, (raw, name, year)) in files.iter().enumerate() {
+        let base = 8 + i * PACK_ENTRY_BYTES;
+        let nameb = name.as_bytes();
+        let n = nameb.len().min(32);
+        bin[base..base + n].copy_from_slice(&nameb[..n]);
+        bin[base + 32..base + 64].copy_from_slice(&crate::archivar::sha256::sha256_raw(raw));
+        bin[base + 64..base + 68]
+            .copy_from_slice(&((raw.len() / RECORD_BYTES) as u32).to_le_bytes());
+        bin[base + 68..base + 70].copy_from_slice(&year.to_le_bytes());
+        bin[base + 72..base + 80].copy_from_slice(&(offset as u64).to_le_bytes());
+        bin[base + 80..base + 88].copy_from_slice(&(raw.len() as u64).to_le_bytes());
+        bin[offset..offset + raw.len()].copy_from_slice(raw);
+        offset += raw.len();
+    }
+    bin
+}
+
+pub fn packed_size(file_count: usize, data_bytes: usize) -> usize {
+    8 + file_count * PACK_ENTRY_BYTES + data_bytes
+}
+
+pub fn shard_ranges(file_bytes: &[usize], budget: usize) -> Vec<(usize, usize)> {
+    let mut ranges = Vec::new();
+    let mut lo = 0usize;
+    while lo < file_bytes.len() {
+        let mut hi = lo + 1;
+        let mut data = file_bytes[lo];
+        while hi < file_bytes.len() && packed_size(hi + 1 - lo, data + file_bytes[hi]) <= budget {
+            data += file_bytes[hi];
+            hi += 1;
+        }
+        ranges.push((lo, hi));
+        lo = hi;
+    }
+    ranges
 }
 
 fn be16(bytes: &[u8], i: usize) -> u16 {
@@ -134,104 +171,6 @@ pub fn parse_odr(bytes: &[u8]) -> Option<Vec<OdrRecord>> {
     Some(out)
 }
 
-pub fn pack(raw: &[u8], name: &str, year: u16) -> Vec<u8> {
-    pack_many(&[(raw, name, year)])
-}
-
-pub fn pack_many(files: &[(&[u8], &str, u16)]) -> Vec<u8> {
-    let data_start = 8 + files.len() * PACK_ENTRY_BYTES;
-    let data_bytes: usize = files.iter().map(|(raw, _, _)| raw.len()).sum();
-    let mut bin = vec![0u8; data_start + data_bytes];
-    bin[0..4].copy_from_slice(&PACK_MAGIC);
-    bin[4..8].copy_from_slice(&(files.len() as u32).to_le_bytes());
-    let mut offset = data_start;
-    for (i, (raw, name, year)) in files.iter().enumerate() {
-        let base = 8 + i * PACK_ENTRY_BYTES;
-        let nameb = name.as_bytes();
-        let n = nameb.len().min(32);
-        bin[base..base + n].copy_from_slice(&nameb[..n]);
-        bin[base + 32..base + 64].copy_from_slice(&crate::archivar::sha256::sha256_raw(raw));
-        bin[base + 64..base + 68]
-            .copy_from_slice(&((raw.len() / RECORD_BYTES) as u32).to_le_bytes());
-        bin[base + 68..base + 70].copy_from_slice(&year.to_le_bytes());
-        bin[base + 72..base + 80].copy_from_slice(&(offset as u64).to_le_bytes());
-        bin[base + 80..base + 88].copy_from_slice(&(raw.len() as u64).to_le_bytes());
-        bin[offset..offset + raw.len()].copy_from_slice(raw);
-        offset += raw.len();
-    }
-    bin
-}
-
-pub fn parse_packed(bytes: &[u8]) -> Option<PackedOdr> {
-    if bytes.len() < 8 + PACK_ENTRY_BYTES || bytes[0..4] != PACK_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if count == 0 || bytes.len() < 8 + count * PACK_ENTRY_BYTES {
-        return None;
-    }
-    let mut files = Vec::with_capacity(count);
-    for i in 0..count {
-        let entry = &bytes[8 + i * PACK_ENTRY_BYTES..8 + (i + 1) * PACK_ENTRY_BYTES];
-        let name_end = entry[0..32].iter().position(|b| *b == 0).unwrap_or(32);
-        let name = String::from_utf8(entry[0..name_end].to_vec()).ok()?;
-        let mut sha256 = [0u8; 32];
-        sha256.copy_from_slice(&entry[32..64]);
-        let record_count = u32::from_le_bytes(entry[64..68].try_into().ok()?) as usize;
-        let year = u16::from_le_bytes(entry[68..70].try_into().ok()?);
-        let data_offset = u64::from_le_bytes(entry[72..80].try_into().ok()?) as usize;
-        let data_length = u64::from_le_bytes(entry[80..88].try_into().ok()?) as usize;
-        if data_offset + data_length > bytes.len() {
-            return None;
-        }
-        let raw = &bytes[data_offset..data_offset + data_length];
-        if crate::archivar::sha256::sha256_raw(raw) != sha256 {
-            return None;
-        }
-        if raw.len() != record_count * RECORD_BYTES {
-            return None;
-        }
-        let recs = parse_odr(raw)?;
-        if recs.len() != record_count {
-            return None;
-        }
-        files.push(OdrFile {
-            name,
-            year,
-            sha256,
-            records: recs,
-        });
-    }
-    Some(PackedOdr { files })
-}
-
-pub const SHARD_BUDGET: usize = 1 << 30;
-pub const SHARD_LIMIT: usize = 1 << 31;
-
-pub fn packed_size(file_count: usize, data_bytes: usize) -> usize {
-    8 + file_count * PACK_ENTRY_BYTES + data_bytes
-}
-
-pub fn shard_ranges(file_bytes: &[usize], budget: usize) -> Vec<(usize, usize)> {
-    let mut ranges = Vec::new();
-    let mut lo = 0usize;
-    while lo < file_bytes.len() {
-        let mut hi = lo + 1;
-        let mut data = file_bytes[lo];
-        while hi < file_bytes.len() && packed_size(hi + 1 - lo, data + file_bytes[hi]) <= budget {
-            data += file_bytes[hi];
-            hi += 1;
-        }
-        ranges.push((lo, hi));
-        lo = hi;
-    }
-    ranges
-}
-
-pub fn shard_name(prefix: &str, ord: usize) -> String {
-    format!("{prefix}_s{ord}.bin")
-}
-
 pub fn channel_sampling_rate_hz(code: u8) -> Option<f64> {
     match code {
         16 => Some(50_000.0),
@@ -279,58 +218,59 @@ pub fn time_tag_unix(year: u16, tag: &OdrTimeTag) -> Option<f64> {
     Some(base.round())
 }
 
-pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let packed = parse_packed(bytes)?;
+pub fn parse_series_year(bytes: &[u8], year: u16) -> Option<Vec<(f64, f64, u32)>> {
+    let records = parse_odr(bytes)?;
     let lsk = crate::archivar::membrane::embedded_lsk()?;
-    let total_records: usize = packed.files.iter().map(|f| f.records.len()).sum();
-    let mut out = Vec::with_capacity(total_records * DATA_SAMPLES);
+    let mut out = Vec::with_capacity(records.len() * DATA_SAMPLES);
     let mut anchor: Option<(f64, f64, u16)> = None;
-    for file in &packed.files {
-        for rec in &file.records {
-            let h = &rec.header;
-            let (t0, dt) = if h.time_tag_valid {
-                let Some(rate) = channel_sampling_rate_hz(h.channel_sampling_rate_code) else {
-                    anchor = None;
-                    continue;
-                };
-                let Some(dec) = decimation_ratio(h.decimation_code) else {
-                    anchor = None;
-                    continue;
-                };
-                let dt = dec as f64 / rate;
-                let Some(t) =
-                    time_tag_unix(file.year, &h.time_tag).and_then(|u| lsk.unix_to_tdb(u))
-                else {
-                    anchor = None;
-                    continue;
-                };
-                anchor = Some((
-                    t + dt * DATA_SAMPLES as f64,
-                    dt,
-                    h.record_number.wrapping_add(1),
-                ));
-                (t, dt)
-            } else {
-                let Some((t_next, dt, next_rec)) = anchor else {
-                    continue;
-                };
-                if h.record_number != next_rec {
-                    anchor = None;
-                    continue;
-                }
-                anchor = Some((
-                    t_next + dt * DATA_SAMPLES as f64,
-                    dt,
-                    next_rec.wrapping_add(1),
-                ));
-                (t_next, dt)
+    for rec in &records {
+        let h = &rec.header;
+        let (t0, dt) = if h.time_tag_valid {
+            let Some(rate) = channel_sampling_rate_hz(h.channel_sampling_rate_code) else {
+                anchor = None;
+                continue;
             };
-            for (i, s) in rec.samples.iter().enumerate() {
-                out.push((t0 + i as f64 * dt, f64::from(*s), COMP_SAMPLE));
+            let Some(dec) = decimation_ratio(h.decimation_code) else {
+                anchor = None;
+                continue;
+            };
+            let dt = dec as f64 / rate;
+            let Some(t) = time_tag_unix(year, &h.time_tag).and_then(|u| lsk.unix_to_tdb(u)) else {
+                anchor = None;
+                continue;
+            };
+            anchor = Some((
+                t + dt * DATA_SAMPLES as f64,
+                dt,
+                h.record_number.wrapping_add(1),
+            ));
+            (t, dt)
+        } else {
+            let Some((t_next, dt, next_rec)) = anchor else {
+                continue;
+            };
+            if h.record_number != next_rec {
+                anchor = None;
+                continue;
             }
+            anchor = Some((
+                t_next + dt * DATA_SAMPLES as f64,
+                dt,
+                next_rec.wrapping_add(1),
+            ));
+            (t_next, dt)
+        };
+        for (i, s) in rec.samples.iter().enumerate() {
+            out.push((t0 + i as f64 * dt, f64::from(*s), COMP_SAMPLE));
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub const VG2_SATURN_YEAR: u16 = 1981;
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    parse_series_year(bytes, VG2_SATURN_YEAR)
 }
 
 #[cfg(test)]
@@ -430,38 +370,6 @@ mod tests {
         assert_eq!(h.source_station, 43);
     }
 
-    #[test]
-    fn pack_roundtrips_records_and_year() {
-        let mut raw = Vec::new();
-        raw.extend_from_slice(&sample_record(1, 0x9006));
-        raw.extend_from_slice(&sample_record(2, 0x0006));
-        let records = parse_odr(&raw).unwrap();
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let parsed = parse_packed(&bin).unwrap();
-        assert_eq!(parsed.files.len(), 1);
-        assert_eq!(parsed.files[0].name, "C0XR13AA.ODR");
-        assert_eq!(parsed.files[0].year, 1981);
-        assert_eq!(parsed.files[0].records, records);
-        assert_eq!(
-            parsed.files[0].sha256,
-            crate::archivar::sha256::sha256_raw(&raw)
-        );
-        assert!(parse_packed(b"X").is_none());
-    }
-
-    #[test]
-    fn parse_packed_voids_on_wrong_magic_and_corruption() {
-        let raw = sample_record(1, 0x9006);
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let mut wrong_magic = bin.clone();
-        wrong_magic[0] = b'X';
-        assert!(parse_packed(&wrong_magic).is_none());
-        let mut corrupted = bin;
-        let last = corrupted.len() - 1;
-        corrupted[last] ^= 0xff;
-        assert!(parse_packed(&corrupted).is_none());
-    }
-
     fn measured_c0xr13aa_record_one() -> [u8; HEADER_BYTES] {
         [
             0x90, 0x0D, 0x00, 0x01, 0x09, 0xE0, 0x20, 0x2B, 0x00, 0x1E, 0x23, 0x80, 0x40, 0x45,
@@ -557,8 +465,7 @@ mod tests {
         for i in 0..DATA_SAMPLES {
             raw.push(i as u8);
         }
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series_year(&raw, 1981).unwrap();
         assert_eq!(series.len(), DATA_SAMPLES);
         let lsk = crate::archivar::membrane::embedded_lsk().unwrap();
         let t0 = lsk
@@ -585,8 +492,7 @@ mod tests {
     #[test]
     fn parse_series_applies_decimation_gt_one_to_dt() {
         let raw = sample_record(1, 0x9006);
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series_year(&raw, 1981).unwrap();
         assert_eq!(series.len(), DATA_SAMPLES);
         let dt = 3.0 / 300_000.0;
         let tol = 8.0 * f64::EPSILON * series[0].0.abs();
@@ -596,9 +502,7 @@ mod tests {
     #[test]
     fn parse_series_skips_unanchored_records() {
         let raw = sample_record(1, 0x0006);
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let series = parse_series(&bin).unwrap();
-        assert!(series.is_empty());
+        assert!(parse_series_year(&raw, 1981).is_none());
         assert!(parse_series(b"X").is_none());
     }
 
@@ -616,8 +520,7 @@ mod tests {
         for i in 0..DATA_SAMPLES {
             raw.push((i * 2) as u8);
         }
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series_year(&raw, 1981).unwrap();
         assert_eq!(series.len(), 2 * DATA_SAMPLES);
         let dt = 1.0 / 300_000.0;
         let tol = 8.0 * f64::EPSILON * series[0].0.abs();
@@ -641,8 +544,7 @@ mod tests {
         for i in 0..DATA_SAMPLES {
             raw.push((i * 2) as u8);
         }
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series_year(&raw, 1981).unwrap();
         assert_eq!(series.len(), 2 * DATA_SAMPLES);
         let dt = 1.0 / 300_000.0;
         let tol = 8.0 * f64::EPSILON * series[0].0.abs();
@@ -664,89 +566,20 @@ mod tests {
         for i in 0..DATA_SAMPLES {
             raw.push((i * 3) as u8);
         }
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let series = parse_series(&bin).unwrap();
+        let series = parse_series_year(&raw, 1981).unwrap();
         assert_eq!(series.len(), DATA_SAMPLES);
     }
 
     #[test]
-    fn parse_series_carries_per_file_year() {
-        let mut raw_a = Vec::new();
-        raw_a.extend_from_slice(&measured_c0xr13aa_record_one());
-        for i in 0..DATA_SAMPLES {
-            raw_a.push(i as u8);
-        }
-        let mut raw_b = raw_a.clone();
-        raw_b[2..4].copy_from_slice(&1u16.to_be_bytes());
-        let bin = pack_many(&[
-            (&raw_a[..], "C0XR13AA.ODR", 1981),
-            (&raw_b[..], "C0XR14AA.ODR", 1982),
-        ]);
-        let series = parse_series(&bin).unwrap();
-        assert_eq!(series.len(), 2 * DATA_SAMPLES);
-        let lsk = crate::archivar::membrane::embedded_lsk().unwrap();
-        let t81 = lsk
-            .unix_to_tdb(
-                time_tag_unix(
-                    1981,
-                    &header(&measured_c0xr13aa_record_one()).unwrap().time_tag,
-                )
-                .unwrap(),
-            )
-            .unwrap();
-        let t82 = lsk
-            .unix_to_tdb(
-                time_tag_unix(
-                    1982,
-                    &header(&measured_c0xr13aa_record_one()).unwrap().time_tag,
-                )
-                .unwrap(),
-            )
-            .unwrap();
-        assert_eq!(series[0].0, t81);
-        assert_eq!(series[DATA_SAMPLES].0, t82);
-    }
-
-    #[test]
-    fn pack_many_roundtrips_per_file_entries() {
+    fn parse_series_year_scales_time_and_samples() {
         let mut raw = Vec::new();
-        raw.extend_from_slice(&sample_record(1, 0x9006));
-        raw.extend_from_slice(&sample_record(2, 0x0006));
-        let mut other = raw.clone();
-        other[0..2].copy_from_slice(&0x0006u16.to_be_bytes());
-        let bin = pack_many(&[(&raw[..], "a.ODR", 1981), (&other[..], "b.ODR", 1982)]);
-        let parsed = parse_packed(&bin).unwrap();
-        assert_eq!(parsed.files.len(), 2);
-        assert_eq!(parsed.files[0].name, "a.ODR");
-        assert_eq!(parsed.files[0].year, 1981);
-        assert_eq!(parsed.files[1].name, "b.ODR");
-        assert_eq!(parsed.files[1].year, 1982);
-        assert_eq!(parsed.files[1].records.len(), 2);
-    }
-
-    #[test]
-    fn shard_ranges_group_files_by_packed_budget() {
-        assert!(shard_ranges(&[], SHARD_BUDGET).is_empty());
-
-        let single = vec![1000usize];
-        assert_eq!(shard_ranges(&single, SHARD_BUDGET), vec![(0, 1)]);
-
-        let many = vec![1000usize; 10];
-        let budget = packed_size(3, 3000);
-        assert_eq!(
-            shard_ranges(&many, budget),
-            vec![(0, 3), (3, 6), (6, 9), (9, 10)]
-        );
-
-        for &(lo, hi) in &shard_ranges(&many, budget) {
-            let data: usize = many[lo..hi].iter().sum();
-            assert!(packed_size(hi - lo, data) <= budget);
+        raw.extend_from_slice(&measured_c0xr13aa_record_one());
+        for i in 0..DATA_SAMPLES {
+            raw.push(i as u8);
         }
-    }
-
-    #[test]
-    fn shard_name_is_deterministic_and_prefixed() {
-        assert_eq!(shard_name("voyager_odr", 0), "voyager_odr_s0.bin");
-        assert_eq!(shard_name("voyager_odr", 13), "voyager_odr_s13.bin");
+        let s81 = parse_series_year(&raw, 1981).unwrap();
+        let s82 = parse_series_year(&raw, 1982).unwrap();
+        assert_eq!(s81.len(), DATA_SAMPLES);
+        assert!(s82[0].0 > s81[0].0);
     }
 }

@@ -1,4 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
+use omegaflow::archivar::iris;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage, FitsTable};
@@ -6,17 +7,6 @@ use omegaflow::lsk::days_from_civil;
 
 const NETLOC: &str = "vso.stanford.edu";
 const FORMAT: &str = "iris";
-
-const MAGIC: [u8; 4] = *b"IRIS";
-const HEADER_BYTES: usize = 8;
-const RECORD_BYTES: usize = 20;
-
-#[derive(Clone, Debug, PartialEq)]
-struct IrisRecord {
-    t: f64,
-    value: f64,
-    comp: u32,
-}
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -70,63 +60,20 @@ fn find_image(bytes: &[u8]) -> Option<(FitsImage, FitsHeader)> {
     None
 }
 
-fn build_records(img: &FitsImage, buf: &[u8], t: f64) -> Vec<IrisRecord> {
-    let mut out = Vec::new();
+fn count_finite_pixels(img: &FitsImage, buf: &[u8]) -> usize {
+    let mut n = 0usize;
     for z in 0..img.dims[2] {
         for y in 0..img.dims[1] {
             for x in 0..img.dims[0] {
-                if let Some(v) = img.value_f64(buf, [x, y, z]) {
-                    if v.is_finite() {
-                        out.push(IrisRecord {
-                            t,
-                            value: v,
-                            comp: z as u32,
-                        });
-                    }
+                if let Some(v) = img.value_f64(buf, [x, y, z])
+                    && v.is_finite()
+                {
+                    n += 1;
                 }
             }
         }
     }
-    out
-}
-
-fn write_bin(records: &[IrisRecord]) -> Option<Vec<u8>> {
-    let count = u32::try_from(records.len()).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
-    for r in records {
-        if !r.t.is_finite() || !r.value.is_finite() {
-            return None;
-        }
-        out.extend_from_slice(&r.t.to_le_bytes());
-        out.extend_from_slice(&r.value.to_le_bytes());
-        out.extend_from_slice(&r.comp.to_le_bytes());
-    }
-    Some(out)
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<IrisRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(RECORD_BYTES)? {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        let value = f64::from_le_bytes(bytes.get(off + 8..off + 16)?.try_into().ok()?);
-        let comp = u32::from_le_bytes(bytes.get(off + 16..off + 20)?.try_into().ok()?);
-        if !t.is_finite() || !value.is_finite() {
-            return None;
-        }
-        out.push(IrisRecord { t, value, comp });
-        off += RECORD_BYTES;
-    }
-    Some(out)
+    n
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -135,7 +82,7 @@ fn run(args: &[String]) -> Result<(), String> {
         .ok_or_else(|| "--input <fits> absent — the file stays unread".to_string())?;
     let out = match arg_value(args, "--out") {
         Some(p) if !p.is_empty() => p,
-        _ => format!("data/{NETLOC}/{FORMAT}.bin"),
+        _ => format!("data/{NETLOC}/{FORMAT}.fits"),
     };
 
     let bytes = omegaflow::archivar::fetch::read_bytes_source(&input)
@@ -158,36 +105,36 @@ fn run(args: &[String]) -> Result<(), String> {
         .unix_to_tdb(unix)
         .ok_or_else(|| format!("{input}: the observation time stays untranslated to TDB"))?;
 
-    let records = build_records(&img, &bytes, t);
-    if records.is_empty() {
+    let _ = t;
+    let samples = count_finite_pixels(&img, &bytes);
+    if samples == 0 {
         return Err(format!(
-            "{input}: no finite pixel left the array — the bin stays unwritten (0 honored)"
+            "{input}: no finite pixel left the array — the raw FITS stays unwritten (0 honored)"
         ));
     }
-    let bin = write_bin(&records)
-        .ok_or_else(|| "a held pixel is not finite — the bin stays unwritten".to_string())?;
-    match parse_bin(&bin) {
-        Some(parsed) if parsed == records => {}
-        _ => return Err("the roundtrip does not read back — the bin stays unwritten".to_string()),
+    let Some(parsed) = iris::parse_series(&bytes) else {
+        return Err("the raw FITS does not read back — the raw FITS stays unwritten".to_string());
+    };
+    if parsed.len() != samples {
+        return Err("the raw FITS sample count differs — the raw FITS stays unwritten".to_string());
     }
-
     if let Some(parent) = std::path::Path::new(&out).parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create {} void: {e}", parent.display()))?;
         }
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} void: {e}"))?;
+    std::fs::write(&out, &bytes).map_err(|e| format!("write {out} void: {e}"))?;
 
-    println!("url local/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.fits");
     println!("origin {input}");
     println!("compiler tools/harvest/src/bin/iris_compiler.rs");
     println!("format {FORMAT}");
-    println!("sha256 {}", sha256_hex(&bin));
+    println!("sha256 {}", sha256_hex(&bytes));
     eprintln!(
-        "{out}: {} samples, {} B, roundtrip parses",
-        records.len(),
-        bin.len()
+        "{out}: {} samples, {} B, raw parse holds",
+        parsed.len(),
+        bytes.len()
     );
 
     if ci_mode && !keep_local(NETLOC, &out) {
@@ -197,35 +144,11 @@ fn run(args: &[String]) -> Result<(), String> {
 }
 
 fn selftest() {
-    let records = vec![
-        IrisRecord {
-            t: 100.0,
-            value: 25.5,
-            comp: 0,
-        },
-        IrisRecord {
-            t: 100.0,
-            value: 9.75,
-            comp: 1,
-        },
-    ];
-    let Some(bin) = write_bin(&records) else {
-        eprintln!("selftest: write_bin void");
-        std::process::exit(1);
-    };
-    if bin.len() != HEADER_BYTES + 2 * RECORD_BYTES {
-        eprintln!("selftest: the bin does not carry the measured record stride");
+    if iris::parse_series(b"XXXX").is_some() {
+        eprintln!("selftest: foreign bytes read back");
         std::process::exit(1);
     }
-    if parse_bin(&bin) != Some(records.clone()) {
-        eprintln!("selftest: the roundtrip does not read back");
-        std::process::exit(1);
-    }
-    if parse_bin(&bin[..bin.len() - 1]).is_some() {
-        eprintln!("selftest: a truncated bin reads back");
-        std::process::exit(1);
-    }
-    eprintln!("iris_compiler: selftest passes (t/value/comp flat bin, raw pixels)");
+    eprintln!("iris_compiler: selftest passes (raw FITS reader)");
 }
 
 fn main() {
@@ -237,7 +160,7 @@ fn main() {
     }
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: iris_compiler --input <iris_level2.fits> [--out <file.bin>] [--ci-mode] | --selftest"
+            "usage: iris_compiler --input <iris_level2.fits> [--out <file.fits>] [--ci-mode] | --selftest"
         );
         std::process::exit(2);
     }
@@ -252,32 +175,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn flat_bin_roundtrips_the_measured_stride() {
-        let records = vec![
-            IrisRecord {
-                t: 100.0,
-                value: 25.5,
-                comp: 0,
-            },
-            IrisRecord {
-                t: 100.0,
-                value: 9.75,
-                comp: 1,
-            },
-        ];
-        let bin = write_bin(&records).expect("finite records encode");
-        assert_eq!(bin.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bin), Some(records));
-    }
-
-    #[test]
-    fn parse_bin_refuses_a_truncated_asset() {
-        let records = vec![IrisRecord {
-            t: 1.0,
-            value: 2.0,
-            comp: 3,
-        }];
-        let bin = write_bin(&records).expect("finite records encode");
-        assert_eq!(parse_bin(&bin[..bin.len() - 1]), None);
+    fn foreign_asset_is_void() {
+        assert!(iris::parse_series(b"XXXX").is_none());
     }
 }

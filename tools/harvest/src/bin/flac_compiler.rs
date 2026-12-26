@@ -59,7 +59,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "data/storage.googleapis.com/nrs_audio_series.bin".to_string(),
+        None => "data/storage.googleapis.com/nrs_audio_series.tsv".to_string(),
     };
     let (bytes, source) = match arg_value(&args, "--input") {
         Some(path) => match std::fs::read(&path) {
@@ -117,15 +117,21 @@ fn main() {
         std::process::exit(1);
     }
     let sample_rate = decoded.sample_rate as f64;
-    let bin = write_series(&values, epoch, sample_rate);
+    let text = match write_series(&values, epoch, sample_rate) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_series(&bin) {
+    match parse_series(text.as_bytes()) {
         Some(parsed) => {
             eprintln!(
                 "flac: {source} -> {out}: {} samples @ {} Hz / {} bps, t0 {} s unix, roundtrip {} points",

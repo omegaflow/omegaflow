@@ -37,7 +37,7 @@ if (magic === 'MOCC') {
     }
     console.log(row.join('\t'));
   }
-} else if (magic === 'M4OD' || magic === 'MRST') {
+} else if (magic === 'M4OD') {
   if (bytes.length < 13) throw new Error(`${path}: short ${magic} header`);
   if (bytes[4] !== 1) throw new Error(`${path}: version ${bytes[4]}, not 1`);
   const count = Number(bytes.readBigUInt64LE(5));
@@ -46,7 +46,7 @@ if (magic === 'MOCC') {
   if (bytes.length !== 13 + count * recordBytes) {
     throw new Error(`${path}: ${magic} length ${bytes.length} does not fit ${count} rows`);
   }
-  console.log(`# format ${magic === 'M4OD' ? 'mariner4_odg' : 'mariner_rst'}`);
+  console.log('# format mariner4_odg');
   for (let i = 0; i < count; i += 1) {
     const at = 13 + i * recordBytes;
     const t = number(bytes.readDoubleLE(at));
@@ -55,5 +55,5 @@ if (magic === 'MOCC') {
     console.log(`${t}\t${v}\t${comp}`);
   }
 } else {
-  throw new Error(`${path}: signature ${JSON.stringify(magic)} is not one of MOCC, M4OD, MRST`);
+  throw new Error(`${path}: signature ${JSON.stringify(magic)} is not one of MOCC, M4OD`);
 }

@@ -1,4 +1,4 @@
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 
 const DAY_S: f64 = 86400.0;
 const BAND_LO: f64 = 0.044;
@@ -377,7 +377,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(path) = arg_value(&args, "--atdf") else {
         eprintln!(
-            "band_amplitude_probe needs --atdf <pioneer10_skyfreq.bin> — the census stays empty (0 honored)"
+            "band_amplitude_probe needs --atdf <pioneer10_skyfreq.csv> — the census stays empty (0 honored)"
         );
         std::process::exit(2);
     };

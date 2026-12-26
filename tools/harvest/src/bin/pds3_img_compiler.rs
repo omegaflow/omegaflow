@@ -32,7 +32,7 @@ fn asset_name(img_spec: &str) -> String {
     let base = img_spec.rsplit('/').next().unwrap_or(img_spec);
     let last = base.split_once('?').map(|(h, _)| h).unwrap_or(base);
     let stem = last.split('.').next().unwrap_or(last);
-    format!("pds3_img_{}.bin", stem.to_ascii_lowercase())
+    format!("pds3_img_{}.tsv", stem.to_ascii_lowercase())
 }
 
 fn print_register_lines(asset: &str, netloc: &str) {
@@ -76,8 +76,8 @@ fn write_asset(
         (false, Some(d)) => format!("{}/{asset}", d.trim_end_matches('/')),
         (false, None) => format!("data/{netloc}/pds3_img/{asset}"),
     };
-    let bin = pack(raster);
-    let Some(parsed) = parse_image(&bin) else {
+    let text = pack(raster)?;
+    let Some(parsed) = parse_image(text.as_bytes()) else {
         eprintln!("{asset}: packed read void — the image stays unverified (0 honored)");
         return None;
     };
@@ -88,14 +88,14 @@ fn write_asset(
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out_path, &bin).is_err() {
+    if std::fs::write(&out_path, &text).is_err() {
         eprintln!("write {out_path} returned void");
         return None;
     }
     eprintln!(
         "{out_path}: {} byte(s), sha256 {}, roundtrip holds",
-        bin.len(),
-        sha256_hex(&bin)
+        text.len(),
+        sha256_hex(text.as_bytes())
     );
     print_register_lines(asset, netloc);
     if ci_mode && !keep_local(netloc, &out_path) {

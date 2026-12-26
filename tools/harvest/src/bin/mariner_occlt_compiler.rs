@@ -96,22 +96,25 @@ fn main() {
         eprintln!("mariner_occlt: no records — the series stays unwritten (0 honored)");
         return;
     }
-    let out = "sources/spdf.gsfc.nasa.gov/mariner_occlt.bin";
+    let out = "sources/spdf.gsfc.nasa.gov/mariner_occlt.tsv";
     std::fs::create_dir_all("sources/spdf.gsfc.nasa.gov").ok();
-    let bin = mariner_occlt::write_mocc_bin(&rows);
-    if std::fs::write(out, &bin).is_err() {
+    let Some(text) = mariner_occlt::write_tsv(&rows) else {
+        eprintln!("mariner_occlt: a row is not finite — the TSV stays unwritten");
+        return;
+    };
+    if std::fs::write(out, &text).is_err() {
         eprintln!("write {out} void");
         return;
     }
-    match mariner_occlt::parse_mocc_bin(&bin) {
-        Some(parsed) => {
+    match mariner_occlt::parse_tsv(&text) {
+        Some(parsed) if parsed == rows => {
             eprintln!(
                 "{out}: {} records, {} B — roundtrip parses",
                 parsed.len(),
-                bin.len()
+                text.len()
             );
         }
-        None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
+        _ => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
     if ci_mode && !keep_local("spdf.gsfc.nasa.gov", out) {
         std::process::exit(1);

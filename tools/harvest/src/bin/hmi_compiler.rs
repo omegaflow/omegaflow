@@ -1,4 +1,4 @@
-use omegaflow::archivar::hmi::MAGIC;
+use omegaflow::archivar::hmi::{parse_tsv, write_tsv};
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::{JsonVal, parse_json};
 use omegaflow::cdn::keep_local;
@@ -192,19 +192,15 @@ fn write_hmi(
     if records.is_empty() {
         return Err("no DATAMEAN record — the bin stays unwritten (0 honored)".into());
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, v, c) in records.iter() {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&c.to_le_bytes());
+    let text = write_tsv(records).ok_or("TSV write returned void")?;
+    if parse_tsv(text.as_bytes()).as_deref() != Some(records.as_slice()) {
+        return Err(format!("{out_path}: roundtrip differs — the asset stays unwritten"));
     }
-    std::fs::write(out_path, &buf).map_err(|e| format!("write {out_path} returned void: {e}"))?;
+    std::fs::write(out_path, &text).map_err(|e| format!("write {out_path} returned void: {e}"))?;
     eprintln!(
         "hmi_compiler: {} records ({} B) -> {out_path}",
         records.len(),
-        buf.len()
+        text.len()
     );
     if ci_mode && !keep_local(TAG, out_path) {
         return Err(format!("{out_path}: CDN upload returned void"));
@@ -215,7 +211,7 @@ fn write_hmi(
 fn run_rs_list(args: &[String]) -> Result<(), String> {
     let from = arg_value(args, "--from").ok_or("--from YYYY-MM-DD absent — refused")?;
     let to = arg_value(args, "--to").ok_or("--to YYYY-MM-DD absent — refused")?;
-    let out_path = arg_value(args, "--out").ok_or("--out <hmi.bin> absent — refused")?;
+    let out_path = arg_value(args, "--out").ok_or("--out <hmi.tsv> absent — refused")?;
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let lsk = embedded_lsk()
         .ok_or("the embedded leap-second table stays unread — T_REC stays unassigned")?;
@@ -273,9 +269,9 @@ fn run_rs_list(args: &[String]) -> Result<(), String> {
 
 fn run_fits(args: &[String]) -> Result<(), String> {
     let day = arg_value(args, "--day").ok_or(
-        "usage: hmi_compiler --day YYYY-MM-DD [--days N] --out <hmi.bin> [--ci-mode] — refused",
+        "usage: hmi_compiler --day YYYY-MM-DD [--days N] --out <hmi.tsv> [--ci-mode] — refused",
     )?;
-    let out_path = arg_value(args, "--out").ok_or("--out <hmi.bin> absent — refused")?;
+    let out_path = arg_value(args, "--out").ok_or("--out <hmi.tsv> absent — refused")?;
     let span: usize = arg_value(args, "--days")
         .and_then(|v| v.parse().ok())
         .unwrap_or(1);

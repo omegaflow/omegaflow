@@ -1,4 +1,4 @@
-pub const MAGIC: [u8; 4] = *b"SEM1";
+pub const HEADER: &str = "day_unix\tch1\tch2\tch3\tflux_26_34_nm\tflux_0_1_50_nm";
 
 pub const COMP_FLUX_26_34: u32 = 0;
 pub const COMP_FLUX_0_1_50: u32 = 1;
@@ -9,8 +9,6 @@ pub const COMP_CH3: u32 = 4;
 pub const SECONDS_PER_DAY: f64 = 86400.0;
 
 pub type Record = (i64, f64, f64, f64, f64, f64);
-
-pub const RECORD_BYTES: usize = 8 + 5 * 8;
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
     match comp {
@@ -23,47 +21,61 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn write_bin(records: &[Record]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (d, ch1, ch2, ch3, f2634, f0150) in records {
-        buf.extend_from_slice(&d.to_le_bytes());
-        buf.extend_from_slice(&ch1.to_le_bytes());
-        buf.extend_from_slice(&ch2.to_le_bytes());
-        buf.extend_from_slice(&ch3.to_le_bytes());
-        buf.extend_from_slice(&f2634.to_le_bytes());
-        buf.extend_from_slice(&f0150.to_le_bytes());
+pub fn write_tsv(records: &[Record]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
+    for &(d, ch1, ch2, ch3, f2634, f0150) in records {
+        if !ch1.is_finite()
+            || !ch2.is_finite()
+            || !ch3.is_finite()
+            || !f2634.is_finite()
+            || !f0150.is_finite()
+        {
+            return None;
+        }
+        out.push_str(&format!("{d}\t{ch1}\t{ch2}\t{ch3}\t{f2634}\t{f0150}\n"));
     }
-    buf
+    Some(out)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<Record>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<Record>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let d = i64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let mut v = [0.0f64; 5];
-        for slot in &mut v {
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-            off += 8;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
         }
-        out.push((d, v[0], v[1], v[2], v[3], v[4]));
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 6 {
+            return None;
+        }
+        let d = cols[0].trim().parse::<i64>().ok()?;
+        let ch1 = cols[1].trim().parse::<f64>().ok()?;
+        let ch2 = cols[2].trim().parse::<f64>().ok()?;
+        let ch3 = cols[3].trim().parse::<f64>().ok()?;
+        let f2634 = cols[4].trim().parse::<f64>().ok()?;
+        let f0150 = cols[5].trim().parse::<f64>().ok()?;
+        if !ch1.is_finite()
+            || !ch2.is_finite()
+            || !ch3.is_finite()
+            || !f2634.is_finite()
+            || !f0150.is_finite()
+        {
+            return None;
+        }
+        out.push((d, ch1, ch2, ch3, f2634, f0150));
     }
     Some(out)
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let lsk = crate::archivar::embedded_lsk()?;
-    let records = parse_bin(bytes)?;
+    let records = parse_tsv(bytes)?;
     let mut out = Vec::with_capacity(records.len() * 5);
     for (day, ch1, ch2, ch3, f2634, f0150) in records {
         let Some(t) = lsk.unix_to_tdb(day as f64 * SECONDS_PER_DAY) else {
@@ -92,16 +104,15 @@ mod tests {
     #[test]
     fn roundtrip() {
         let records = sample();
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), records);
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"SEM1\x02\x00\x00\x00\x00").is_none());
-        assert!(parse_bin(b"EIT1abcdefghijklmnop").is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_tsv(b"").is_none());
+        assert!(parse_tsv(b"SEM1\t2\t0").is_none());
+        assert!(parse_tsv(b"EIT1abcdefghijklmnop").is_none());
     }
 
     #[test]

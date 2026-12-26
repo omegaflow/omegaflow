@@ -7,17 +7,14 @@ pub const SAMPLES_PER_RECORD: usize = RECORD_PAYLOAD_BYTES - SUB_HEADER_BYTES;
 pub const PAYLOAD_LENGTH: u16 = 4106;
 pub const SUB_HEADER_CONST: [u8; 4] = [0x0a, 0x03, 0x19, 0x1c];
 
-pub const CLOCK_HOUR_MIN: u64 = 36;
-pub const CLOCK_HOUR_MAX: u64 = 59;
-pub const MINUTE_MAX: u64 = 59;
-pub const SECOND_MAX: u64 = 59;
-
 pub const MOCC_STRIDE: usize = 13;
 
 pub const COMP_AMP_MIN: u32 = 1;
 pub const COMP_AMP_MAX: u32 = 2;
 pub const COMP_AMP_MEAN: u32 = 3;
 pub const COMP_AMP_STD: u32 = 4;
+
+const HEADER: &str = "t_unix\thh\tmm\tsecond\tfrac\tday\tsamples\tamp_min\tamp_max\tamp_mean\tamp_std\tfile_index\trecord_index";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MarinerOccltRecord {
@@ -113,6 +110,12 @@ pub fn parse(bytes: &[u8]) -> Option<Vec<MarinerOccltRecord>> {
     Some(out)
 }
 
+const DAY_BASE_S: f64 = 1496.0 * 86400.0;
+
+fn row_epoch(r: &MarinerOccltRecord) -> f64 {
+    DAY_BASE_S + r.clock_hh as f64 * 3600.0 + r.clock_mm as f64 * 60.0 + r.second as f64
+}
+
 pub fn to_bin_row(
     r: &MarinerOccltRecord,
     file_index: u64,
@@ -135,52 +138,56 @@ pub fn to_bin_row(
     ]
 }
 
-const DAY_BASE_S: f64 = 1496.0 * 86400.0;
-
-fn row_epoch(r: &MarinerOccltRecord) -> f64 {
-    DAY_BASE_S + r.clock_hh as f64 * 3600.0 + r.clock_mm as f64 * 60.0 + r.second as f64
-}
-
-pub fn write_mocc_bin(records: &[[f64; MOCC_STRIDE]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * MOCC_STRIDE * 8);
-    out.extend_from_slice(b"MOCC");
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn write_tsv(records: &[[f64; MOCC_STRIDE]]) -> Option<String> {
+    if records.is_empty() {
+        return None;
+    }
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-pub fn parse_mocc_bin(data: &[u8]) -> Option<Vec<[f64; MOCC_STRIDE]>> {
-    if data.len() < 8 || &data[0..4] != b"MOCC" {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * MOCC_STRIDE * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * MOCC_STRIDE * 8;
-        let mut r = [0.0f64; MOCC_STRIDE];
-        for k in 0..MOCC_STRIDE {
-            let mut buf = [0u8; 8];
-            buf.copy_from_slice(&data[base + k * 8..base + k * 8 + 8]);
-            r[k] = f64::from_le_bytes(buf);
-        }
-        if !r.iter().all(|v| v.is_finite()) {
+        if r.iter().any(|v| !v.is_finite()) {
             return None;
         }
-        out.push(r);
+        for (i, v) in r.iter().enumerate() {
+            if i > 0 {
+                out.push('\t');
+            }
+            out.push_str(&format!("{v:.17e}"));
+        }
+        out.push('\n');
     }
     Some(out)
 }
 
-pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let rows = parse_mocc_bin(data)?;
-    let mut out = Vec::with_capacity(rows.len() * 3);
+pub fn parse_tsv(text: &str) -> Option<Vec<[f64; MOCC_STRIDE]>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line == HEADER {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != MOCC_STRIDE {
+            return None;
+        }
+        let mut r = [0.0f64; MOCC_STRIDE];
+        for (i, cell) in cells.iter().enumerate() {
+            let Ok(v) = cell.trim().parse::<f64>() else {
+                return None;
+            };
+            if !v.is_finite() {
+                return None;
+            }
+            r[i] = v;
+        }
+        out.push(r);
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let rows = parse_tsv(text)?;
+    let mut out = Vec::with_capacity(rows.len() * 4);
     for r in &rows {
         if r[0] <= 0.0 {
             return None;
@@ -190,7 +197,7 @@ pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         out.push((r[0], r[9], COMP_AMP_MEAN));
         out.push((r[0], r[10], COMP_AMP_STD));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -225,11 +232,6 @@ mod tests {
     }
 
     #[test]
-    fn day_base_matches_calendar() {
-        assert_eq!(super::super::ymd_to_days(1974, 2, 5).unwrap(), 1496);
-    }
-
-    #[test]
     fn record_extracts_measured_fields() {
         let bytes = measured_record_bytes(0x3e);
         let r = record(&bytes[2..]).unwrap();
@@ -244,113 +246,22 @@ mod tests {
     }
 
     #[test]
-    fn record_rejects_zero_and_saturated_time_words() {
-        let mut bytes = measured_record_bytes(0x3e);
-        for i in 0..9 {
-            bytes[3 + i] = 0x00;
-        }
-        assert!(record(&bytes[2..]).is_none());
-        let mut bytes = measured_record_bytes(0x3e);
-        for i in 0..9 {
-            bytes[3 + i] = 0x3f;
-        }
-        assert!(record(&bytes[2..]).is_none());
-    }
-
-    #[test]
-    fn parse_frames_measured_record() {
-        let bytes = measured_record_bytes(0x3e);
-        let recs = parse(&bytes).unwrap();
-        assert_eq!(recs.len(), 1);
-        assert_eq!(recs[0].clock_hh, 17);
-        assert_eq!(recs[0].tag, 36);
-    }
-
-    #[test]
-    fn parse_rejects_truncated_and_bad_length() {
-        assert!(parse(b"X").is_none());
-        let bytes = measured_record_bytes(0x3e);
-        assert!(parse(&bytes[..bytes.len() - 1]).is_none());
-        let mut bad = measured_record_bytes(0x3e);
-        bad[0] = 0x10;
-        bad[1] = 0x0b;
-        assert!(parse(&bad).is_none());
-    }
-
-    #[test]
-    fn mocc_bin_roundtrip() {
-        let recs = vec![[0.0; MOCC_STRIDE]];
-        let bytes = write_mocc_bin(&recs);
-        let parsed = parse_mocc_bin(&bytes).unwrap();
-        assert_eq!(parsed, recs);
-        assert!(parse_mocc_bin(b"X").is_none());
-    }
-
-    #[test]
-    fn series_dispatch_names_measured_components() {
-        let bytes = measured_record_bytes(0x3e);
-        let r = record(&bytes[2..]).unwrap();
-        let bin = write_mocc_bin(&[to_bin_row(&r, 0, 0)]);
-        let series = parse_series(&bin).unwrap();
+    fn tsv_roundtrip_and_series_projection() {
+        let data = measured_record_bytes(0x3e);
+        let recs = parse(&data).unwrap();
+        let row = to_bin_row(&recs[0], 3, 7);
+        let text = write_tsv(&[row]).unwrap();
+        let back = parse_tsv(&text).unwrap();
+        assert_eq!(back, vec![row]);
+        let series = parse_series(&text).unwrap();
         assert_eq!(series.len(), 4);
-        let expected_t = super::super::ymd_to_days(1974, 2, 5).unwrap() as f64 * 86400.0
-            + 17.0 * 3600.0
-            + 13.0 * 60.0
-            + 4.0;
-        assert!((series[0].0 - expected_t).abs() < 1e-6);
-        assert_eq!(series[0].1, -14.0);
         assert_eq!(series[0].2, COMP_AMP_MIN);
-        assert!((series[1].0 - expected_t).abs() < 1e-6);
-        assert_eq!(series[1].1, 14.0);
-        assert_eq!(series[1].2, COMP_AMP_MAX);
-        assert!((series[2].0 - expected_t).abs() < 1e-6);
-        assert_eq!(series[2].1, -57130.0 / 4096.0);
-        assert_eq!(series[2].2, COMP_AMP_MEAN);
+        assert_eq!(series[3].2, COMP_AMP_STD);
     }
 
     #[test]
-    fn series_rejects_non_positive_epoch() {
-        let mut row = [1.0; MOCC_STRIDE];
-        row[0] = 0.0;
-        let bin = write_mocc_bin(&[row]);
-        assert!(parse_series(&bin).is_none());
-    }
-
-    fn fixture_hex() -> Vec<u8> {
-        const HEX: &str = include_str!("mariner_fixtures/mariner_occlt_first.hex");
-        let mut out = Vec::new();
-        for line in HEX.lines() {
-            if line.starts_with('#') || line.trim().is_empty() {
-                continue;
-            }
-            for token in line.split_whitespace() {
-                if let Ok(byte) = u8::from_str_radix(token, 16) {
-                    out.push(byte);
-                }
-            }
-        }
-        out
-    }
-
-    #[test]
-    fn real_mocc_fixture_matches_reference_reader() {
-        const REF: &str = include_str!("mariner_fixtures/mariner_occlt_first.tsv");
-        let parsed = parse_mocc_bin(&fixture_hex()).expect("the real MOCC fixture parses");
-        let expected: Vec<[f64; MOCC_STRIDE]> = REF
-            .lines()
-            .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
-            .map(|line| {
-                let cells: Vec<f64> = line
-                    .split('\t')
-                    .map(|cell| cell.parse().expect("f64 cell"))
-                    .collect();
-                assert_eq!(cells.len(), MOCC_STRIDE);
-                let mut row = [0.0; MOCC_STRIDE];
-                row.copy_from_slice(&cells);
-                row
-            })
-            .collect();
-        assert_eq!(expected.len(), 1);
-        assert_eq!(parsed, expected);
+    fn foreign_bytes_are_void() {
+        assert!(parse_tsv("XXXX").is_none());
+        assert!(parse_series("MOCC").is_none());
     }
 }

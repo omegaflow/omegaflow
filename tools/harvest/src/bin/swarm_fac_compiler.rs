@@ -1,13 +1,11 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::cdf::{CdfFile, value_present};
+use omegaflow::archivar::swarm_fac;
+use omegaflow::cdf::CdfFile;
 use omegaflow::cdn::keep_local;
-use std::collections::HashMap;
 
-const MAGIC: &[u8; 4] = b"SWFC";
-const FIELDS: usize = 5;
 const NETLOC: &str = "isdc-data.gfz.de";
-const OUT_PATH: &str = "swarm_fac.bin";
+const OUT_PATH: &str = "swarm_fac.cdf";
 const COMPILER: &str = "tools/harvest/src/bin/swarm_fac_compiler.rs";
 const TTL: f64 = 86400.0;
 const ANCHOR: &str = "query earth frame=earth_center lat_key=lat lon_key=lon alt_key=r_km alt_unit=km time_key=t_unix datum=earth_center time_scale=UTC";
@@ -78,166 +76,54 @@ fn probe(path: &str) {
     }
 }
 
-fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f64>> {
-    let var = file.var(name)?;
-    let records = file.var_records(bytes, var).ok()?;
-    let mut map = HashMap::with_capacity(records.len());
-    for (rec, vals) in records {
-        if let Some(v) = vals.first().copied() {
-            map.insert(rec, v);
-        }
-    }
-    Some(map)
-}
-
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
-}
-
 fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
     let label = match source {
         Some(s) => s,
         None => out,
     };
-    let file = match CdfFile::parse(bytes) {
-        Ok(f) => f,
-        Err(note) => {
-            eprintln!("{label}: {:?}", note);
-            std::process::exit(1);
-        }
-    };
-    let Some(epoch_var) = file.var("Timestamp") else {
-        eprintln!("Timestamp absent — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    };
-    let epoch = match file.epoch_map(bytes, epoch_var) {
-        Ok(m) => m,
-        Err(note) => {
-            eprintln!("Timestamp: {:?}", note);
-            std::process::exit(1);
-        }
-    };
-    let Some(lat) = scalar_map(&file, bytes, "Latitude") else {
-        eprintln!("Latitude absent — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    };
-    let Some(lon) = scalar_map(&file, bytes, "Longitude") else {
-        eprintln!("Longitude absent — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    };
-    let Some(radius) = scalar_map(&file, bytes, "Radius") else {
-        eprintln!("Radius absent — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    };
-    let Some(fac) = scalar_map(&file, bytes, "FAC") else {
-        eprintln!("FAC absent — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    };
-
-    let mut records: Vec<[f64; FIELDS]> = Vec::with_capacity(epoch.len());
-    let mut skipped = 0usize;
-    for (rec, t) in &epoch {
-        let (Some(&la), Some(&lo), Some(&ra), Some(&fa)) =
-            (lat.get(rec), lon.get(rec), radius.get(rec), fac.get(rec))
-        else {
-            skipped += 1;
-            continue;
-        };
-        let radius_km = ra / 1000.0;
-        let all_present = value_present(*t)
-            && value_present(la)
-            && value_present(lo)
-            && value_present(radius_km)
-            && value_present(fa);
-        if !all_present || radius_km <= 0.0 {
-            skipped += 1;
-            continue;
-        }
-        records.push([la, lo, radius_km, *t, fa]);
-    }
-    records.sort_by(|a, b| {
-        a[3].total_cmp(&b[3])
-            .then(a[0].total_cmp(&b[0]))
-            .then(a[1].total_cmp(&b[1]))
-            .then(a[2].total_cmp(&b[2]))
-            .then(a[4].total_cmp(&b[4]))
-    });
-
-    if records.is_empty() {
-        eprintln!("no records — the bin stays unwritten (0 honored)");
-        std::process::exit(1);
-    }
-    let bytes_out = write_bin(&records);
-    if std::fs::write(out, &bytes_out).is_err() {
-        eprintln!("write {out} returned void");
-        std::process::exit(1);
-    }
-    let fac_min = records.iter().map(|r| r[4]).fold(f64::INFINITY, f64::min);
-    let fac_max = records
-        .iter()
-        .map(|r| r[4])
-        .fold(f64::NEG_INFINITY, f64::max);
-    eprintln!(
-        "{out}: {} records ({} skipped), FAC [{}, {}] uA/m2, r [{}, {}] km",
-        records.len(),
-        skipped,
-        fac_min,
-        fac_max,
-        records.iter().map(|r| r[2]).fold(f64::INFINITY, f64::min),
-        records
-            .iter()
-            .map(|r| r[2])
-            .fold(f64::NEG_INFINITY, f64::max),
-    );
-    eprintln!(
-        "  records {} bytes, sha256 {}",
-        bytes_out.len(),
-        sha256_hex(&bytes_out)
-    );
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
-        }
-        Some(parsed) => {
+    let records = match swarm_fac::parse_records(bytes) {
+        Some(r) => r,
+        None => {
             eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
+                "{label}: CDF carries no valid Swarm FAC record — the raw CDF stays unwritten (0 honored)"
             );
             std::process::exit(1);
         }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
-            std::process::exit(1);
-        }
+    };
+    if let Some(parent) = std::path::Path::new(out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
     }
+    if std::fs::write(out, bytes).is_err() {
+        eprintln!("write {out} returned void");
+        std::process::exit(1);
+    }
+    let series = swarm_fac::parse_series(bytes).expect("raw CDF series");
+    let fac_min = records
+        .iter()
+        .map(|r| r.fac_uam2)
+        .fold(f64::INFINITY, f64::min);
+    let fac_max = records
+        .iter()
+        .map(|r| r.fac_uam2)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let r_min = records.iter().map(|r| r.r_km).fold(f64::INFINITY, f64::min);
+    let r_max = records
+        .iter()
+        .map(|r| r.r_km)
+        .fold(f64::NEG_INFINITY, f64::max);
+    eprintln!(
+        "{out}: {} records, FAC [{}, {}] uA/m2, r [{}, {}] km, {} series points, {} B, sha256 {}",
+        records.len(),
+        fac_min,
+        fac_max,
+        r_min,
+        r_max,
+        series.len(),
+        bytes.len(),
+        sha256_hex(bytes)
+    );
 
     let out_name = match std::path::Path::new(out).file_name() {
         Some(n) => n.to_string_lossy().into_owned(),
@@ -248,7 +134,7 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
         println!("origin {src}");
     }
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(bytes));
     println!("format swarm_fac");
     println!("ttl {}", TTL as u64);
     println!("{ANCHOR}");
@@ -271,7 +157,7 @@ fn compile_file(path: &str, out: &str) {
 
 fn compile_url(url: &str, out: &str) {
     let Some(bytes) = fetch_raw_bytes(url) else {
-        eprintln!("{url}: fetch void — the bin stays unwritten (0 honored)");
+        eprintln!("{url}: fetch void — the raw CDF stays unwritten (0 honored)");
         std::process::exit(1);
     };
     emit(&bytes, out, Some(url));
@@ -295,7 +181,7 @@ fn main() {
         compile_file(&path, &out);
     } else {
         eprintln!(
-            "usage: swarm_fac_compiler --probe <cdf> | --file <cdf> | --url <cdf> [--out <bin>] [--ci-mode]"
+            "usage: swarm_fac_compiler --probe <cdf> | --file <cdf> | --url <cdf> [--out <cdf>] [--ci-mode]"
         );
         std::process::exit(2);
     }
@@ -309,36 +195,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![
-            [50.0, 10.0, 6800.0, 1_700_000_000.0, 1.25],
-            [-30.0, 200.0, 6900.0, 1_700_000_060.0, -0.5],
-        ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
-    }
-
-    #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"SWFC").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
-    }
-
-    #[test]
-    fn absent_value_is_not_a_record() {
-        assert!(!value_present(f64::NAN));
-        assert!(!value_present(f64::INFINITY));
-        assert!(value_present(0.0));
+    fn raw_cdf_reader_rejects_foreign_bytes() {
+        assert!(swarm_fac::parse_series(b"SWFC").is_none());
+        assert!(swarm_fac::parse_series(b"XXXX").is_none());
     }
 
     #[test]
     fn the_block_carries_the_measured_orbit_address() {
         let block = format!(
-            "url https://example.org/swarm_fac.bin\n\
+            "url https://example.org/swarm_fac.cdf\n\
              terms CC-BY-4.0 https://earth.esa.int/eogateway/catalog/swarm-level-2-daily\n\
              ttl 86400\n\
              {ANCHOR}\n\

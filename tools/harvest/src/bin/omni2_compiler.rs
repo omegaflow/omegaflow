@@ -1,7 +1,8 @@
 use omegaflow::archivar::omni2::{
-    COMP_BX, COMP_BY, COMP_BZ, COMP_N1800, COMP_PRESSURE, COMP_T1800, COMP_V1800, parse_bin,
-    write_bin,
+    COMP_BX, COMP_BY, COMP_BZ, COMP_N1800, COMP_PRESSURE, COMP_T1800, COMP_V1800, parse_tsv,
+    write_tsv,
 };
+use omegaflow::archivar::series_tsv;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use std::process::Command;
@@ -301,7 +302,7 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => omegaflow::archivar::cache_root()
-            .join("omni2_serie.bin")
+            .join("omni2_serie.tsv")
             .to_string_lossy()
             .into_owned(),
     };
@@ -446,11 +447,15 @@ fn main() {
     raw.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
     if raw.is_empty() {
         eprintln!(
-            "{}: no records — the bin stays unwritten (0 honored)",
+            "{}: no records — the TSV stays unwritten (0 honored)",
             DATASET
         );
         std::process::exit(1);
     }
+    let Some(text) = series_tsv::write_triples(&raw) else {
+        eprintln!("{}: a record is not finite — the TSV stays unwritten", out);
+        std::process::exit(1);
+    };
     eprintln!(
         "{}: {} years, {} rows, {} fill-skipped rows, {} records ({}), {} buckets pre-1972 stay unharvested (leap table void, 0 honored) — epoch TDB via LSK",
         DATASET,
@@ -461,20 +466,26 @@ fn main() {
         decimate_label,
         pre_lsk_skip
     );
-    let bytes = write_bin(&raw);
+    let text = match write_tsv(&raw) {
+        Some(t) => t,
+        None => {
+            eprintln!("{}: TSV write returned void — the asset stays unwritten", out);
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
         }
         None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+            eprintln!("{}: roundtrip parse void — the asset stays unverified", out);
             std::process::exit(1);
         }
     }

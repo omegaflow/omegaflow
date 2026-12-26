@@ -42,7 +42,6 @@ pub const MAGIC_OSM: [u8; 4] = *b"OSM1";
 pub const MAGIC_TOAR: [u8; 4] = *b"TOA1";
 pub const MAGIC_OGM: [u8; 4] = *b"OGM1";
 pub const MAGIC_NOHR: [u8; 4] = *b"NOH1";
-pub const MAGIC_DECAPS: [u8; 4] = crate::decaps::MAGIC;
 pub const MAGIC_GOSAT: [u8; 4] = *b"G3L1";
 pub const MAGIC_ESACCI_SST: [u8; 4] = *b"ESS1";
 pub const MAGIC_ASCAT: [u8; 4] = *b"ASC1";
@@ -751,10 +750,8 @@ pub fn magic_of(format: &str) -> Option<[u8; 4]> {
         "glm_l2" => Some(MAGIC_GLML2),
         "supermag_1m" => Some(MAGIC_SMG),
         "iaga_text" => Some(MAGIC_IAGA),
-        "noaa_ghcn_d" => Some(MAGIC_GHCN),
         "noaa_gsod" => Some(MAGIC_GSOD),
         "noaa_isd" => Some(MAGIC_ISD),
-        "copernicus_cdm_obs" => Some(MAGIC_CDM),
         "noaa_dcdb_bathymetry" => Some(MAGIC_DCDB),
         "noaa_keo_papa" => Some(MAGIC_KEO),
         "noaa_wod" => Some(MAGIC_WOD),
@@ -762,20 +759,17 @@ pub fn magic_of(format: &str) -> Option<[u8; 4]> {
         "onc_hydrophone_psd" => Some(MAGIC_ONC),
         "nexrad_level2" => Some(MAGIC_NXR),
         "us_crn_hourly" => Some(MAGIC_USCRN),
-        "gdp_drifter" => Some(MAGIC_GDP),
         "champ_plpt" => Some(MAGIC_CHAMP),
         "champ_mag" => Some(MAGIC_CHAMPM),
         "ooi_pco2" => Some(MAGIC_OOI),
         "las" => Some(MAGIC_LAS),
         "kyoto_pressure" => Some(MAGIC_KYOTO),
-        "hfrnet_rtv" => Some(MAGIC_HFR),
         "emodnet_hfr" => Some(MAGIC_HFR),
         "opensensemap_temperatur" => Some(MAGIC_OSM),
         "osm_nodes" => Some(MAGIC_OSM_PBF),
         "toar_surface_o3" => Some(MAGIC_TOAR),
         "ogimet_synop" => Some(MAGIC_OGM),
         "nohrsc_snowfall" => Some(MAGIC_NOHR),
-        "decaps_dr2_stars" => Some(MAGIC_DECAPS),
         "gosat_tanso3" => Some(MAGIC_GOSAT),
         "esacci_sst_l4_cdr3" => Some(MAGIC_ESACCI_SST),
         "hadisst_sst" => Some(MAGIC_HADISST),
@@ -947,12 +941,8 @@ pub fn parse_bin(magic: [u8; 4], bytes: &[u8]) -> Option<Vec<GeoRec>> {
     if bytes.len() < 8 || bytes[0..4] != magic {
         return None;
     }
-    if magic == MAGIC_DECAPS {
-        return None;
-    }
     if magic == MAGIC_GDP {
-        return crate::gdp_drifter::parse_bin(bytes).map(|r| crate::gdp_drifter::to_geo(&r));
-    }
+        return None;    }
     let smg = magic == MAGIC_SMG || magic == MAGIC_IAGA;
     let rec = if smg { SMG_REC_BYTES } else { REC_BYTES };
     let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;

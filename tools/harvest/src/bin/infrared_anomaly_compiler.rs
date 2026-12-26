@@ -1,7 +1,7 @@
 use omegaflow::archivar::double::{ConeCatalog, CrossmatchArgs, crossmatch};
 use omegaflow::archivar::exclude::parse_bin as parse_excl;
 use omegaflow::archivar::ir::parse_bin as parse_ir;
-use omegaflow::archivar::radio::parse_bin as parse_radio;
+use omegaflow::archivar::radio::parse_tsv as parse_radio;
 use omegaflow::archivar::spatial::parse_star_tsv;
 use omegaflow::archivar::tns::parse_bin as parse_tns;
 use std::path::Path;
@@ -169,7 +169,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut ir = "tmp/ir.bin".to_string();
     let mut stars = "tmp/dr3_stars.tsv".to_string();
-    let mut radio = "tmp/radio.bin".to_string();
+    let mut radio = "tmp/radio.tsv".to_string();
     let mut tns = "tmp/tns.bin".to_string();
     let mut excl = "tmp/exclude.bin".to_string();
     let mut out = "tmp/double_anomaly.txt".to_string();

@@ -4,10 +4,9 @@ use omegaflow::cdf::{CdfFile, value_present};
 use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
 
-const MAGIC: &[u8; 4] = b"POES";
 const FIELDS: usize = 3;
 const NETLOC: &str = "cdaweb.gsfc.nasa.gov";
-const OUT_PATH: &str = "poes19_meped.bin";
+const OUT_PATH: &str = "poes19_meped.cdf";
 const COMPILER: &str = "tools/harvest/src/bin/poes19_meped_compiler.rs";
 const TTL: f64 = 86400.0;
 
@@ -32,74 +31,6 @@ fn channel_map(file: &CdfFile, bytes: &[u8], name: &str, idx: usize) -> Option<H
 
 fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f64>> {
     channel_map(file, bytes, name, 0)
-}
-
-const ORBIT_MAGIC: &[u8; 4] = b"POEO";
-const ORBIT_RECORD_BYTES: usize = 32;
-
-fn write_orbit(records: &[[f64; 4]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * ORBIT_RECORD_BYTES);
-    out.extend_from_slice(ORBIT_MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_orbit(bytes: &[u8]) -> Option<Vec<[f64; 4]>> {
-    if bytes.len() < 8 || &bytes[0..4] != ORBIT_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + count * ORBIT_RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * ORBIT_RECORD_BYTES;
-        let mut r = [0.0f64; 4];
-        for (k, slot) in r.iter_mut().enumerate() {
-            let at = base + k * 8;
-            *slot = f64::from_le_bytes(bytes[at..at + 8].try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
-}
-
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
 }
 
 fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
@@ -150,8 +81,8 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes_out = write_bin(&records);
-    if std::fs::write(out, &bytes_out).is_err() {
+    let bytes_out = bytes.to_vec();
+    if std::fs::write(out, bytes).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
@@ -175,77 +106,18 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
         bytes_out.len(),
         sha256_hex(&bytes_out)
     );
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
+    match omegaflow::poes19_meped::parse_cdf(bytes) {
+        Some(parsed) if parsed.len() == records.len() => {
+            eprintln!("  raw CDF: {} records parse", parsed.len());
         }
-        Some(parsed) => {
-            eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("  raw CDF parse void — the CDF stays unverified");
             std::process::exit(1);
         }
     }
-
-    let orbit_out = out.replace(".bin", "_orbit.bin");
-    let (lat, lon, alt) = (
-        scalar_map(&file, bytes, "lat"),
-        scalar_map(&file, bytes, "lon"),
-        scalar_map(&file, bytes, "alt"),
-    );
-    match (lat, lon, alt) {
-        (Some(lat), Some(lon), Some(alt)) => {
-            let mut orbit: Vec<[f64; 4]> = Vec::with_capacity(records.len());
-            let mut by_time: HashMap<u64, u32> = HashMap::with_capacity(epoch.len());
-            for (rec, tv) in &epoch {
-                by_time.insert(tv.to_bits(), *rec);
-            }
-            for r in &records {
-                let t = r[0];
-                let Some(rec) = by_time.get(&t.to_bits()).copied() else {
-                    continue;
-                };
-                let (Some(&la), Some(&lo), Some(&al)) =
-                    (lat.get(&rec), lon.get(&rec), alt.get(&rec))
-                else {
-                    continue;
-                };
-                if !value_present(la) || !value_present(lo) || !value_present(al) {
-                    continue;
-                }
-                orbit.push([t, la, lo, al * 1000.0]);
-            }
-            if orbit.is_empty() {
-                eprintln!("{orbit_out}: no position — the orbit stays unwritten");
-            } else {
-                orbit.sort_by(|a, b| a[0].total_cmp(&b[0]));
-                let orbit_bytes = write_orbit(&orbit);
-                match parse_orbit(&orbit_bytes) {
-                    Some(parsed) if parsed.len() == orbit.len() => {}
-                    _ => {
-                        eprintln!("{orbit_out}: roundtrip void — the orbit stays unverified");
-                        std::process::exit(1);
-                    }
-                }
-                if std::fs::write(&orbit_out, &orbit_bytes).is_err() {
-                    eprintln!("write {orbit_out} returned void");
-                    std::process::exit(1);
-                }
-                let first = orbit.first().map(|r| r[1..].to_vec());
-                eprintln!(
-                    "{orbit_out}: {} positions, {} B, alt in metres, first {:?}",
-                    orbit.len(),
-                    orbit_bytes.len(),
-                    first
-                );
-            }
-        }
-        _ => eprintln!("{label}: lat, lon or alt unread — no position written"),
+    match omegaflow::poes19_meped::parse_orbit(bytes) {
+        Some(orbit) => eprintln!("  raw CDF orbit: {} positions", orbit.len()),
+        None => eprintln!("{label}: lat, lon or alt unread — no position reported"),
     }
 
     let out_name = match std::path::Path::new(out).file_name() {
@@ -319,7 +191,7 @@ fn main() {
         compile_file(&path, &out);
     } else {
         eprintln!(
-            "usage: poes19_meped_compiler --probe <cdf> | --file <cdf> | --url <cdf> [--out <bin>] [--ci-mode]"
+            "usage: poes19_meped_compiler --probe <cdf> | --file <cdf> | --url <cdf> [--out <cdf>] [--ci-mode]"
         );
         std::process::exit(2);
     }
@@ -333,20 +205,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![[1_700_000_000.0, 12.5, 3.25], [1_700_000_002.0, 0.0, 0.0]];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
-    }
-
-    #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"POES").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn cdf_reader_rejects_foreign_bytes() {
+        assert!(omegaflow::poes19_meped::parse_cdf(b"XXXX").is_none());
+        assert!(omegaflow::poes19_meped::parse_cdf(b"CDF").is_none());
     }
 
     #[test]

@@ -1,9 +1,5 @@
 use super::lsk::days_from_civil;
 
-pub const MAGIC: [u8; 4] = *b"LLR ";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 84;
-
 pub const REFLECTOR_APOLLO11: u32 = 0;
 pub const REFLECTOR_APOLLO14: u32 = 1;
 pub const REFLECTOR_APOLLO15: u32 = 2;
@@ -467,195 +463,22 @@ pub fn parse_mini(bytes: &[u8]) -> Option<Vec<NormalPoint>> {
     Some(out)
 }
 
-fn put_f64(out: &mut Vec<u8>, v: Option<f64>, bit: u32, present: &mut u32) -> bool {
-    match v {
-        Some(x) => {
-            if !x.is_finite() {
-                return false;
-            }
-            *present |= bit;
-            out.extend_from_slice(&x.to_le_bytes());
-        }
-        None => out.extend_from_slice(&0.0f64.to_le_bytes()),
-    }
-    true
-}
-
-pub fn write_bin(records: &[NormalPoint]) -> Option<Vec<u8>> {
-    let count = u32::try_from(records.len()).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
-    for r in records {
-        let mut present = 0u32;
-        if !put_f64(&mut out, r.epoch_utc, P_EPOCH, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.sec_of_day, P_SEC, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.time_of_flight, P_TOF, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.bin_rms_ps, P_BIN_RMS, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.return_rate, P_RETURN_RATE, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.signal_to_noise, P_SNR, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.np_window_length_ns, P_WINDOW, &mut present) {
-            return None;
-        }
-        let num_ranges = if let Some(v) = r.num_ranges {
-            present |= P_NUM_RANGES;
-            v
-        } else {
-            0
-        };
-        let epoch_event = if let Some(v) = r.epoch_event {
-            present |= P_EPOCH_EVENT;
-            v
-        } else {
-            0
-        };
-        let detector_channel = if let Some(v) = r.detector_channel {
-            present |= P_DETECTOR;
-            v
-        } else {
-            0
-        };
-        out.extend_from_slice(&num_ranges.to_le_bytes());
-        out.extend_from_slice(&epoch_event.to_le_bytes());
-        out.extend_from_slice(&detector_channel.to_le_bytes());
-        out.extend_from_slice(&r.reflector.to_le_bytes());
-        out.extend_from_slice(&r.station.to_le_bytes());
-        out.extend_from_slice(&r.flags.to_le_bytes());
-        out.extend_from_slice(&present.to_le_bytes());
-    }
-    Some(out)
-}
-
-struct Reader<'a> {
-    bytes: &'a [u8],
-    off: usize,
-}
-
-impl Reader<'_> {
-    fn f64(&mut self) -> Option<f64> {
-        let v = f64::from_le_bytes(self.bytes.get(self.off..self.off + 8)?.try_into().ok()?);
-        self.off += 8;
-        Some(v)
-    }
-
-    fn u32(&mut self) -> Option<u32> {
-        let v = u32::from_le_bytes(self.bytes.get(self.off..self.off + 4)?.try_into().ok()?);
-        self.off += 4;
-        Some(v)
-    }
-
-    fn i32(&mut self) -> Option<i32> {
-        let v = i32::from_le_bytes(self.bytes.get(self.off..self.off + 4)?.try_into().ok()?);
-        self.off += 4;
-        Some(v)
-    }
-}
-
-fn present_f64(raw: f64, present: u32, bit: u32) -> Option<Option<f64>> {
-    if present & bit != 0 {
-        if raw.is_finite() {
-            Some(Some(raw))
-        } else {
-            None
-        }
-    } else if raw == 0.0 {
-        Some(None)
-    } else {
-        None
-    }
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<NormalPoint>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(RECORD_BYTES)? {
-        return None;
-    }
-    let mut rd = Reader {
-        bytes,
-        off: HEADER_BYTES,
-    };
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let epoch_raw = rd.f64()?;
-        let sec_raw = rd.f64()?;
-        let tof_raw = rd.f64()?;
-        let bin_rms_raw = rd.f64()?;
-        let return_rate_raw = rd.f64()?;
-        let snr_raw = rd.f64()?;
-        let window_raw = rd.f64()?;
-        let num_ranges_raw = rd.u32()?;
-        let epoch_event_raw = rd.i32()?;
-        let detector_channel_raw = rd.i32()?;
-        let reflector = rd.u32()?;
-        let station = rd.u32()?;
-        let flags = rd.u32()?;
-        let present = rd.u32()?;
-
-        let num_ranges = if present & P_NUM_RANGES != 0 {
-            Some(num_ranges_raw)
-        } else if num_ranges_raw == 0 {
-            None
-        } else {
-            return None;
-        };
-        let epoch_event = if present & P_EPOCH_EVENT != 0 {
-            Some(epoch_event_raw)
-        } else if epoch_event_raw == 0 {
-            None
-        } else {
-            return None;
-        };
-        let detector_channel = if present & P_DETECTOR != 0 {
-            Some(detector_channel_raw)
-        } else if detector_channel_raw == 0 {
-            None
-        } else {
-            return None;
-        };
-
-        out.push(NormalPoint {
-            epoch_utc: present_f64(epoch_raw, present, P_EPOCH)?,
-            sec_of_day: present_f64(sec_raw, present, P_SEC)?,
-            time_of_flight: present_f64(tof_raw, present, P_TOF)?,
-            bin_rms_ps: present_f64(bin_rms_raw, present, P_BIN_RMS)?,
-            return_rate: present_f64(return_rate_raw, present, P_RETURN_RATE)?,
-            signal_to_noise: present_f64(snr_raw, present, P_SNR)?,
-            np_window_length_ns: present_f64(window_raw, present, P_WINDOW)?,
-            num_ranges,
-            epoch_event,
-            detector_channel,
-            reflector,
-            station,
-            flags,
-        });
-    }
-    Some(out)
-}
-
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let recs = parse_bin(bytes)?;
+    let recs = if bytes
+        .windows(6)
+        .any(|window| window.eq_ignore_ascii_case(b"h1 CRD"))
+    {
+        parse_crd(bytes)?
+    } else {
+        parse_mini(bytes)?
+    };
     let mut out = Vec::with_capacity(recs.len());
     for r in &recs {
         if let (Some(t), Some(tof)) = (r.epoch_utc, r.time_of_flight) {
             out.push((t, tof, r.reflector));
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -738,14 +561,6 @@ h8\n";
     }
 
     #[test]
-    fn mini_roundtrip_preserves_present_and_absent_fields() {
-        let records = parse_mini(MINI_SAMPLE.as_bytes()).expect("the MINI sample parses");
-        let bin = write_bin(&records).expect("finite records encode");
-        assert_eq!(bin.len(), HEADER_BYTES + RECORD_BYTES);
-        assert_eq!(parse_bin(&bin), Some(records));
-    }
-
-    #[test]
     fn parse_mini_refuses_foreign_bytes() {
         assert_eq!(parse_mini(b"not a mini file at all"), None);
         assert_eq!(parse_mini(b""), None);
@@ -763,27 +578,14 @@ h8\n";
     }
 
     #[test]
-    fn roundtrip_preserves_present_and_absent_fields() {
-        let records = vec![
-            record(),
-            NormalPoint {
-                bin_rms_ps: None,
-                signal_to_noise: None,
-                num_ranges: None,
-                ..record()
-            },
-        ];
-        let bin = write_bin(&records).expect("finite records encode");
-        assert_eq!(bin.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bin), Some(records));
-    }
-
-    #[test]
-    fn parse_bin_refuses_foreign_and_truncated_bytes() {
-        assert_eq!(parse_bin(b"LLR "), None);
-        assert_eq!(parse_bin(b"XXXX\x01\x00\x00\x00"), None);
-        let bin = write_bin(&[record()]).expect("finite record encodes");
-        assert_eq!(parse_bin(&bin[..bin.len() - 1]), None);
+    fn parse_series_reads_raw_crd_and_mini() {
+        let crd = parse_series(SAMPLE.as_bytes()).expect("raw CRD series");
+        assert_eq!(crd.len(), 1);
+        assert_eq!(crd[0].2, REFLECTOR_APOLLO15);
+        let mini = parse_series(MINI_SAMPLE.as_bytes()).expect("raw MINI series");
+        assert_eq!(mini.len(), 1);
+        assert_eq!(mini[0].2, REFLECTOR_APOLLO11);
+        assert!(parse_series(b"XXXX").is_none());
     }
 
     #[test]
@@ -798,8 +600,7 @@ h8\n";
 
     #[test]
     fn parse_series_carries_utc_round_trip_time() {
-        let bin = write_bin(&[record()]).expect("finite record encodes");
-        let series = parse_series(&bin).expect("the bin reads");
+        let series = parse_series(SAMPLE.as_bytes()).expect("the raw CRD reads");
         assert_eq!(series.len(), 1);
         assert_eq!(series[0].1, 2.6494326499837);
         assert_eq!(series[0].2, REFLECTOR_APOLLO15);

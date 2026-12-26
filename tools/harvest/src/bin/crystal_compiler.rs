@@ -4,7 +4,7 @@ use omegaflow::eels::{EelsBin, EelsProfile, encode_eels_bin};
 use omegaflow::matfile::{MatData, parse_mat};
 use omegaflow::rixs::{
     ChargeBin, ChargeSpectrumBin, MEV_TO_HZ, SpinBin, SpinOscillator, SpinSpectrumBin,
-    charge_oscillators, encode_rixc_bin, encode_spin_bin, parse_rixs_mev, parse_sw_spin,
+    charge_oscillators, encode_rixc_tsv, format_spin_text, parse_rixc_tsv, parse_rixs_mev, parse_sw_spin,
     spin_oscillators,
 };
 use std::process::Command;
@@ -456,9 +456,9 @@ fn main() {
         }
         let osc_total: usize = spectra.iter().map(|s| s.oscillators.len()).sum();
         let n_spectra = spectra.len();
-        let path = format!("{}/rixs_spin.bin", out_dir);
-        let bytes = encode_spin_bin(&SpinBin { lab, spectra });
-        if let Err(e) = std::fs::write(&path, &bytes) {
+        let path = format!("{}/rixs_spin.txt", out_dir);
+        let text = format_spin_text(&SpinBin { lab, spectra });
+        if let Err(e) = std::fs::write(&path, text.as_bytes()) {
             eprintln!("crystal_compiler: write {} returned {}", path, e);
             continue;
         }
@@ -498,7 +498,7 @@ fn main() {
         }
         let osc_total: usize = spectra.iter().map(|(_, _, o)| o.len()).sum();
         let n_spectra = spectra.len();
-        let path = format!("{}/rixs_charge.bin", out_dir);
+        let path = format!("{}/rixs_charge.tsv", out_dir);
         let bin = ChargeBin {
             lab,
             spectra: spectra
@@ -510,8 +510,15 @@ fn main() {
                 })
                 .collect(),
         };
-        let bytes = encode_rixc_bin(&bin);
-        if let Err(e) = std::fs::write(&path, &bytes) {
+        let Some(text) = encode_rixc_tsv(&bin) else {
+            eprintln!("crystal_compiler: charge spectra carry no finite value — TSV stays unwritten");
+            continue;
+        };
+        if parse_rixc_tsv(&text).is_none() {
+            eprintln!("crystal_compiler: charge TSV roundtrip void — TSV stays unwritten");
+            continue;
+        }
+        if let Err(e) = std::fs::write(&path, &text) {
             eprintln!("crystal_compiler: write {} returned {}", path, e);
             continue;
         }

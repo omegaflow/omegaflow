@@ -1,6 +1,6 @@
 use omegaflow::archivar::copernicus::{parse_cdm_obs, retrieve};
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::geo::{GeoRec, MAGIC_CDM, parse_bin, write_bin};
+use omegaflow::archivar::geo::{GeoRec, parse_geo_records_tsv, write_geo_records_tsv};
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Attribute, Hdf5File};
 use omegaflow::lsk::LeapSeconds;
@@ -264,7 +264,7 @@ fn main() {
         let token = match secret("CDS_API_KEY") {
             Some(t) => t,
             None => {
-                eprintln!("CDS_API_KEY absent (.secrets.local) — the bin stays unwritten");
+                eprintln!("CDS_API_KEY absent (.secrets.local) — the TSV stays unwritten");
                 std::process::exit(1);
             }
         };
@@ -272,7 +272,7 @@ fn main() {
         let csv = match retrieve(DATASET, &inputs, &token) {
             Some(b) => b,
             None => {
-                eprintln!("{DATASET}: retrieval void — the bin stays unwritten");
+                eprintln!("{DATASET}: retrieval void — the TSV stays unwritten");
                 std::process::exit(1);
             }
         };
@@ -280,24 +280,27 @@ fn main() {
         parse_cdm_obs(&text, &lsk)
     };
     if records.is_empty() {
-        eprintln!("{DATASET}: no measured records — the bin stays unwritten (0 honored)");
+        eprintln!("{DATASET}: no measured records — the TSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(MAGIC_CDM, &records);
+    let Some(text) = write_geo_records_tsv(&records) else {
+        eprintln!("{DATASET}: a record is not finite — the TSV stays unwritten");
+        std::process::exit(1);
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(MAGIC_CDM, &bytes) {
-        Some(parsed) => eprintln!(
+    match parse_geo_records_tsv(&text) {
+        Some(parsed) if parsed.len() == records.len() => eprintln!(
             "{DATASET}: {} geo records written, roundtrip parses",
             parsed.len()
         ),
-        None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("{out}: roundtrip parse void — the TSV stays unverified");
             std::process::exit(1);
         }
     }

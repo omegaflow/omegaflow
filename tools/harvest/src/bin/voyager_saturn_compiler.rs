@@ -128,14 +128,17 @@ fn main() {
         eprintln!("voyager_saturn: no tracking records — the series stays unwritten (0 honored)");
         return;
     }
-    let out = "sources/spdf.gsfc.nasa.gov/voyager_saturn.bin";
-    let bin = voyager_saturn::write_vsat_bin(&rows);
-    if std::fs::write(out, &bin).is_err() {
+    let out = "sources/spdf.gsfc.nasa.gov/voyager_saturn.tsv";
+    let Some(text) = voyager_saturn::write_tsv(&rows) else {
+        eprintln!("voyager_saturn: a row is not finite — the TSV stays unwritten");
+        return;
+    };
+    if std::fs::write(out, &text).is_err() {
         eprintln!("write {out} void");
         return;
     }
-    match voyager_saturn::parse_vsat_bin(&bin) {
-        Some(parsed) => {
+    match voyager_saturn::parse_tsv(&text) {
+        Some(parsed) if parsed.len() == rows.len() => {
             let mut by_kind = [0usize; 3];
             for r in &parsed {
                 by_kind[r[0] as usize] += 1;
@@ -146,10 +149,10 @@ fn main() {
                 by_kind[0],
                 by_kind[1],
                 by_kind[2],
-                bin.len()
+                text.len()
             );
         }
-        None => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
+        _ => eprintln!("{out}: roundtrip parse void — the series stays unverified"),
     }
     if ci_mode && !keep_local("spdf.gsfc.nasa.gov", out) {
         std::process::exit(1);

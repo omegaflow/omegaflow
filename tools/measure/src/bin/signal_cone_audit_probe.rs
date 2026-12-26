@@ -12,11 +12,11 @@ use omegaflow::wind::{self, RECEIVER_RAD1, RECEIVER_RAD2, RECEIVER_TNR};
 use omegaflow::wind_orbit;
 use std::collections::HashMap;
 
-const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
-const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
-const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
-const WIND_WAVES_CDN: &str = "spdf.gsfc.nasa.gov/wind_waves.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.tsv";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.txt";
+const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.tsv";
+const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.csv";
+const WIND_WAVES_CDN: &str = "spdf.gsfc.nasa.gov/wind_waves.tsv";
 const SUN_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_sun.slice";
 const WIND_ORBIT_CDN: &str = "spdf.gsfc.nasa.gov/wind_orbit.bin";
 const EARTH_EPH_CDN: &str = "ssd.jpl.nasa.gov/ephemeris_earth.slice";
@@ -355,33 +355,33 @@ fn main() {
     );
 
     let goes_bytes = load_bytes(
-        "goes_xrs.bin",
+        "goes_xrs.tsv",
         GOES_CDN,
-        "goes_xrs.bin",
+        "goes_xrs.tsv",
         arg_value(&args, "--goes-bin"),
     );
     let f107_bytes = load_bytes(
-        "f107_penticton.bin",
+        "f107_penticton.csv",
         F107_CDN,
-        "f107_penticton.bin",
+        "f107_penticton.csv",
         arg_value(&args, "--f107-bin"),
     );
     let omni2_bytes = load_bytes(
-        "omni2_serie.bin",
+        "omni2_serie.tsv",
         OMNI2_CDN,
-        "omni2_serie.bin",
+        "omni2_serie.tsv",
         arg_value(&args, "--omni2-bin"),
     );
     let euvs_bytes = load_bytes(
-        "goes_euvs.bin",
+        "goes_euvs.csv",
         EUVS_CDN,
-        "goes_euvs.bin",
+        "goes_euvs.csv",
         arg_value(&args, "--euvs-bin"),
     );
     let waves_bytes = load_bytes(
-        "wind_waves.bin",
+        "wind_waves.tsv",
         WIND_WAVES_CDN,
-        "wind_waves.bin",
+        "wind_waves.tsv",
         arg_value(&args, "--wind-waves-bin"),
     );
 
@@ -393,42 +393,42 @@ fn main() {
         );
         return;
     };
-    let goes_records = match goes::parse_bin(&goes_bytes) {
+    let goes_records = match std::str::from_utf8(&goes_bytes).ok().and_then(goes::parse_tsv) {
         Some(r) => r,
         None => {
-            println!("goes_xrs.bin carries no GXS1 contract — the channel stays unmeasured");
+            println!("goes_xrs.tsv carries no GXS1 contract — the channel stays unmeasured");
             return;
         }
     };
-    let f107_records = match f107::parse_bin(&f107_bytes) {
+    let f107_records = match f107::parse_days(&f107_bytes) {
         Some(r) => r,
         None => {
-            println!("f107_penticton.bin carries no F107 contract — the channel stays unmeasured");
+            println!("f107_penticton.csv carries no F107 contract — the channel stays unmeasured");
             return;
         }
     };
-    let omni2_records = match omni2::parse_bin(&omni2_bytes) {
+    let omni2_records = match omni2::parse_tsv(&omni2_bytes) {
         Some(r) => r,
         None => {
-            println!("omni2_serie.bin carries no OMN1 contract — the channel stays unmeasured");
+            println!("omni2_serie.tsv carries no OMN1 contract — the channel stays unmeasured");
             return;
         }
     };
-    let euvs_records = match euvs::parse_bin(&euvs_bytes) {
+    let euvs_records = match euvs::parse_series(&euvs_bytes) {
         Some(r) => r,
         None => {
-            println!("goes_euvs.bin carries no GEUV contract — the channel stays unmeasured");
+            println!("goes_euvs.csv carries no GEUV contract — the channel stays unmeasured");
             return;
         }
     };
-    let waves_records = waves_bytes.as_deref().and_then(wind::parse_bin);
+    let waves_records = waves_bytes.as_deref().and_then(wind::parse_tsv);
 
     let series: Vec<Series> = vec![
         Series {
             name: "F10.7",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "f107_penticton.bin carries no block — the live channel solar_f107_flux_sfu (f107_cm_flux.json) stands at sun",
+            register_ref: "f107_penticton.csv carries no block — the live channel solar_f107_flux_sfu (f107_cm_flux.json) stands at sun",
             values: f107_records
                 .iter()
                 .map(|&(d, v)| (d as f64 * DAY, v))
@@ -438,7 +438,7 @@ fn main() {
             name: "XRSA",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "goes_xrs.bin (sources.tsv, goes_xrs_xrsa) at sun",
+            register_ref: "goes_xrs.tsv (sources.tsv, goes_xrs_xrsa) at sun",
             values: goes_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_XRSA)
@@ -449,7 +449,7 @@ fn main() {
             name: "XRSB",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "goes_xrs.bin (sources.tsv, goes_xrs_xrsb) at sun",
+            register_ref: "goes_xrs.tsv (sources.tsv, goes_xrs_xrsb) at sun",
             values: goes_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_XRSB)
@@ -460,7 +460,7 @@ fn main() {
             name: "Lya1216",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "goes_euvs.bin carries no block — the live channel solar_euv (euvs-7-day.json) stands at sun",
+            register_ref: "goes_euvs.csv carries no block — the live channel solar_euv (euvs-7-day.json) stands at sun",
             values: euvs_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_LYA1216)
@@ -471,7 +471,7 @@ fn main() {
             name: "Bz",
             force: FORCE_EM,
             anchor: Anchor::Sun,
-            register_ref: "omni2_serie.bin (sources.tsv, omni_imf_bz_gsm_nt) at sun",
+            register_ref: "omni2_serie.tsv (sources.tsv, omni_imf_bz_gsm_nt) at sun",
             values: omni2_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_BZ)
@@ -482,7 +482,7 @@ fn main() {
             name: "Density",
             force: FORCE_DIFFUSION,
             anchor: Anchor::Sun,
-            register_ref: "omni2_serie.bin (sources.tsv, omni_solarwind_density_percc) at sun",
+            register_ref: "omni2_serie.tsv (sources.tsv, omni_solarwind_density_percc) at sun",
             values: omni2_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_N1800)
@@ -493,7 +493,7 @@ fn main() {
             name: "Vwind",
             force: FORCE_ADVECTIVE,
             anchor: Anchor::Sun,
-            register_ref: "omni2_serie.bin (sources.tsv, omni_solarwind_flow_speed_kms) at sun — the anchor at sun carries advection 0,0 → ADVECTIVE_BASE_SPEED; the audit computes the measured wind velocity",
+            register_ref: "omni2_serie.tsv (sources.tsv, omni_solarwind_flow_speed_kms) at sun — the anchor at sun carries advection 0,0 → ADVECTIVE_BASE_SPEED; the audit computes the measured wind velocity",
             values: omni2_records
                 .iter()
                 .filter(|(_, _, c)| *c == COMP_V1800)
@@ -504,7 +504,7 @@ fn main() {
             name: "RAD1",
             force: FORCE_EM,
             anchor: Anchor::Wind,
-            register_ref: "wind_waves.bin (sources.tsv, wind_waves_rad1) at wind (L1)",
+            register_ref: "wind_waves.tsv (sources.tsv, wind_waves_rad1) at wind (L1)",
             values: waves_records
                 .iter()
                 .flatten()
@@ -516,7 +516,7 @@ fn main() {
             name: "RAD2",
             force: FORCE_EM,
             anchor: Anchor::Wind,
-            register_ref: "wind_waves.bin (sources.tsv, wind_waves_rad2) at wind (L1)",
+            register_ref: "wind_waves.tsv (sources.tsv, wind_waves_rad2) at wind (L1)",
             values: waves_records
                 .iter()
                 .flatten()
@@ -528,7 +528,7 @@ fn main() {
             name: "TNR",
             force: FORCE_EM,
             anchor: Anchor::Wind,
-            register_ref: "wind_waves.bin (sources.tsv, wind_waves_tnr) at wind (L1)",
+            register_ref: "wind_waves.tsv (sources.tsv, wind_waves_tnr) at wind (L1)",
             values: waves_records
                 .iter()
                 .flatten()

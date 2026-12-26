@@ -6,9 +6,6 @@ use std::process::Command;
 const BASE: &str = "https://geomag.usgs.gov/ws/data/";
 const SECONDS_PER_DAY: f64 = 86_400.0;
 
-const MAGIC: [u8; 4] = *b"UGE1";
-const ELEMENT_MAX: u32 = 1;
-
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
         .position(|a| a == name)
@@ -87,43 +84,6 @@ fn zip_parallel_arrays(times: &[f64], series: &[(u32, Vec<Option<f64>>)]) -> Par
     ParallelZip::Zipped(out)
 }
 
-fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, val, element) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&element.to_le_bytes());
-    }
-    buf
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / 20 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let element = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if element > ELEMENT_MAX {
-            return None;
-        }
-        out.push((t, val, element));
-    }
-    Some(out)
-}
-
 fn element_index(name: &str) -> Option<u32> {
     match name {
         "E-E" => Some(0),
@@ -146,7 +106,7 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => omegaflow::archivar::cache_root()
-            .join(format!("usgs_geomag_efield_{station}.bin"))
+            .join(format!("usgs_geomag_efield_{station}.json"))
             .to_string_lossy()
             .into_owned(),
     };
@@ -275,20 +235,19 @@ fn main() {
         times.len(),
         series.len()
     );
-    let bytes = write_bin(&raw);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
+    match omegaflow::archivar::usgs_geomag::parse_json_text(&text) {
+        Some(parsed) if parsed.len() == raw.len() => {
+            eprintln!("{}: {} records, raw JSON parses", out, parsed.len());
         }
-        None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+        _ => {
+            eprintln!("{}: raw JSON parse void — the JSON stays unverified", out);
             std::process::exit(1);
         }
     }

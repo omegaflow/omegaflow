@@ -1,15 +1,11 @@
+use crate::archivar::cdf::{CdfFile, value_present};
 use crate::archivar::{Aperture, FieldConfig};
-
-pub const MAGIC: [u8; 4] = *b"DS16";
-pub const HEADER_BYTES: usize = 8;
-pub const FIELDS: usize = 6;
-pub const RECORD_BYTES: usize = FIELDS * 8;
+use std::collections::HashMap;
 
 pub const COMP_ELE: u32 = 0;
 pub const COMP_ION: u32 = 1;
 
 const SATS: [&str; 3] = ["dmsp16_ssj", "dmsp17_ssj", "dmsp18_ssj"];
-const MAGICS: [[u8; 4]; 3] = [*b"DS16", *b"DS17", *b"DS18"];
 const NAMES: [[&str; 2]; 3] = [
     ["electron_energy_flux", "ion_energy_flux"],
     ["electron_energy_flux", "ion_energy_flux"],
@@ -37,48 +33,64 @@ impl Dmsp16SsjRecord {
     }
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<Dmsp16SsjRecord>> {
-    if bytes.len() < HEADER_BYTES || !MAGICS.iter().any(|m| m == &bytes[0..4]) {
-        return None;
+fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f64>> {
+    let var = file.var(name)?;
+    let records = file.var_records(bytes, var).ok()?;
+    let mut map = HashMap::with_capacity(records.len());
+    for (rec, vals) in records {
+        if let Some(v) = vals.first().copied() {
+            map.insert(rec, v);
+        }
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let lat = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lon = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let r_km = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let ele_flux = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let ion_flux = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        if !lat.is_finite()
-            || !lon.is_finite()
-            || !r_km.is_finite()
-            || !t_unix.is_finite()
-            || !ele_flux.is_finite()
-            || !ion_flux.is_finite()
+    Some(map)
+}
+
+pub fn parse_cdf(bytes: &[u8]) -> Option<Vec<Dmsp16SsjRecord>> {
+    let file = CdfFile::parse(bytes).ok()?;
+    let epoch_var = file.var("Epoch")?;
+    let epoch = file.epoch_map(bytes, epoch_var).ok()?;
+    let lat = scalar_map(&file, bytes, "SC_GEOCENTRIC_LAT")?;
+    let lon = scalar_map(&file, bytes, "SC_GEOCENTRIC_LON")?;
+    let radius = scalar_map(&file, bytes, "SC_GEOCENTRIC_R")?;
+    let ele = scalar_map(&file, bytes, "ELE_TOTAL_ENERGY_FLUX")?;
+    let ion = scalar_map(&file, bytes, "ION_TOTAL_ENERGY_FLUX")?;
+    let mut out = Vec::with_capacity(epoch.len());
+    for (rec, t) in &epoch {
+        let (Some(&la), Some(&lo), Some(&r), Some(&e), Some(&i)) = (
+            lat.get(rec),
+            lon.get(rec),
+            radius.get(rec),
+            ele.get(rec),
+            ion.get(rec),
+        ) else {
+            continue;
+        };
+        if !value_present(*t)
+            || !value_present(la)
+            || !value_present(lo)
+            || !value_present(r)
+            || !value_present(e)
+            || !value_present(i)
+            || r <= 0.0
         {
-            return None;
+            continue;
         }
         out.push(Dmsp16SsjRecord {
-            lat,
-            lon,
-            r_km,
-            t_unix,
-            ele_flux,
-            ion_flux,
+            lat: la,
+            lon: lo,
+            r_km: r,
+            t_unix: *t,
+            ele_flux: e,
+            ion_flux: i,
         });
     }
-    Some(out)
+    out.sort_by(|a, b| {
+        a.t_unix
+            .total_cmp(&b.t_unix)
+            .then(a.lat.total_cmp(&b.lat))
+            .then(a.lon.total_cmp(&b.lon))
+    });
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn component_name_for(format: &str, comp: u32) -> Option<&'static str> {
@@ -116,7 +128,7 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let records = parse_cdf(bytes)?;
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::with_capacity(records.len() * 2);
     for r in records {
@@ -127,56 +139,19 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
             out.push((t, v, comp));
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
-
     #[test]
-    fn roundtrip_holds_for_the_compiler_layout() {
-        let records = [
-            [65.4, 263.2, 7223.9, 1_285_286_400.0, 1.0e10, 2.0e9],
-            [-70.1, 10.0, 7100.0, 1_285_286_460.0, 0.0, 0.0],
-        ];
-        let parsed = parse_bin(&pack(&records)).expect("bin parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].lat, 65.4);
-        assert_eq!(parsed[0].lon, 263.2);
-        assert_eq!(parsed[0].r_km, 7223.9);
-        assert_eq!(parsed[0].t_unix, 1_285_286_400.0);
-        assert_eq!(parsed[0].ele_flux, 1.0e10);
-        assert_eq!(parsed[0].ion_flux, 2.0e9);
-        assert_eq!(parsed[1].ele_flux, 0.0);
-    }
-
-    #[test]
-    fn foreign_magic_and_short_body_are_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"DS16").is_none());
-        let good = pack(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
-    }
-
-    #[test]
-    fn an_absent_value_is_never_a_fabricated_zero() {
-        let mut bytes = pack(&[[65.4, 263.2, 7223.9, 1_285_286_400.0, 1.0e10, 2.0e9]]);
-        let ele = HEADER_BYTES + 32;
-        bytes[ele..ele + 8].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_bin(&bytes).is_none());
+    fn foreign_cdf_is_void() {
+        assert!(parse_cdf(b"XXXX").is_none());
+        assert!(parse_cdf(b"CDF").is_none());
+        assert!(!value_present(f64::NAN));
+        assert!(value_present(0.0));
     }
 
     #[test]
@@ -188,16 +163,5 @@ mod tests {
         assert_eq!(fields.len(), 2);
         assert_eq!(fields[0].unit, "eV/cm2/ster/s");
         assert_eq!(fields[1].name, "ion_energy_flux");
-    }
-
-    #[test]
-    fn parse_series_yields_two_components_per_record() {
-        let bytes = pack(&[[65.4, 263.2, 7223.9, 1_285_286_400.0, 1.0e10, 2.0e9]]);
-        let series = parse_series(&bytes).expect("series parses");
-        assert_eq!(series.len(), 2);
-        assert_eq!(series[0].2, COMP_ELE);
-        assert_eq!(series[1].2, COMP_ION);
-        assert_eq!(series[0].1, 1.0e10);
-        assert_eq!(series[1].1, 2.0e9);
     }
 }

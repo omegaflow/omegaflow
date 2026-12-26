@@ -2,7 +2,7 @@ use omegaflow::archivar::embedded_lsk;
 use omegaflow::cdn::keep_local;
 use omegaflow::hapi_csv::parse_iso_seconds;
 use omegaflow::spectral::civil_from_days;
-use omegaflow::swpc_efield::{COMP_EX, COMP_EY, parse_bin, parse_frame, write_bin};
+use omegaflow::swpc_efield::{COMP_EX, COMP_EY, parse_frame, parse_tsv, write_tsv};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const BASE: &str = "https://services.swpc.noaa.gov/json/lists/rgeojson/US-Canada-1D/";
@@ -168,7 +168,13 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&rows);
+    let bytes = match write_tsv(&rows) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -176,7 +182,7 @@ fn main() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(bytes.as_bytes()) {
         Some(parsed) => {
             eprintln!(
                 "{out}: {} rows, roundtrip parses ({} B)",

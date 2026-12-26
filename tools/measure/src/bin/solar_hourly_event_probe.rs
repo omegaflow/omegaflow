@@ -6,8 +6,8 @@ use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
-const OMNI2_1H_CDN: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.tsv";
+const OMNI2_1H_CDN: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.tsv";
 const GOES13_DIR: &str = "sources/ncei.noaa.gov/goes15_2013";
 const GOES14_DIR: &str = "sources/ncei.noaa.gov/goes15";
 const GOES15_DIR: &str = "sources/ncei.noaa.gov/goes15_2015";
@@ -35,7 +35,6 @@ const AIA_BANDS: [(u32, &str); 7] = [
     (6, "335A"),
     (0, "94A"),
 ];
-const AIA_MAGIC: [u8; 4] = *b"AIA1";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -139,49 +138,24 @@ fn read_aia_lines(path: &str) -> Vec<(f64, f64, u32)> {
         eprintln!("{} reads void", path);
         return Vec::new();
     };
-    if bytes.len() < 8 || bytes[0..4] != AIA_MAGIC {
-        eprintln!("{} carries no AIA1 contract", path);
-        return Vec::new();
+    match omegaflow::archivar::aia::parse_csv(&bytes) {
+        Some(rows) => rows,
+        None => {
+            eprintln!("{} carries no AIA CSV rows", path);
+            Vec::new()
+        }
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let o = 8 + i * 20;
-        let Some(t) = bytes
-            .get(o..o + 8)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(v) = bytes
-            .get(o + 8..o + 16)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(idx) = bytes
-            .get(o + 16..o + 20)
-            .and_then(|b| b.try_into().ok())
-            .map(u32::from_le_bytes)
-        else {
-            continue;
-        };
-        out.push((t, v, idx));
-    }
-    out
 }
 
 fn load_aia(dir: &str, year: u32) -> Vec<(f64, f64, u32)> {
     let mut all = Vec::new();
     if year == 2014 {
         for m in 1..=12u32 {
-            let p = format!("{}/aia2014_{:02}.bin", dir, m);
+            let p = format!("{}/aia2014_{:02}.csv", dir, m);
             all.extend(read_aia_lines(&p));
         }
     } else {
-        let p = format!("{}/aia{}_fullyear.bin", dir, year);
+        let p = format!("{}/aia{}_fullyear.csv", dir, year);
         all.extend(read_aia_lines(&p));
     }
     all
@@ -500,7 +474,7 @@ fn main() {
         WINDOW_LO, WINDOW_HI, n_cells
     );
     println!(
-        "Actors (11): GOES XRSA/XRSB (goes_xrs.bin, TDB -> unix), OMNI Bz/Density (omni2_serie_1h.bin, unix as-is) — kind L1 — and 7 AIA EUV bands (J2000 TT + {:.0} - {:.1} -> unix) — kind aia; XRS kind historical. F10.7 and Lyman-alpha are daily-born and excluded (no hourly resolution).",
+        "Actors (11): GOES XRSA/XRSB (goes_xrs.tsv, TDB -> unix), OMNI Bz/Density (omni2_serie_1h.tsv, unix as-is) — kind L1 — and 7 AIA EUV bands (J2000 TT + {:.0} - {:.1} -> unix) — kind aia; XRS kind historical. F10.7 and Lyman-alpha are daily-born and excluded (no hourly resolution).",
         J2000_UNIX_OFFSET, TT_UNIX
     );
     println!(
@@ -525,9 +499,9 @@ fn main() {
     );
     println!();
 
-    let goes_bytes = load_bin("goes_xrs.bin", GOES_CDN, arg_value(&args, "--goes-bin"));
+    let goes_bytes = load_bin("goes_xrs.tsv", GOES_CDN, arg_value(&args, "--goes-bin"));
     let omni2_1h_bytes = load_bin(
-        "omni2_serie_1h.bin",
+        "omni2_serie_1h.tsv",
         OMNI2_1H_CDN,
         arg_value(&args, "--omni2-1h-bin"),
     );
@@ -537,11 +511,13 @@ fn main() {
     };
 
     let goes_records = match &goes_bytes {
-        Some(b) => parsed_or_absent("goes_xrs", b, goes::parse_bin),
+        Some(b) => parsed_or_absent("goes_xrs", b, |raw| {
+            std::str::from_utf8(raw).ok().and_then(goes::parse_tsv)
+        }),
         None => Vec::new(),
     };
     let omni_records = match &omni2_1h_bytes {
-        Some(b) => parsed_or_absent("omni2-1h", b, omni2::parse_bin),
+        Some(b) => parsed_or_absent("omni2-1h", b, omni2::parse_tsv),
         None => Vec::new(),
     };
 

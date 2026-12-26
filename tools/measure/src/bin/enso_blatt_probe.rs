@@ -1,7 +1,7 @@
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{COMP_ERSSTV5, GeoRec, parse_ersstv5_csv};
-use omegaflow::archivar::omni_hro::{COMP_IMF_BZ_GSM, parse_bin};
-use omegaflow::archivar::usgs_comcat::{COMP_RATE, parse_bin as parse_comcat_bin};
+use omegaflow::archivar::omni_hro::{COMP_IMF_BZ_GSM, parse_tsv};
+use omegaflow::archivar::usgs_comcat::{COMP_RATE, parse_tsv as parse_comcat_bin};
 use omegaflow::lsk::{LeapSeconds, days_from_civil};
 use omegaflow::te::{
     BLATT_N_FLOOR, BlattPairSpec, conditional_embedded_te_phase, current_commit_sha,
@@ -65,7 +65,7 @@ fn iso_to_tdb(lsk: &LeapSeconds, iso: &str) -> Option<f64> {
 
 fn load_bz(path: &str) -> Option<Vec<(f64, f64)>> {
     let bytes = read_raw_file(path)?;
-    let recs = parse_bin(&bytes)?;
+    let recs = parse_tsv(&bytes)?;
     let mut out: Vec<(f64, f64)> = recs
         .into_iter()
         .filter(|&(_, _, comp)| comp == COMP_IMF_BZ_GSM)
@@ -878,7 +878,7 @@ fn main() {
         println!("Quake channel measured.");
     } else {
         println!(
-            "Quake channel pending: {}. `usgs_comcat_m45.bin` carries the USGS comcat M4.5 monthly count (`usgs_comcat.rs`, `usgs_comcat_m45_rate`, epoch at month midpoint in UTC unix s → TDB); the channel stays unmeasured when the asset is absent or the aligned monthly n is below the floor.",
+            "Quake channel pending: {}. `usgs_comcat_m45.tsv` carries the USGS comcat M4.5 monthly count (`usgs_comcat.rs`, `usgs_comcat_m45_rate`, epoch at month midpoint in UTC unix s → TDB); the channel stays unmeasured when the asset is absent or the aligned monthly n is below the floor.",
             channel_pending_reason(&channels[CH_QUAKE], "Quake")
         );
     }

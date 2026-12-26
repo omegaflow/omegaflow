@@ -1,10 +1,10 @@
 use omegaflow::archivar::fetch_asset_bytes;
-use omegaflow::hmi_polar::parse_bin as parse_hmi;
+use omegaflow::hmi_polar::parse_tsv as parse_hmi;
 use omegaflow::spectral::civil_from_days;
-use omegaflow::wso_polar::parse_bin as parse_wso;
+use omegaflow::wso_polar::parse_tsv as parse_wso;
 
-const WSO_CDN: &str = "ssd.jpl.nasa.gov/wso_polar.bin";
-const HMI_CDN: &str = "ssd.jpl.nasa.gov/hmi_polar.bin";
+const WSO_CDN: &str = "ssd.jpl.nasa.gov/wso_polar.tsv";
+const HMI_CDN: &str = "ssd.jpl.nasa.gov/hmi_polar.tsv";
 const STRIDE_DAYS: i64 = 30;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -24,7 +24,7 @@ fn load_wso(args: &[String]) -> Option<Vec<(i64, f64, f64, f64)>> {
 fn load_hmi(args: &[String]) -> Option<Vec<(i64, f64, f64, f64)>> {
     match arg_value(args, "--hmi-bin") {
         Some(p) => parse_hmi(&std::fs::read(p).ok()?),
-        None => parse_hmi(&std::fs::read("hmi_polar.bin").ok()?)
+        None => parse_hmi(&std::fs::read("hmi_polar.tsv").ok()?)
             .or_else(|| parse_hmi(&fetch_asset_bytes(HMI_CDN)?)),
     }
 }
@@ -92,11 +92,11 @@ fn report(label: &str, xs: &[f64], ys: &[f64]) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(wso) = load_wso(&args) else {
-        eprintln!("wso_polar.bin absent or carries no WSP1 contract");
+        eprintln!("wso_polar.tsv absent or carries no WSP1 TSV contract");
         return;
     };
     let Some(hmi) = load_hmi(&args) else {
-        eprintln!("hmi_polar.bin absent or carries no HMP1 contract");
+        eprintln!("hmi_polar.tsv absent or carries no HMP1 TSV contract");
         return;
     };
 

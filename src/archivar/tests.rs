@@ -4945,14 +4945,15 @@ fn test_wind_waves_loader_respects_load_gate() {
         body_name: "earth".into(),
         scale: 1.0,
     };
-    let records = crate::wind::parse_bin(&crate::wind::write_bin(&[(
+    let wind_text = crate::wind::write_tsv(&[(
         now,
         1075.0e3,
         3.0e3,
         1.2e-4,
         crate::wind::RECEIVER_RAD1,
-    )]))
-    .expect("the wind_waves fixture carries one record");
+    )])
+    .expect("the wind_waves TSV writes");
+    let records = crate::wind::parse_tsv(wind_text.as_bytes()).expect("the wind_waves fixture carries one record");
     let fc = FieldConfig {
         key: "wind_waves_rad1".into(),
         name: "wind_waves_rad1".into(),
@@ -8795,7 +8796,7 @@ fn test_map_vel_unit_and_tau_key_override() {
 
 #[test]
 fn test_parse_spectral_block() {
-    let block = "url local/ssd.jpl.nasa.gov/spectra.bin\nformat spectral\non earth 19.82 -155.47 0\nttl 86400\nfield irradiance spectral_irradiance_W_m2_Hz inverse-square em W/m2/Hz 2628000 0.0 0.0\n";
+    let block = "url local/ssd.jpl.nasa.gov/spectra.csv\nformat spectral\non earth 19.82 -155.47 0\nttl 86400\nfield irradiance spectral_irradiance_W_m2_Hz inverse-square em W/m2/Hz 2628000 0.0 0.0\n";
     let srcs = super::parse_sources(block);
     assert_eq!(srcs.len(), 1);
     assert_eq!(srcs[0].format, "spectral");
@@ -11007,11 +11008,9 @@ fn noaa_nodd_geo_series_roundtrip_and_component_names() {
             station: 0,
         },
     ];
-    let magic =
-        crate::geo::magic_of("noaa_ghcn_d").expect("the noaa_ghcn_d format carries a magic");
-    let bytes = crate::geo::write_bin(magic, &recs);
-    let parsed = super::extract::geo_series_parse_bin("noaa_ghcn_d", &bytes)
-        .expect("noaa_ghcn_d bin parses");
+    let text = crate::geo::write_geo_records_tsv(&recs).unwrap();
+    let parsed = super::extract::geo_series_parse_bin("noaa_ghcn_d", text.as_bytes())
+        .expect("noaa_ghcn_d tsv parses");
     assert_eq!(parsed.len(), 2);
     assert_eq!(parsed[0].val, 28.9);
     assert_eq!(parsed[1].comp, crate::geo::COMP_GHCN_PRCP);
@@ -11658,8 +11657,9 @@ fn atdf_series_roundtrip_and_component_name() {
     let mut row = [0.0f64; 14];
     row[0] = 729_777_632.0;
     row[1] = 2292.0e6 + 1.5e6;
-    let bytes = crate::atdf::write_bin(&[row]);
-    let parsed = super::extract::series_parse_bin("atdf", &bytes).expect("atdf series parses");
+    let bytes = crate::atdf::format_skyfreq_csv(&[row]);
+    let parsed =
+        super::extract::series_parse_bin("atdf", bytes.as_bytes()).expect("atdf series parses");
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].0, row[0]);
     assert_eq!(parsed[0].1, row[1]);
@@ -11676,8 +11676,8 @@ fn atdf_series_skips_absent_frequency() {
     let mut row = [0.0f64; 14];
     row[0] = 729_777_632.0;
     row[1] = 0.0;
-    let bytes = crate::atdf::write_bin(&[row]);
-    assert!(super::extract::series_parse_bin("atdf", &bytes).is_none());
+    let bytes = crate::atdf::format_skyfreq_csv(&[row]);
+    assert!(super::extract::series_parse_bin("atdf", bytes.as_bytes()).is_none());
 }
 
 #[test]
@@ -11749,9 +11749,10 @@ fn gk2a_ami_series_roundtrip_and_component_name() {
         valid: 30_000_000,
         total: 30_250_000,
     };
-    let bytes =
-        crate::gk2a_ami::write_bin(std::slice::from_ref(&granule)).expect("gk2a bin writes");
-    let parsed = super::extract::series_parse_bin("gk2a_ami", &bytes).expect("gk2a series parses");
+    let text =
+        crate::gk2a_ami::write_tsv(std::slice::from_ref(&granule)).expect("gk2a TSV writes");
+    let parsed = super::extract::series_parse_bin("gk2a_ami", text.as_bytes())
+        .expect("gk2a series parses");
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].0, granule.t);
     assert_eq!(parsed[0].1, 5.56f32 as f64);
@@ -11781,10 +11782,10 @@ fn goes_abi_series_roundtrip_and_component_name() {
         valid: 30_000_000,
         total: 30_250_000,
     };
-    let bytes =
-        crate::goes_abi::write_bin(std::slice::from_ref(&granule)).expect("goes_abi bin writes");
-    let parsed =
-        super::extract::series_parse_bin("goes_abi", &bytes).expect("goes_abi series parses");
+    let text = crate::goes_abi::write_tsv(std::slice::from_ref(&granule))
+        .expect("goes_abi tsv writes");
+    let parsed = super::extract::series_parse_bin("goes_abi", text.as_bytes())
+        .expect("goes_abi series parses");
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].0, granule.t);
     assert_eq!(parsed[0].1, 5.56f32 as f64);
@@ -11807,8 +11808,8 @@ fn voyager_saturn_series_dispatch_and_component_names() {
     row[5] = 0.0;
     row[14] = 0x5abee as f64;
     row[15] = 0x530c36 as f64;
-    let bytes = super::voyager_saturn::write_vsat_bin(&[row]);
-    let parsed = super::extract::series_parse_bin("voyager_saturn", &bytes)
+    let text = super::voyager_saturn::write_tsv(&[row]).unwrap();
+    let parsed = super::extract::series_parse_bin("voyager_saturn", text.as_bytes())
         .expect("voyager_saturn series parses");
     assert_eq!(parsed.len(), 2);
     assert_eq!(parsed[0].1, 0x5abee as f64);
@@ -11878,8 +11879,8 @@ fn mariner_occlt_series_dispatch_and_component_names() {
         0.0,
         0.0,
     ];
-    let bytes = super::mariner_occlt::write_mocc_bin(&[row]);
-    let parsed = super::extract::series_parse_bin("mariner_occlt", &bytes)
+    let text = super::mariner_occlt::write_tsv(&[row]).unwrap();
+    let parsed = super::extract::series_parse_bin("mariner_occlt", text.as_bytes())
         .expect("mariner_occlt series parses");
     assert_eq!(parsed.len(), 4);
     assert_eq!(parsed[0].0, 1.0e9);
@@ -11914,25 +11915,13 @@ fn voyager_occlt_series_dispatch_frames_and_emits_zero_rows_pending_decode() {
     let mut raw = vec![0u8; super::voyager_occlt::MED_RECORD_BYTES];
     raw[0] = 0x01;
     let bin = super::voyager_occlt::pack(&raw, "S0A.DAT");
-    let parsed =
-        super::extract::series_parse_bin("voyager_occlt", &bin).expect("voyager_occlt pack parses");
+    let parsed = super::extract::series_parse_bin("voyager_occlt", bin.as_bytes())
+        .expect("voyager_occlt pack parses");
     assert!(parsed.is_empty());
 }
 
 #[test]
 fn drs_fits_series_dispatch_and_component_names() {
-    let rows = [[1.0e-9, -2.0e-9, 3.0e-9]];
-    let bytes = super::drs_fits::write_bin(&rows, 1.47e9);
-    let parsed =
-        super::extract::series_parse_bin("drs_fits", &bytes).expect("drs_fits series parses");
-    assert_eq!(parsed.len(), 3);
-    assert_eq!(parsed[0].0, 1.47e9);
-    assert_eq!(parsed[0].1, 1.0e-9);
-    assert_eq!(parsed[0].2, super::drs_fits::COMP_GX);
-    assert_eq!(parsed[1].1, -2.0e-9);
-    assert_eq!(parsed[1].2, super::drs_fits::COMP_GY);
-    assert_eq!(parsed[2].1, 3.0e-9);
-    assert_eq!(parsed[2].2, super::drs_fits::COMP_GZ);
     assert_eq!(
         super::extract::series_component_name("drs_fits", super::drs_fits::COMP_GX),
         Some("lpf_drs_dg_x_ms2")
@@ -12016,15 +12005,15 @@ fn demeter_isl_series_dispatch_and_component_names() {
 
 #[test]
 fn keogram_series_parse_swaps_bin_layout_into_the_wire_order() {
-    let bytes = super::keogram::write_bin(&[(86400.0, 3u32, 12.5), (172800.0, 7u32, 128.0)]);
-    let rows = super::extract::series_parse_bin("keogram", &bytes).expect("keogram bin parses");
+    let bytes = b"86400,3,12.5\n172800,7,128.0\n";
+    let rows = super::extract::series_parse_bin("keogram", bytes).expect("keogram CSV parses");
     assert_eq!(rows, vec![(86400.0, 12.5, 3), (172800.0, 128.0, 7)]);
 }
 
 #[test]
 fn keogram_named_series_carries_per_column_names() {
-    let bytes = super::keogram::write_bin(&[(100.0, 0u32, 1.0), (100.0, 2u32, 2.0)]);
-    let ns = super::extract::series_named("keogram", &bytes).expect("named series");
+    let bytes = b"100,0,1.0\n100,2,2.0\n";
+    let ns = super::extract::series_named("keogram", bytes).expect("named series");
     assert_eq!(ns.names.len(), 3);
     assert_eq!(ns.names[2], "keogram_col_0002");
     assert_eq!(ns.rows[1].comp, 2);
@@ -12236,9 +12225,8 @@ fn odr_series_dispatch_and_component_names() {
     {
         *b = i as u8;
     }
-    let bin = super::voyager_odr::pack(&raw, "C0XR13AA.ODR", 1981);
-    let parsed =
-        super::extract::series_parse_bin("voyager_odr", &bin).expect("voyager_odr series parses");
+    let parsed = super::extract::series_parse_bin("voyager_odr", &raw)
+        .expect("voyager_odr raw series parses");
     assert_eq!(parsed.len(), super::voyager_odr::DATA_SAMPLES);
     assert_eq!(parsed[0].2, super::voyager_odr::COMP_SAMPLE);
     assert_eq!(
@@ -12329,19 +12317,16 @@ fn gdp_drifter_geo_series_roundtrip_and_component_name() {
         lat: 30.25,
         sst: Some(300.15),
     };
-    let bytes =
-        crate::gdp_drifter::write_bin(std::slice::from_ref(&rec)).expect("gdp_drifter bin writes");
-    let parsed = super::extract::geo_series_parse_bin("gdp_drifter", &bytes)
-        .expect("gdp_drifter bin parses");
+    let text = crate::gdp_drifter::write_tsv(std::slice::from_ref(&rec))
+        .expect("gdp_drifter tsv writes");
+    let parsed = super::extract::geo_series_parse_bin("gdp_drifter", text.as_bytes())
+        .expect("gdp_drifter tsv parses");
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].lat, 30.25);
     assert_eq!(parsed[0].lon, -45.5);
     assert!((parsed[0].val - 300.15).abs() < 1e-3);
     assert_eq!(parsed[0].comp, crate::gdp_drifter::COMP_SST);
-    assert_eq!(
-        crate::geo::magic_of("gdp_drifter"),
-        Some(crate::geo::MAGIC_GDP)
-    );
+    assert_eq!(crate::geo::magic_of("gdp_drifter"), None);
     assert_eq!(
         crate::geo::comp_max("gdp_drifter"),
         Some(crate::gdp_drifter::COMP_SST)

@@ -1,5 +1,5 @@
 use omegaflow::intermagnet;
-use omegaflow::substorm::{SubstormOnset, write_bin};
+use omegaflow::substorm::{SubstormOnset, write_csv};
 
 const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
@@ -608,7 +608,7 @@ fn main() {
                 glat: None,
             })
             .collect();
-        match std::fs::write(&out, write_bin(&records)) {
+        match std::fs::write(&out, write_csv(&records)) {
             Ok(()) => println!("wrote {} onset(s) → {out}", records.len()),
             Err(e) => {
                 eprintln!("gic_onset_detector: {out} write void: {e}");

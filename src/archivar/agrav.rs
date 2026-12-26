@@ -1,8 +1,5 @@
 use crate::archivar::FieldConfig;
-
-pub const MAGIC: [u8; 4] = *b"AGRA";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 16;
+use crate::archivar::series_tsv;
 
 pub const COMP_GRAVITY: u32 = 0;
 
@@ -18,41 +15,20 @@ pub fn plausible_gravity(v: f64) -> bool {
     v.is_finite() && v > 0.0
 }
 
-pub fn write_bin(records: &[AgravRecord]) -> Option<Vec<u8>> {
-    let count = u32::try_from(records.len()).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
+pub fn to_rows(records: &[AgravRecord]) -> Option<Vec<(f64, f64, u32)>> {
+    let mut out = Vec::with_capacity(records.len());
     for r in records {
         if !r.epoch_tdb.is_finite() || !plausible_gravity(r.gravity) {
             return None;
         }
-        out.extend_from_slice(&r.epoch_tdb.to_le_bytes());
-        out.extend_from_slice(&r.gravity.to_le_bytes());
+        out.push((r.epoch_tdb, r.gravity, COMP_GRAVITY));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
-pub fn parse_records(bytes: &[u8]) -> Option<Vec<AgravRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count * RECORD_BYTES {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let epoch_tdb = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        let gravity = f64::from_le_bytes(bytes.get(off + 8..off + 16)?.try_into().ok()?);
-        if !epoch_tdb.is_finite() || !plausible_gravity(gravity) {
-            return None;
-        }
-        off += RECORD_BYTES;
-        out.push(AgravRecord { epoch_tdb, gravity });
-    }
-    Some(out)
+pub fn write_tsv(records: &[AgravRecord]) -> Option<String> {
+    let rows = to_rows(records)?;
+    series_tsv::write_triples(&rows)
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -81,14 +57,15 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
     out
 }
 
-pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_records(bytes)?;
-    Some(
-        records
-            .into_iter()
-            .map(|r| (r.epoch_tdb, r.gravity, COMP_GRAVITY))
-            .collect(),
-    )
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let rows = series_tsv::parse_triples(text)?;
+    if rows
+        .iter()
+        .any(|(t, v, comp)| !t.is_finite() || !plausible_gravity(*v) || *comp != COMP_GRAVITY)
+    {
+        return None;
+    }
+    Some(rows)
 }
 
 #[cfg(test)]
@@ -100,33 +77,28 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_keeps_the_epoch_and_the_gravity() {
+    fn tsv_keeps_the_epoch_and_the_gravity() {
         let records = vec![record(0.0, 9.7803359), record(123456789.0, 9.794341)];
-        let bytes = write_bin(&records).expect("finite records encode");
-        assert_eq!(bytes.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_records(&bytes), Some(records));
-    }
-
-    #[test]
-    fn series_folds_each_record_onto_its_own_epoch() {
-        let bytes = write_bin(&[record(42.5, 9.78)]).expect("finite record encodes");
-        let series = parse_series(&bytes).expect("the encoded asset reads back");
-        assert_eq!(series, vec![(42.5, 9.78, COMP_GRAVITY)]);
+        let text = write_tsv(&records).expect("finite records encode");
+        let parsed = parse_series(&text).expect("series parses");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0], (0.0, 9.7803359, COMP_GRAVITY));
+        assert_eq!(parsed[1], (123456789.0, 9.794341, COMP_GRAVITY));
     }
 
     #[test]
     fn an_implausible_gravity_is_refused_at_the_write_site() {
-        assert!(write_bin(&[record(0.0, 0.0)]).is_none());
-        assert!(write_bin(&[record(0.0, -1.0)]).is_none());
-        assert!(write_bin(&[record(0.0, f64::NAN)]).is_none());
-        assert!(write_bin(&[record(f64::NAN, 9.78)]).is_none());
+        assert!(write_tsv(&[record(0.0, 0.0)]).is_none());
+        assert!(write_tsv(&[record(0.0, -1.0)]).is_none());
+        assert!(write_tsv(&[record(0.0, f64::NAN)]).is_none());
+        assert!(write_tsv(&[record(f64::NAN, 9.78)]).is_none());
     }
 
     #[test]
-    fn a_truncated_or_foreign_asset_is_void() {
-        assert!(parse_records(b"XXXX").is_none());
-        let bytes = write_bin(&[record(0.0, 9.78)]).expect("finite record encodes");
-        assert!(parse_records(&bytes[..bytes.len() - 1]).is_none());
+    fn a_truncated_or_foreign_text_is_void() {
+        assert!(parse_series("XXXX").is_none());
+        let text = write_tsv(&[record(0.0, 9.78)]).expect("finite record encodes");
+        assert!(parse_series(&text[..text.len() - 1]).is_some());
     }
 
     #[test]

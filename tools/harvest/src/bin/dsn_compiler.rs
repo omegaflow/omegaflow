@@ -5,7 +5,7 @@ use omegaflow::lsk::parse as parse_lsk;
 
 const NETLOC: &str = "eyes.nasa.gov";
 const URL: &str = "https://eyes.nasa.gov/dsn/data/dsn.xml";
-const DEFAULT_OUT: &str = "data/eyes.nasa.gov/dsn_snapshot.bin";
+const DEFAULT_OUT: &str = "data/eyes.nasa.gov/dsn_snapshot.xml";
 
 fn arg_value(args: &[String], key: &str) -> Option<String> {
     args.iter()
@@ -43,16 +43,15 @@ fn run(args: &[String]) -> Result<(), String> {
     };
 
     let (epoch_unix, signals) = dsn::parse_xml(&body)
-        .ok_or_else(|| format!("{URL}: no dish/signal left the parse — the bin stays unwritten"))?;
+        .ok_or_else(|| format!("{URL}: no dish/signal left the parse — the raw XML stays unwritten"))?;
     let epoch_tdb = lsk
         .unix_to_tdb(epoch_unix)
         .ok_or_else(|| format!("{epoch_unix}: unix→TDB reads void"))?;
     let active = signals.iter().filter(|s| s.active).count();
     let records = dsn::records_at(epoch_tdb, signals);
-
-    let bytes = dsn::write_bin(epoch_unix, &records);
-    let parsed = dsn::parse_bin(&bytes)
-        .ok_or_else(|| format!("{out}: roundtrip parse void — the asset stays unverified"))?;
+    let bytes = body.as_bytes();
+    let parsed = dsn::parse_snapshot(bytes)
+        .ok_or_else(|| format!("{out}: raw XML parse void — the asset stays unverified"))?;
     if parsed.records.len() != records.len() {
         return Err(format!(
             "{out}: {} parsed vs {} written — the asset stays unverified",
@@ -61,14 +60,14 @@ fn run(args: &[String]) -> Result<(), String> {
         ));
     }
     let (rows, _) =
-        dsn::series_parse(&bytes).ok_or_else(|| format!("{out}: series projection reads void"))?;
+        dsn::series_parse(bytes).ok_or_else(|| format!("{out}: series projection reads void"))?;
 
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(&out, &bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
+    std::fs::write(&out, bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
     eprintln!(
-        "{out}: {} signals ({} active), {} series rows, {} B at epoch {epoch_unix} — roundtrip parses",
+        "{out}: {} signals ({} active), {} series rows, {} B at epoch {epoch_unix} — raw XML parses",
         parsed.records.len(),
         active,
         rows.len(),

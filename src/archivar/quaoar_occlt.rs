@@ -1,9 +1,5 @@
 use super::*;
 
-pub const MAGIC: [u8; 4] = *b"QAO1";
-
-pub const SAMPLE_BYTES: usize = 24;
-
 pub const COMP_FLUX: u32 = 1;
 pub const COMP_MODEL: u32 = 2;
 pub const COMP_GHOST: u32 = 3;
@@ -261,52 +257,44 @@ pub fn to_recs(samples: &[QuaoarSample], site: u32) -> Vec<QuaoarRec> {
     out
 }
 
-pub fn write_bin(records: &[QuaoarRec]) -> Option<Vec<u8>> {
-    let mut buf = Vec::with_capacity(8 + records.len() * SAMPLE_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        if !r.tdb.is_finite() || !r.val.is_finite() || r.comp > COMP_GHOST {
-            return None;
-        }
-        buf.extend_from_slice(&r.tdb.to_le_bytes());
-        buf.extend_from_slice(&r.val.to_le_bytes());
-        buf.extend_from_slice(&r.comp.to_le_bytes());
-        buf.extend_from_slice(&r.site.to_le_bytes());
+pub fn parse_zip_records(data: &[u8], lsk: &LeapSeconds) -> Option<Vec<QuaoarRec>> {
+    let entries = zip_entries(data)?;
+    let mut records = Vec::new();
+    for e in &entries {
+        let Some(("lc", date, site)) = parse_filename(&e.name) else {
+            continue;
+        };
+        let Some(midnight) = date_midnight_unix(date) else {
+            continue;
+        };
+        let Some(raw) = zip_extract(data, e) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&raw);
+        let Some(samples) = parse_light_curve(&text, midnight, lsk) else {
+            continue;
+        };
+        records.extend(to_recs(&samples, site_code(site)));
     }
-    Some(buf)
+    if records.is_empty() {
+        return None;
+    }
+    records.sort_by(|a, b| {
+        a.tdb
+            .total_cmp(&b.tdb)
+            .then(a.site.cmp(&b.site))
+            .then(a.comp.cmp(&b.comp))
+    });
+    Some(records)
 }
 
-pub fn parse_bin(data: &[u8]) -> Option<Vec<QuaoarRec>> {
-    if data.len() < 8 || data[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + n * SAMPLE_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let f64_at = |o: usize| {
-            data.get(o..o + 8)
-                .and_then(|b| b.try_into().ok())
-                .map(f64::from_le_bytes)
-        };
-        let tdb = f64_at(off)?;
-        let val = f64_at(off + 8)?;
-        let comp = u32::from_le_bytes(data.get(off + 16..off + 20)?.try_into().ok()?);
-        let site = u32::from_le_bytes(data.get(off + 20..off + 24)?.try_into().ok()?);
-        if !tdb.is_finite() || !val.is_finite() || comp > COMP_GHOST {
-            return None;
-        }
-        out.push(QuaoarRec {
-            tdb,
-            val,
-            comp,
-            site,
-        });
-        off += SAMPLE_BYTES;
+pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let lsk = crate::archivar::embedded_lsk()?;
+    let records = parse_zip_records(data, &lsk)?;
+    let mut out = Vec::with_capacity(records.len());
+    for r in records {
+        let comp = (r.site << 8) | r.comp;
+        out.push((r.tdb, r.val, comp));
     }
     Some(out)
 }
@@ -462,34 +450,13 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_and_rejections() {
-        let recs = vec![
-            QuaoarRec {
-                tdb: 8.0e8,
-                val: 1.02,
-                comp: COMP_FLUX,
-                site: site_code("SOAR"),
-            },
-            QuaoarRec {
-                tdb: 8.0e8 + 10.0,
-                val: 0.98,
-                comp: COMP_MODEL,
-                site: site_code("SOAR"),
-            },
-        ];
-        let bytes = write_bin(&recs).unwrap();
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[1].val, 0.98);
-        assert_eq!(parsed[0].comp, COMP_FLUX);
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"QAO1abc").is_none());
-        let bad = vec![QuaoarRec {
-            tdb: f64::NAN,
-            val: 1.0,
-            comp: COMP_FLUX,
-            site: 0,
-        }];
-        assert!(write_bin(&bad).is_none());
+    fn raw_zip_records_carry_light_curves_and_reject_foreign() {
+        let zip = tiny_zip("data/20110211_Scaggsville.txt", b"0 100.0 1.02 0.98 0.01\n");
+        let recs = parse_zip_records(&zip, &lsk()).expect("raw zip parses");
+        assert_eq!(recs.len(), 3);
+        assert_eq!(recs[0].comp, COMP_FLUX);
+        assert_eq!(recs[0].val, 1.02);
+        assert!(parse_zip_records(b"X", &lsk()).is_none());
+        assert!(parse_zip_records(b"QAO1abc", &lsk()).is_none());
     }
 }

@@ -6,10 +6,10 @@ use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800};
 use omegaflow::te::{gaussian, phase_randomized_surrogate, silverman, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
-const OMNI2_CDN: &str = "ssd.jpl.nasa.gov/omni2_serie.bin";
-const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.tsv";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.txt";
+const OMNI2_CDN: &str = "ssd.jpl.nasa.gov/omni2_serie.tsv";
+const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.csv";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const LAGS: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -325,18 +325,18 @@ fn main() {
         "Channels: F10.7-Penticton, GOES XRSA (0,05–0,4 nm), XRSB (0,1–0,8 nm), Lyman-α 121,6 nm, IMF-Bz, Density — daily means each; EUV-304/284 stay live-only (7-day feed, minute scale): the NCEI science product carries 304 dead (irr_304_1nm = NaN over 2009–2020) and 284 not at all — no historical series, named gap."
     );
 
-    let goes_bytes = load_bin("goes_xrs.bin", GOES_CDN, arg_value(&args, "--goes-bin"));
+    let goes_bytes = load_bin("goes_xrs.tsv", GOES_CDN, arg_value(&args, "--goes-bin"));
     let f107_bytes = load_bin(
-        "f107_penticton.bin",
+        "f107_penticton.csv",
         F107_CDN,
         arg_value(&args, "--f107-bin"),
     );
     let omni2_bytes = load_bin(
-        "omni2_serie.bin",
+        "omni2_serie.tsv",
         OMNI2_CDN,
         arg_value(&args, "--omni2-bin"),
     );
-    let euvs_bytes = load_bin("goes_euvs.bin", EUVS_CDN, arg_value(&args, "--euvs-bin"));
+    let euvs_bytes = load_bin("goes_euvs.csv", EUVS_CDN, arg_value(&args, "--euvs-bin"));
     let (Some(goes_bytes), Some(f107_bytes), Some(omni2_bytes), Some(euvs_bytes)) =
         (goes_bytes, f107_bytes, omni2_bytes, euvs_bytes)
     else {
@@ -345,31 +345,31 @@ fn main() {
         );
         return;
     };
-    let goes_records = match goes::parse_bin(&goes_bytes) {
+    let goes_records = match std::str::from_utf8(&goes_bytes).ok().and_then(goes::parse_tsv) {
         Some(r) => r,
         None => {
-            println!("goes_xrs.bin carries no GXS1 contract — the channel stays unmeasured");
+            println!("goes_xrs.tsv carries no GXS1 contract — the channel stays unmeasured");
             return;
         }
     };
-    let f107_records = match f107::parse_bin(&f107_bytes) {
+    let f107_records = match f107::parse_days(&f107_bytes) {
         Some(r) => r,
         None => {
-            println!("f107_penticton.bin carries no F107 contract — the channel stays unmeasured");
+            println!("f107_penticton.csv carries no F107 contract — the channel stays unmeasured");
             return;
         }
     };
-    let omni2_records = match omni2::parse_bin(&omni2_bytes) {
+    let omni2_records = match omni2::parse_tsv(&omni2_bytes) {
         Some(r) => r,
         None => {
-            println!("omni2_serie.bin carries no OMN1 contract — the channel stays unmeasured");
+            println!("omni2_serie.tsv carries no OMN1 contract — the channel stays unmeasured");
             return;
         }
     };
-    let euvs_records = match euvs::parse_bin(&euvs_bytes) {
+    let euvs_records = match euvs::parse_series(&euvs_bytes) {
         Some(r) => r,
         None => {
-            println!("goes_euvs.bin carries no GEUV contract — the channel stays unmeasured");
+            println!("goes_euvs.csv carries no GEUV contract — the channel stays unmeasured");
             return;
         }
     };

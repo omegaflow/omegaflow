@@ -1,13 +1,13 @@
+use omegaflow::archivar::text_table;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsColumn, FitsHeader, FitsTable};
-use omegaflow_harvest::table::{Table, arg_or, emit, has_flag, load_source, stat};
+use omegaflow_harvest::table::{Table, arg_or, has_flag, load_source, stat};
 
-const MAGIC: [u8; 4] = *b"4LAC";
 const NETLOC: &str = "fermi.gsfc.nasa.gov";
 const FORMAT: &str = "fermi_4lac";
 const COMPILER: &str = "tools/harvest/src/bin/fermi_4lac_compiler.rs";
 const DEFAULT_URL: &str = "https://fermi.gsfc.nasa.gov/ssc/data/access/lat/4LACDR3/table_4LAC.fits";
-const DEFAULT_OUT: &str = "fermi_4lac.bin";
+const DEFAULT_OUT: &str = "fermi_4lac.tsv";
 
 const FIELDS: &[(&str, &[&str])] = &[
     ("ra", &["RAJ2000"]),
@@ -103,9 +103,36 @@ fn main() {
     }
     let out = arg_or(&args, "--out", DEFAULT_OUT);
     let netloc = arg_or(&args, "--netloc", NETLOC);
-    if !emit(&src, &out, &out_table, MAGIC, &netloc, FORMAT, COMPILER) {
+    let text = match text_table::write_table(&out_table.names, &out_table.rows) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    let parsed = text_table::parse_table(&text);
+    match parsed {
+        Some((names, rows)) if names == out_table.names && rows == out_table.rows => {}
+        _ => {
+            eprintln!("{out}: roundtrip parse differs — the asset stays unwritten");
+            std::process::exit(1);
+        }
+    }
+    if std::fs::write(&out, &text).is_err() {
+        eprintln!("write {out} returned void");
         std::process::exit(1);
     }
+    eprintln!(
+        "{out}: {} rows, {} columns, {} B, sha256 {}",
+        out_table.rows.len(),
+        out_table.names.len(),
+        text.len(),
+        omegaflow::archivar::sha256::sha256_hex(text.as_bytes())
+    );
+    println!("url local/{netloc}/{out}");
+    println!("origin {src}");
+    println!("compiler {COMPILER}");
+    println!("format {FORMAT}");
     if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }

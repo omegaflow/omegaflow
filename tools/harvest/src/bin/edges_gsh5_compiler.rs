@@ -1,7 +1,7 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Hdf5Datatype, Hdf5Layout, LazyHdf5, decode_f64};
-use omegaflow::spectral::{parse_spectral_bin, write_spectral_bin};
+use omegaflow::spectral::{parse_spectral_csv, write_spectral_csv};
 use std::cell::Cell;
 use std::fs::File;
 #[cfg(unix)]
@@ -9,7 +9,7 @@ use std::os::unix::fs::FileExt;
 use std::process::Command;
 
 const NETLOC: &str = "galileo.sese.asu.edu";
-const DEFAULT_OUT: &str = "edges_raw_spectrum.bin";
+const DEFAULT_OUT: &str = "edges_raw_spectrum.csv";
 const DEFAULT_CHUNK: usize = 16;
 const BASE_BYTES: u64 = 1_048_576;
 
@@ -139,7 +139,7 @@ fn http_read(url: &str, start: u64, len: u64) -> Result<Vec<u8>, String> {
         .and_then(|v| v.checked_sub(1))
         .ok_or("http range overflow")?;
     let path = omegaflow::temp_path(&format!(
-        "edges_gsh5_range_{}_{}_{}.bin",
+        "edges_gsh5_range_{}_{}_{}.csv",
         std::process::id(),
         start,
         len
@@ -448,14 +448,15 @@ fn read_gsh5(source: &Source, opts: &Options) -> Result<(f64, Vec<(f64, f64, f64
 
 fn run(source: &Source, opts: &Options, out: &str) -> Result<usize, String> {
     let (epoch, bins) = read_gsh5(source, opts)?;
-    let bytes = write_spectral_bin(epoch, &bins);
-    std::fs::write(out, &bytes).map_err(|e| format!("write {out}: {e}"))?;
-    match parse_spectral_bin(&bytes) {
+    let text = write_spectral_csv(epoch, &bins)
+        .ok_or_else(|| format!("{out}: CSV write returned void"))?;
+    std::fs::write(out, &text).map_err(|e| format!("write {out}: {e}"))?;
+    match parse_spectral_csv(&text) {
         Some((parsed_epoch, parsed)) => {
             eprintln!(
                 "{out}: {} bins, epoch {parsed_epoch} — roundtrip parses ({} B)",
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
         None => return Err(format!("{out}: roundtrip parse void")),

@@ -1,12 +1,10 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::mariner_rst;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::{gunzip, tar_members};
 use omegaflow::lsk::days_from_civil;
 
 const NETLOC: &str = "spdf.gsfc.nasa.gov";
-const FORMAT: &str = "mariner_rst";
 const URL: &str = "https://spdf.gsfc.nasa.gov/pub/data/mariner/mariner6/celestial_mechanics/2_way_doppler_radio_tracking/PSCM-00017_DD005408_05-MAR-69.tar";
 
 const HEADER_RECORDS: usize = 3;
@@ -168,9 +166,12 @@ fn sp_odg_record_observables(record: &[u64]) -> Vec<(f64, f64, u32)> {
 fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let sp = args.iter().any(|a| a == "--sp");
-    let out = match arg_value(args, "--out-bin") {
+    let out = match arg_value(args, "--out").or_else(|| arg_value(args, "--out-bin")) {
+        Some(v) if v.ends_with(".bin") => {
+            return Err(format!("{v}: a .bin derivative is refused; keep the raw tar"))
+        }
         Some(v) => v,
-        None => "mariner_rst.bin".to_string(),
+        None => "mariner_rst.tar".to_string(),
     };
 
     let raw = match arg_value(args, "--in") {
@@ -254,19 +255,16 @@ fn run(args: &[String]) -> Result<(), String> {
         }
     }
     if rows.is_empty() {
-        return Err("no observables parsed — the bin stays unwritten (0 honored)".to_string());
+        return Err("no observables parsed — the raw tar stays unwritten (0 honored)".to_string());
     }
-    let bin = mariner_rst::write_bin(&rows);
-    if mariner_rst::parse_bin(&bin).is_none() {
-        return Err(format!("{out}: roundtrip parse void"));
-    }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out} returned void: {e}"))?;
+    std::fs::write(&out, &raw).map_err(|e| format!("write {out} returned void: {e}"))?;
     let t_min = rows.iter().map(|r| r.0).fold(f64::INFINITY, f64::min);
     let t_max = rows.iter().map(|r| r.0).fold(f64::NEG_INFINITY, f64::max);
     eprintln!(
-        "{out}: {} observables, t [{t_min:.0}..{t_max:.0}] unix, format {FORMAT}, sha256 {}",
+        "{out}: {} observables, t [{t_min:.0}..{t_max:.0}] unix, raw {} byte(s), sha256 {}",
         rows.len(),
-        sha256_hex(&bin)
+        raw.len(),
+        sha256_hex(&raw)
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         return Err(format!("{out}: CDN upload returned void"));
@@ -279,7 +277,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: mariner_rst_compiler [--in <F1.DAT|tar>] [--out-bin <name>] [--sp] [--ci-mode]"
+            "usage: mariner_rst_compiler [--in <F1.DAT|tar>] [--out <name.tar>] [--sp] [--ci-mode]"
         );
         std::process::exit(2);
     }

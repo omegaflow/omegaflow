@@ -6,11 +6,11 @@ use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::archivar::omni2::{self, COMP_BZ, COMP_N1800};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 
-const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
-const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.bin";
-const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
-const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.tsv";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.txt";
+const OMNI2_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie.tsv";
+const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.tsv";
+const EUVS_CDN: &str = "ssd.jpl.nasa.gov/goes_euvs.csv";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
@@ -42,7 +42,6 @@ const AIA_BANDS: [(u32, &str); 7] = [
     (6, "335A"),
     (0, "94A"),
 ];
-const AIA_MAGIC: [u8; 4] = *b"AIA1";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -151,48 +150,21 @@ fn read_aia_lines(path: &str) -> Vec<(f64, f64, u32)> {
     let Ok(bytes) = std::fs::read(path) else {
         return Vec::new();
     };
-    if bytes.len() < 8 || bytes[0..4] != AIA_MAGIC {
-        return Vec::new();
+    match omegaflow::archivar::aia::parse_csv(&bytes) {
+        Some(rows) => rows,
+        None => Vec::new(),
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let o = 8 + i * 20;
-        let Some(t) = bytes
-            .get(o..o + 8)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(v) = bytes
-            .get(o + 8..o + 16)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(idx) = bytes
-            .get(o + 16..o + 20)
-            .and_then(|b| b.try_into().ok())
-            .map(u32::from_le_bytes)
-        else {
-            continue;
-        };
-        out.push((t, v, idx));
-    }
-    out
 }
 
 fn load_aia(year: u32) -> Vec<(f64, f64, u32)> {
     let mut all = Vec::new();
     if year == 2014 {
         for m in 1..=12 {
-            let p = format!("sources/jsoc.stanford.edu/aia2014_{:02}.bin", m);
+            let p = format!("sources/jsoc.stanford.edu/aia2014_{:02}.csv", m);
             all.extend(read_aia_lines(&p));
         }
     } else {
-        let p = format!("sources/jsoc.stanford.edu/aia{}_fullyear.bin", year);
+        let p = format!("sources/jsoc.stanford.edu/aia{}_fullyear.csv", year);
         all.extend(read_aia_lines(&p));
     }
     all
@@ -240,27 +212,27 @@ fn main() {
         N_SURR
     );
 
-    let goes_bytes = load_bin("goes_xrs.bin", GOES_CDN, arg_value(&args, "--goes-bin"));
+    let goes_bytes = load_bin("goes_xrs.tsv", GOES_CDN, arg_value(&args, "--goes-bin"));
     let f107_bytes = load_bin(
-        "f107_penticton.bin",
+        "f107_penticton.csv",
         F107_CDN,
         arg_value(&args, "--f107-bin"),
     );
     let omni2_bytes = load_bin(
-        "omni2_serie.bin",
+        "omni2_serie.tsv",
         OMNI2_CDN,
         arg_value(&args, "--omni2-bin"),
     );
     let omni2_1h_bytes = if grain == "hourly" {
         load_bin(
-            "omni2_serie_1h.bin",
+            "omni2_serie_1h.tsv",
             OMNI2_1H_CDN,
             arg_value(&args, "--omni2-1h-bin"),
         )
     } else {
         None
     };
-    let euvs_bytes = load_bin("goes_euvs.bin", EUVS_CDN, arg_value(&args, "--euvs-bin"));
+    let euvs_bytes = load_bin("goes_euvs.csv", EUVS_CDN, arg_value(&args, "--euvs-bin"));
 
     let Some(lsk) = embedded_lsk() else {
         eprintln!("embedded LSK absent — the TDB axes stay unconverted");
@@ -268,23 +240,25 @@ fn main() {
     };
 
     let goes_records = match &goes_bytes {
-        Some(b) => parsed_or_absent("goes", b, goes::parse_bin),
+        Some(b) => parsed_or_absent("goes", b, |raw| {
+            std::str::from_utf8(raw).ok().and_then(goes::parse_tsv)
+        }),
         None => Vec::new(),
     };
     let f107_records = match &f107_bytes {
-        Some(b) => parsed_or_absent("f107", b, f107::parse_bin),
+        Some(b) => parsed_or_absent("f107", b, f107::parse_days),
         None => Vec::new(),
     };
     let omni2_records = match &omni2_bytes {
-        Some(b) => parsed_or_absent("omni2", b, omni2::parse_bin),
+        Some(b) => parsed_or_absent("omni2", b, omni2::parse_tsv),
         None => Vec::new(),
     };
     let omni2_1h_records = match &omni2_1h_bytes {
-        Some(b) => parsed_or_absent("omni2-1h", b, omni2::parse_bin),
+        Some(b) => parsed_or_absent("omni2-1h", b, omni2::parse_tsv),
         None => Vec::new(),
     };
     let euvs_records = match &euvs_bytes {
-        Some(b) => parsed_or_absent("euvs", b, euvs::parse_bin),
+        Some(b) => parsed_or_absent("euvs", b, euvs::parse_series),
         None => Vec::new(),
     };
 

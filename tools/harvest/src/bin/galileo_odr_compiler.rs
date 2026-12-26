@@ -6,7 +6,6 @@ use omegaflow::galileo_odr::{HEADER_BYTES, header, record, record_stride, stride
 const BASE: &str = "https://pds-ppi.igpp.ucla.edu/annex/";
 const GOJ: &str = "GO-J-RSS-1-ODR-V1.0";
 const GOJS: &str = "GO-JS-RSS-1-ODR-V1.0";
-const ENTRY: usize = 96;
 
 struct Source {
     name: &'static str,
@@ -134,68 +133,6 @@ fn sample_rate(bytes: &[u8]) -> Option<u16> {
     Some((bytes[158] as u16) << 8 | bytes[159] as u16)
 }
 
-fn write_odr_bin(files: &[FileBytes]) -> Vec<u8> {
-    let count = files.len();
-    let data_start = 8 + count * ENTRY;
-    let mut bin = vec![0u8; data_start];
-    bin[0..4].copy_from_slice(b"GODR");
-    bin[4..8].copy_from_slice(&(count as u32).to_le_bytes());
-    let mut offset = data_start as u64;
-    for (i, f) in files.iter().enumerate() {
-        let base = 8 + i * ENTRY;
-        let nameb = f.name.as_bytes();
-        let n = nameb.len().min(32);
-        bin[base..base + n].copy_from_slice(&nameb[..n]);
-        bin[base + 32..base + 64].copy_from_slice(&f.sha256);
-        bin[base + 64..base + 68].copy_from_slice(&f.record_count.to_le_bytes());
-        bin[base + 68..base + 70].copy_from_slice(&f.sample_rate.to_le_bytes());
-        bin[base + 72..base + 80].copy_from_slice(&offset.to_le_bytes());
-        bin[base + 80..base + 88].copy_from_slice(&(f.bytes.len() as u64).to_le_bytes());
-        offset += f.bytes.len() as u64;
-    }
-    for f in files {
-        bin.extend_from_slice(&f.bytes);
-    }
-    bin
-}
-
-fn parse_odr_bin(data: &[u8]) -> Option<Vec<FileBytes>> {
-    if data.len() < 8 || &data[0..4] != b"GODR" {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() < 8 + count * ENTRY {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * ENTRY;
-        let name_end = data[base..base + 32]
-            .iter()
-            .position(|b| *b == 0)
-            .unwrap_or(32);
-        let name = String::from_utf8(data[base..base + name_end].to_vec()).ok()?;
-        let mut sha256 = [0u8; 32];
-        sha256.copy_from_slice(&data[base + 32..base + 64]);
-        let record_count = u32::from_le_bytes(data[base + 64..base + 68].try_into().ok()?);
-        let sample_rate = u16::from_le_bytes(data[base + 68..base + 70].try_into().ok()?);
-        let data_offset = u64::from_le_bytes(data[base + 72..base + 80].try_into().ok()?) as usize;
-        let data_length = u64::from_le_bytes(data[base + 80..base + 88].try_into().ok()?) as usize;
-        if data_offset + data_length > data.len() {
-            return None;
-        }
-        let bytes = data[data_offset..data_offset + data_length].to_vec();
-        out.push(FileBytes {
-            name,
-            bytes,
-            record_count,
-            sample_rate,
-            sha256,
-        });
-    }
-    Some(out)
-}
-
 fn gate(bytes: &[u8], src: &Source) -> Result<FileBytes, String> {
     let Some(stride) = record_stride(bytes) else {
         return Err(format!("{}: record stride void", src.name));
@@ -229,19 +166,6 @@ fn gate(bytes: &[u8], src: &Source) -> Result<FileBytes, String> {
     })
 }
 
-fn roundtrip_holds(bin: &[u8]) -> bool {
-    let Some(parsed) = parse_odr_bin(bin) else {
-        return false;
-    };
-    parsed.iter().all(|f| {
-        let Some(stride) = record_stride(&f.bytes) else {
-            return false;
-        };
-        f.record_count as usize == f.bytes.len() / stride
-            && sha256_hex(&f.bytes) == hex_string(&f.sha256)
-    })
-}
-
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -249,7 +173,7 @@ fn main() {
     let probe = args.iter().any(|a| a == "--probe");
     let out = match arg_value(&args, "--out") {
         Some(path) => path,
-        None => "sources/pds-ppi.igpp.ucla.edu/galileo_odr.bin".to_string(),
+        None => "sources/pds-ppi.igpp.ucla.edu/galileo_odr".to_string(),
     };
     let dir = arg_value(&args, "--dir");
 
@@ -331,27 +255,43 @@ fn main() {
         }
         files.push(f);
     }
-    let bin = write_odr_bin(&files);
-    if !roundtrip_holds(&bin) {
-        eprintln!("{out}: roundtrip void — the asset stays unwritten (0 honored)");
+    std::fs::create_dir_all(&out).ok();
+    let mut manifest = String::new();
+    let mut total_bytes = 0usize;
+    for f in &files {
+        let path = format!("{out}/{}", f.name);
+        if std::fs::write(&path, &f.bytes).is_err() {
+            eprintln!("write {path} returned void");
+            std::process::exit(1);
+        }
+        let Some(stride) = record_stride(&f.bytes) else {
+            eprintln!("{path}: record stride void");
+            std::process::exit(1);
+        };
+        if f.record_count as usize != f.bytes.len() / stride {
+            eprintln!("{path}: record count differs");
+            std::process::exit(1);
+        }
+        if sha256_hex(&f.bytes) != hex_string(&f.sha256) {
+            eprintln!("{path}: provenance hash differs");
+            std::process::exit(1);
+        }
+        manifest.push_str(&format!("{} {}\n", f.name, hex_string(&f.sha256)));
+        total_bytes += f.bytes.len();
+        if ci_mode && !keep_local("pds-ppi.igpp.ucla.edu", &path) {
+            std::process::exit(1);
+        }
+    }
+    let manifest_path = format!("{out}/manifest.txt");
+    if std::fs::write(&manifest_path, manifest.as_bytes()).is_err() {
+        eprintln!("write {manifest_path} returned void");
         std::process::exit(1);
     }
-    if let Some(p) = std::path::Path::new(&out).parent() {
-        let _ = std::fs::create_dir_all(p);
-    }
-    if std::fs::write(&out, &bin).is_err() {
-        eprintln!("write {out} returned void");
-        std::process::exit(1);
-    }
-    let total_bytes: usize = files.iter().map(|f| f.bytes.len()).sum();
     eprintln!(
-        "{out}: {} ODR files packaged ({} bytes), roundtrip holds",
+        "{out}: {} raw ODR files ({} bytes) written",
         files.len(),
         total_bytes
     );
-    if ci_mode && !keep_local("pds-ppi.igpp.ucla.edu", &out) {
-        std::process::exit(1);
-    }
 }
 
 #[cfg(test)]
@@ -406,20 +346,10 @@ mod tests {
     }
 
     #[test]
-    fn odr_bin_roundtrips() {
+    fn raw_odr_records_stay_addressable() {
         let a = sample_file("63131033.ODR", 3);
-        let b = sample_file("JS_70571407.ODR", 5);
-        let bin = write_odr_bin(&[a, b]);
-        let parsed = parse_odr_bin(&bin).unwrap();
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].name, "63131033.ODR");
-        assert_eq!(parsed[0].record_count, 3);
-        assert_eq!(parsed[0].sample_rate, 1250);
-        assert_eq!(parsed[0].bytes.len(), 3 * RECORD_BYTES);
-        assert_eq!(sha256_hex(&parsed[0].bytes), hex_string(&parsed[0].sha256));
-        assert_eq!(parsed[1].name, "JS_70571407.ODR");
-        assert_eq!(parsed[1].bytes.len(), 5 * RECORD_BYTES);
-        assert!(parse_odr_bin(b"X").is_none());
+        assert_eq!(record_stride(&a.bytes), Some(RECORD_BYTES));
+        assert_eq!(a.record_count as usize, a.bytes.len() / RECORD_BYTES);
     }
 
     #[test]
@@ -461,24 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_holds_for_valid_bin() {
-        let a = sample_file("63131033.ODR", 3);
-        let b = sample_file("JS_70571407.ODR", 5);
-        let bin = write_odr_bin(&[a, b]);
-        assert!(roundtrip_holds(&bin));
-    }
-
-    #[test]
-    fn roundtrip_voids_on_corruption() {
-        let a = sample_file("63131033.ODR", 3);
-        let mut bin = write_odr_bin(&[a]);
-        let last = bin.len() - 1;
-        bin[last] ^= 0xff;
-        assert!(!roundtrip_holds(&bin));
-    }
-
-    #[test]
-    fn gate_and_roundtrip_hold_short_records() {
+    fn gate_holds_short_records() {
         let bytes = sample_short_file("90320204.ODR", 3).bytes;
         let sha = Box::leak(sha256_hex(&bytes).into_boxed_str());
         let src = Source {
@@ -490,7 +403,5 @@ mod tests {
         let f = gate(&bytes, &src).unwrap();
         assert_eq!(f.record_count, 3);
         assert_eq!(f.sample_rate, 200);
-        let bin = write_odr_bin(&[f]);
-        assert!(roundtrip_holds(&bin));
     }
 }

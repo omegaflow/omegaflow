@@ -1,4 +1,5 @@
 use omegaflow::archivar::pds4::{XElem, parse_xml};
+use omegaflow::archivar::series_tsv;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{LeapSeconds, embedded_lsk, parse_iso_tdb, pds4_img, vnrd};
 use omegaflow::cdn::{
@@ -113,16 +114,8 @@ fn record_of(epoch: f64, mean: Option<f64>, comp: u32) -> Option<(f64, f64, u32)
     mean.map(|value| (epoch, value, comp))
 }
 
-fn write_series(rows: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(vnrd::HEADER_BYTES + rows.len() * vnrd::REC_BYTES);
-    out.extend_from_slice(&vnrd::MAGIC);
-    out.extend_from_slice(&(rows.len() as u32).to_le_bytes());
-    for &(t, v, comp) in rows {
-        out.extend_from_slice(&t.to_le_bytes());
-        out.extend_from_slice(&v.to_le_bytes());
-        out.extend_from_slice(&comp.to_le_bytes());
-    }
-    out
+fn write_series(rows: &[(f64, f64, u32)]) -> Option<String> {
+    series_tsv::write_triples(rows)
 }
 
 fn arg_values(args: &[String], name: &str) -> Vec<String> {
@@ -147,7 +140,7 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 
 fn usage() {
     eprintln!(
-        "usage: venus_radar_compiler [--input <product.img>]... [--dir <directory>]... --output <series.bin> [--ci-mode]\n\
+        "usage: venus_radar_compiler [--input <product.img>]... [--dir <directory>]... --output <series.tsv> [--ci-mode]\n\
          one invocation bundles the level-2 Venus radar products into one VNRD asset:\n\
          t = the label epoch (TDB), v = the whole-map mean, comp = inc (0) | ocp (1) | scp (2)"
     );
@@ -223,7 +216,7 @@ fn main() {
         std::process::exit(2);
     }
     let Some(output) = arg_value(&args, "--output") else {
-        eprintln!("venus_radar_compiler: --output <series.bin> is required");
+        eprintln!("venus_radar_compiler: --output <series.tsv> is required");
         usage();
         std::process::exit(2);
     };
@@ -305,16 +298,21 @@ fn main() {
         );
         std::process::exit(2);
     }
-    let bin = write_series(&rows);
-    let Some(back) = vnrd::parse_bin(&bin) else {
+    let Some(text) = write_series(&rows) else {
         eprintln!(
-            "venus_radar_compiler: the packed series does not read back — the asset stays unverified"
+            "venus_radar_compiler: a record is not finite — the TSV stays unwritten"
+        );
+        std::process::exit(1);
+    };
+    let Some(back) = vnrd::parse_series(&text) else {
+        eprintln!(
+            "venus_radar_compiler: the TSV series does not read back — the asset stays unverified"
         );
         std::process::exit(1);
     };
     if back != rows {
         eprintln!(
-            "venus_radar_compiler: the packed series differs on the roundtrip — the asset stays unverified"
+            "venus_radar_compiler: the TSV series differs on the roundtrip — the asset stays unverified"
         );
         std::process::exit(1);
     }
@@ -323,11 +321,11 @@ fn main() {
             let _ = std::fs::create_dir_all(parent);
         }
     }
-    if std::fs::write(&output, &bin).is_err() {
+    if std::fs::write(&output, &text).is_err() {
         eprintln!("venus_radar_compiler: write {output} void");
         std::process::exit(1);
     }
-    if ci_mode && let Err(message) = upload_vnrd(NETLOC, &output, &bin) {
+    if ci_mode && let Err(message) = upload_vnrd(NETLOC, &output, text.as_bytes()) {
         eprintln!("venus_radar_compiler: {message}");
         std::process::exit(1);
     }
@@ -339,7 +337,7 @@ fn main() {
     println!(
         "{output}: {} record(s), {} byte(s), roundtrip {} point(s)",
         rows.len(),
-        bin.len(),
+        text.len(),
         back.len()
     );
 }
@@ -452,7 +450,7 @@ mod tests {
     #[test]
     fn the_series_roundtrips_through_the_registered_reader() {
         let rows = vec![(1.0, 2.0, vnrd::COMP_INC), (3.0, 4.0, vnrd::COMP_OCP)];
-        let bin = write_series(&rows);
-        assert_eq!(vnrd::parse_bin(&bin), Some(rows));
+        let text = write_series(&rows).unwrap();
+        assert_eq!(vnrd::parse_series(&text), Some(rows));
     }
 }

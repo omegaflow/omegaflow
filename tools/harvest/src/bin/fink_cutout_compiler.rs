@@ -1,9 +1,6 @@
 use omegaflow::archivar::LeapSeconds;
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::fink_cutout::{
-    FORCE_EM, KERNEL_INVERSE_SQUARE, MAGIC, REC_BYTES, SLOT_EPOCH, SLOT_PRESENCE, SLOT_VAL, TAU_S,
-    TTL_S, write_bin,
-};
+use omegaflow::archivar::fink_cutout::{FORCE_EM, KERNEL_INVERSE_SQUARE, TAU_S, TTL_S};
 use omegaflow::archivar::fits::{FitsHeader, FitsImage, FitsWcs};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
@@ -11,7 +8,7 @@ use std::process::Command;
 
 const CUTOUT_ENDPOINT: &str = "https://api.lsst.fink-portal.org/api/v1/cutouts";
 const CDN_TAG: &str = "api.lsst.fink-portal.org";
-const ASSET: &str = "fink_cutout.bin";
+const ASSET: &str = "fink_cutout.fits";
 const KINDS: [&str; 3] = ["Science", "Template", "Difference"];
 const MJD_UNIX_EPOCH: f64 = 40587.0;
 const SECS_PER_DAY: f64 = 86400.0;
@@ -137,12 +134,17 @@ fn angular_step(
     }
 }
 
+struct CompiledCutout {
+    records: Vec<[f64; 26]>,
+    absent: usize,
+}
+
 fn pixel_record(pos: [f64; 3], val: Option<f64>, epoch: f64, extent: f64) -> [f64; 26] {
     let mut r = [0.0f64; 26];
     r[0] = pos[0];
     r[1] = pos[1];
     r[2] = pos[2];
-    r[SLOT_EPOCH] = epoch;
+    r[4] = epoch;
     r[5] = TTL_S;
     r[6] = TAU_S;
     r[7] = extent;
@@ -150,10 +152,10 @@ fn pixel_record(pos: [f64; 3], val: Option<f64>, epoch: f64, extent: f64) -> [f6
     r[9] = FORCE_EM;
     match val {
         Some(v) => {
-            r[SLOT_VAL] = v;
-            r[SLOT_PRESENCE] = 1.0;
+            r[3] = v;
+            r[25] = 1.0;
         }
-        None => r[SLOT_PRESENCE] = 0.0,
+        None => r[25] = 0.0,
     }
     r
 }
@@ -162,7 +164,7 @@ fn compile(
     buf: &[u8],
     epoch_mjd: Option<f64>,
     lsk: &LeapSeconds,
-) -> Result<Vec<[f64; 26]>, String> {
+) -> Result<CompiledCutout, String> {
     let (header, _) =
         FitsHeader::parse(buf, 0).ok_or_else(|| "the primary header stays unread".to_string())?;
     let (image, _) = FitsImage::parse(buf, 0).ok_or_else(|| {
@@ -230,25 +232,7 @@ fn compile(
         unplaced,
         extent,
     );
-    Ok(records)
-}
-
-fn read_back(bytes: &[u8]) -> Option<usize> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * REC_BYTES {
-        return None;
-    }
-    let mut present = 0usize;
-    for i in 0..n {
-        let base = 8 + i * REC_BYTES + SLOT_PRESENCE * 8;
-        if f64::from_le_bytes(bytes[base..base + 8].try_into().ok()?) == 1.0 {
-            present += 1;
-        }
-    }
-    Some(present)
+    Ok(CompiledCutout { records, absent })
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -285,26 +269,26 @@ fn run(args: &[String]) -> Result<(), String> {
     let lsk = embedded_lsk().ok_or_else(|| {
         "the embedded naif0012.tls stays unread — the TAI→TDB step is absent".to_string()
     })?;
-    let records = compile(&buf, epoch_mjd, &lsk)?;
-    let bin = write_bin(&records);
+    let compiled = compile(&buf, epoch_mjd, &lsk)?;
+    let present = compiled.records.len() - compiled.absent;
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(&out, &bin).map_err(|e| format!("write {out}: {e}"))?;
-    let read = std::fs::read(&out).map_err(|e| format!("read {out}: {e}"))?;
-    if read != bin {
+    std::fs::write(&out, &buf).map_err(|e| format!("write {out}: {e}"))?;
+    let parsed = omegaflow::archivar::fink_cutout::parse_series(&buf)
+        .ok_or_else(|| format!("{out}: raw FITS parse void — the asset stays unverified"))?;
+    if parsed.len() != present {
         return Err(format!(
-            "{out}: read-back differs — the asset stays unverified"
+            "{out}: raw FITS yields {} present pixels, compile counted {present} — the asset stays unverified",
+            parsed.len()
         ));
     }
-    let present = read_back(&read)
-        .ok_or_else(|| format!("{out}: roundtrip parse void — the asset stays unverified"))?;
     eprintln!(
         "{out}: {} records, {} present, {} B, sha256 {}",
-        records.len(),
+        compiled.records.len(),
         present,
-        bin.len(),
-        sha256_hex(&bin),
+        buf.len(),
+        sha256_hex(&buf),
     );
     println!("url local/{CDN_TAG}/{ASSET}");
     println!("format fink_cutout");
@@ -379,11 +363,11 @@ mod tests {
     fn synthetic_cutout_folds_to_one_field_of_pixels() {
         let buf = synthetic_cutout();
         let lsk = embedded_lsk().expect("lsk");
-        let records = compile(&buf, None, &lsk).expect("the cutout compiles");
-        assert_eq!(records.len(), 900);
-        assert!(records.iter().all(|r| r[SLOT_PRESENCE] == 1.0));
-        let bytes = write_bin(&records);
-        assert_eq!(read_back(&bytes), Some(900));
+        let compiled = compile(&buf, None, &lsk).expect("the cutout compiles");
+        assert_eq!(compiled.records.len(), 900);
+        assert_eq!(compiled.absent, 0);
+        let parsed = omegaflow::archivar::fink_cutout::parse_series(&buf).expect("raw FITS parses");
+        assert_eq!(parsed.len(), 900);
     }
 
     #[test]

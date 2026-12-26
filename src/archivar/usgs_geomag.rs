@@ -1,11 +1,9 @@
+use crate::archivar::json::{JsonVal, parse_json, scalar_of};
 use crate::archivar::{Aperture, FieldConfig};
+use crate::lsk::days_from_civil;
 
 pub const COMP_E_E: u32 = 0;
 pub const COMP_E_N: u32 = 1;
-
-pub const MAGIC: [u8; 4] = *b"UGE1";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 20;
 
 const COLUMNS: &[(u32, &str, &str, &str)] = &[
     (COMP_E_E, "usgs_geomag_e_e_mv_km", "mV/km", "E-E"),
@@ -34,80 +32,124 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
         .collect()
 }
 
-pub fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, val, element) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&element.to_le_bytes());
-    }
-    buf
+fn iso_to_unix(s: &str) -> Option<f64> {
+    let (date, rest) = s.split_once('T')?;
+    let (y, md) = date.split_once('-')?;
+    let (m, d) = md.split_once('-')?;
+    let days = days_from_civil(y.parse().ok()?, m.parse().ok()?, d.parse().ok()?)?;
+    let time = rest.strip_suffix('Z').unwrap_or(rest);
+    let (hms, frac) = match time.split_once('.') {
+        Some((a, b)) => (a, b.parse::<f64>().ok()?),
+        None => (time, 0.0),
+    };
+    let mut parts = hms.split(':');
+    let h: i64 = parts.next()?.parse().ok()?;
+    let mi: i64 = parts.next()?.parse().ok()?;
+    let sec: i64 = parts.next()?.parse().ok()?;
+    Some((days * 86_400 + h * 3600 + mi * 60 + sec) as f64 + frac)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
+fn element_index(name: &str) -> Option<u32> {
+    match name {
+        "E-E" => Some(COMP_E_E),
+        "E-N" => Some(COMP_E_N),
+        _ => None,
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
+}
+
+pub fn parse_json_text(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let JsonVal::Obj(root) = parse_json(text)? else {
         return None;
+    };
+    let JsonVal::Arr(times_arr) = root.get("times")? else {
+        return None;
+    };
+    let mut times = Vec::with_capacity(times_arr.len());
+    for t in times_arr {
+        let JsonVal::Str(s) = t else {
+            return None;
+        };
+        times.push(iso_to_unix(s)?);
     }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let element = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if element > COMP_E_N {
+    let JsonVal::Arr(values_arr) = root.get("values")? else {
+        return None;
+    };
+    let mut series: Vec<(u32, Vec<Option<f64>>)> = Vec::new();
+    for entry in values_arr {
+        let JsonVal::Obj(o) = entry else {
+            continue;
+        };
+        let element = o
+            .get("metadata")
+            .and_then(|m| match m {
+                JsonVal::Obj(mm) => mm.get("element"),
+                _ => None,
+            })
+            .and_then(|e| match e {
+                JsonVal::Str(s) => Some(s.as_str()),
+                _ => None,
+            });
+        let Some(name) = element else {
+            continue;
+        };
+        let Some(idx) = element_index(name) else {
+            continue;
+        };
+        let Some(JsonVal::Arr(vals)) = o.get("values") else {
+            continue;
+        };
+        let col: Vec<Option<f64>> = vals.iter().map(scalar_of).collect();
+        series.push((idx, col));
+    }
+    for (_, col) in &series {
+        if col.len() != times.len() {
             return None;
         }
-        if !t.is_finite() || !val.is_finite() {
-            return None;
-        }
-        out.push((t, val, element));
     }
-    Some(out)
+    let mut out = Vec::new();
+    for (element, vals) in series {
+        for (i, t) in times.iter().enumerate() {
+            if let Some(Some(v)) = vals.get(i) {
+                if v.is_finite() {
+                    out.push((*t, *v, element));
+                }
+            }
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    parse_json_text(text)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const RAW: &str = r#"{"times":["2020-01-01T00:00:00.000Z","2020-01-01T00:00:01.000Z"],"values":[{"metadata":{"element":"E-E"},"values":[234.814,null]},{"metadata":{"element":"E-N"},"values":[-12.5,0.0]}]}"#;
+
     #[test]
-    fn roundtrip_keeps_present_components() {
-        let records = vec![
-            (100.0, 234.814, COMP_E_E),
-            (100.0, -12.5, COMP_E_N),
-            (160.0, 0.0, COMP_E_E),
-        ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), HEADER_BYTES + 3 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes), Some(records));
+    fn raw_json_keeps_present_components() {
+        let records = parse_json_text(RAW).expect("raw JSON parses");
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0].2, COMP_E_E);
+        assert_eq!(records[0].1, 234.814);
+        assert_eq!(records[2].2, COMP_E_N);
+        assert_eq!(records[2].1, 0.0);
     }
 
     #[test]
     fn a_zero_is_a_real_measurement() {
-        let bytes = write_bin(&[(100.0, 0.0, COMP_E_N)]);
-        assert_eq!(parse_bin(&bytes), Some(vec![(100.0, 0.0, COMP_E_N)]));
+        let text = r#"{"times":["2020-01-01T00:00:00Z"],"values":[{"metadata":{"element":"E-N"},"values":[0.0]}]}"#;
+        assert_eq!(parse_json_text(text), Some(vec![(1_577_836_800.0, 0.0, COMP_E_N)]));
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"USC1abc").is_none());
-        assert!(parse_bin(b"UGE1abcd").is_none());
-    }
-
-    #[test]
-    fn rejects_unknown_element_and_non_finite() {
-        assert!(parse_bin(&write_bin(&[(10.0, 1.0, COMP_E_N + 1)])).is_none());
-        assert!(parse_bin(&write_bin(&[(f64::NAN, 1.0, COMP_E_E)])).is_none());
-        assert!(parse_bin(&write_bin(&[(10.0, f64::INFINITY, COMP_E_E)])).is_none());
+    fn rejects_foreign_or_divergent_json() {
+        assert!(parse_json_text("X").is_none());
+        assert!(parse_json_text(r#"{"times":["2020-01-01T00:00:00Z"],"values":[{"metadata":{"element":"E-E"},"values":[1.0,2.0]}]}"#).is_none());
     }
 
     #[test]

@@ -387,7 +387,10 @@ pub fn eeg_from_bin(bytes: &[u8]) -> Option<(EeglabSet, Vec<f32>)> {
         labels,
         samples,
         ..
-    } = omegaflow::openneuro_eeg::parse_bin(bytes)?;
+    } = match omegaflow::openneuro_eeg::parse_raw(bytes) {
+        Some(eeg) => eeg,
+        None => omegaflow::openneuro_eeg::parse_bin(bytes)?,
+    };
     let samples = match samples {
         omegaflow::openneuro_eeg::Samples::Single(s) => s,
         omegaflow::openneuro_eeg::Samples::Double(_) => return None,

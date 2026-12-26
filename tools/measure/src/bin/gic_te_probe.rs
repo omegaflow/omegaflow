@@ -12,7 +12,7 @@ const DAY: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const GIC_DEFAULT_PATH: &str = "gic_te/fmi_gic_man_ascii";
-const OMNI_URL: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.bin";
+const OMNI_URL: &str = "ssd.jpl.nasa.gov/omni2_serie_1h.tsv";
 
 fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
@@ -209,7 +209,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let gic_arg = arg_after(&args, "--gic");
     let gic_path = omegaflow::or_temp(gic_arg, GIC_DEFAULT_PATH);
-    let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.bin");
+    let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.tsv");
     let (Some(start), Some(end)) = (
         arg_after(&args, "--start").and_then(day_from_iso),
         arg_after(&args, "--end").and_then(day_from_iso),
@@ -259,10 +259,10 @@ fn main() {
     };
     let _ = gic_stats;
     let Some(omni_bytes) = read_asset(&omni_path, OMNI_URL) else {
-        eprintln!("omni2_serie_1h.bin: fetch void — no measurement");
+        eprintln!("omni2_serie_1h.tsv: fetch void — no measurement");
         std::process::exit(1);
     };
-    let Some(omni_recs) = omni2::parse_bin(&omni_bytes) else {
+    let Some(omni_recs) = omni2::parse_tsv(&omni_bytes) else {
         eprintln!("omni2_serie_1h.bin: parses void — no measurement");
         std::process::exit(1);
     };

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use omegaflow::atdf::parse_bin as parse_pasf;
+use omegaflow::atdf::parse_skyfreq_csv as parse_pasf;
 
 const DAY_S: f64 = 86400.0;
 const BAND_LO: f64 = 0.044;
@@ -392,7 +392,7 @@ fn main() {
         None => Field::Resid,
     };
 
-    let pasf_bytes = match std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin") {
+    let pasf_bytes = match std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv") {
         Ok(b) => b,
         Err(_) => {
             eprintln!("PASF void — empty (0 honored)");

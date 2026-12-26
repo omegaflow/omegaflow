@@ -1,5 +1,3 @@
-pub const MAGIC: [u8; 4] = *b"EIT1";
-
 pub const COMP_195_MEAN: u32 = 0;
 
 pub const SECONDS_PER_DAY: f64 = 86400.0;
@@ -11,40 +9,41 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn write_bin(records: &[(i64, f64)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * 16);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (d, mean) in records {
-        buf.extend_from_slice(&d.to_le_bytes());
-        buf.extend_from_slice(&mean.to_le_bytes());
-    }
-    buf
+fn parse_f64(tok: &str) -> Option<f64> {
+    let v: f64 = tok.trim().parse().ok()?;
+    v.is_finite().then_some(v)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(i64, f64)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
+pub fn parse_text(text: &str) -> Option<Vec<(i64, f64)>> {
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if cells.len() < 2 {
+            continue;
+        }
+        let Ok(day) = cells[0].parse::<i64>() else {
+            continue;
+        };
+        let Some(mean) = parse_f64(cells[1]) else {
+            continue;
+        };
+        out.push((day, mean));
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * 16 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let d = i64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let mean = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        out.push((d, mean));
-    }
-    Some(out)
+    out.sort_by_key(|r| r.0);
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let lsk = crate::archivar::embedded_lsk()?;
-    let records = parse_bin(bytes)?;
+    let text = std::str::from_utf8(bytes).ok()?;
+    let records = parse_text(text)?;
     let mut out = Vec::with_capacity(records.len());
     for (day, mean) in records {
         let Some(t) = lsk.unix_to_tdb(day as f64 * SECONDS_PER_DAY) else {
@@ -52,7 +51,7 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         };
         out.push((t, mean, COMP_195_MEAN));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -60,17 +59,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn roundtrip() {
-        let records = vec![(9700, 812.25), (9728, 799.5)];
-        let bytes = write_bin(&records);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+    fn raw_text_carries_eit_mean() {
+        let text = "day,mean\n9700,812.25\n9728,799.5\n";
+        let records = parse_text(text).expect("raw text parses");
+        assert_eq!(records, vec![(9700, 812.25), (9728, 799.5)]);
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"EIT1\x02\x00\x00\x00\x00").is_none());
-        assert!(parse_bin(b"AIA1abcdefghijklmnop").is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_text("").is_none());
+        assert!(parse_text("day,mean\n").is_none());
+        assert!(parse_text("AIA1abcdefghijklmnop").is_none());
     }
 
     #[test]

@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use omegaflow::archivar::{
     BodyEphemeris, body_barycenter_position, body_barycenter_velocity, body_fixed_to_icrs_smooth,
     embedded_lsk, light_time_worldline,
-    omni2::{COMP_N1800, parse_bin as parse_omni2},
+    omni2::{COMP_N1800, parse_tsv as parse_omni2},
     parse_exact_ephemeris_named,
 };
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 use omegaflow::doppler::parse_bin as parse_pdpl;
 use omegaflow::inflate::gunzip;
 use omegaflow::ionex::{TecGrid, parse_gim, tec_at};
@@ -1018,14 +1018,14 @@ fn main() {
         Some(p) => Some(p),
         None => {
             let root = omegaflow::archivar::cache_root();
-            ["omni2_serie.bin", "omni2_serie_1h.bin"]
+            ["omni2_serie.tsv", "omni2_serie_1h.tsv"]
                 .iter()
                 .map(|p| root.join(p))
                 .map(|p| p.to_string_lossy().into_owned())
                 .find(|p| std::path::Path::new(p).exists())
         }
     };
-    let sky = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin";
+    let sky = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv";
     let Ok(bytes) = std::fs::read(sky) else {
         eprintln!("pioneer10 link: skyfreq bin void ({sky})");
         return;
@@ -1094,7 +1094,7 @@ fn main() {
         let hint = match &omni2_path {
             Some(p) => format!("{p} carries no N1800 —"),
             None => {
-                "no omni2 bin in OMEGAFLOW_ZUSTAND cache (omni2_serie.bin or --omni2) —".to_string()
+                "no omni2 bin in OMEGAFLOW_ZUSTAND cache (omni2_serie.tsv or --omni2) —".to_string()
             }
         };
         eprintln!("pioneer10 link: {hint} the plasma deduction stays empty (0 honored)");
@@ -3048,9 +3048,9 @@ fn main() {
     }
 
     {
-        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin")
+        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv")
             .ok()
-            .and_then(|b| omegaflow::atdf::parse_bin(&b))
+            .and_then(|b| omegaflow::atdf::parse_skyfreq_csv(&b))
         {
             let mut hist = [0u64; 1000];
             let mut hist_class = [[0u64; 1000]; 3];
@@ -3138,15 +3138,15 @@ fn main() {
             );
         } else {
             eprintln!(
-                "Deduction 22: data/pioneer10_skyfreq.bin carries no PASF — empty (0 honored)"
+                "Deduction 22: data/pioneer10_skyfreq.csv carries no PASF — empty (0 honored)"
             );
         }
     }
 
     {
-        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin")
+        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv")
             .ok()
-            .and_then(|b| omegaflow::atdf::parse_bin(&b))
+            .and_then(|b| omegaflow::atdf::parse_skyfreq_csv(&b))
         {
             let t_all: Vec<f64> = recs.iter().map(|r| r[0]).collect();
             let ref_all: Vec<f64> = recs.iter().map(|r| r[2]).collect();
@@ -3250,7 +3250,7 @@ fn main() {
             }
         } else {
             eprintln!(
-                "Deduction 23: data/pioneer10_skyfreq.bin carries no PASF — empty (0 honored)"
+                "Deduction 23: data/pioneer10_skyfreq.csv carries no PASF — empty (0 honored)"
             );
         }
     }
@@ -3461,9 +3461,9 @@ fn main() {
     }
 
     {
-        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin")
+        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv")
             .ok()
-            .and_then(|b| omegaflow::atdf::parse_bin(&b))
+            .and_then(|b| omegaflow::atdf::parse_skyfreq_csv(&b))
         {
             let cell_scan = |label: &str,
                              idx: &[usize],
@@ -3597,7 +3597,7 @@ fn main() {
             }
         } else {
             eprintln!(
-                "Deduction 27: data/pioneer10_skyfreq.bin carries no PASF — empty (0 honored)"
+                "Deduction 27: data/pioneer10_skyfreq.csv carries no PASF — empty (0 honored)"
             );
         }
     }
@@ -3768,9 +3768,9 @@ fn main() {
     }
 
     {
-        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin")
+        if let Some(recs) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv")
             .ok()
-            .and_then(|b| omegaflow::atdf::parse_bin(&b))
+            .and_then(|b| omegaflow::atdf::parse_skyfreq_csv(&b))
         {
             let t_all: Vec<f64> = recs.iter().map(|r| r[0]).collect();
             let st_all: Vec<i64> = recs.iter().map(|r| r[6] as i64).collect();
@@ -3825,7 +3825,7 @@ fn main() {
             }
         } else {
             eprintln!(
-                "Deduction 31: data/pioneer10_skyfreq.bin carries no PASF — empty (0 honored)"
+                "Deduction 31: data/pioneer10_skyfreq.csv carries no PASF — empty (0 honored)"
             );
         }
     }

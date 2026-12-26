@@ -96,7 +96,7 @@ fn asset_name(spec: &str) -> String {
         Some(s) => s,
         None => name,
     };
-    format!("{}.volume.bin", stem.to_ascii_lowercase())
+    format!("{}.volume.fits", stem.to_ascii_lowercase())
 }
 
 fn main() {
@@ -136,13 +136,12 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let bin = volume.write_bin();
-    let Some(back) = Volume::read_bin(&bin) else {
-        eprintln!("cfa_co_compiler: roundtrip read void — the bin stays unverified");
+    let Some(back) = Volume::parse_fits(&bytes) else {
+        eprintln!("cfa_co_compiler: raw FITS read void — the asset stays unverified");
         std::process::exit(1);
     };
     if back.dims != volume.dims || back.data.len() != volume.data.len() {
-        eprintln!("cfa_co_compiler: roundtrip dims differ — the bin stays unverified");
+        eprintln!("cfa_co_compiler: raw FITS dims differ — the asset stays unverified");
         std::process::exit(1);
     }
     let asset = asset_name(&source);
@@ -155,11 +154,11 @@ fn main() {
             let _ = std::fs::create_dir_all(parent);
         }
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &bytes).is_err() {
         eprintln!("cfa_co_compiler: write {out} void");
         std::process::exit(1);
     }
-    let digest = sha256_hex(&bin);
+    let digest = sha256_hex(&bytes);
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
     let mut absent = 0usize;
@@ -178,7 +177,7 @@ fn main() {
         volume.dims[2],
         volume.data.len(),
         absent,
-        bin.len()
+        bytes.len()
     );
     println!("url local/{NETLOC}/{asset}");
     println!("format volume");
@@ -279,10 +278,10 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrips_through_the_volume_reader() {
-        let volume = parse_grid(&cube_fixture(true)).expect("cube parses");
-        let bin = volume.write_bin();
-        let back = Volume::read_bin(&bin).expect("the emitted bin reads back");
+    fn raw_fits_roundtrips_through_the_volume_reader() {
+        let bytes = cube_fixture(true);
+        let volume = parse_grid(&bytes).expect("cube parses");
+        let back = Volume::parse_fits(&bytes).expect("the raw FITS reads back");
         assert_eq!(back.dims, volume.dims);
         assert_eq!(back.data.len(), volume.data.len());
     }
@@ -293,11 +292,11 @@ mod tests {
             asset_name(
                 "https://zenodo.org/api/records/5501196/files/H2_dens_mean_BEG03.fits/content"
             ),
-            "h2_dens_mean_beg03.volume.bin"
+            "h2_dens_mean_beg03.volume.fits"
         );
         assert_eq!(
             asset_name("local/H2_dens_stddev_SBM15.fits"),
-            "h2_dens_stddev_sbm15.volume.bin"
+            "h2_dens_stddev_sbm15.volume.fits"
         );
     }
 }

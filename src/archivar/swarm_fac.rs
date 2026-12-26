@@ -1,9 +1,6 @@
 use crate::archivar::{Aperture, FieldConfig};
-
-pub const MAGIC: [u8; 4] = *b"SWFC";
-pub const HEADER_BYTES: usize = 8;
-pub const FIELDS: usize = 5;
-pub const RECORD_BYTES: usize = FIELDS * 8;
+use crate::cdf::{CdfFile, value_present};
+use std::collections::HashMap;
 
 pub const COMP_FAC: u32 = 0;
 
@@ -18,44 +15,51 @@ pub struct SwarmFacRecord {
     pub fac_uam2: f64,
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<SwarmFacRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
+fn scalar_map(file: &CdfFile, bytes: &[u8], name: &str) -> Option<HashMap<u32, f64>> {
+    let var = file.var(name)?;
+    let records = file.var_records(bytes, var).ok()?;
+    let mut map = HashMap::with_capacity(records.len());
+    for (rec, vals) in records {
+        if let Some(v) = vals.first().copied() {
+            map.insert(rec, v);
+        }
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let lat = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lon = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let r_km = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let fac_uam2 = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        if !lat.is_finite()
-            || !lon.is_finite()
-            || !r_km.is_finite()
-            || !t_unix.is_finite()
-            || !fac_uam2.is_finite()
-        {
-            return None;
+    Some(map)
+}
+
+pub fn parse_records(bytes: &[u8]) -> Option<Vec<SwarmFacRecord>> {
+    let file = CdfFile::parse(bytes).ok()?;
+    let epoch_var = file.var("Timestamp")?;
+    let epoch = file.epoch_map(bytes, epoch_var).ok()?;
+    let lat = scalar_map(&file, bytes, "Latitude")?;
+    let lon = scalar_map(&file, bytes, "Longitude")?;
+    let radius = scalar_map(&file, bytes, "Radius")?;
+    let fac = scalar_map(&file, bytes, "FAC")?;
+    let mut out = Vec::with_capacity(epoch.len());
+    for (rec, t) in &epoch {
+        let (Some(&la), Some(&lo), Some(&ra), Some(&fa)) =
+            (lat.get(rec), lon.get(rec), radius.get(rec), fac.get(rec))
+        else {
+            continue;
+        };
+        let radius_km = ra / 1000.0;
+        let all_present = value_present(*t)
+            && value_present(la)
+            && value_present(lo)
+            && value_present(radius_km)
+            && value_present(fa);
+        if !all_present || radius_km <= 0.0 {
+            continue;
         }
         out.push(SwarmFacRecord {
-            t_unix,
-            lat,
-            lon,
-            r_km,
-            fac_uam2,
+            t_unix: *t,
+            lat: la,
+            lon: lo,
+            r_km: radius_km,
+            fac_uam2: fa,
         });
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -81,7 +85,7 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let records = parse_records(bytes)?;
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::with_capacity(records.len());
     for r in records {
@@ -90,55 +94,17 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         };
         out.push((t, r.fac_uam2, COMP_FAC));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
-
     #[test]
-    fn roundtrip_holds_for_the_compiler_layout() {
-        let records = [
-            [50.0, 10.0, 6800.0, 1_700_000_000.0, 1.25],
-            [-30.0, 200.0, 6900.0, 1_700_000_060.0, -0.5],
-        ];
-        let parsed = parse_bin(&pack(&records)).expect("bin parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].lat, 50.0);
-        assert_eq!(parsed[0].lon, 10.0);
-        assert_eq!(parsed[0].r_km, 6800.0);
-        assert_eq!(parsed[0].t_unix, 1_700_000_000.0);
-        assert_eq!(parsed[0].fac_uam2, 1.25);
-        assert_eq!(parsed[1].fac_uam2, -0.5);
-    }
-
-    #[test]
-    fn foreign_magic_and_short_body_are_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"SWFC").is_none());
-        let good = pack(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
-    }
-
-    #[test]
-    fn an_absent_value_is_never_a_fabricated_zero() {
-        let mut bytes = pack(&[[50.0, 10.0, 6800.0, 100.0, 1.25]]);
-        let fac = HEADER_BYTES + 32;
-        bytes[fac..fac + 8].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_bin(&bytes).is_none());
+    fn foreign_bytes_are_void() {
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(b"SWFC").is_none());
     }
 
     #[test]
@@ -152,19 +118,5 @@ mod tests {
         assert_eq!(fields.len(), 1);
         assert_eq!(fields[0].name, "field_aligned_current_density");
         assert_eq!(fields[0].unit, "uA/m2");
-    }
-
-    #[test]
-    fn parse_series_maps_every_record_to_the_one_component() {
-        let bytes = pack(&[
-            [50.0, 10.0, 6800.0, 1_700_000_000.0, 1.25],
-            [-30.0, 200.0, 6900.0, 1_700_000_060.0, -0.5],
-        ]);
-        let series = parse_series(&bytes).expect("series parses");
-        assert_eq!(series.len(), 2);
-        assert_eq!(series[0].2, COMP_FAC);
-        assert_eq!(series[0].1, 1.25);
-        assert_eq!(series[1].1, -0.5);
-        assert!(series.iter().all(|(_, _, c)| *c == COMP_FAC));
     }
 }

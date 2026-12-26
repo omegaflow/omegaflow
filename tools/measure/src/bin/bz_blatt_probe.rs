@@ -922,7 +922,7 @@ fn main() {
     println!();
     println!("=== Missing register (named, not concealed) ===");
     println!(
-        "Retro window (years, 1-h grid): the OMNI2 series lives as omni2_serie.bin; the retro row of the Blatt is its own atom."
+        "Retro window (years, 1-h grid): the OMNI2 series lives as omni2_serie.tsv; the retro row of the Blatt is its own atom."
     );
     println!(
         "Multiple-comparison correction over the pair set: Benjamini-Hochberg FDR over the tested directed pair set (the family), applied in the row above."

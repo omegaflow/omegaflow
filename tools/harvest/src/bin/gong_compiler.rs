@@ -1,6 +1,6 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
-use omegaflow::gong::{parse_bin, write_bin};
+use omegaflow::gong::{parse_tsv, write_tsv};
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use std::collections::HashMap;
 use std::process::Command;
@@ -254,7 +254,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "gong_modes.bin".to_string(),
+        None => "gong_modes.tsv".to_string(),
     };
     let lsk_text = match arg_value(&args, "--lsk")
         .and_then(|p| omegaflow::archivar::fetch::read_text_url_or_file(&p))
@@ -336,18 +336,24 @@ fn main() {
         eprintln!("no modes — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&modes);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = match write_tsv(&modes) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!(
                 "{}: {} modes, roundtrip parses ({} B)",
                 out,
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
         None => {

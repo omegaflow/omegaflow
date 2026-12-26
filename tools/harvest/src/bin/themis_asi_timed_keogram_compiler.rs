@@ -21,7 +21,6 @@ const BAND_COL0: usize = 120;
 const BAND_COL1: usize = 135;
 const BAND_COLS: usize = BAND_COL1 - BAND_COL0 + 1;
 
-const MAGIC: &[u8; 4] = b"TKDG";
 const DAY_S: f64 = 86400.0;
 const HOUR_S: f64 = 3600.0;
 const PGM_MAXVAL: u32 = 65535;
@@ -305,15 +304,19 @@ fn parse_frames(data: &[u8], name: &str) -> Result<Vec<Frame>, String> {
     Ok(frames)
 }
 
-fn write_tkdg(frames: &[Frame]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + frames.len() * (8 + FRAME_H * 2));
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
+fn write_csv(frames: &[Frame]) -> String {
+    let mut out = String::from("epoch");
+    for row in 0..FRAME_H {
+        out.push_str(&format!(",row_{row:03}"));
+    }
+    out.push('\n');
     for f in frames {
-        out.extend_from_slice(&f.epoch.to_le_bytes());
+        out.push_str(&format!("{:.6}", f.epoch));
         for v in &f.profile {
-            out.extend_from_slice(&v.to_le_bytes());
+            out.push(',');
+            out.push_str(&v.to_string());
         }
+        out.push('\n');
     }
     out
 }
@@ -359,8 +362,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let start_hh = start_min.map(|v| v / 100);
     let stop_hh = stop_min.map(|v| v / 100);
 
-    let out = arg_value(args, "--out-bin")
-        .ok_or_else(|| "--out-bin is absent — the asset stays unwritten (0 honored)".to_string())?;
+    let out = arg_value(args, "--out")
+        .or_else(|| arg_value(args, "--out-bin"))
+        .ok_or_else(|| "--out is absent — the asset stays unwritten (0 honored)".to_string())?;
 
     let label = label_for(&station, d).ok_or_else(|| {
         format!(
@@ -432,9 +436,10 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     frames.sort_by(|a, b| a.epoch.total_cmp(&b.epoch));
 
-    let bytes = write_tkdg(&frames);
-    let sha = sha256_hex(&bytes);
-    std::fs::write(&out, &bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
+    let text = write_csv(&frames);
+    let bytes = text.as_bytes();
+    let sha = sha256_hex(bytes);
+    std::fs::write(&out, bytes).map_err(|e| format!("write {out} returned void: {e}"))?;
     eprintln!(
         "{out}: {} frame(s) from {fetched} minute file(s), {} B, sha256 {sha}",
         frames.len(),
@@ -456,7 +461,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: themis_asi_timed_keogram_compiler --station <label|code> --date <YYYYMMDD> [--start <HHMM> --stop <HHMM>] [--out-bin <file.bin>] [--ci-mode]"
+            "usage: themis_asi_timed_keogram_compiler --station <label|code> --date <YYYYMMDD> [--start <HHMM> --stop <HHMM>] [--out <file.csv>] [--ci-mode]"
         );
         eprintln!(
             "  --station  archive platform label (e.g. atha_themis02) or bare station code (e.g. atha, resolved from the day index)"
@@ -558,17 +563,14 @@ mod tests {
     }
 
     #[test]
-    fn the_tkdg_header_carries_magic_and_count() {
+    fn csv_carries_epoch_and_profile() {
         let frames = vec![Frame {
             epoch: 1715320800.0,
             profile: vec![7u16; FRAME_H],
         }];
-        let bytes = write_tkdg(&frames);
-        assert_eq!(&bytes[0..4], MAGIC);
-        assert_eq!(
-            u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
-            1
-        );
-        assert_eq!(bytes.len(), 8 + 8 + FRAME_H * 2);
+        let text = write_csv(&frames);
+        let parsed = themis_asi::parse_text(text.as_bytes()).expect("raw CSV parses");
+        assert_eq!(parsed.len(), FRAME_H);
+        assert_eq!(parsed[0], (1715320800.0, 7.0, 0));
     }
 }

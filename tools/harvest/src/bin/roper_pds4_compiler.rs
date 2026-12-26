@@ -2,7 +2,7 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::gras_2c;
 use omegaflow::archivar::lsk::days_from_civil;
 use omegaflow::archivar::pds4::{XElem, parse_xml};
-use omegaflow::archivar::pds4_binary::{self, Pds4BinaryColumn, Pds4BinaryRow, Pds4BinaryTable};
+use omegaflow::archivar::pds4_binary;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 
@@ -96,39 +96,6 @@ fn decode_f32(bytes: &[u8], at: usize) -> Option<f64> {
     v.is_finite().then_some(v)
 }
 
-fn split_scale(unit: &str) -> (f64, String) {
-    let u = unit.trim();
-    if u.is_empty() || u.eq_ignore_ascii_case("none") {
-        return (1.0, "1".to_string());
-    }
-    let end = u
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
-        .unwrap_or(u.len());
-    if end > 0
-        && let Ok(scale) = u[..end].parse::<f64>()
-        && scale.is_finite()
-        && scale != 0.0
-    {
-        return (scale, u[end..].to_string());
-    }
-    (1.0, u.to_string())
-}
-
-fn raw_column(name: &str) -> Pds4BinaryColumn {
-    Pds4BinaryColumn {
-        name: name.to_string(),
-        unit: Some("1".to_string()),
-        data_type: Some("f64".to_string()),
-        missing_constant: None,
-        sampling_name: String::new(),
-        sampling_unit: String::new(),
-        sampling_min: None,
-        sampling_max: None,
-        start_byte: None,
-        bytes: None,
-    }
-}
-
 fn asset_name(dat_spec: &str) -> String {
     let no_query = dat_spec.split_once('?').map(|(h, _)| h).unwrap_or(dat_spec);
     let segs: Vec<&str> = no_query.rsplit('/').collect();
@@ -139,7 +106,7 @@ fn asset_name(dat_spec: &str) -> String {
         last
     };
     let stem = base.split('.').next().unwrap_or(base);
-    format!("{ASSET_PREFIX}{}.bin", stem.to_ascii_lowercase())
+    format!("{ASSET_PREFIX}{}.tsv", stem.to_ascii_lowercase())
 }
 
 fn compile(
@@ -236,9 +203,9 @@ fn compile(
         eprintln!("{dat}: no radargram bin survived — the series stays unwritten (0 honored)");
         return None;
     }
-    let bin = gras_2c::write_bin(&series);
+    let bin = gras_2c::write_table(&series).into_bytes();
     let Some(parsed) = gras_2c::parse_series(&bin) else {
-        eprintln!("{dat}: packed read void — the series stays unverified (0 honored)");
+        eprintln!("{dat}: table read void — the series stays unverified (0 honored)");
         return None;
     };
     if parsed != series {
@@ -257,65 +224,20 @@ fn compile(
         eprintln!("write {out_path} returned void");
         return None;
     }
-    let meta = pds4_binary::parse_label(label_text)?;
-    if meta.columns.is_empty() {
-        eprintln!(
-            "{dat}: the label names no binary column — the record stays unwritten (0 honored)"
-        );
-        return None;
-    }
-    let mut raw_cols = meta.columns.clone();
-    let mut scales = Vec::with_capacity(raw_cols.len());
-    for c in raw_cols.iter_mut() {
-        let (scale, unit) = split_scale(c.unit.as_deref().unwrap_or(""));
-        scales.push(scale);
-        c.unit = Some(unit);
-    }
-    raw_cols.push(raw_column("Scientific_Data_R"));
-    raw_cols.push(raw_column("Scientific_Data_I"));
-    raw_cols.push(raw_column("spectral_bin"));
-    let mut raw_rows = Vec::with_capacity(records * group.repetitions);
-    for i in 0..records {
-        let base = i * record_length;
-        let Some(rec) = dat_bytes.get(base..base + record_length) else {
-            continue;
-        };
-        let mut top = Vec::with_capacity(meta.columns.len());
-        for c in &meta.columns {
-            let v = match (c.start_byte, c.bytes, c.data_type.as_deref()) {
-                (Some(start), Some(n), Some(dt)) => rec
-                    .get(start.saturating_sub(1)..start.saturating_sub(1) + n)
-                    .and_then(|f| pds4_binary::parse_binary_cell(f, dt, c.missing_constant).ok()),
-                _ => None,
-            };
-            top.push(v);
+    let record_table = match pds4_binary::parse_raw(&dat_bytes, label_text) {
+        Some(t) => t,
+        None => {
+            eprintln!(
+                "{dat}: the label and data carry no raw record table — the record stays unwritten (0 honored)"
+            );
+            return None;
         }
-        for k in 0..group.repetitions {
-            let at = base + group_start + k * substride;
-            let r = decode_f32(&dat_bytes, at + r_loc);
-            let im = decode_f32(&dat_bytes, at + i_loc);
-            let mut vals = Vec::with_capacity(raw_cols.len());
-            for (j, v) in top.iter().enumerate() {
-                vals.push(v.map(|x| x * scales[j]));
-            }
-            vals.push(r);
-            vals.push(im);
-            vals.push(Some(k as f64));
-            raw_rows.push(Pds4BinaryRow { values: vals });
-        }
-    }
-    if raw_rows.is_empty() {
-        eprintln!("{dat}: no raw record rows — the record stays unwritten (0 honored)");
-        return None;
-    }
-    let row_count = raw_rows.len();
-    let raw = pds4_binary::pack(&Pds4BinaryTable {
-        columns: raw_cols,
-        rows: raw_rows,
-    });
+    };
+    let row_count = record_table.rows.len();
+    let raw = pds4_binary::write_table(&record_table).into_bytes();
     let record_asset = format!(
-        "{}_record.bin",
-        asset.strip_suffix(".bin").unwrap_or(&asset)
+        "{}_record.tsv",
+        asset.strip_suffix(".tsv").unwrap_or(&asset)
     );
     let out_record = match record_out {
         Some(path) => path.to_string(),

@@ -2,11 +2,9 @@ use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::hapi_csv::parse_iso_seconds;
 use omegaflow::cdn::keep_local;
 
-const MAGIC: &[u8; 4] = b"EMTF";
-const HEADER_BYTES: usize = 16;
 const FIELDS: usize = 9;
 const NETLOC: &str = "data.earthscope.org";
-const OUT_PATH: &str = "emtf_usarray.bin";
+const OUT_PATH: &str = "emtf_usarray.xml";
 const Z_MT_TO_SI: f64 = 4.0 * std::f64::consts::PI * 1e-4;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -14,43 +12,6 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .position(|a| a == name)
         .and_then(|i| args.get(i + 1))
         .cloned()
-}
-
-fn write_bin(epoch_unix: f64, records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    out.extend_from_slice(&epoch_unix.to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<(f64, Vec<[f64; FIELDS]>)> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    let epoch_unix = f64::from_le_bytes(bytes.get(8..16)?.try_into().ok()?);
-    if bytes.len() != HEADER_BYTES + n * FIELDS * 8 {
-        return None;
-    }
-    if !epoch_unix.is_finite() {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = HEADER_BYTES + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some((epoch_unix, out))
 }
 
 fn field_value(text: &str) -> Option<f64> {
@@ -173,7 +134,7 @@ fn main() {
         }
     } else {
         eprintln!(
-            "usage: emtf_compiler --url <emtf.xml> | --file <emtf.xml> [--out <bin>] [--ci-mode]"
+            "usage: emtf_compiler --url <emtf.xml> | --file <emtf.xml> [--out <xml>] [--ci-mode]"
         );
         std::process::exit(2);
     };
@@ -189,7 +150,6 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(epoch_unix, &records);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         if !parent.as_os_str().is_empty() {
             if let Err(e) = std::fs::create_dir_all(parent) {
@@ -198,20 +158,21 @@ fn main() {
             }
         }
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, body.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some((parsed_epoch, parsed)) => {
+    match omegaflow::archivar::emtf::parse_xml(body.as_bytes()) {
+        Some(parsed) if parsed.rows.len() == records.len() => {
             eprintln!(
-                "{out}: {} periods, epoch {parsed_epoch} unix, roundtrip parses ({} B)",
-                parsed.len(),
-                bytes.len()
+                "{out}: {} periods, epoch {} unix, raw XML parses ({} B)",
+                parsed.rows.len(),
+                parsed.epoch_unix,
+                body.len()
             );
         }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
+        _ => {
+            eprintln!("{out}: raw XML parse void");
             std::process::exit(1);
         }
     }
@@ -271,16 +232,12 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_records_and_epoch() {
+    fn raw_xml_parses_records_and_epoch() {
         let records = parse_emtf(SAMPLE);
-        let bytes = write_bin(1_275_444_092.0, &records);
-        assert_eq!(bytes.len(), HEADER_BYTES + records.len() * FIELDS * 8);
-        let parsed = parse_bin(&bytes).expect("roundtrip parses");
-        assert_eq!(parsed.0, 1_275_444_092.0);
-        assert_eq!(parsed.1, records);
-        assert!(parse_bin(b"XXXX").is_none());
-        let short = &bytes[..bytes.len() - 1];
-        assert!(parse_bin(short).is_none());
+        let parsed = omegaflow::archivar::emtf::parse_xml(SAMPLE.as_bytes()).expect("raw XML parses");
+        assert_eq!(parsed.epoch_unix, 1_275_444_092.0);
+        assert_eq!(parsed.rows, records);
+        assert!(omegaflow::archivar::emtf::parse_xml(b"XXXX").is_none());
     }
 
     #[test]

@@ -1,24 +1,6 @@
 use crate::archivar::pds3_table::odl_kv;
 
-pub const MAGIC: [u8; 4] = *b"P3BN";
-pub const MAGIC_V2: [u8; 4] = *b"P3BV";
-pub const FORMAT_VERSION: u32 = 2;
-const HEADER_V1_BYTES: usize = 12;
-const HEADER_V2_BYTES: usize = 16;
-pub const COLUMN_NAME_BYTES: usize = 64;
-pub const COLUMN_UNIT_BYTES: usize = 16;
-pub const COLUMN_TYPE_BYTES: usize = 32;
-const UNIT_OFFSET: usize = COLUMN_NAME_BYTES;
-const TYPE_OFFSET: usize = UNIT_OFFSET + COLUMN_UNIT_BYTES;
-const MISSING_OFFSET: usize = TYPE_OFFSET + COLUMN_TYPE_BYTES;
-const START_OFFSET: usize = MISSING_OFFSET + 8;
-const NBYTES_OFFSET: usize = START_OFFSET + 4;
-const FLAGS_OFFSET: usize = NBYTES_OFFSET + 4;
-pub const COLUMN_META_BYTES: usize = FLAGS_OFFSET + 4;
-pub const ROW_VALUE_BYTES: usize = 8;
-pub const ROW_PRESENCE_BYTES: usize = 8;
-
-const FLAG_MISSING: u32 = 1;
+pub const PACK_HEADER: &str = "P3BN-TSV";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BinColumn {
@@ -343,210 +325,185 @@ pub fn decode_rows(bytes: &[u8], meta: &BinMeta) -> Option<DecodeOutput> {
     Some((rows, skipped, trailing))
 }
 
-pub fn pack(table: &Pds3BinaryTable) -> Vec<u8> {
-    let cols = table.columns.len();
-    let words = cols.div_ceil(64);
-    let scalar_row = cols * ROW_VALUE_BYTES + words * ROW_PRESENCE_BYTES;
-    let array_bytes: usize = table
-        .columns
-        .iter()
-        .filter(|c| is_array_column(c))
-        .map(|c| c.bytes)
-        .sum();
-    let row_stride = scalar_row + array_bytes;
-    let mut bin =
-        vec![0u8; HEADER_V2_BYTES + cols * COLUMN_META_BYTES + table.rows.len() * row_stride];
-    bin[0..4].copy_from_slice(&MAGIC_V2);
-    bin[4..8].copy_from_slice(&FORMAT_VERSION.to_le_bytes());
-    bin[8..12].copy_from_slice(&(cols as u32).to_le_bytes());
-    bin[12..16].copy_from_slice(&(table.rows.len() as u32).to_le_bytes());
-    for (i, c) in table.columns.iter().enumerate() {
-        let base = HEADER_V2_BYTES + i * COLUMN_META_BYTES;
-        let name = c.name.as_bytes();
-        let n = name.len().min(COLUMN_NAME_BYTES);
-        bin[base..base + n].copy_from_slice(&name[..n]);
-        if let Some(unit) = &c.unit {
-            let unit = unit.as_bytes();
-            let u = unit.len().min(COLUMN_UNIT_BYTES);
-            bin[base + UNIT_OFFSET..base + UNIT_OFFSET + u].copy_from_slice(&unit[..u]);
-        }
-        if let Some(data_type) = &c.data_type {
-            let dt = data_type.as_bytes();
-            let d = dt.len().min(COLUMN_TYPE_BYTES);
-            bin[base + TYPE_OFFSET..base + TYPE_OFFSET + d].copy_from_slice(&dt[..d]);
-        }
-        let mut flags = 0u32;
-        if let Some(v) = c.missing_constant {
-            bin[base + MISSING_OFFSET..base + MISSING_OFFSET + 8].copy_from_slice(&v.to_le_bytes());
-            flags |= FLAG_MISSING;
-        }
-        bin[base + START_OFFSET..base + START_OFFSET + 4]
-            .copy_from_slice(&(c.start_byte as u32).to_le_bytes());
-        bin[base + NBYTES_OFFSET..base + NBYTES_OFFSET + 4]
-            .copy_from_slice(&(c.bytes as u32).to_le_bytes());
-        bin[base + FLAGS_OFFSET..base + FLAGS_OFFSET + 4].copy_from_slice(&flags.to_le_bytes());
+fn hex_of(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(DIGITS[(b >> 4) as usize] as char);
+        out.push(DIGITS[(b & 0x0f) as usize] as char);
     }
-    let data_base = HEADER_V2_BYTES + cols * COLUMN_META_BYTES;
-    for (r, row) in table.rows.iter().enumerate() {
-        let at = data_base + r * row_stride;
-        let mut pw = vec![0u64; words];
-        for (j, v) in row.values.iter().enumerate() {
-            if let Some(x) = v {
-                bin[at + j * 8..at + j * 8 + 8].copy_from_slice(&x.to_le_bytes());
-                pw[j / 64] |= 1u64 << (j % 64);
-            }
-        }
-        for (w, word) in pw.iter().enumerate() {
-            let wb = at + cols * ROW_VALUE_BYTES + w * 8;
-            bin[wb..wb + 8].copy_from_slice(&word.to_le_bytes());
-        }
-        let mut off = at + scalar_row;
-        for (j, c) in table.columns.iter().enumerate() {
-            if !is_array_column(c) {
-                continue;
-            }
-            if let Some(raw) = row.arrays.get(j) {
-                let n = raw.len().min(c.bytes);
-                bin[off..off + n].copy_from_slice(&raw[..n]);
-            }
-            off += c.bytes;
-        }
-    }
-    bin
+    out
 }
 
-fn str_field(bytes: &[u8], from: usize, to: usize) -> Option<String> {
-    let field = bytes.get(from..to)?;
-    let end = field.iter().position(|b| *b == 0).unwrap_or(field.len());
-    String::from_utf8(field[..end].to_vec()).ok()
+fn byte_of_hex(hi: u8, lo: u8) -> Option<u8> {
+    let v = |c: u8| -> Option<u8> {
+        match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        }
+    };
+    Some((v(hi)? << 4) | v(lo)?)
+}
+
+fn bytes_of_hex(text: &str) -> Option<Vec<u8>> {
+    let raw = text.as_bytes();
+    if !raw.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(raw.len() / 2);
+    for pair in raw.chunks_exact(2) {
+        out.push(byte_of_hex(pair[0], pair[1])?);
+    }
+    Some(out)
+}
+
+fn safe_field(text: &str) -> bool {
+    !text.contains('\t') && !text.contains('\n') && !text.contains('\r')
+}
+
+pub fn pack(table: &Pds3BinaryTable) -> Option<String> {
+    if table.columns.is_empty() {
+        return None;
+    }
+    for c in &table.columns {
+        if !safe_field(&c.name) {
+            return None;
+        }
+        if let Some(u) = &c.unit && !safe_field(u) {
+            return None;
+        }
+        if let Some(t) = &c.data_type && !safe_field(t) {
+            return None;
+        }
+        if c.missing_constant.is_some_and(|v| !v.is_finite()) {
+            return None;
+        }
+    }
+    let mut out = String::from(PACK_HEADER);
+    out.push('\n');
+    for c in &table.columns {
+        out.push_str(&format!(
+            "C\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            c.name,
+            c.unit.as_deref().unwrap_or(""),
+            c.data_type.as_deref().unwrap_or(""),
+            match c.missing_constant {
+                Some(v) => format!("{v}"),
+                None => String::new(),
+            },
+            c.start_byte,
+            c.bytes
+        ));
+    }
+    let n = table.columns.len();
+    for row in &table.rows {
+        if row.values.len() != n || row.arrays.len() != n {
+            return None;
+        }
+        out.push('R');
+        for v in &row.values {
+            out.push('\t');
+            if let Some(x) = v {
+                if !x.is_finite() {
+                    return None;
+                }
+                out.push_str(&format!("{x}"));
+            }
+        }
+        for a in &row.arrays {
+            out.push('\t');
+            out.push_str(&hex_of(a));
+        }
+        out.push('\n');
+    }
+    Some(out)
 }
 
 pub fn parse_table(bytes: &[u8]) -> Option<Pds3BinaryTable> {
-    if bytes.len() < 4 {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != PACK_HEADER {
         return None;
     }
-    let (header_bytes, versioned) = if bytes[0..4] == MAGIC_V2 {
-        if bytes.len() < HEADER_V2_BYTES {
-            return None;
+    let mut columns = Vec::new();
+    let mut rows = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
         }
-        let version = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
-        if version != FORMAT_VERSION {
-            return None;
-        }
-        (HEADER_V2_BYTES, true)
-    } else if bytes[0..4] == MAGIC {
-        if bytes.len() < HEADER_V1_BYTES {
-            return None;
-        }
-        (HEADER_V1_BYTES, false)
-    } else {
-        return None;
-    };
-    let cols =
-        u32::from_le_bytes(bytes[header_bytes - 8..header_bytes - 4].try_into().ok()?) as usize;
-    let row_count =
-        u32::from_le_bytes(bytes[header_bytes - 4..header_bytes].try_into().ok()?) as usize;
-    if cols == 0 {
-        return None;
-    }
-    let words = cols.div_ceil(64);
-    let scalar_row = cols * ROW_VALUE_BYTES + words * ROW_PRESENCE_BYTES;
-    let mut columns = Vec::with_capacity(cols);
-    for i in 0..cols {
-        let base = header_bytes + i * COLUMN_META_BYTES;
-        let name = str_field(bytes, base, base + COLUMN_NAME_BYTES)?;
-        let unit = str_field(
-            bytes,
-            base + UNIT_OFFSET,
-            base + UNIT_OFFSET + COLUMN_UNIT_BYTES,
-        )
-        .filter(|s| !s.is_empty());
-        let data_type = str_field(
-            bytes,
-            base + TYPE_OFFSET,
-            base + TYPE_OFFSET + COLUMN_TYPE_BYTES,
-        )
-        .filter(|s| !s.is_empty());
-        let missing = f64::from_le_bytes(
-            bytes[base + MISSING_OFFSET..base + MISSING_OFFSET + 8]
-                .try_into()
-                .ok()?,
-        );
-        let start_byte = u32::from_le_bytes(
-            bytes[base + START_OFFSET..base + START_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        ) as usize;
-        let nbytes = u32::from_le_bytes(
-            bytes[base + NBYTES_OFFSET..base + NBYTES_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        ) as usize;
-        let flags = u32::from_le_bytes(
-            bytes[base + FLAGS_OFFSET..base + FLAGS_OFFSET + 4]
-                .try_into()
-                .ok()?,
-        );
-        columns.push(BinColumn {
-            name,
-            unit,
-            data_type,
-            missing_constant: if flags & FLAG_MISSING != 0 {
-                Some(missing)
-            } else {
-                None
-            },
-            start_byte,
-            bytes: nbytes,
-        });
-    }
-    let array_bytes: usize = columns
-        .iter()
-        .filter(|c| is_array_column(c))
-        .map(|c| c.bytes)
-        .sum();
-    let row_stride = if versioned {
-        scalar_row + array_bytes
-    } else {
-        scalar_row
-    };
-    let expected = header_bytes + cols * COLUMN_META_BYTES + row_count * row_stride;
-    if bytes.len() != expected {
-        return None;
-    }
-    let data_base = header_bytes + cols * COLUMN_META_BYTES;
-    let mut rows = Vec::with_capacity(row_count);
-    for r in 0..row_count {
-        let at = data_base + r * row_stride;
-        let mut values = Vec::with_capacity(cols);
-        for j in 0..cols {
-            let wb = at + cols * ROW_VALUE_BYTES + (j / 64) * 8;
-            let present = u64::from_le_bytes(bytes[wb..wb + 8].try_into().ok()?);
-            let v = f64::from_le_bytes(bytes[at + j * 8..at + j * 8 + 8].try_into().ok()?);
-            let value = if present & (1u64 << (j % 64)) != 0 && v.is_finite() {
-                Some(v)
-            } else {
-                None
-            };
-            values.push(value);
-        }
-        let mut arrays = Vec::with_capacity(cols);
-        if versioned {
-            let mut off = at + scalar_row;
-            for c in &columns {
-                if is_array_column(c) {
-                    arrays.push(bytes.get(off..off + c.bytes)?.to_vec());
-                    off += c.bytes;
-                } else {
-                    arrays.push(Vec::new());
+        let cols: Vec<&str> = line.split('\t').collect();
+        match cols.first() {
+            Some(&"C") => {
+                if cols.len() != 7 {
+                    return None;
                 }
+                let unit = if cols[2].is_empty() {
+                    None
+                } else {
+                    Some(cols[2].to_string())
+                };
+                let data_type = if cols[3].is_empty() {
+                    None
+                } else {
+                    Some(cols[3].to_string())
+                };
+                let missing_constant = if cols[4].is_empty() {
+                    None
+                } else {
+                    let v = cols[4].parse::<f64>().ok()?;
+                    if !v.is_finite() {
+                        return None;
+                    }
+                    Some(v)
+                };
+                columns.push(BinColumn {
+                    name: cols[1].to_string(),
+                    unit,
+                    data_type,
+                    missing_constant,
+                    start_byte: cols[5].parse::<usize>().ok()?,
+                    bytes: cols[6].parse::<usize>().ok()?,
+                });
             }
-        } else {
-            arrays.resize(cols, Vec::new());
+            Some(&"R") => rows.push(line),
+            _ => return None,
         }
-        rows.push(BinRow { values, arrays });
     }
-    Some(Pds3BinaryTable { columns, rows })
+    if columns.is_empty() {
+        return None;
+    }
+    let n = columns.len();
+    let mut out_rows = Vec::with_capacity(rows.len());
+    for line in rows {
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 1 + 2 * n {
+            return None;
+        }
+        let mut values = Vec::with_capacity(n);
+        for cell in &cols[1..1 + n] {
+            if cell.is_empty() {
+                values.push(None);
+                continue;
+            }
+            let v = cell.parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            values.push(Some(v));
+        }
+        let mut arrays = Vec::with_capacity(n);
+        for cell in &cols[1 + n..] {
+            arrays.push(bytes_of_hex(cell)?);
+        }
+        out_rows.push(BinRow { values, arrays });
+    }
+    Some(Pds3BinaryTable {
+        columns,
+        rows: out_rows,
+    })
 }
 
 #[cfg(test)]
@@ -705,51 +662,20 @@ END
                 })
                 .collect(),
         };
-        let bin = pack(&table);
-        let parsed = parse_table(&bin).expect("packed table parses");
+        let text = pack(&table).expect("packed table writes");
+        let parsed = parse_table(text.as_bytes()).expect("packed table parses");
         assert_eq!(parsed, table);
     }
 
-    fn v1_fixture() -> Vec<u8> {
-        let cols = 1usize;
-        let rows = 1usize;
-        let mut b = vec![0u8; HEADER_V1_BYTES + cols * COLUMN_META_BYTES + rows * (cols * 8 + 8)];
-        b[0..4].copy_from_slice(&MAGIC);
-        b[4..8].copy_from_slice(&(cols as u32).to_le_bytes());
-        b[8..12].copy_from_slice(&(rows as u32).to_le_bytes());
-        let base = HEADER_V1_BYTES;
-        b[base] = b'X';
-        let dt = b"MSB_INTEGER";
-        b[base + TYPE_OFFSET..base + TYPE_OFFSET + dt.len()].copy_from_slice(dt);
-        b[base + START_OFFSET..base + START_OFFSET + 4].copy_from_slice(&1u32.to_le_bytes());
-        b[base + NBYTES_OFFSET..base + NBYTES_OFFSET + 4].copy_from_slice(&4u32.to_le_bytes());
-        let at = HEADER_V1_BYTES + COLUMN_META_BYTES;
-        b[at..at + 8].copy_from_slice(&5.0f64.to_le_bytes());
-        b[at + 8..at + 16].copy_from_slice(&1u64.to_le_bytes());
-        b
+    #[test]
+    fn parse_table_rejects_foreign_text() {
+        assert!(parse_table(b"").is_none());
+        assert!(parse_table(b"XXXX").is_none());
+        assert!(parse_table(b"P3FW000000000000").is_none());
     }
 
     #[test]
-    fn parse_table_reads_a_version_1_asset_unchanged() {
-        let bin = v1_fixture();
-        let table = parse_table(&bin).expect("v1 parses");
-        assert_eq!(table.columns.len(), 1);
-        assert_eq!(table.columns[0].name, "X");
-        assert_eq!(table.rows.len(), 1);
-        assert_eq!(table.rows[0].values, vec![Some(5.0)]);
-        assert_eq!(table.rows[0].arrays, vec![Vec::<u8>::new()]);
-    }
-
-    #[test]
-    fn parse_table_rejects_an_unseen_version_word() {
-        let mut bin = v1_fixture();
-        bin[0..4].copy_from_slice(&MAGIC_V2);
-        bin[4..8].copy_from_slice(&3u32.to_le_bytes());
-        assert!(parse_table(&bin).is_none());
-    }
-
-    #[test]
-    fn pack_and_parse_roundtrip_a_version_2_array_column_byte_true() {
+    fn pack_and_parse_roundtrip_an_array_column() {
         let columns = vec![
             BinColumn {
                 name: "S".to_string(),
@@ -776,18 +702,9 @@ END
                 arrays: vec![Vec::new(), raw.clone()],
             }],
         };
-        let bin = pack(&table);
-        assert_eq!(&bin[0..4], &MAGIC_V2);
-        assert_eq!(u32::from_le_bytes(bin[4..8].try_into().expect("word")), 2);
-        let parsed = parse_table(&bin).expect("v2 parses");
+        let text = pack(&table).expect("tsv writes");
+        let parsed = parse_table(text.as_bytes()).expect("tsv parses");
         assert_eq!(parsed, table);
         assert_eq!(parsed.rows[0].arrays[1], raw);
-    }
-
-    #[test]
-    fn parse_table_rejects_foreign_bytes() {
-        assert!(parse_table(b"").is_none());
-        assert!(parse_table(b"XXXX").is_none());
-        assert!(parse_table(b"P3FW000000000000").is_none());
     }
 }

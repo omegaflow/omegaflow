@@ -2,7 +2,7 @@ use omegaflow::archivar::edf::{parse_edf, signal_samples};
 use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, jpath_val, jstr, parse_json};
 use omegaflow::matfile::{MatArray, MatData, MatField, parse_mat};
-use omegaflow::openneuro_eeg::{EegEvent, Events, OpenNeuroEeg, Samples, parse_bin, write_bin};
+use omegaflow::openneuro_eeg::{EegEvent, Events, Samples};
 use std::process::Command;
 
 const NETLOC: &str = "openneuro.org";
@@ -414,30 +414,6 @@ fn sha256_bytes(hex: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
-fn build_bin(
-    extract: &EegExtract,
-    set_bytes: &[u8],
-    snapshot_tag: &str,
-    hexsha: &str,
-    origin_url: &str,
-) -> Option<Vec<u8>> {
-    let sha = sha256_bytes(&omegaflow::archivar::sha256::sha256_hex(set_bytes))?;
-    let eeg = OpenNeuroEeg {
-        nbchan: extract.nbchan,
-        pnts: extract.pnts,
-        trials: extract.trials,
-        srate: extract.srate,
-        sha256: sha,
-        snapshot_tag: snapshot_tag.to_string(),
-        hexsha: hexsha.to_string(),
-        origin_url: origin_url.to_string(),
-        labels: extract.labels.clone(),
-        events: extract.events.clone(),
-        samples: extract.samples.clone(),
-    };
-    Some(write_bin(&eeg))
-}
-
 fn register_block(
     basename: &str,
     format: &str,
@@ -610,23 +586,14 @@ fn run(args: &[String]) -> Result<(), String> {
         };
         eprintln!("{rel}:");
         report(&extract);
-        let bin_rel = match rel
-            .strip_suffix(".set")
-            .or_else(|| rel.strip_suffix(".edf"))
-        {
-            Some(s) => format!("{s}.bin"),
-            None => format!("{rel}.bin"),
-        };
-        let bin_path = format!("{out_root}/{bin_rel}");
-        let Some(bin) = build_bin(&extract, &bytes, &snapshot_tag, &hexsha, url) else {
-            eprintln!("{rel}: the compact asset stays unwritten (0 honored)");
-            skipped += 1;
-            continue;
-        };
-        std::fs::write(&bin_path, &bin)
-            .map_err(|e| format!("write {bin_path} returned void: {e}"))?;
-        let parsed = parse_bin(&bin).ok_or_else(|| {
-            format!("{bin_path}: roundtrip parse void — the asset stays unverified")
+        let raw_rel = rel.clone();
+        let raw_path = format!("{out_root}/{raw_rel}");
+        if set_path != raw_path {
+            std::fs::write(&raw_path, &bytes)
+                .map_err(|e| format!("write {raw_path} returned void: {e}"))?;
+        }
+        let parsed = omegaflow::openneuro_eeg::parse_raw(&bytes).ok_or_else(|| {
+            format!("{raw_path}: raw parse void — the asset stays unverified")
         })?;
         let n_events = match &parsed.events {
             Some(Events::Normalized(evs)) => Some(evs.len()),
@@ -637,10 +604,11 @@ fn run(args: &[String]) -> Result<(), String> {
             None => "absent".to_string(),
         };
         eprintln!(
-            "{bin_path}: {} bytes, roundtrip parses ({n_events_label} normalized events)",
-            bin.len()
+            "{raw_path}: {} bytes, raw parses ({} labels, {n_events_label} normalized events)",
+            bytes.len(),
+            parsed.labels.len()
         );
-        staged.push(bin_path);
+        staged.push(raw_path);
     }
     if staged.is_empty() {
         return Err("no EEG file carries a contract — the harvest stays void (0 honored)".into());
@@ -1090,35 +1058,15 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_is_bit_identical() {
+    fn raw_mat_roundtrips_through_the_reader() {
         let set = eeg_with_events_fixture();
         let extract = extract_eeg(&set).expect("the fixture extracts");
-        let bin = build_bin(
-            &extract,
-            &set,
-            "1.0.1",
-            "470458bcff173ca37018a9cb7a55c3804ccc1759",
-            "https://s3.amazonaws.com/openneuro.org/ds005034/x.set",
-        )
-        .expect("the compact asset writes");
-        let parsed = parse_bin(&bin).expect("the compact asset parses");
-
+        let parsed = omegaflow::openneuro_eeg::parse_raw(&set).expect("raw MAT parses");
         assert_eq!(parsed.nbchan, extract.nbchan);
         assert_eq!(parsed.pnts, extract.pnts);
         assert_eq!(parsed.trials, extract.trials);
         assert_eq!(parsed.srate, extract.srate);
         assert_eq!(parsed.labels, extract.labels);
-        assert_eq!(parsed.snapshot_tag, "1.0.1");
-        assert_eq!(parsed.hexsha, "470458bcff173ca37018a9cb7a55c3804ccc1759");
-        assert_eq!(
-            parsed.origin_url,
-            "https://s3.amazonaws.com/openneuro.org/ds005034/x.set"
-        );
-        assert_eq!(
-            parsed.sha256,
-            sha256_bytes(&omegaflow::archivar::sha256::sha256_hex(&set)).unwrap()
-        );
-
         match (&extract.samples, &parsed.samples) {
             (Samples::Single(a), Samples::Single(b)) => {
                 assert_eq!(a.len(), b.len());
@@ -1128,19 +1076,12 @@ mod tests {
             }
             _ => panic!("sample precision mismatch"),
         }
-
-        match (&extract.events, &parsed.events) {
-            (Some(Events::Verbatim(a)), Some(Events::Verbatim(b))) => {
-                assert_eq!(a, b);
-            }
-            _ => panic!("event kind mismatch"),
-        }
     }
 
     #[test]
     fn register_block_carries_snapshot_origin_and_sha256() {
         let block = register_block(
-            "sub-01_task-rest_eeg.bin",
+            "sub-01_task-rest_eeg.set",
             FORMAT,
             "ds005034",
             "1.0.1",

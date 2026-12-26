@@ -1,4 +1,4 @@
-use omegaflow::archivar::omni2::{COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
+use omegaflow::archivar::omni2::{COMP_BZ, COMP_N1800, COMP_V1800, parse_tsv};
 use omegaflow::mathematikerin::wy_max_t::*;
 use omegaflow::te::{kde_n_eff, transfer_entropy_lag};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -99,7 +99,7 @@ fn load_omni2(path: &str) -> Vec<(f64, f64, u32)> {
         eprintln!("{path} reads void — the top series stays pending (raw input required)");
         return Vec::new();
     };
-    match parse_bin(&bytes) {
+    match parse_tsv(&bytes) {
         Some(recs) => recs,
         None => {
             eprintln!("{path} parses void — the top series stays pending");

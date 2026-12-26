@@ -126,21 +126,27 @@ fn main() {
         let name = if multi {
             cassini_rsr::shard_name(PREFIX, ord)
         } else {
-            format!("{PREFIX}.bin")
+            format!("{PREFIX}.tsv")
         };
-        let bin = cassini_rsr::write_series(chunk);
+        let text = match cassini_rsr::write_series(chunk) {
+            Some(t) => t,
+            None => {
+                eprintln!("{name}: TSV write returned void");
+                std::process::exit(1);
+            }
+        };
         let path = format!("{DIR}/{name}");
-        if std::fs::write(&path, &bin).is_err() {
+        if std::fs::write(&path, &text).is_err() {
             eprintln!("write {path} void");
             std::process::exit(1);
         }
-        match cassini_rsr::parse_series(&bin) {
+        match cassini_rsr::parse_series(text.as_bytes()) {
             Some(parsed) => eprintln!(
                 "{name}: {} series rows (tdb {}..{}), {} B — roundtrip parses",
                 parsed.len(),
                 chunk[0].0,
                 chunk[chunk.len() - 1].0,
-                bin.len()
+                text.len()
             ),
             None => {
                 eprintln!("{name}: roundtrip parse void — the series stays unverified");
@@ -183,8 +189,8 @@ mod tests {
             (1.5e9, -3.0, cassini_rsr::COMP_I),
             (1.5e9, 7.0, cassini_rsr::COMP_Q),
         ];
-        let bytes = cassini_rsr::write_series(&rows);
-        assert_eq!(cassini_rsr::parse_series(&bytes).unwrap(), rows);
+        let text = cassini_rsr::write_series(&rows).unwrap();
+        assert_eq!(cassini_rsr::parse_series(text.as_bytes()).unwrap(), rows);
         assert!(cassini_rsr::parse_series(b"X").is_none());
     }
 }

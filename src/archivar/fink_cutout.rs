@@ -1,15 +1,15 @@
 use crate::archivar::FieldConfig;
+use crate::archivar::fits::{FitsHeader, FitsImage};
+use crate::archivar::{LeapSeconds, embedded_lsk};
 
-pub const MAGIC: [u8; 4] = *b"FKCT";
-pub const REC_BYTES: usize = 26 * 8;
 pub const COMP_FLUX: u32 = 0;
 pub const TTL_S: f64 = 604800.0;
 pub const TAU_S: f64 = 86400.0;
 pub const FORCE_EM: f64 = 0.0;
 pub const KERNEL_INVERSE_SQUARE: f64 = 0.0;
-pub const SLOT_VAL: usize = 3;
-pub const SLOT_EPOCH: usize = 4;
-pub const SLOT_PRESENCE: usize = 25;
+
+const MJD_UNIX_EPOCH: f64 = 40587.0;
+const SECS_PER_DAY: f64 = 86400.0;
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
     match comp {
@@ -33,92 +33,47 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
     }]
 }
 
-pub fn write_bin(records: &[[f64; 26]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; 26]>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let base = 8 + i * REC_BYTES;
-        let mut r = [0.0f64; 26];
-        for (k, slot) in r.iter_mut().enumerate() {
-            let o = base + k * 8;
-            *slot = f64::from_le_bytes(bytes[o..o + 8].try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
+fn mjd_tai_to_tdb(lsk: &LeapSeconds, mjd_tai: f64) -> Option<f64> {
+    let unix_tai = (mjd_tai - MJD_UNIX_EPOCH) * SECS_PER_DAY;
+    let leap = lsk.leap_at(unix_tai)?;
+    lsk.unix_to_tdb(unix_tai - leap)
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
-    Some(
-        records
-            .iter()
-            .filter(|r| r[SLOT_PRESENCE] == 1.0)
-            .map(|r| (r[SLOT_EPOCH], r[SLOT_VAL], COMP_FLUX))
-            .collect(),
-    )
+    let (header, _) = FitsHeader::parse(bytes, 0)?;
+    let (image, _) = FitsImage::parse(bytes, 0)?;
+    let dims = image.dims;
+    if dims[0] == 0 || dims[1] == 0 {
+        return None;
+    }
+    let mjd = match header.f64("MJD-OBS") {
+        Some(v) if v.is_finite() => v,
+        _ => return None,
+    };
+    let lsk = embedded_lsk()?;
+    let epoch = mjd_tai_to_tdb(&lsk, mjd)?;
+    let mut out = Vec::new();
+    for z in 0..dims[2] {
+        for y in 0..dims[1] {
+            for x in 0..dims[0] {
+                if let Some(v) = image.value_f64(bytes, [x, y, z])
+                    && v.is_finite()
+                {
+                    out.push((epoch, v, COMP_FLUX));
+                }
+            }
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn record(val: Option<f64>, epoch: f64) -> [f64; 26] {
-        let mut r = [0.0f64; 26];
-        r[0] = 1.0;
-        r[SLOT_EPOCH] = epoch;
-        r[7] = 0.001;
-        r[8] = KERNEL_INVERSE_SQUARE;
-        r[9] = FORCE_EM;
-        match val {
-            Some(v) => {
-                r[SLOT_VAL] = v;
-                r[SLOT_PRESENCE] = 1.0;
-            }
-            None => r[SLOT_PRESENCE] = 0.0,
-        }
-        r
-    }
-
     #[test]
-    fn bin_roundtrip_keeps_every_wire_slot() {
-        let records = vec![record(Some(12.5), 1400.0), record(None, 1400.0)];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + 2 * REC_BYTES);
-        let parsed = parse_bin(&bytes).expect("roundtrip parses");
-        assert_eq!(parsed, records);
-    }
-
-    #[test]
-    fn an_absent_pixel_keeps_no_series_row() {
-        let bytes = write_bin(&[record(Some(12.5), 1400.0), record(None, 1400.0)]);
-        let series = parse_series(&bytes).expect("series parses");
-        assert_eq!(series, vec![(1400.0, 12.5, COMP_FLUX)]);
-    }
-
-    #[test]
-    fn a_foreign_or_truncated_bin_is_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&[record(Some(1.0), 2.0)]);
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn foreign_bytes_are_void() {
+        assert!(parse_series(b"XXXX").is_none());
         assert!(parse_series(b"FKCT\x01\x00\x00\x00").is_none());
     }
 

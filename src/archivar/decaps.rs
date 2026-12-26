@@ -1,8 +1,3 @@
-pub const MAGIC: [u8; 4] = [0xCF, 0x86, 0x05, 0x00];
-pub const HEADER_BYTES: usize = 16;
-pub const RECORD_BYTES: usize = 56;
-pub const F32_FIELDS: usize = 10;
-
 pub const COMP_PARALLAX: u32 = 1;
 pub const COMP_MAG_R: u32 = 2;
 pub const COMP_MAG_I: u32 = 3;
@@ -14,6 +9,8 @@ pub const COMP_LOGT: u32 = 8;
 pub const COMP_MINI: u32 = 9;
 pub const COMP_MAG_G: u32 = 10;
 pub const COMP_MAX: u32 = 10;
+
+pub const TABLE_HEADER: &str = "ra_deg\tdec_deg\tparallax_arcsec\tmag_r\tmag_i\tmag_z\tdist_pc\textinction_mag\trv_km_s\tlogt_yr\tmini\tmag_g";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecapsStar {
@@ -31,20 +28,17 @@ pub struct DecapsStar {
     pub mag_g: f64,
 }
 
-fn present_f32(v: f32) -> Option<f64> {
-    if v.is_finite() && v > 0.0 {
-        Some(v as f64)
-    } else {
-        None
+fn opt_text(v: Option<f64>) -> String {
+    match v {
+        Some(x) if x.is_finite() && x > 0.0 => x.to_string(),
+        _ => String::new(),
     }
 }
 
-pub fn write_bin(stars: &[DecapsStar]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(HEADER_BYTES + stars.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(stars.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(RECORD_BYTES as u32).to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
+pub fn write_table(stars: &[DecapsStar]) -> Option<String> {
+    let mut out = String::with_capacity(TABLE_HEADER.len() + 1 + stars.len() * 96);
+    out.push_str(TABLE_HEADER);
+    out.push('\n');
     for s in stars {
         if !s.ra_deg.is_finite() || !(0.0..360.0).contains(&s.ra_deg) {
             return None;
@@ -55,80 +49,100 @@ pub fn write_bin(stars: &[DecapsStar]) -> Option<Vec<u8>> {
         if !s.mag_g.is_finite() || s.mag_g <= 0.0 {
             return None;
         }
-        out.extend_from_slice(&s.ra_deg.to_le_bytes());
-        out.extend_from_slice(&s.dec_deg.to_le_bytes());
-        for v in [
-            s.parallax_arcsec,
-            s.mag_r,
-            s.mag_i,
-            s.mag_z,
-            s.dist_pc,
-            s.extinction_mag,
-            s.rv_km_s,
-            s.logt_yr,
-            s.mini,
-        ] {
-            match v {
-                Some(x) if x.is_finite() && x > 0.0 => {
-                    out.extend_from_slice(&(x as f32).to_le_bytes())
-                }
-                _ => out.extend_from_slice(&0.0f32.to_le_bytes()),
-            }
-        }
-        out.extend_from_slice(&(s.mag_g as f32).to_le_bytes());
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            s.ra_deg,
+            s.dec_deg,
+            opt_text(s.parallax_arcsec),
+            opt_text(s.mag_r),
+            opt_text(s.mag_i),
+            opt_text(s.mag_z),
+            opt_text(s.dist_pc),
+            opt_text(s.extinction_mag),
+            opt_text(s.rv_km_s),
+            opt_text(s.logt_yr),
+            opt_text(s.mini),
+            s.mag_g
+        ));
     }
     Some(out)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<DecapsStar>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+fn opt_value(cell: &str) -> Option<Option<f64>> {
+    let t = cell.trim();
+    if t.is_empty() || t == "-" {
+        return Some(None);
+    }
+    let v = t.parse::<f64>().ok()?;
+    if !v.is_finite() {
         return None;
     }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let rec_bytes = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    if rec_bytes != RECORD_BYTES {
-        return None;
-    }
-    if bytes.len() != HEADER_BYTES + count * RECORD_BYTES {
-        return None;
-    }
-    let mut stars = Vec::with_capacity(count);
-    for i in 0..count {
-        let start = HEADER_BYTES + i * RECORD_BYTES;
-        let rec = bytes.get(start..start + RECORD_BYTES)?;
-        let ra_deg = f64::from_le_bytes(rec[0..8].try_into().ok()?);
-        let dec_deg = f64::from_le_bytes(rec[8..16].try_into().ok()?);
+    if v > 0.0 { Some(Some(v)) } else { Some(None) }
+}
+
+pub fn parse_table(bytes: &[u8]) -> Option<Vec<DecapsStar>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut stars = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = if line.contains('\t') {
+            line.split('\t').collect()
+        } else if line.contains(',') {
+            line.split(',').collect()
+        } else {
+            line.split_whitespace().collect()
+        };
+        if cells.len() < 12 {
+            return None;
+        }
+        let ra_deg = match cells[0].trim().parse::<f64>() {
+            Ok(v) => v,
+            Err(_) => {
+                if stars.is_empty() {
+                    continue;
+                }
+                return None;
+            }
+        };
+        let dec_deg = cells[1].trim().parse::<f64>().ok()?;
         if !ra_deg.is_finite() || !(0.0..360.0).contains(&ra_deg) {
             return None;
         }
         if !dec_deg.is_finite() || !(-90.0..=90.0).contains(&dec_deg) {
             return None;
         }
-        let f32_at = |k: usize| -> Option<f32> {
-            Some(f32::from_le_bytes(
-                rec.get(16 + k * 4..20 + k * 4)?.try_into().ok()?,
-            ))
-        };
-        let mag_g = f32_at(9)?;
+        let mag_g = cells[11].trim().parse::<f64>().ok()?;
         if !mag_g.is_finite() || mag_g <= 0.0 {
             return None;
         }
+        let parallax_arcsec = opt_value(cells[2])?;
+        let mag_r = opt_value(cells[3])?;
+        let mag_i = opt_value(cells[4])?;
+        let mag_z = opt_value(cells[5])?;
+        let dist_pc = opt_value(cells[6])?;
+        let extinction_mag = opt_value(cells[7])?;
+        let rv_km_s = opt_value(cells[8])?;
+        let logt_yr = opt_value(cells[9])?;
+        let mini = opt_value(cells[10])?;
         stars.push(DecapsStar {
             ra_deg,
             dec_deg,
-            parallax_arcsec: present_f32(f32_at(0)?),
-            mag_r: present_f32(f32_at(1)?),
-            mag_i: present_f32(f32_at(2)?),
-            mag_z: present_f32(f32_at(3)?),
-            dist_pc: present_f32(f32_at(4)?),
-            extinction_mag: present_f32(f32_at(5)?),
-            rv_km_s: present_f32(f32_at(6)?),
-            logt_yr: present_f32(f32_at(7)?),
-            mini: present_f32(f32_at(8)?),
-            mag_g: mag_g as f64,
+            parallax_arcsec,
+            mag_r,
+            mag_i,
+            mag_z,
+            dist_pc,
+            extinction_mag,
+            rv_km_s,
+            logt_yr,
+            mini,
+            mag_g,
         });
     }
-    Some(stars)
+    if stars.is_empty() { None } else { Some(stars) }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -185,25 +199,23 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_preserves_absence() {
-        let bytes = write_bin(&[star()]).unwrap();
-        let parsed = parse_bin(&bytes).unwrap();
+    fn table_roundtrip_preserves_absence() {
+        let table = write_table(&[star()]).unwrap();
+        let parsed = parse_table(table.as_bytes()).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].ra_deg, 123.456);
         assert_eq!(parsed[0].dec_deg, -12.5);
-        assert_eq!(parsed[0].parallax_arcsec, Some(0.25f32 as f64));
+        assert_eq!(parsed[0].parallax_arcsec, Some(0.25));
         assert_eq!(parsed[0].mag_i, None);
-        assert_eq!(parsed[0].mag_g, 19.1f32 as f64);
+        assert_eq!(parsed[0].mag_g, 19.1);
     }
 
     #[test]
-    fn refuses_foreign_magic_and_stride() {
-        assert!(parse_bin(&[]).is_none());
-        assert!(parse_bin(b"NOPE").is_none());
-        let bytes = write_bin(&[star()]).unwrap();
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        let mut shifted = bytes.clone();
-        shifted[8..12].copy_from_slice(&60u32.to_le_bytes());
-        assert!(parse_bin(&shifted).is_none());
+    fn refuses_foreign_and_truncated_tables() {
+        assert!(parse_table(b"").is_none());
+        assert!(parse_table(b"NOPE").is_none());
+        let table = write_table(&[star()]).unwrap();
+        let broken = table.replacen("\t19.1\n", "\tbad\n", 1);
+        assert!(parse_table(broken.as_bytes()).is_none());
     }
 }

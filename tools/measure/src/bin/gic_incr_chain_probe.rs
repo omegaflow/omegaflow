@@ -326,7 +326,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ground_path = arg_after(&args, "--ground")
         .unwrap_or("experiments/ableitungen/bz_retro/abk_dbdt_daily.tsv");
-    let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.bin");
+    let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.tsv");
     let sun_path = omegaflow::or_temp(
         arg_after(&args, "--sun"),
         "callisto_mro9/callisto_mro_multiyear.bin",

@@ -1,9 +1,9 @@
 use omegaflow::archivar::fetch::fetch_asset_bytes;
-use omegaflow::archivar::omni2::{COMP_BZ, COMP_V1800, parse_bin as parse_omni};
+use omegaflow::archivar::omni2::{COMP_BZ, COMP_V1800, parse_tsv as parse_omni};
 use omegaflow::callisto::{BAND_COUNT, component_name, parse_bin as parse_callisto};
 use std::collections::BTreeMap;
 
-const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
+const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.tsv";
 const J2000_UNIX_OFFSET: f64 = 946_728_000.0;
 const HOUR_START: f64 = 7.5;
 const HOUR_END: f64 = 13.25;

@@ -1,9 +1,6 @@
 pub const EV_TO_HZ: f64 = 2.417989242e14;
 pub const MEV_TO_HZ: f64 = EV_TO_HZ * 1.0e-3;
 
-pub const SPIN_MAGIC: [u8; 4] = *b"RIXS";
-pub const SPIN_VERSION: u8 = 1;
-
 #[derive(Clone, Debug)]
 pub struct SpinSpectrum {
     pub eloss_ev: Vec<f64>,
@@ -11,7 +8,7 @@ pub struct SpinSpectrum {
     pub err: Vec<f64>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SpinOscillator {
     pub freq_hz: f64,
     pub bin_width_hz: f64,
@@ -33,94 +30,125 @@ pub struct SpinBin {
     pub spectra: Vec<SpinSpectrumBin>,
 }
 
-pub fn parse_spin_bin(bytes: &[u8]) -> Option<SpinBin> {
-    if bytes.len() < 9 || bytes[0..4] != SPIN_MAGIC || bytes[4] != SPIN_VERSION {
-        return None;
-    }
-    let n_spectra = u32::from_le_bytes(bytes[5..9].try_into().ok()?) as usize;
-    let mut pos = 9usize;
-    let lat = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-    pos += 8;
-    let lon = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-    pos += 8;
-    let alt = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-    pos += 8;
-    let present = bytes[pos] != 0;
-    pos += 1;
-    let lab = if present && lat.is_finite() && lon.is_finite() && alt.is_finite() {
-        Some((lat, lon, alt))
-    } else {
-        None
-    };
-    let mut spectra = Vec::with_capacity(n_spectra);
-    for _ in 0..n_spectra {
-        let q_h = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-        pos += 8;
-        let q_l = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-        pos += 8;
-        let doping = bytes[pos];
-        pos += 1;
-        let n_osc = u32::from_le_bytes(bytes[pos..pos + 4].try_into().ok()?) as usize;
-        pos += 4;
-        let mut oscillators = Vec::with_capacity(n_osc);
-        for _ in 0..n_osc {
-            let freq_hz = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-            pos += 8;
-            let bin_width_hz = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-            pos += 8;
-            let val = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-            pos += 8;
-            let err = f64::from_le_bytes(bytes[pos..pos + 8].try_into().ok()?);
-            pos += 8;
-            oscillators.push(SpinOscillator {
-                freq_hz,
-                bin_width_hz,
-                val,
-                err,
-            });
-        }
-        spectra.push(SpinSpectrumBin {
-            doping,
-            q_h,
-            q_l,
-            oscillators,
-        });
-    }
-    Some(SpinBin { lab, spectra })
-}
-
-pub fn encode_spin_bin(bin: &SpinBin) -> Vec<u8> {
-    let mut out = Vec::new();
-    out.extend_from_slice(&SPIN_MAGIC);
-    out.push(SPIN_VERSION);
-    out.extend_from_slice(&(bin.spectra.len() as u32).to_le_bytes());
+pub fn format_spin_text(bin: &SpinBin) -> String {
+    let mut out = String::new();
     match bin.lab {
         Some((lat, lon, alt)) => {
-            out.extend_from_slice(&lat.to_le_bytes());
-            out.extend_from_slice(&lon.to_le_bytes());
-            out.extend_from_slice(&alt.to_le_bytes());
-            out.push(1u8);
+            out.push_str(&format!("# lab {lat} {lon} {alt}\n"));
         }
-        None => {
-            out.extend_from_slice(&0.0f64.to_le_bytes());
-            out.extend_from_slice(&0.0f64.to_le_bytes());
-            out.extend_from_slice(&0.0f64.to_le_bytes());
-            out.push(0u8);
-        }
+        None => out.push_str("# lab absent\n"),
     }
     for s in &bin.spectra {
-        out.extend_from_slice(&s.q_h.to_le_bytes());
-        out.extend_from_slice(&s.q_l.to_le_bytes());
-        out.push(s.doping);
-        out.extend_from_slice(&(s.oscillators.len() as u32).to_le_bytes());
+        out.push_str(&format!("# spectrum {} {} {}\n", s.q_h, s.q_l, s.doping));
+        out.push_str("# freq_hz bin_width_hz val err\n");
         for o in &s.oscillators {
-            out.extend_from_slice(&o.freq_hz.to_le_bytes());
-            out.extend_from_slice(&o.bin_width_hz.to_le_bytes());
-            out.extend_from_slice(&o.val.to_le_bytes());
-            out.extend_from_slice(&o.err.to_le_bytes());
+            out.push_str(&format!(
+                "{:.12e} {:.12e} {:.12e} {:.12e}\n",
+                o.freq_hz, o.bin_width_hz, o.val, o.err
+            ));
         }
     }
     out
+}
+
+pub fn parse_spin_text(text: &str) -> Option<SpinBin> {
+    let mut lab: Option<Option<(f64, f64, f64)>> = None;
+    let mut spectra: Vec<SpinSpectrumBin> = Vec::new();
+    let mut current: Option<SpinSpectrumBin> = None;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("# lab ") {
+            let cells: Vec<&str> = rest.split_whitespace().collect();
+            if cells.first().copied() == Some("absent") {
+                lab = Some(None);
+            } else if cells.len() == 3 {
+                let (Ok(lat), Ok(lon), Ok(alt)) = (
+                    cells[0].parse::<f64>(),
+                    cells[1].parse::<f64>(),
+                    cells[2].parse::<f64>(),
+                ) else {
+                    return None;
+                };
+                if !lat.is_finite() || !lon.is_finite() || !alt.is_finite() {
+                    return None;
+                }
+                lab = Some(Some((lat, lon, alt)));
+            } else {
+                return None;
+            }
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("# spectrum ") {
+            if let Some(prev) = current.take() {
+                spectra.push(prev);
+            }
+            let cells: Vec<&str> = rest.split_whitespace().collect();
+            if cells.len() != 3 {
+                return None;
+            }
+            let (Ok(q_h), Ok(q_l), Ok(doping)) = (
+                cells[0].parse::<f64>(),
+                cells[1].parse::<f64>(),
+                cells[2].parse::<u8>(),
+            ) else {
+                return None;
+            };
+            if !q_h.is_finite() || !q_l.is_finite() {
+                return None;
+            }
+            current = Some(SpinSpectrumBin {
+                doping,
+                q_h,
+                q_l,
+                oscillators: Vec::new(),
+            });
+            continue;
+        }
+        if line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line.split_whitespace().collect();
+        if cells.len() != 4 {
+            continue;
+        }
+        let (Ok(freq_hz), Ok(bin_width_hz), Ok(val), Ok(err)) = (
+            cells[0].parse::<f64>(),
+            cells[1].parse::<f64>(),
+            cells[2].parse::<f64>(),
+            cells[3].parse::<f64>(),
+        ) else {
+            continue;
+        };
+        if !freq_hz.is_finite()
+            || !bin_width_hz.is_finite()
+            || !val.is_finite()
+            || !err.is_finite()
+        {
+            return None;
+        }
+        let Some(cur) = current.as_mut() else {
+            return None;
+        };
+        cur.oscillators.push(SpinOscillator {
+            freq_hz,
+            bin_width_hz,
+            val,
+            err,
+        });
+    }
+    if let Some(prev) = current {
+        spectra.push(prev);
+    }
+    let Some(lab) = lab else {
+        return None;
+    };
+    if spectra.is_empty() {
+        return None;
+    }
+    Some(SpinBin { lab, spectra })
 }
 
 #[derive(Clone, Debug)]
@@ -232,106 +260,126 @@ pub fn charge_oscillators(spec: &ChargeSpectrum) -> Vec<SpinOscillator> {
         .collect()
 }
 
-pub const CHARGE_MAGIC: [u8; 4] = *b"RIXC";
-pub const CHARGE_VERSION: u8 = 1;
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ChargeSpectrumBin {
     pub momentum: f64,
     pub axis: u8,
     pub oscillators: Vec<SpinOscillator>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ChargeBin {
     pub lab: Option<(f64, f64, f64)>,
     pub spectra: Vec<ChargeSpectrumBin>,
 }
 
-pub fn parse_rixc_bin(bytes: &[u8]) -> Option<ChargeBin> {
-    if bytes.len() < 9 || bytes[0..4] != CHARGE_MAGIC || bytes[4] != CHARGE_VERSION {
-        return None;
-    }
-    let n_spectra = u32::from_le_bytes(bytes[5..9].try_into().ok()?) as usize;
-    let mut pos = 9usize;
-    let lat = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-    pos += 8;
-    let lon = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-    pos += 8;
-    let alt = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-    pos += 8;
-    let present = *bytes.get(pos)? != 0;
-    pos += 1;
-    let lab = if present && lat.is_finite() && lon.is_finite() && alt.is_finite() {
-        Some((lat, lon, alt))
-    } else {
-        None
-    };
-    let mut spectra = Vec::with_capacity(n_spectra);
-    for _ in 0..n_spectra {
-        let momentum = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-        pos += 8;
-        let axis = *bytes.get(pos)?;
-        pos += 1;
-        let n_osc = u32::from_le_bytes(bytes.get(pos..pos + 4)?.try_into().ok()?) as usize;
-        pos += 4;
-        let mut oscillators = Vec::with_capacity(n_osc);
-        for _ in 0..n_osc {
-            let freq_hz = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            let bin_width_hz = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            let val = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            let err = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-            oscillators.push(SpinOscillator {
-                freq_hz,
-                bin_width_hz,
-                val,
-                err,
+pub fn parse_rixc_tsv(text: &str) -> Option<ChargeBin> {
+    let mut lab: Option<(f64, f64, f64)> = None;
+    let mut lab_seen = false;
+    let mut spectra: Vec<ChargeSpectrumBin> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("# lab ") {
+            lab_seen = true;
+            if rest != "absent" {
+                let parts: Vec<&str> = rest.split_whitespace().collect();
+                if parts.len() != 3 {
+                    return None;
+                }
+                let lat = parts[0].parse::<f64>().ok()?;
+                let lon = parts[1].parse::<f64>().ok()?;
+                let alt = parts[2].parse::<f64>().ok()?;
+                if !lat.is_finite() || !lon.is_finite() || !alt.is_finite() {
+                    return None;
+                }
+                lab = Some((lat, lon, alt));
+            }
+            continue;
+        }
+        if line.starts_with('#') || line.starts_with("spectrum\t") {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 7 {
+            return None;
+        }
+        let spectrum_index = cells[0].trim().parse::<usize>().ok()?;
+        let momentum = cells[1].trim().parse::<f64>().ok()?;
+        let axis = cells[2].trim().parse::<u8>().ok()?;
+        let freq_hz = cells[3].trim().parse::<f64>().ok()?;
+        let bin_width_hz = cells[4].trim().parse::<f64>().ok()?;
+        let val = cells[5].trim().parse::<f64>().ok()?;
+        let err = cells[6].trim().parse::<f64>().ok()?;
+        if !momentum.is_finite()
+            || !freq_hz.is_finite()
+            || !bin_width_hz.is_finite()
+            || !val.is_finite()
+            || !err.is_finite()
+        {
+            return None;
+        }
+        while spectra.len() <= spectrum_index {
+            spectra.push(ChargeSpectrumBin {
+                momentum,
+                axis,
+                oscillators: Vec::new(),
             });
         }
-        spectra.push(ChargeSpectrumBin {
-            momentum,
-            axis,
-            oscillators,
+        if spectra[spectrum_index].momentum != momentum
+            || spectra[spectrum_index].axis != axis
+        {
+            return None;
+        }
+        spectra[spectrum_index].oscillators.push(SpinOscillator {
+            freq_hz,
+            bin_width_hz,
+            val,
+            err,
         });
+    }
+    if !lab_seen || spectra.is_empty() {
+        return None;
     }
     Some(ChargeBin { lab, spectra })
 }
 
-pub fn encode_rixc_bin(bin: &ChargeBin) -> Vec<u8> {
-    let mut out = Vec::new();
-    out.extend_from_slice(&CHARGE_MAGIC);
-    out.push(CHARGE_VERSION);
-    out.extend_from_slice(&(bin.spectra.len() as u32).to_le_bytes());
+pub fn encode_rixc_tsv(bin: &ChargeBin) -> Option<String> {
+    if bin.spectra.is_empty() {
+        return None;
+    }
+    let mut out = String::new();
     match bin.lab {
         Some((lat, lon, alt)) => {
-            out.extend_from_slice(&lat.to_le_bytes());
-            out.extend_from_slice(&lon.to_le_bytes());
-            out.extend_from_slice(&alt.to_le_bytes());
-            out.push(1u8);
+            if !lat.is_finite() || !lon.is_finite() || !alt.is_finite() {
+                return None;
+            }
+            out.push_str(&format!("# lab {lat:.17e} {lon:.17e} {alt:.17e}\n"));
         }
-        None => {
-            out.extend_from_slice(&0.0f64.to_le_bytes());
-            out.extend_from_slice(&0.0f64.to_le_bytes());
-            out.extend_from_slice(&0.0f64.to_le_bytes());
-            out.push(0u8);
-        }
+        None => out.push_str("# lab absent\n"),
     }
-    for s in &bin.spectra {
-        out.extend_from_slice(&s.momentum.to_le_bytes());
-        out.push(s.axis);
-        out.extend_from_slice(&(s.oscillators.len() as u32).to_le_bytes());
+    out.push_str("spectrum\tmomentum\taxis\tfreq_hz\tbin_width_hz\tval\terr\n");
+    for (idx, s) in bin.spectra.iter().enumerate() {
+        if !s.momentum.is_finite() {
+            return None;
+        }
         for o in &s.oscillators {
-            out.extend_from_slice(&o.freq_hz.to_le_bytes());
-            out.extend_from_slice(&o.bin_width_hz.to_le_bytes());
-            out.extend_from_slice(&o.val.to_le_bytes());
-            out.extend_from_slice(&o.err.to_le_bytes());
+            if !o.freq_hz.is_finite()
+                || !o.bin_width_hz.is_finite()
+                || !o.val.is_finite()
+                || !o.err.is_finite()
+            {
+                return None;
+            }
+            out.push_str(&format!(
+                "{idx}\t{:.17e}\t{}\t{:.17e}\t{:.17e}\t{:.17e}\t{:.17e}\n",
+                s.momentum, s.axis, o.freq_hz, o.bin_width_hz, o.val, o.err
+            ));
         }
     }
-    out
+    Some(out)
 }
 
 pub fn parse_sw_spin(text: &str) -> Option<SpinSpectrum> {
@@ -533,8 +581,8 @@ mod tests {
                 },
             ],
         };
-        let bytes = encode_spin_bin(&bin);
-        let back = parse_spin_bin(&bytes).unwrap();
+        let text = format_spin_text(&bin);
+        let back = parse_spin_text(&text).unwrap();
         assert_eq!(back.lab, bin.lab);
         assert_eq!(back.spectra.len(), 2);
         assert_eq!(back.spectra[0].doping, 1);
@@ -545,7 +593,7 @@ mod tests {
     }
 
     #[test]
-    fn rixc_bin_roundtrip() {
+    fn rixc_tsv_roundtrip() {
         let bin = ChargeBin {
             lab: Some((45.206, 5.688, 200.0)),
             spectra: vec![ChargeSpectrumBin {
@@ -559,10 +607,8 @@ mod tests {
                 }],
             }],
         };
-        let bytes = encode_rixc_bin(&bin);
-        assert_eq!(bytes[0..4], CHARGE_MAGIC);
-        assert_eq!(bytes[4], CHARGE_VERSION);
-        let back = parse_rixc_bin(&bytes).unwrap();
+        let text = encode_rixc_tsv(&bin).unwrap();
+        let back = parse_rixc_tsv(&text).unwrap();
         assert_eq!(back.lab, bin.lab);
         assert_eq!(back.spectra.len(), 1);
         assert_eq!(back.spectra[0].axis, 0);
@@ -572,22 +618,27 @@ mod tests {
     }
 
     #[test]
-    fn rixc_bin_rejects_bad_magic() {
-        assert!(parse_rixc_bin(&[0, 0, 0, 0, CHARGE_VERSION, 0, 0, 0, 0]).is_none());
+    fn rixc_tsv_rejects_foreign_text() {
+        assert!(parse_rixc_tsv("RIXC").is_none());
     }
 
     #[test]
-    fn rixc_bin_absent_anchor_is_none() {
+    fn rixc_tsv_absent_anchor_is_none() {
         let bin = ChargeBin {
             lab: None,
             spectra: vec![ChargeSpectrumBin {
                 momentum: 0.0,
                 axis: 0,
-                oscillators: Vec::new(),
+                oscillators: vec![SpinOscillator {
+                    freq_hz: 1.0,
+                    bin_width_hz: 1.0,
+                    val: 1.0,
+                    err: 0.0,
+                }],
             }],
         };
-        let back = parse_rixc_bin(&encode_rixc_bin(&bin)).unwrap();
+        let back = parse_rixc_tsv(&encode_rixc_tsv(&bin).unwrap()).unwrap();
         assert_eq!(back.lab, None);
-        assert!(back.spectra[0].oscillators.is_empty());
+        assert_eq!(back.spectra[0].oscillators.len(), 1);
     }
 }

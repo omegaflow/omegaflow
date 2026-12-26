@@ -1,8 +1,6 @@
 use crate::archivar::FieldConfig;
-
-pub const MAGIC: [u8; 4] = *b"TASI";
-pub const HEADER_BYTES: usize = 12;
-pub const PIXEL_BYTES: usize = 2;
+use crate::cdf::{CdfFile, value_present};
+use std::collections::HashMap;
 
 pub const UNIT: &str = "relative";
 
@@ -173,9 +171,7 @@ pub const TKDG_HEADER_BYTES: usize = 8;
 pub const TKDG_ROW_COUNT: usize = 256;
 pub const TKDG_ROW_BYTES: usize = 2;
 
-pub const FODG_MAGIC: [u8; 4] = *b"FODG";
-pub const FODG_HEADER_BYTES: usize = 16;
-pub const FODG_CELL_BYTES: usize = 4;
+const FODG_TSV_HEADER: &str = "epoch_tdb_s\tcell\tvalue";
 
 pub fn tkdg_component_name(comp: u32) -> String {
     format!("themis_asi_timed_keogram_row_{comp:04}")
@@ -223,141 +219,213 @@ pub fn fodg_declared_fields(names: &[String], tau: f64) -> Vec<FieldConfig> {
     relative_fields(names, tau, fodg_component_name)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+const IMAGE_VAR: &str = "thg_ast_fsim";
+const TIME_VAR: &str = "thg_ast_fsim_time";
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let file = CdfFile::parse(bytes).ok()?;
+    let image = file.var(IMAGE_VAR)?;
+    let time_var = file.var(TIME_VAR)?;
+    let pixels = file.num_values(image);
+    if pixels == 0 {
         return None;
     }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let pixels = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let per = 8 + pixels.checked_mul(PIXEL_BYTES)?;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(per)? {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count.saturating_mul(pixels));
-    for _ in 0..count {
-        let epoch = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        if !epoch.is_finite() {
-            return None;
+    let times: HashMap<u32, f64> = file
+        .var_records(bytes, time_var)
+        .ok()?
+        .into_iter()
+        .filter_map(|(rec, vals)| vals.first().copied().map(|t| (rec, t)))
+        .collect();
+    let records = file.var_records(bytes, image).ok()?;
+    let mut frames = Vec::with_capacity(records.len());
+    for (rec, values) in records {
+        let (Some(&epoch), true) = (times.get(&rec), values.len() == pixels) else {
+            continue;
+        };
+        if !value_present(epoch) || !values.iter().all(|v| value_present(*v)) {
+            continue;
         }
-        for j in 0..pixels {
-            let at = off + 8 + j * PIXEL_BYTES;
-            let value = u16::from_le_bytes(bytes.get(at..at + PIXEL_BYTES)?.try_into().ok()?);
+        let mut frame = Vec::with_capacity(pixels);
+        let mut fits = true;
+        for v in &values {
+            let rounded = v.round();
+            if *v != rounded || !(0.0..=65535.0).contains(&rounded) {
+                fits = false;
+                break;
+            }
+            frame.push(rounded as u16);
+        }
+        if !fits {
+            continue;
+        }
+        frames.push((epoch, frame));
+    }
+    frames.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if frames.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(frames.len() * pixels);
+    for (epoch, values) in frames {
+        for (j, value) in values.into_iter().enumerate() {
             out.push((epoch, value as f64, j as u32));
         }
-        off += per;
     }
     Some(out)
 }
 
-pub fn parse_tkdg(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < TKDG_HEADER_BYTES || bytes[0..4] != TKDG_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let frame_bytes = 8 + TKDG_ROW_COUNT * TKDG_ROW_BYTES;
-    if bytes.len() != TKDG_HEADER_BYTES + count.checked_mul(frame_bytes)? {
-        return None;
-    }
-    let mut off = TKDG_HEADER_BYTES;
-    let mut out = Vec::with_capacity(count.saturating_mul(TKDG_ROW_COUNT));
-    for _ in 0..count {
-        let epoch = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+pub fn parse_text(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() < 3 {
+            continue;
+        }
+        let Ok(epoch) = cells[0].trim().parse::<f64>() else {
+            continue;
+        };
         if !epoch.is_finite() {
             return None;
         }
-        for row in 0..TKDG_ROW_COUNT {
-            let at = off + 8 + row * TKDG_ROW_BYTES;
-            let value = u16::from_le_bytes(bytes.get(at..at + TKDG_ROW_BYTES)?.try_into().ok()?);
-            out.push((epoch, value as f64, row as u32));
+        if cells.len() == 3 {
+            let (Ok(row), Ok(value)) = (
+                cells[1].trim().parse::<u32>(),
+                cells[2].trim().parse::<f64>(),
+            ) else {
+                continue;
+            };
+            if !value.is_finite() {
+                return None;
+            }
+            out.push((epoch, value, row));
+        } else {
+            for (j, cell) in cells[1..].iter().enumerate() {
+                let Ok(value) = cell.trim().parse::<f64>() else {
+                    continue;
+                };
+                if !value.is_finite() {
+                    return None;
+                }
+                out.push((epoch, value, j as u32));
+            }
         }
-        off += frame_bytes;
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn write_fodg_tsv(
+    az_bins: usize,
+    el_bins: usize,
+    frames: &[(f64, Vec<f32>)],
+) -> Option<String> {
+    let cells = az_bins.checked_mul(el_bins)?;
+    if cells == 0 || frames.is_empty() {
+        return None;
+    }
+    let mut out = format!("# az_bins {az_bins}\n# el_bins {el_bins}\n{FODG_TSV_HEADER}\n");
+    for (epoch, values) in frames {
+        if !epoch.is_finite() || values.len() != cells {
+            return None;
+        }
+        for (cell, value) in values.iter().enumerate() {
+            out.push_str(&format!("{epoch:.17e}\t{cell}\t"));
+            if value.is_finite() {
+                out.push_str(&format!("{value:.9e}"));
+            }
+            out.push('\n');
+        }
     }
     Some(out)
+}
+
+pub fn parse_fodg_frames(text: &str) -> Option<(usize, usize, Vec<(f64, Vec<f32>)>)> {
+    let mut az_bins: Option<usize> = None;
+    let mut el_bins: Option<usize> = None;
+    let mut rows: Vec<(f64, u32, Option<f32>)> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("# az_bins ") {
+            az_bins = rest.trim().parse::<usize>().ok();
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("# el_bins ") {
+            el_bins = rest.trim().parse::<usize>().ok();
+            continue;
+        }
+        if line.starts_with('#') || line == FODG_TSV_HEADER {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 3 {
+            return None;
+        }
+        let epoch = cells[0].trim().parse::<f64>().ok()?;
+        let cell = cells[1].trim().parse::<u32>().ok()?;
+        let value = match cells[2].trim() {
+            "" => None,
+            raw => match raw.parse::<f32>() {
+                Ok(v) if v.is_finite() => Some(v),
+                _ => return None,
+            },
+        };
+        if !epoch.is_finite() {
+            return None;
+        }
+        rows.push((epoch, cell, value));
+    }
+    let az_bins = az_bins?;
+    let el_bins = el_bins?;
+    let cells = az_bins.checked_mul(el_bins)?;
+    if cells == 0 || rows.is_empty() {
+        return None;
+    }
+    let mut frames: Vec<(f64, Vec<f32>)> = Vec::new();
+    for (epoch, cell, value) in rows {
+        if cell as usize >= cells {
+            return None;
+        }
+        if frames.last().map(|(t, _)| *t) != Some(epoch) {
+            frames.push((epoch, vec![f32::NAN; cells]));
+        }
+        let frame = &mut frames.last_mut()?.1;
+        frame[cell as usize] = match value {
+            Some(v) => v,
+            None => f32::NAN,
+        };
+    }
+    Some((az_bins, el_bins, frames))
 }
 
 pub fn parse_fodg(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < FODG_HEADER_BYTES || bytes[0..4] != FODG_MAGIC {
-        return None;
-    }
-    let az_bins = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let el_bins = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let count = u32::from_le_bytes(bytes[12..16].try_into().ok()?) as usize;
-    let cells = az_bins.checked_mul(el_bins)?;
-    if cells == 0 {
-        return None;
-    }
-    let frame_bytes = 8 + cells.checked_mul(FODG_CELL_BYTES)?;
-    if bytes.len() != FODG_HEADER_BYTES + count.checked_mul(frame_bytes)? {
-        return None;
-    }
-    let mut off = FODG_HEADER_BYTES;
-    let mut out = Vec::with_capacity(count.saturating_mul(cells));
-    for _ in 0..count {
-        let epoch = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        if !epoch.is_finite() {
-            return None;
-        }
-        for cell in 0..cells {
-            let at = off + 8 + cell * FODG_CELL_BYTES;
-            let value = f32::from_le_bytes(bytes.get(at..at + FODG_CELL_BYTES)?.try_into().ok()?);
+    let text = std::str::from_utf8(bytes).ok()?;
+    let (_, _, frames) = parse_fodg_frames(text)?;
+    let mut out = Vec::new();
+    for (epoch, values) in frames {
+        for (cell, value) in values.into_iter().enumerate() {
             if value.is_finite() {
                 out.push((epoch, value as f64, cell as u32));
             }
         }
-        off += frame_bytes;
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn write_bin(frames: &[(f64, Vec<u16>)], pixels: usize) -> Vec<u8> {
-        let mut out = Vec::with_capacity(HEADER_BYTES + frames.len() * (8 + pixels * PIXEL_BYTES));
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(pixels as u32).to_le_bytes());
-        for (epoch, values) in frames {
-            out.extend_from_slice(&epoch.to_le_bytes());
-            for v in values {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
-
     #[test]
-    fn bin_roundtrip_flattens_each_frame_to_pixel_rows() {
-        let frames = vec![
-            (1.5e9, vec![10u16, 20, 30]),
-            (1.5e9 + 1.0, vec![40u16, 50, 60]),
-        ];
-        let bytes = write_bin(&frames, 3);
-        let series = parse_bin(&bytes).expect("series parses");
-        assert_eq!(
-            series,
-            vec![
-                (1.5e9, 10.0, 0),
-                (1.5e9, 20.0, 1),
-                (1.5e9, 30.0, 2),
-                (1.5e9 + 1.0, 40.0, 0),
-                (1.5e9 + 1.0, 50.0, 1),
-                (1.5e9 + 1.0, 60.0, 2),
-            ]
-        );
-    }
-
-    #[test]
-    fn parse_rejects_foreign_truncated_and_non_finite() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(&MAGIC).is_none());
-        let bytes = write_bin(&[(1.0, vec![1u16, 2])], 2);
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        let nan = write_bin(&[(f64::NAN, vec![1u16, 2])], 2);
-        assert!(parse_bin(&nan).is_none());
+    fn parse_rejects_foreign_bytes() {
+        assert!(parse_series(b"").is_none());
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(b"TASI").is_none());
     }
 
     #[test]

@@ -3,10 +3,10 @@ use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
 use omegaflow::lsk::days_from_civil;
-use omegaflow::soho_eit::{parse_bin, write_bin};
+use omegaflow::soho_eit::parse_text;
 
 const NETLOC: &str = "sun.stanford.edu";
-const DEFAULT_OUT: &str = "soho_eit_195.bin";
+const DEFAULT_OUT: &str = "soho_eit_195.csv";
 const FITS_BZERO_ABSENT: f64 = 0.0;
 const BASE: &str = "http://sun.stanford.edu/synop/EIT/";
 const CR_ANCHOR: i64 = 1908;
@@ -194,19 +194,27 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut text = String::from("day,mean\n");
+    for (day, mean) in &records {
+        text.push_str(&format!("{day},{mean:.12e}\n"));
+    }
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => eprintln!(
-            "{out}: {} records, roundtrip parses ({} B)",
+    match parse_text(&text) {
+        Some(parsed) if parsed.len() == records.len() => eprintln!(
+            "{out}: {} records, raw CSV parses ({} B)",
             parsed.len(),
-            bytes.len()
+            text.len()
         ),
-        None => {
-            eprintln!("{out}: roundtrip parse void");
+        _ => {
+            eprintln!("{out}: raw CSV parse void");
             std::process::exit(1);
         }
     }

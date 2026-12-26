@@ -82,7 +82,7 @@ fn main() {
         .and_then(|i| args.get(i + 1))
     {
         Some(path) => path.clone(),
-        None => "sources/spdf.gsfc.nasa.gov/voyager_occlt.bin".to_string(),
+        None => "sources/spdf.gsfc.nasa.gov/voyager_occlt.tsv".to_string(),
     };
     let mut files: Vec<(Vec<u8>, String, u32)> = Vec::new();
     let mut medium_records = 0usize;
@@ -139,7 +139,7 @@ fn main() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    let Some(parsed) = parse_packed(&bin) else {
+    let Some(parsed) = parse_packed(bin.as_bytes()) else {
         eprintln!("{out}: packed read void — the series stays unverified (0 honored)");
         std::process::exit(1);
     };
@@ -147,7 +147,7 @@ fn main() {
         eprintln!("{out}: packed member count void — the series stays unverified (0 honored)");
         std::process::exit(1);
     }
-    let Some(rows) = parse_series(&bin) else {
+    let Some(rows) = parse_series(bin.as_bytes()) else {
         eprintln!("{out}: series read void — the series stays unverified (0 honored)");
         std::process::exit(1);
     };
@@ -242,10 +242,10 @@ mod tests {
         let med = sample_mediumband_dat(2);
         let refs: Vec<(&[u8], &str, u32)> = vec![(&med[..], "DD059817_F1.DAT", 1980)];
         let bin = pack_many(&refs);
-        let parsed = parse_packed(&bin).unwrap();
+        let parsed = parse_packed(bin.as_bytes()).unwrap();
         assert_eq!(parsed.files.len(), 1);
         assert_eq!(parsed.files[0].year, 1980);
-        let rows = parse_series(&bin).unwrap();
+        let rows = parse_series(bin.as_bytes()).unwrap();
         assert_eq!(rows.len(), 6);
         assert_eq!(rows[0].0, 315_532_800.0);
     }

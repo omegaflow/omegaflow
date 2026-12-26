@@ -1,12 +1,13 @@
 use omegaflow::archivar::asset_path::{compiled, raw};
-use omegaflow::archivar::euvi::{comp_of_wavelength, parse_bin, write_bin};
+use omegaflow::archivar::euvi::{comp_of_wavelength, parse_series};
+use omegaflow::archivar::series_tsv;
 use omegaflow::archivar::{embedded_lsk, fetch_raw_bytes};
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
 use omegaflow::lsk::{LeapSeconds, days_from_civil, parse as parse_lsk};
 
 const NETLOC: &str = "stereo-ssc.nascom.nasa.gov";
-const DEFAULT_OUT: &str = "stereo_euvi.bin";
+const DEFAULT_OUT: &str = "stereo_euvi.tsv";
 const SECONDS_PER_DAY: f64 = 86400.0;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -362,15 +363,18 @@ fn main() {
     }
     eprintln!("EUVI: {} records, {} skipped", records.len(), skipped);
     if records.is_empty() {
-        eprintln!("euvi_compiler: no frame measured — the bin stays unwritten (0 honored)");
+        eprintln!("euvi_compiler: no frame measured — the TSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
     records.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
-    let bytes = write_bin(&records);
+    let Some(text) = series_tsv::write_triples(&records) else {
+        eprintln!("euvi_compiler: a record is not finite — the TSV stays unwritten");
+        std::process::exit(1);
+    };
     if probe {
         eprintln!(
             "--probe: {} B would be written, nothing written",
-            bytes.len()
+            text.len()
         );
         return;
     }
@@ -379,15 +383,15 @@ fn main() {
             let _ = std::fs::create_dir_all(parent);
         }
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("euvi_compiler: write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_series(&text) {
         Some(parsed) => eprintln!(
             "{out}: {} records, roundtrip parses ({} B)",
             parsed.len(),
-            bytes.len()
+            text.len()
         ),
         None => {
             eprintln!("{out}: roundtrip parse void");

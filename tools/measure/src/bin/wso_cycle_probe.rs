@@ -1,12 +1,12 @@
-use omegaflow::archivar::f107::parse_bin as parse_f107;
+use omegaflow::archivar::f107::parse_days as parse_f107;
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::spectral::civil_from_days;
 use omegaflow::te::{phase_randomized_surrogate, topological_te_phase, transfer_entropy_lag};
-use omegaflow::wso_polar::parse_bin as parse_wso;
+use omegaflow::wso_polar::parse_tsv as parse_wso;
 use omegaflow_measure::absent;
 
-const WSO_CDN: &str = "ssd.jpl.nasa.gov/wso_polar.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const WSO_CDN: &str = "ssd.jpl.nasa.gov/wso_polar.tsv";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.txt";
 const STRIDE_DAYS: i64 = 30;
 const LAG_MAX: usize = 72;
 const N_SURR: usize = 10;
@@ -36,19 +36,19 @@ fn load_bin(args: &[String], arg: &str, cdn: &str) -> Option<Vec<u8>> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(wso_bytes) = load_bin(&args, "--wso-bin", WSO_CDN) else {
-        eprintln!("wso_polar.bin absent or carries no WSP1 contract");
+        eprintln!("wso_polar.tsv absent or carries no WSP1 TSV contract");
         return;
     };
     let Some(wso) = parse_wso(&wso_bytes) else {
-        eprintln!("wso_polar.bin: WSP1-contract void");
+        eprintln!("wso_polar.tsv: WSP1-TSV-contract void");
         return;
     };
     let Some(f107_bytes) = load_bin(&args, "--f107-bin", F107_CDN) else {
-        eprintln!("f107_penticton.bin absent or carries no F107 contract");
+        eprintln!("f107_penticton.csv absent or carries no F107 contract");
         return;
     };
     let Some(f107) = parse_f107(&f107_bytes) else {
-        eprintln!("f107_penticton.bin: F107-contract void");
+        eprintln!("f107_penticton.csv: F107-contract void");
         return;
     };
     if wso.is_empty() || f107.is_empty() {

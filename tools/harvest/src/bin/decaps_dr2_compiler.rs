@@ -3,12 +3,10 @@ use omegaflow::archivar::fits::FitsHeader;
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
+use omegaflow::decaps;
 use omegaflow::inflate::gunzip_stream;
-use std::io::{BufWriter, Cursor, Read, Seek, SeekFrom, Write};
+use std::io::{BufWriter, Cursor, Read, Write};
 
-const ASSET_MAGIC: [u8; 4] = [0xCF, 0x86, 0x05, 0x00];
-const ASSET_HEADER_BYTES: usize = 16;
-const RECORD_BYTES: usize = 56;
 const MAG_BAND_G: usize = 0;
 const MAG_BAND_R: usize = 1;
 const MAG_BAND_I: usize = 2;
@@ -214,32 +212,11 @@ fn plausible_dec(v: f64) -> Option<f64> {
     }
 }
 
-fn encode_record(
-    ra: f64,
-    dec: f64,
-    plx: Option<f64>,
-    mag_g: f64,
-    mag_r: Option<f64>,
-    mag_i: Option<f64>,
-    mag_z: Option<f64>,
-    dist50: Option<f64>,
-    ext50: Option<f64>,
-    rv50: Option<f64>,
-    logt50: Option<f64>,
-    mini50: Option<f64>,
-    out: &mut Vec<u8>,
-) {
-    out.extend_from_slice(&ra.to_le_bytes());
-    out.extend_from_slice(&dec.to_le_bytes());
-    for v in [
-        plx, mag_r, mag_i, mag_z, dist50, ext50, rv50, logt50, mini50,
-    ] {
-        match v {
-            Some(x) => out.extend_from_slice(&(x as f32).to_le_bytes()),
-            None => out.extend_from_slice(&0.0f32.to_le_bytes()),
-        }
+fn opt_cell(v: Option<f64>) -> String {
+    match v {
+        Some(x) if x.is_finite() => x.to_string(),
+        _ => String::new(),
     }
-    out.extend_from_slice(&(mag_g as f32).to_le_bytes());
 }
 
 fn decode_gz(path: &str) -> Result<(Vec<u8>, bool), String> {
@@ -467,7 +444,6 @@ fn compile_rows(buf: &[u8], census: &mut Census, out: &mut std::fs::File) -> Res
             "column arm absent: ra/dec/mag unresolved — the table names: {names:?}"
         ));
     };
-    let mut rec = Vec::with_capacity(RECORD_BYTES);
     for row_idx in 0..t.available_rows {
         let row_start = t.data_start + row_idx * t.row_bytes;
         let Some(row) = buf.get(row_start..row_start + t.row_bytes) else {
@@ -537,12 +513,19 @@ fn compile_rows(buf: &[u8], census: &mut Census, out: &mut std::fs::File) -> Res
         if mini_v.is_some() {
             census.present_mini += 1;
         }
-        rec.clear();
-        encode_record(
-            ra_v, dec_v, plx_v, mag_g, mag_r, mag_i, mag_z, dist_v, ext_v, rv_v, logt_v, mini_v,
-            &mut rec,
+        let line = format!(
+            "{ra_v}\t{dec_v}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{mag_g}\n",
+            opt_cell(plx_v),
+            opt_cell(mag_r),
+            opt_cell(mag_i),
+            opt_cell(mag_z),
+            opt_cell(dist_v),
+            opt_cell(ext_v),
+            opt_cell(rv_v),
+            opt_cell(logt_v),
+            opt_cell(mini_v)
         );
-        out.write_all(&rec)
+        out.write_all(line.as_bytes())
             .map_err(|e| format!("write records returned void: {e}"))?;
     }
     Ok(())
@@ -633,9 +616,14 @@ fn decode_gz_bytes(label: &str, bytes: &[u8]) -> Result<(Vec<u8>, bool), String>
 fn compile(args: &[String]) -> Result<(), String> {
     let Some(out_path) = arg_value(args, "--out") else {
         return Err(
-            "--out <decaps_dr2_stars.bin>: the asset path is never silent — refused".into(),
+            "--out <decaps_dr2_stars.tsv>: the asset path is never silent — refused".into(),
         );
     };
+    if out_path.ends_with(".bin") {
+        return Err(format!(
+            "{out_path}: a .bin derivative is refused; write the standard TSV table"
+        ));
+    }
     let ci_mode = has(args, "--ci-mode");
     let mut census = Census {
         rows: 0,
@@ -653,12 +641,9 @@ fn compile(args: &[String]) -> Result<(), String> {
     };
     let mut out = std::fs::File::create(&out_path)
         .map_err(|e| format!("create {out_path} returned void: {e}"))?;
-    let mut header = Vec::with_capacity(ASSET_HEADER_BYTES);
-    header.extend_from_slice(&ASSET_MAGIC);
-    header.extend_from_slice(&0u32.to_le_bytes());
-    header.extend_from_slice(&(RECORD_BYTES as u32).to_le_bytes());
-    header.extend_from_slice(&0u32.to_le_bytes());
-    out.write_all(&header)
+    out.write_all(decaps::TABLE_HEADER.as_bytes())
+        .map_err(|e| format!("write {out_path} header returned void: {e}"))?;
+    out.write_all(b"\n")
         .map_err(|e| format!("write {out_path} header returned void: {e}"))?;
 
     if let Some(meta_url) = arg_value(args, "--dataset-url") {
@@ -716,27 +701,20 @@ fn compile(args: &[String]) -> Result<(), String> {
             "{out_path}: no record survived the gate — the asset stays unwritten (0 honored)"
         ));
     }
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .open(&out_path)
-        .map_err(|e| format!("open {out_path} returned void: {e}"))?;
-    f.seek(SeekFrom::Start(4))
-        .map_err(|e| format!("seek {out_path} returned void: {e}"))?;
-    f.write_all(&(census.rows as u32).to_le_bytes())
-        .map_err(|e| format!("write {out_path} count returned void: {e}"))?;
-
     let bytes = std::fs::read(&out_path).map_err(|e| format!("read {out_path}: {e}"))?;
-    let expect = ASSET_HEADER_BYTES + census.rows as usize * RECORD_BYTES;
-    if bytes.len() != expect {
+    let parsed_rows = match decaps::parse_table(&bytes) {
+        Some(rows) => rows,
+        None => {
+            return Err(format!(
+                "{out_path}: the standard table stays unparsed — the asset stays unwritten"
+            ))
+        }
+    };
+    if parsed_rows.len() as u64 != census.rows {
         return Err(format!(
-            "{out_path}: {} bytes written, {} expected — the asset stays unwritten",
-            bytes.len(),
-            expect
-        ));
-    }
-    if &bytes[..4] != ASSET_MAGIC {
-        return Err(format!(
-            "{out_path}: the header reads void — the asset stays unwritten"
+            "{out_path}: {} parsed rows, {} expected — the asset stays unwritten",
+            parsed_rows.len(),
+            census.rows
         ));
     }
     let mean_g = census.sum_g / census.rows as f64;

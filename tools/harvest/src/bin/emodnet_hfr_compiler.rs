@@ -1,12 +1,14 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::geo::{COMP_HFR_U, GeoRec, MAGIC_HFR, parse_bin, write_bin};
+use omegaflow::archivar::geo::{
+    COMP_HFR_U, GeoRec, parse_geo_records_tsv, write_geo_records_tsv,
+};
 use omegaflow::archivar::{embedded_lsk, emodnet_hfr};
 use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "erddap.emodnet-physics.eu";
 const BASE: &str = "https://erddap.emodnet-physics.eu/erddap/griddap";
 const DEFAULT_DATASET: &str = "EUHFR_NRTcurrent_HFR-NAdr-Total";
-const DEFAULT_OUT: &str = "data/erddap.emodnet-physics.eu/emodnet_hfr_nadr.bin";
+const DEFAULT_OUT: &str = "data/erddap.emodnet-physics.eu/emodnet_hfr_nadr.tsv";
 const LAT_MIN: f64 = 45.52685;
 const LAT_MAX: f64 = 45.78333;
 const LON_MIN: f64 = 13.375;
@@ -61,7 +63,7 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let out = match arg_value(&args, "--out-bin") {
+    let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => DEFAULT_OUT.to_string(),
     };
@@ -130,26 +132,32 @@ fn main() {
         eprintln!("{dataset} {time}: no measured component — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bin = write_bin(MAGIC_HFR, &records);
+    let text = match write_geo_records_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void — the asset stays unwritten");
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} void");
         std::process::exit(1);
     }
-    match parse_bin(MAGIC_HFR, &bin) {
+    match parse_geo_records_tsv(&text) {
         Some(parsed) if parsed.len() == records.len() => {
             eprintln!(
                 "{out}: {} cells, {u_count} eastward + {v_count} northward records ({} B, dataset {dataset}, time {time}, stride {stride}, box {lat_min}..{lat_max} lat / {lon_min}..{lon_max} lon), roundtrip parses",
                 samples.len(),
-                bin.len()
+                text.len()
             );
         }
         _ => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+            eprintln!("{out}: roundtrip parse void — the asset stays unverified");
             std::process::exit(1);
         }
     }

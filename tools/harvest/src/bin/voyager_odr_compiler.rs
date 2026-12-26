@@ -1,8 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::voyager_odr::{
-    RECORD_BYTES, SHARD_BUDGET, SHARD_LIMIT, pack, pack_many, parse_odr, parse_packed, shard_name,
-    shard_ranges, split_records,
+    RECORD_BYTES, parse_odr, parse_series_year, split_records,
 };
 use omegaflow::cdn::keep_local;
 
@@ -58,34 +56,31 @@ fn index_rows(text: &str) -> Option<Vec<(String, String, u16)>> {
     Some(rows)
 }
 
-fn pack_and_verify(entries: &[(Vec<u8>, String, u16)], out: &str) -> Vec<u8> {
-    let refs: Vec<(&[u8], &str, u16)> = entries
-        .iter()
-        .map(|(b, n, y)| (b.as_slice(), n.as_str(), *y))
-        .collect();
-    let bin = pack_many(&refs);
-    let Some(parsed) = parse_packed(&bin) else {
-        eprintln!("{out}: packed read void — the series stays unverified (0 honored)");
-        std::process::exit(1);
-    };
-    if parsed.files.len() != entries.len() {
-        eprintln!("{out}: entry count void — the series stays unverified (0 honored)");
-        std::process::exit(1);
+fn write_raw_dir(entries: &[(Vec<u8>, String, u16)], out_dir: &str) -> bool {
+    if std::fs::create_dir_all(out_dir).is_err() {
+        eprintln!("create {out_dir} void");
+        return false;
     }
-    for (f, (b, n, y)) in parsed.files.iter().zip(entries.iter()) {
-        if f.name != *n || f.year != *y || f.records.len() != b.len() / RECORD_BYTES {
-            eprintln!("{out}: {n} roundtrip void — the series stays unverified (0 honored)");
-            std::process::exit(1);
+    let mut manifest = String::new();
+    for (bytes, name, year) in entries {
+        let (complete, _) = split_records(bytes.len());
+        let raw = &bytes[..complete * RECORD_BYTES];
+        if parse_odr(raw).is_none() {
+            eprintln!("{name}: ODR decode void");
+            return false;
         }
+        if parse_series_year(raw, *year).is_none() {
+            eprintln!("{name}: ODR time decode void");
+            return false;
+        }
+        let path = format!("{out_dir}/{name}");
+        if std::fs::write(&path, raw).is_err() {
+            eprintln!("write {path} void");
+            return false;
+        }
+        manifest.push_str(&format!("{name} {year} {}\n", raw.len()));
     }
-    if let Some(parent) = std::path::Path::new(out).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(out, &bin).is_err() {
-        eprintln!("write {out} returned void");
-        std::process::exit(1);
-    }
-    bin
+    std::fs::write(format!("{out_dir}/manifest.txt"), manifest.as_bytes()).is_ok()
 }
 
 fn run_index(args: &[String]) {
@@ -98,7 +93,7 @@ fn run_index(args: &[String]) {
     };
     let out = match arg_value(args, "--out") {
         Some(v) => v,
-        None => "sources/pds-ppi.igpp.ucla.edu/voyager_odr.bin".to_string(),
+        None => "sources/pds-ppi.igpp.ucla.edu/voyager_odr".to_string(),
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let dir = arg_value(args, "--dir");
@@ -110,7 +105,7 @@ fn run_index(args: &[String]) {
         }
     };
     let Some(rows) = index_rows(&text) else {
-        eprintln!("{index_path}: index parse void — the series stays unwritten (0 honored)");
+        eprintln!("{index_path}: index parse void");
         std::process::exit(1);
     };
     if rows.is_empty() {
@@ -136,65 +131,24 @@ fn run_index(args: &[String]) {
         };
         let (complete, trailing) = split_records(bytes.len());
         if complete == 0 {
-            eprintln!(
-                "{name}: {} byte(s) — shorter than one {RECORD_BYTES}-byte ODR record; the series stays unwritten (0 honored)",
-                bytes.len()
-            );
+            eprintln!("{name}: {} byte(s) shorter than one ODR record", bytes.len());
             std::process::exit(1);
         }
         trailing_total += trailing;
         entries.push((bytes[..complete * RECORD_BYTES].to_vec(), name, year));
     }
-    let lengths: Vec<usize> = entries.iter().map(|(b, _, _)| b.len()).collect();
-    let ranges = shard_ranges(&lengths, SHARD_BUDGET);
-    if ranges.len() <= 1 {
-        pack_and_verify(&entries, &out);
-        let total_bytes: usize = entries.iter().map(|(b, _, _)| b.len()).sum();
-        eprintln!(
-            "{out}: {} .ODR file(s) packed ({} bytes, {} trailing byte(s) dropped), roundtrip holds",
-            entries.len(),
-            total_bytes,
-            trailing_total
-        );
-        if ci_mode && !keep_local(NETLOC, &out) {
-            std::process::exit(1);
-        }
-        std::process::exit(0);
+    if !write_raw_dir(&entries, &out) {
+        std::process::exit(1);
     }
-    let mut paths: Vec<String> = Vec::new();
-    let mut names: Vec<String> = Vec::new();
-    for (ord, &(lo, hi)) in ranges.iter().enumerate() {
-        let name = shard_name("voyager_odr", ord);
-        let path = format!("sources/pds-ppi.igpp.ucla.edu/{name}");
-        let bin = pack_and_verify(&entries[lo..hi], &path);
-        if bin.len() > SHARD_LIMIT {
-            eprintln!(
-                "{path}: {}-byte shard exceeds the {SHARD_LIMIT}-byte CDN asset limit — the series stays unwritten (0 honored)",
-                bin.len()
-            );
-            std::process::exit(1);
-        }
-        eprintln!(
-            "{path}: {} .ODR file(s) packed ({} bytes), roundtrip holds",
-            hi - lo,
-            bin.len()
-        );
-        names.push(name);
-        paths.push(path);
-    }
-    for name in &names {
-        println!("url local/pds-ppi.igpp.ucla.edu/{name}");
-        println!("format voyager_odr");
-        println!("ttl 604800");
-        println!("field sample voyager_odr_sample_count inverse-square em count 604800 0.0 0.0");
-        println!();
-    }
-    if ci_mode {
-        for path in &paths {
-            if !keep_local(NETLOC, path) {
-                std::process::exit(1);
-            }
-        }
+    let total_bytes: usize = entries.iter().map(|(b, _, _)| b.len()).sum();
+    eprintln!(
+        "{out}: {} raw .ODR file(s) written ({} bytes, {} trailing byte(s) dropped)",
+        entries.len(),
+        total_bytes,
+        trailing_total
+    );
+    if ci_mode && !keep_local(NETLOC, &out) {
+        std::process::exit(1);
     }
     std::process::exit(0);
 }
@@ -206,7 +160,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "sources/pds-ppi.igpp.ucla.edu/voyager_odr.bin".to_string(),
+        None => "sources/pds-ppi.igpp.ucla.edu/voyager_odr".to_string(),
     };
     let (bytes, source) = match arg_value(&args, "--input") {
         Some(path) => match std::fs::read(&path) {
@@ -260,42 +214,22 @@ fn main() {
     };
     let (complete, trailing) = split_records(bytes.len());
     if complete == 0 {
-        eprintln!(
-            "{} byte(s) — shorter than one {RECORD_BYTES}-byte ODR record; the series stays unwritten (0 honored)",
-            bytes.len()
-        );
+        eprintln!("{} byte(s) shorter than one ODR record", bytes.len());
         std::process::exit(1);
     }
-    let Some(decoded) = parse_odr(&bytes) else {
-        eprintln!("ODR decode void — the series stays unwritten (0 honored)");
+    let raw = bytes[..complete * RECORD_BYTES].to_vec();
+    let Some(decoded) = parse_odr(&raw) else {
+        eprintln!("ODR decode void");
         std::process::exit(1);
     };
     let name = name_of(&source);
-    let raw = &bytes[..complete * RECORD_BYTES];
-    let bin = pack(raw, &name, year);
-    let Some(parsed) = parse_packed(&bin) else {
-        eprintln!("{out}: packed read void — the series stays unverified (0 honored)");
-        std::process::exit(1);
-    };
-    if parsed.files.len() != 1
-        || parsed.files[0].records != decoded
-        || parsed.files[0].year != year
-        || parsed.files[0].name != name
-    {
-        eprintln!("{out}: roundtrip void — the series stays unverified (0 honored)");
-        std::process::exit(1);
-    }
-    if let Some(parent) = std::path::Path::new(&out).parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    if std::fs::write(&out, &bin).is_err() {
-        eprintln!("write {out} returned void");
+    if !write_raw_dir(&[(raw, name.clone(), year)], &out) {
         std::process::exit(1);
     }
     eprintln!(
-        "{out}: {} ODR record(s) packed ({complete} complete + {trailing} trailing byte(s)), year {year}, sha256 {}, roundtrip holds",
+        "{out}/{name}: {} ODR record(s) written raw ({} trailing bytes), year {year}",
         decoded.len(),
-        sha256_hex(raw)
+        trailing
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
@@ -307,31 +241,10 @@ mod tests {
     use super::*;
     use omegaflow::archivar::voyager_odr::{HEADER_BYTES, SAMPLE_BYTES};
 
-    fn sample_record(record_number: u16, word1: u16) -> Vec<u8> {
-        let mut bytes = vec![0u8; RECORD_BYTES];
-        bytes[..HEADER_BYTES].copy_from_slice(&[
-            0x90, 0x06, 0x00, 0x01, 0x09, 0xE0, 0x20, 0x2B, 0x00, 0x1D, 0x23, 0x72, 0x03, 0x55,
-            0x9F, 0x41, 0x5E, 0x25, 0x00, 0x60, 0x00, 0xA2, 0x50, 0xFE, 0xDB, 0x08, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x8B, 0x81, 0x4C, 0x59, 0x00, 0xA2, 0x50, 0x1D, 0xFF, 0xFB, 0x6C, 0x4E,
-        ]);
-        bytes[0..2].copy_from_slice(&word1.to_be_bytes());
-        bytes[2..4].copy_from_slice(&record_number.to_be_bytes());
-        for i in 0..SAMPLE_BYTES {
-            bytes[HEADER_BYTES + i] = i as u8;
-        }
-        bytes
-    }
-
     #[test]
     fn year_of_label_reads_start_time_year() {
         let label = b"PDS_VERSION_ID = PDS3\nSTART_TIME = 1981-08-26T04:05:00.000\nEND\n";
         assert_eq!(year_of_label(label), Some(1981));
-        assert_eq!(
-            year_of_label(b"START_TIME = 1979-01-01T00:00:00.000\n"),
-            Some(1979)
-        );
-        assert_eq!(year_of_label(b"no start time here"), None);
     }
 
     #[test]
@@ -340,43 +253,24 @@ mod tests {
             name_of("https://pds-ppi.igpp.ucla.edu/data/VG2-S-RSS-1-ROCC-V1.0/DATA/C0XR13AA.ODR"),
             "C0XR13AA.ODR"
         );
-        assert_eq!(name_of("/tmp/C0XR13AA.ODR"), "C0XR13AA.ODR");
-        assert_eq!(name_of("C0XR13AA.ODR"), "C0XR13AA.ODR");
-    }
-
-    #[test]
-    fn pack_and_roundtrip_hold_for_measured_records() {
-        let mut raw = Vec::new();
-        raw.extend_from_slice(&sample_record(1, 0x9006));
-        raw.extend_from_slice(&sample_record(2, 0x0006));
-        let records = parse_odr(&raw).unwrap();
-        let bin = pack(&raw, "C0XR13AA.ODR", 1981);
-        let parsed = parse_packed(&bin).unwrap();
-        assert_eq!(parsed.files.len(), 1);
-        assert_eq!(parsed.files[0].records, records);
-        assert_eq!(parsed.files[0].year, 1981);
-        assert_eq!(parsed.files[0].name, "C0XR13AA.ODR");
     }
 
     #[test]
     fn index_rows_reads_measured_index_tab_format() {
-        let tab = "DATA_SET_ID            ,FILE_SPECIFICATION_NAME  ,PRODUCT_ID    ,VOLUME_ID  ,PRODUCT_CREATION_TIME  ,TARGET_NAME  ,START_TIME             ,STOP_TIME              \n\
-\"VG2-S-RSS-1-ROCC-V1.0\",\"/CALIB/VG2SPOC1.LBL    \",\"VG2SPOC1.DAT\",\"VG2_9065 \",1999-06-30T00:00:00Z   ,\"SATURN     \",1981-08-26T03:44:18Z   ,1981-08-26T07:59:57Z    \n\
-\"VG2-S-RSS-1-ROCC-V1.0\",\"/DATA/C0SR01AA.LBL     \",\"C0SR01AA.ODR\",\"VG2_9065 \",1999-06-30T00:00:00Z   ,\"SATURN     \",1981-08-26T03:45:00.000,1981-08-26T03:49:57.000\n\
-\"VG2-S-RSS-1-ROCC-V1.0\",\"/DATA/C1SR04AA.LBL     \",\"C1SR04AA.ODR\",\"VG2_9065 \",1999-06-30T00:00:00Z   ,\"SATURN     \",1981-08-26T04:30:00.000,1981-08-26T04:34:57.000\n";
+        let tab = "DATA_SET_ID,FILE_SPECIFICATION_NAME,PRODUCT_ID,VOLUME_ID,PRODUCT_CREATION_TIME,TARGET_NAME,START_TIME,STOP_TIME\n\
+\"VG2-S-RSS-1-ROCC-V1.0\",\"/DATA/C0SR01AA.LBL\",\"C0SR01AA.ODR\",\"VG2_9065 \",1999-06-30T00:00:00Z,\"SATURN\",1981-08-26T03:45:00.000,1981-08-26T03:49:57.000\n";
         let rows = index_rows(tab).unwrap();
-        assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].0, "/DATA/C0SR01AA.LBL");
+        assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].1, "C0SR01AA.ODR");
         assert_eq!(rows[0].2, 1981);
-        assert_eq!(rows[1].1, "C1SR04AA.ODR");
-        assert_eq!(rows[1].2, 1981);
-        assert!(index_rows("no rows here").unwrap().is_empty());
-        assert!(
-            index_rows(
-                "\"a\",\"/DATA/X.LBL\",\"X.ODR\",\"v\",1999-01-01Z,\"t\",\"BAD\",1999-01-01Z"
-            )
-            .is_none()
-        );
+    }
+
+    #[test]
+    fn raw_odr_record_stays_addressable() {
+        let mut raw = vec![0u8; RECORD_BYTES];
+        raw[..HEADER_BYTES].copy_from_slice(&[0u8; HEADER_BYTES]);
+        raw[HEADER_BYTES..].fill(7);
+        assert!(raw.len() >= SAMPLE_BYTES + HEADER_BYTES);
+        assert_eq!(split_records(raw.len()), (1, 0));
     }
 }

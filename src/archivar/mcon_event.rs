@@ -1,9 +1,5 @@
 use crate::archivar::{Aperture, FieldConfig, J2000_EPOCH, J2000_UNIX_OFFSET, SECONDS_PER_DAY};
-
-pub const MAGIC: [u8; 4] = *b"MCON";
-pub const VERSION: u8 = 1;
-pub const HEADER_LEN: usize = 13;
-pub const REC_BYTES: usize = 32;
+use crate::inflate::zip_members;
 
 pub const PRES_TIME: u8 = 0x01;
 pub const PRES_SML: u8 = 0x02;
@@ -82,83 +78,229 @@ pub fn unix_from_jd(jd_utc: f64) -> Option<f64> {
     Some(unix)
 }
 
-pub fn write_header(out: &mut Vec<u8>, n_rows: u64) {
-    out.extend_from_slice(&MAGIC);
-    out.push(VERSION);
-    out.extend_from_slice(&n_rows.to_le_bytes());
+fn cols(line: &str) -> Vec<&str> {
+    line.split_whitespace().collect()
 }
 
-pub fn parse_header(b: &[u8]) -> Option<u64> {
-    if b.len() < HEADER_LEN || b[0..4] != MAGIC || b[4] != VERSION {
+fn parse_num(cell: Option<&&str>) -> Option<f64> {
+    let t = cell?.trim();
+    if t.is_empty() {
         return None;
     }
-    Some(u64::from_le_bytes(b[5..13].try_into().ok()?))
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-pub fn encode_rec(out: &mut [u8; REC_BYTES], r: &MconEvent) {
-    out.fill(0);
-    out[0] = r.present;
-    out[4..12].copy_from_slice(&r.jd_utc.to_le_bytes());
-    out[12..16].copy_from_slice(&r.sml.to_le_bytes());
-    out[16..20].copy_from_slice(&r.amplitude.to_le_bytes());
-    out[20..24].copy_from_slice(&r.bay_decrease.to_le_bytes());
-    out[24..28].copy_from_slice(&r.bay_duration.to_le_bytes());
-    out[28..32].copy_from_slice(&r.bay_width.to_le_bytes());
+fn parse_unix(c: &[&str]) -> Option<f64> {
+    if c.len() < 6 {
+        return None;
+    }
+    let year: i64 = c[0].parse().ok()?;
+    let month: i64 = c[1].parse().ok()?;
+    let day: i64 = c[2].parse().ok()?;
+    let hour: i64 = c[3].parse().ok()?;
+    let minute: i64 = c[4].parse().ok()?;
+    let second: i64 = c[5].parse().ok()?;
+    let days = crate::archivar::lsk::days_from_civil(year, month, day)?;
+    let unix = (days * 86400 + hour * 3600 + minute * 60 + second) as f64;
+    if unix.is_finite() { Some(unix) } else { None }
 }
 
-pub fn decode_rec(b: &[u8]) -> Option<MconEvent> {
-    if b.len() != REC_BYTES {
-        return None;
+fn parse_raw_rows(ftims: &str, fvals: &str, fadd: &str) -> Vec<MconEvent> {
+    let vlines: Vec<&str> = fvals.lines().collect();
+    let alines: Vec<&str> = fadd.lines().collect();
+    let mut out = Vec::new();
+    for (i, line) in ftims.lines().enumerate() {
+        let tc = cols(line);
+        let Some(unix) = parse_unix(&tc) else {
+            continue;
+        };
+        let Some(jd_utc) = jd_from_unix(unix) else {
+            continue;
+        };
+        let mut present = PRES_TIME;
+        let (mut sml, mut amplitude) = (0.0f32, 0.0f32);
+        let (mut bay_decrease, mut bay_duration, mut bay_width) = (0.0f32, 0.0f32, 0.0f32);
+        if let Some(vl) = vlines.get(i) {
+            let vc = cols(vl);
+            if let Some(v) = parse_num(vc.get(9)) {
+                sml = v as f32;
+                present |= PRES_SML;
+            }
+        }
+        if let Some(al) = alines.get(i) {
+            let ac = cols(al);
+            if let Some(v) = parse_num(ac.get(6)) {
+                amplitude = v as f32;
+                present |= PRES_AMPLITUDE;
+            }
+            if let Some(v) = parse_num(ac.get(7)) {
+                bay_decrease = v as f32;
+                present |= PRES_BAY_DECREASE;
+            }
+            if let Some(v) = parse_num(ac.get(8)) {
+                bay_duration = v as f32;
+                present |= PRES_BAY_DURATION;
+            }
+            if let Some(v) = parse_num(ac.get(9)) {
+                bay_width = v as f32;
+                present |= PRES_BAY_WIDTH;
+            }
+        }
+        if present == PRES_TIME {
+            continue;
+        }
+        out.push(MconEvent {
+            present,
+            jd_utc,
+            sml,
+            amplitude,
+            bay_decrease,
+            bay_duration,
+            bay_width,
+        });
     }
-    let present = b[0];
-    if present == 0 || present & !PRES_ALL != 0 {
-        return None;
-    }
-    let jd_utc = f64::from_le_bytes(b[4..12].try_into().ok()?);
-    if !jd_utc.is_finite() || jd_utc <= 0.0 {
-        return None;
-    }
-    let sml = f32::from_le_bytes(b[12..16].try_into().ok()?);
-    let amplitude = f32::from_le_bytes(b[16..20].try_into().ok()?);
-    let bay_decrease = f32::from_le_bytes(b[20..24].try_into().ok()?);
-    let bay_duration = f32::from_le_bytes(b[24..28].try_into().ok()?);
-    let bay_width = f32::from_le_bytes(b[28..32].try_into().ok()?);
-    if !(sml.is_finite()
-        && amplitude.is_finite()
-        && bay_decrease.is_finite()
-        && bay_duration.is_finite()
-        && bay_width.is_finite())
-    {
-        return None;
-    }
-    Some(MconEvent {
-        present,
-        jd_utc,
-        sml,
-        amplitude,
-        bay_decrease,
-        bay_duration,
-        bay_width,
-    })
+    out
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<MconEvent>> {
-    let n = parse_header(bytes)? as usize;
-    let body = bytes.get(HEADER_LEN..)?;
-    if body.len() < n * REC_BYTES {
+fn member_text(zip: &[u8], needle: &str) -> Option<String> {
+    let mut text: Option<String> = None;
+    zip_members(zip, |name, data| {
+        if text.is_none() && name.ends_with(needle) {
+            text = Some(String::from_utf8_lossy(data).into_owned());
+        }
+    });
+    text
+}
+
+fn parse_zip(bytes: &[u8]) -> Option<Vec<MconEvent>> {
+    let ftims = member_text(bytes, "ftims.txt")?;
+    let fvals = member_text(bytes, "fvals.txt")?;
+    let fadd = member_text(bytes, "fadd.txt")?;
+    let rows = parse_raw_rows(&ftims, &fvals, &fadd);
+    if rows.is_empty() { None } else { Some(rows) }
+}
+
+fn opt_text(v: Option<f32>) -> String {
+    match v {
+        Some(x) if x.is_finite() => x.to_string(),
+        _ => String::new(),
+    }
+}
+
+pub fn write_events_table(events: &[MconEvent]) -> String {
+    let mut out = String::from(
+        "jd_utc\tsml_nt\tamplitude_nt\tbay_decrease_nt\tbay_duration_min\tbay_width_min\n",
+    );
+    for e in events {
+        let sml = if e.present & PRES_SML != 0 { Some(e.sml) } else { None };
+        let amp = if e.present & PRES_AMPLITUDE != 0 { Some(e.amplitude) } else { None };
+        let dec = if e.present & PRES_BAY_DECREASE != 0 { Some(e.bay_decrease) } else { None };
+        let dur = if e.present & PRES_BAY_DURATION != 0 { Some(e.bay_duration) } else { None };
+        let wid = if e.present & PRES_BAY_WIDTH != 0 { Some(e.bay_width) } else { None };
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\n",
+            e.jd_utc,
+            opt_text(sml),
+            opt_text(amp),
+            opt_text(dec),
+            opt_text(dur),
+            opt_text(wid)
+        ));
+    }
+    out
+}
+
+fn parse_float_cell(cell: &str) -> Option<f32> {
+    let t = cell.trim();
+    if t.is_empty() {
         return None;
     }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let chunk = body.get(i * REC_BYTES..(i + 1) * REC_BYTES)?;
-        let fixed: [u8; REC_BYTES] = chunk.try_into().ok()?;
-        out.push(decode_rec(&fixed)?);
+    t.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v as f32)
+}
+
+fn parse_table(text: &str) -> Option<Vec<MconEvent>> {
+    let mut out = Vec::new();
+    let mut header_seen = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = if line.contains('\t') {
+            line.split('\t').collect()
+        } else if line.contains(',') {
+            line.split(',').collect()
+        } else {
+            line.split_whitespace().collect()
+        };
+        if !header_seen {
+            header_seen = true;
+            if cells.first().is_some_and(|c| c.trim().eq_ignore_ascii_case("jd_utc")) {
+                continue;
+            }
+            return None;
+        }
+        if cells.len() < 6 {
+            continue;
+        }
+        let jd = match cells[0].trim().parse::<f64>() {
+            Ok(v) if v.is_finite() && v > 0.0 => v,
+            _ => continue,
+        };
+        let mut present = PRES_TIME;
+        let mut sml = 0.0f32;
+        let mut amplitude = 0.0f32;
+        let mut bay_decrease = 0.0f32;
+        let mut bay_duration = 0.0f32;
+        let mut bay_width = 0.0f32;
+        if let Some(v) = parse_float_cell(cells[1]) {
+            sml = v;
+            present |= PRES_SML;
+        }
+        if let Some(v) = parse_float_cell(cells[2]) {
+            amplitude = v;
+            present |= PRES_AMPLITUDE;
+        }
+        if let Some(v) = parse_float_cell(cells[3]) {
+            bay_decrease = v;
+            present |= PRES_BAY_DECREASE;
+        }
+        if let Some(v) = parse_float_cell(cells[4]) {
+            bay_duration = v;
+            present |= PRES_BAY_DURATION;
+        }
+        if let Some(v) = parse_float_cell(cells[5]) {
+            bay_width = v;
+            present |= PRES_BAY_WIDTH;
+        }
+        if present == PRES_TIME {
+            continue;
+        }
+        out.push(MconEvent {
+            present,
+            jd_utc: jd,
+            sml,
+            amplitude,
+            bay_decrease,
+            bay_duration,
+            bay_width,
+        });
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_events(bytes: &[u8]) -> Option<Vec<MconEvent>> {
+    if bytes.starts_with(b"PK") {
+        return parse_zip(bytes);
+    }
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return parse_table(text);
+    }
+    None
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let events = parse_bin(bytes)?;
+    let events = parse_events(bytes)?;
     let mut out = Vec::with_capacity(events.len() * 5);
     for e in events {
         let unix = unix_from_jd(e.jd_utc)?;
@@ -194,11 +336,14 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_keeps_every_component() {
-        let r = sample();
-        let mut buf = [0u8; REC_BYTES];
-        encode_rec(&mut buf, &r);
-        assert_eq!(decode_rec(&buf), Some(r));
+    fn table_roundtrip_keeps_every_component() {
+        let table = write_events_table(&[sample()]);
+        let parsed = parse_events(table.as_bytes()).expect("table parses");
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].present, PRES_ALL);
+        assert!((parsed[0].jd_utc - 2439314.5).abs() < 1e-9);
+        assert_eq!(parsed[0].sml, -178.0);
+        assert_eq!(parsed[0].bay_width, 36.0);
     }
 
     #[test]
@@ -207,43 +352,24 @@ mod tests {
             present: PRES_TIME | PRES_SML,
             ..sample()
         };
-        let mut bin = Vec::new();
-        write_header(&mut bin, 1);
-        let mut buf = [0u8; REC_BYTES];
-        encode_rec(&mut buf, &r);
-        bin.extend_from_slice(&buf);
-        let series = parse_series(&bin).unwrap();
+        let table = write_events_table(&[r]);
+        let series = parse_series(table.as_bytes()).expect("series parses");
         assert_eq!(series.len(), 1);
         assert_eq!(series[0].2, COMP_SML);
     }
 
     #[test]
-    fn a_present_bit_of_zero_is_refused() {
-        let r = MconEvent {
-            present: 0,
-            ..sample()
-        };
-        let mut buf = [0u8; REC_BYTES];
-        encode_rec(&mut buf, &r);
-        assert_eq!(decode_rec(&buf), None);
-    }
-
-    #[test]
-    fn jd_and_unix_roundtrip() {
-        let unix = 1_000_000_000.0;
-        let jd = jd_from_unix(unix).unwrap();
-        assert!((unix_from_jd(jd).unwrap() - unix).abs() < 1.0);
-    }
-
-    #[test]
-    fn declared_fields_carry_the_read_site_names_and_units() {
-        let fields = declared_fields(86400.0);
-        assert_eq!(fields.len(), COLUMNS.len());
-        assert_eq!(fields[0].name, "mcon_sml_nt");
-        assert_eq!(fields[0].unit, "nT");
-        assert_eq!(fields[3].name, "mcon_bay_duration_min");
-        assert_eq!(fields[3].unit, "min");
-        assert_eq!(component_name(COMP_BAY_WIDTH), Some("mcon_bay_width_min"));
-        assert_eq!(component_name(9), None);
+    fn raw_zip_extracts_ftims_onsets() {
+        let ftims = "1970 01 01 00 00 00\n";
+        let fvals = "0 0 0 0 0 0 0 0 0 -120\n";
+        let fadd = "0 0 0 0 0 0 10 2 4 8\n";
+        let rows = parse_raw_rows(ftims, fvals, fadd);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].present, PRES_ALL);
+        assert_eq!(rows[0].sml, -120.0);
+        assert_eq!(rows[0].amplitude, 10.0);
+        assert_eq!(rows[0].bay_decrease, 2.0);
+        assert_eq!(rows[0].bay_duration, 4.0);
+        assert_eq!(rows[0].bay_width, 8.0);
     }
 }

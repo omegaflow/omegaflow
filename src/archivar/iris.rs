@@ -1,8 +1,7 @@
 use super::FieldConfig;
+use crate::archivar::fits::{FitsHeader, FitsImage, FitsTable};
+use crate::lsk::days_from_civil;
 
-pub const MAGIC: [u8; 4] = *b"IRIS";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 20;
 pub const UNIT: &str = "count";
 
 pub fn component_name(comp: u32) -> String {
@@ -31,59 +30,85 @@ pub fn declared_fields(names: &[String], tau: f64) -> Vec<FieldConfig> {
         .collect()
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(RECORD_BYTES)? {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        let value = f64::from_le_bytes(bytes.get(off + 8..off + 16)?.try_into().ok()?);
-        let comp = u32::from_le_bytes(bytes.get(off + 16..off + 20)?.try_into().ok()?);
-        if !t.is_finite() || !value.is_finite() {
-            return None;
+fn iso_unix(s: &str) -> Option<f64> {
+    let t = s.trim();
+    let (date, time) = t.split_once('T')?;
+    let mut dparts = date.split('-');
+    let year: i64 = dparts.next()?.parse().ok()?;
+    let month: i64 = dparts.next()?.parse().ok()?;
+    let day: i64 = dparts.next()?.parse().ok()?;
+    let time = match time.strip_suffix('Z') {
+        Some(t) => t,
+        None => time,
+    };
+    let mut tparts = time.split(':');
+    let hour: f64 = tparts.next()?.parse().ok()?;
+    let minute: f64 = tparts.next()?.parse().ok()?;
+    let sec: f64 = tparts.next()?.parse().ok()?;
+    let days = days_from_civil(year, month, day)?;
+    Some(days as f64 * 86400.0 + hour * 3600.0 + minute * 60.0 + sec)
+}
+
+fn header_time(hdr: &FitsHeader) -> Option<f64> {
+    for key in ["T_OBS", "DATE_OBS", "DATE-OBS"] {
+        if let Some(s) = hdr.str_unescaped(key)
+            && let Some(unix) = iso_unix(&s)
+        {
+            return Some(unix);
         }
-        out.push((t, value, comp));
-        off += RECORD_BYTES;
     }
-    Some(out)
+    None
+}
+
+fn find_image(bytes: &[u8]) -> Option<(FitsImage, FitsHeader)> {
+    let mut off = 0usize;
+    while off + 80 <= bytes.len() {
+        let (hdr, _) = FitsHeader::parse(bytes, off)?;
+        if hdr.value("XTENSION") == Some("'BINTABLE'") {
+            let (_, next) = FitsTable::parse(bytes, off)?;
+            off = next;
+            continue;
+        }
+        let (img, next) = FitsImage::parse(bytes, off)?;
+        if img.dims[0] > 0 && img.dims[1] > 0 {
+            return Some((img, hdr));
+        }
+        off = next;
+    }
+    None
+}
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let (img, img_hdr) = find_image(bytes)?;
+    let primary = FitsHeader::parse(bytes, 0).map(|(h, _)| h);
+    let unix = primary
+        .as_ref()
+        .and_then(header_time)
+        .or_else(|| header_time(&img_hdr))?;
+    let lsk = crate::archivar::embedded_lsk()?;
+    let t = lsk.unix_to_tdb(unix)?;
+    let mut out = Vec::new();
+    for z in 0..img.dims[2] {
+        for y in 0..img.dims[1] {
+            for x in 0..img.dims[0] {
+                if let Some(v) = img.value_f64(bytes, [x, y, z])
+                    && v.is_finite()
+                {
+                    out.push((t, v, z as u32));
+                }
+            }
+        }
+    }
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-        let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for (t, v, comp) in records {
-            out.extend_from_slice(&t.to_le_bytes());
-            out.extend_from_slice(&v.to_le_bytes());
-            out.extend_from_slice(&comp.to_le_bytes());
-        }
-        out
-    }
-
     #[test]
-    fn bin_roundtrip_carries_time_value_and_component() {
-        let records = vec![(1.5e9, 2.5, 0u32), (1.5e9 + 1.0, -3.5, 1u32)];
-        let bytes = write_bin(&records);
-        let series = parse_bin(&bytes).expect("series parses");
-        assert_eq!(series, records);
-    }
-
-    #[test]
-    fn parse_rejects_foreign_and_truncated_bytes() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(&MAGIC).is_none());
-        let bytes = write_bin(&[(1.0, 2.0, 0)]);
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn foreign_bytes_are_void() {
+        assert!(parse_series(b"").is_none());
+        assert!(parse_series(b"XXXX").is_none());
     }
 }

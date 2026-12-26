@@ -1,7 +1,4 @@
-pub const SPECTRAL_MAGIC: [u8; 2] = [0xCF, 0x86];
-pub const SPECTRAL_VERSION: u8 = 0x01;
-pub const SPECTRAL_HEADER_BYTES: usize = 15;
-pub const SPECTRAL_RECORD_BYTES: usize = 24;
+pub const SPECTRAL_CSV_HEADER: &str = "epoch_tdb,freq_hz,bin_width_hz,flux";
 
 pub const SPECTRAL_NO_BAND: f64 = 0.0;
 
@@ -39,45 +36,56 @@ pub fn bins_from_lambda_rows(rows: &[(f64, f64, u8)]) -> Vec<(f64, f64, f64)> {
     out
 }
 
-pub fn write_spectral_bin(epoch_tdb: f64, bins: &[(f64, f64, f64)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(SPECTRAL_HEADER_BYTES + bins.len() * SPECTRAL_RECORD_BYTES);
-    out.extend_from_slice(&SPECTRAL_MAGIC);
-    out.push(SPECTRAL_VERSION);
-    out.extend_from_slice(&epoch_tdb.to_le_bytes());
-    out.extend_from_slice(&(bins.len() as u32).to_le_bytes());
-    for &(freq, bin_width, val) in bins {
-        out.extend_from_slice(&freq.to_le_bytes());
-        out.extend_from_slice(&bin_width.to_le_bytes());
-        out.extend_from_slice(&val.to_le_bytes());
+pub fn write_spectral_csv(epoch_tdb: f64, bins: &[(f64, f64, f64)]) -> Option<String> {
+    if !epoch_tdb.is_finite() || bins.is_empty() {
+        return None;
     }
-    out
+    let mut out = String::from(SPECTRAL_CSV_HEADER);
+    out.push('\n');
+    for &(freq, bin_width, val) in bins {
+        if !freq.is_finite() || !bin_width.is_finite() || !val.is_finite() {
+            return None;
+        }
+        out.push_str(&format!("{epoch_tdb},{freq},{bin_width},{val}\n"));
+    }
+    Some(out)
 }
 
 type SpectralBin = (f64, Vec<(f64, f64, f64)>);
 
-pub fn parse_spectral_bin(bytes: &[u8]) -> Option<SpectralBin> {
-    if bytes.len() < SPECTRAL_HEADER_BYTES
-        || bytes[0] != SPECTRAL_MAGIC[0]
-        || bytes[1] != SPECTRAL_MAGIC[1]
-        || bytes[2] != SPECTRAL_VERSION
-    {
+pub fn parse_spectral_csv(text: &str) -> Option<SpectralBin> {
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let header = lines.next()?;
+    if header != SPECTRAL_CSV_HEADER {
         return None;
     }
-    let epoch = f64::from_le_bytes(bytes[3..11].try_into().ok()?);
-    let count = u32::from_le_bytes(bytes[11..15].try_into().ok()?) as usize;
-    if !epoch.is_finite() || bytes.len() != SPECTRAL_HEADER_BYTES + count * SPECTRAL_RECORD_BYTES {
-        return None;
-    }
-    let mut bins = Vec::with_capacity(count);
-    for i in 0..count {
-        let off = SPECTRAL_HEADER_BYTES + i * SPECTRAL_RECORD_BYTES;
-        let freq = f64::from_le_bytes(bytes[off..off + 8].try_into().ok()?);
-        let bin_width = f64::from_le_bytes(bytes[off + 8..off + 16].try_into().ok()?);
-        let val = f64::from_le_bytes(bytes[off + 16..off + 24].try_into().ok()?);
-        if !freq.is_finite() || !bin_width.is_finite() || !val.is_finite() {
+    let mut epoch: Option<f64> = None;
+    let mut bins = Vec::new();
+    for line in lines {
+        let cols: Vec<&str> = line.split(',').map(str::trim).collect();
+        if cols.len() != 4 {
             return None;
         }
+        let e = cols[0].parse::<f64>().ok()?;
+        let freq = cols[1].parse::<f64>().ok()?;
+        let bin_width = cols[2].parse::<f64>().ok()?;
+        let val = cols[3].parse::<f64>().ok()?;
+        if !e.is_finite() || !freq.is_finite() || !bin_width.is_finite() || !val.is_finite() {
+            return None;
+        }
+        match epoch {
+            Some(known) if known != e => return None,
+            Some(_) => {}
+            None => epoch = Some(e),
+        }
         bins.push((freq, bin_width, val));
+    }
+    let epoch = epoch?;
+    if bins.is_empty() {
+        return None;
     }
     Some((epoch, bins))
 }
@@ -648,26 +656,24 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip() {
+    fn spectral_csv_roundtrip() {
         let bins = vec![(5.0e14, 1.0e14, 2.5e-14), (5.5e14, 1.0e14, 2.0e-14)];
-        let bytes = write_spectral_bin(1781488800.0, &bins);
-        assert_eq!(bytes.len(), 15 + 48);
-        let (epoch, parsed) = parse_spectral_bin(&bytes).unwrap();
+        let text = write_spectral_csv(1781488800.0, &bins).unwrap();
+        let (epoch, parsed) = parse_spectral_csv(&text).unwrap();
         assert_eq!(epoch, 1781488800.0);
         assert_eq!(parsed, bins);
     }
 
     #[test]
-    fn parse_refuses_malformed() {
-        assert!(parse_spectral_bin(&[0xCF, 0x86, 0x01]).is_none());
-        assert!(
-            parse_spectral_bin(&[0xCF, 0x86, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).is_none()
-        );
-        let mut bytes = write_spectral_bin(0.0, &[(1.0, 2.0, 3.0)]);
-        bytes[14] = 2;
-        assert!(parse_spectral_bin(&bytes).is_none());
-        let truncated = write_spectral_bin(0.0, &[(1.0, 2.0, 3.0)]);
-        assert!(parse_spectral_bin(&truncated[..20]).is_none());
+    fn parse_spectral_csv_refuses_malformed() {
+        assert!(parse_spectral_csv("").is_none());
+        assert!(parse_spectral_csv("epoch_tdb,freq_hz\n0,1\n").is_none());
+        let text = write_spectral_csv(0.0, &[(1.0, 2.0, 3.0)]).unwrap();
+        let bad = text.replace("0,1,2,3", "0,1,2,not_a_number");
+        assert!(parse_spectral_csv(&bad).is_none());
+        let mixed = format!("{text}1,1,2,3\n");
+        assert!(parse_spectral_csv(&mixed).is_none());
+        assert!(write_spectral_csv(0.0, &[]).is_none());
     }
 
     #[test]

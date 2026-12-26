@@ -1,6 +1,5 @@
-pub const MAGIC: [u8; 4] = *b"OSC1";
-pub const VERSION: u32 = 1;
-pub const HEADER_BYTES: usize = 16;
+use crate::archivar::json::{JsonVal, jnum, jstr, parse_json as parse_json_value};
+use crate::archivar::sexagesimal::{sexagesimal_dec_to_deg, sexagesimal_ra_to_deg};
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Table {
@@ -18,86 +17,83 @@ pub fn column_index(names: &[String], wanted: &[&str]) -> Option<usize> {
     })
 }
 
-pub fn write_bin(table: &Table) -> Vec<u8> {
-    let n_cols = table.names.len();
-    let words = n_cols.div_ceil(64);
-    let mut out = Vec::new();
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&VERSION.to_le_bytes());
-    out.extend_from_slice(&(n_cols as u32).to_le_bytes());
-    out.extend_from_slice(&(table.rows.len() as u32).to_le_bytes());
-    for name in &table.names {
-        let b = name.as_bytes();
-        out.extend_from_slice(&(b.len() as u16).to_le_bytes());
-        out.extend_from_slice(b);
+fn ra_deg(s: &str) -> Option<f64> {
+    let t = s.trim();
+    match t.parse::<f64>() {
+        Ok(v) if v.is_finite() => Some(v),
+        _ => sexagesimal_ra_to_deg(t),
     }
-    for row in &table.rows {
-        let mut mask = vec![0u64; words];
-        for (j, cell) in row.iter().enumerate() {
-            if cell.is_some() {
-                mask[j / 64] |= 1u64 << (j % 64);
-            }
-        }
-        for w in &mask {
-            out.extend_from_slice(&w.to_le_bytes());
-        }
-        for v in row.iter().flatten() {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Table> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
+fn dec_deg(s: &str) -> Option<f64> {
+    let t = s.trim();
+    match t.parse::<f64>() {
+        Ok(v) if v.is_finite() => Some(v),
+        _ => sexagesimal_dec_to_deg(t),
     }
-    let version = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
-    if version != VERSION {
-        return None;
+}
+
+fn item_row(item: &JsonVal) -> Vec<Option<f64>> {
+    let ra = match jstr(item, "ra") {
+        Some(s) => ra_deg(&s),
+        None => None,
+    };
+    let dec = match jstr(item, "dec") {
+        Some(s) => dec_deg(&s),
+        None => None,
+    };
+    let z = match jnum(item, "z") {
+        Some(v) if v.is_finite() => Some(v),
+        _ => None,
+    };
+    let mag = match jnum(item, "mag") {
+        Some(v) if v.is_finite() => Some(v),
+        _ => None,
+    };
+    vec![ra, dec, z, mag]
+}
+
+fn page_items(root: &JsonVal) -> Vec<&JsonVal> {
+    match root {
+        JsonVal::Obj(map) => match map.get("items") {
+            Some(JsonVal::Arr(arr)) => arr.iter().collect(),
+            _ => Vec::new(),
+        },
+        JsonVal::Arr(arr) => arr.iter().collect(),
+        _ => Vec::new(),
     }
-    let n_cols = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let n_rows = u32::from_le_bytes(bytes[12..16].try_into().ok()?) as usize;
-    if n_cols == 0 || n_cols > bytes.len() / 2 {
-        return None;
+}
+
+fn table_from_root(root: &JsonVal, rows: &mut Vec<Vec<Option<f64>>>) {
+    for item in page_items(root) {
+        rows.push(item_row(item));
     }
-    let mut pos = HEADER_BYTES;
-    let mut names = Vec::with_capacity(n_cols);
-    for _ in 0..n_cols {
-        let len = u16::from_le_bytes(bytes.get(pos..pos + 2)?.try_into().ok()?) as usize;
-        pos += 2;
-        let raw = bytes.get(pos..pos + len)?;
-        names.push(String::from_utf8(raw.to_vec()).ok()?);
-        pos += len;
-    }
-    let words = n_cols.div_ceil(64);
-    let min_row = words.checked_mul(8)?;
-    if bytes.len().checked_sub(pos)? < n_rows.checked_mul(min_row)? {
-        return None;
-    }
-    let mut rows = Vec::with_capacity(n_rows);
-    for _ in 0..n_rows {
-        let mut mask = vec![0u64; words];
-        for w in mask.iter_mut() {
-            *w = u64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-        }
-        let mut row = vec![None; n_cols];
-        for (j, slot) in row.iter_mut().enumerate() {
-            if mask[j / 64] & (1u64 << (j % 64)) != 0 {
-                let v = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-                pos += 8;
-                if !v.is_finite() {
-                    return None;
-                }
-                *slot = Some(v);
+}
+
+pub fn parse_json(bytes: &[u8]) -> Option<Table> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut rows = Vec::new();
+    if let Some(root) = parse_json_value(text) {
+        table_from_root(&root, &mut rows);
+    } else {
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
             }
+            let root = parse_json_value(line)?;
+            table_from_root(&root, &mut rows);
         }
-        rows.push(row);
     }
-    if pos != bytes.len() {
+    if rows.is_empty() {
         return None;
     }
+    let names = vec![
+        "ra".to_string(),
+        "dec".to_string(),
+        "redshift".to_string(),
+        "max_app_mag".to_string(),
+    ];
     Some(Table { names, rows })
 }
 
@@ -105,50 +101,34 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Table> {
 mod tests {
     use super::*;
 
-    fn table() -> Table {
-        Table {
-            names: vec![
-                "ra".to_string(),
-                "dec".to_string(),
-                "redshift".to_string(),
-                "max_app_mag".to_string(),
-            ],
-            rows: vec![
-                vec![
-                    Some(49.1742834),
-                    Some(80.8025333),
-                    Some(0.0077),
-                    Some(19.08),
-                ],
-                vec![Some(10.0), Some(-2.0), None, None],
-            ],
-        }
+    fn page_fixture() -> &'static str {
+        r#"{"total":2,"page":1,"limit":250,"pages":1,"has_next":false,"items":[
+            {"name":"SN1","ra":"03:16:41.828","dec":"+80:48:09.12","z":0.0077,"mag":19.08},
+            {"name":"SN2","ra":"02:25:05.075","dec":"+22:13:11.52","z":null,"mag":null}
+        ]}"#
     }
 
     #[test]
-    fn roundtrip_preserves_absence() {
-        let t = table();
-        let bytes = write_bin(&t);
-        assert_eq!(parse_bin(&bytes), Some(t));
+    fn raw_json_keeps_absence() {
+        let t = parse_json(page_fixture().as_bytes()).expect("raw JSON parses");
+        assert_eq!(t.names, vec!["ra", "dec", "redshift", "max_app_mag"]);
+        assert_eq!(t.rows.len(), 2);
+        assert!((t.rows[0][0].expect("ra") - 49.1742834).abs() < 1e-4);
+        assert_eq!(t.rows[1][2], None);
+        assert_eq!(t.rows[1][3], None);
     }
 
     #[test]
-    fn parse_bin_rejects_foreign_magic_and_truncation() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&table());
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
+    fn json_lines_are_merged() {
+        let text = format!("{}\n{}\n", page_fixture(), page_fixture());
+        let t = parse_json(text.as_bytes()).expect("JSON lines parse");
+        assert_eq!(t.rows.len(), 4);
     }
 
     #[test]
-    fn parse_bin_rejects_bad_version_and_leftover() {
-        let mut bad_version = write_bin(&table());
-        bad_version[4..8].copy_from_slice(&2u32.to_le_bytes());
-        assert!(parse_bin(&bad_version).is_none());
-
-        let mut leftover = write_bin(&table());
-        leftover.push(0u8);
-        assert!(parse_bin(&leftover).is_none());
+    fn rejects_foreign_or_empty_json() {
+        assert!(parse_json(b"").is_none());
+        assert!(parse_json(b"XXXX").is_none());
     }
 
     #[test]
@@ -161,19 +141,5 @@ mod tests {
         assert_eq!(column_index(&names, RA_NAMES), Some(1));
         assert_eq!(column_index(&names, DEC_NAMES), Some(2));
         assert_eq!(column_index(&names, &["max_app_mag"]), None);
-    }
-
-    #[test]
-    fn parse_bin_refuses_non_finite_values() {
-        let nan = Table {
-            names: vec!["ra".to_string()],
-            rows: vec![vec![Some(f64::NAN)]],
-        };
-        assert!(parse_bin(&write_bin(&nan)).is_none());
-        let inf = Table {
-            names: vec!["ra".to_string()],
-            rows: vec![vec![Some(f64::INFINITY)]],
-        };
-        assert!(parse_bin(&write_bin(&inf)).is_none());
     }
 }

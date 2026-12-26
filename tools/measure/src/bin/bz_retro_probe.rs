@@ -1,4 +1,4 @@
-use omegaflow::archivar::omni2::{COMP_BX, COMP_BY, COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
+use omegaflow::archivar::omni2::{COMP_BX, COMP_BY, COMP_BZ, COMP_N1800, COMP_V1800, parse_tsv};
 use omegaflow::archivar::{JsonVal, fetch_raw, parse_json, scalar_of};
 use omegaflow::mathematikerin::wy_max_t;
 use omegaflow::te::{
@@ -177,7 +177,7 @@ fn load_omni2(path: &str) -> Vec<(f64, f64, u32)> {
         eprintln!("{path} reads void — the top series stays pending (raw input required)");
         return Vec::new();
     };
-    match parse_bin(&bytes) {
+    match parse_tsv(&bytes) {
         Some(recs) => recs,
         None => {
             eprintln!("{path} parses void — the top series stays pending");
@@ -1396,7 +1396,7 @@ fn main() {
         .map(|&(t, v, _)| (t + J2000_UNIX_OFFSET, v))
         .collect();
     println!(
-        "omni2_serie.bin: Bz {:<6} | Speed {:<6} | Density {:<6} (daily decimation 1440 min, 1963→2026, TDB→unix)",
+        "omni2_serie.tsv: Bz {:<6} | Speed {:<6} | Density {:<6} (daily decimation 1440 min, 1963→2026, TDB→unix)",
         omni_bz.len(),
         omni_speed.len(),
         omni_density.len()

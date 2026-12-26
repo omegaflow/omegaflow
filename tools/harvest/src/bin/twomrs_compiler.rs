@@ -1,7 +1,7 @@
 use omegaflow::archivar::membrane::MAX_SAMPLES;
 use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
-use omegaflow::twomrs::{read_bin, record, row_record, write_bin};
+use omegaflow::twomrs::{record, TwomrsRow};
 use std::process::Command;
 
 const ROOT: &str = "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync";
@@ -129,14 +129,14 @@ fn main() {
         eprintln!("columns {names:?} lack RAJ2000/DEJ2000/cz/e_cz");
         std::process::exit(1);
     };
-    let mut out_rows: Vec<[f64; 4]> = Vec::new();
+    let mut out_rows: Vec<TwomrsRow> = Vec::new();
     let mut skipped = 0usize;
     for row in &rows {
         let Some(r) = record(row[i_ra], row[i_dec], row[i_cz], row[i_ec]) else {
             skipped += 1;
             continue;
         };
-        out_rows.push(row_record(&r));
+        out_rows.push(r);
     }
     eprintln!(
         "{} rows read, {} records, {} skipped (cz absent or implausible)",
@@ -158,30 +158,36 @@ fn main() {
     let mut cz_min = f64::INFINITY;
     let mut cz_max = f64::NEG_INFINITY;
     for r in &out_rows {
-        cz_min = cz_min.min(r[2]);
-        cz_max = cz_max.max(r[2]);
+        cz_min = cz_min.min(r.cz_km_s);
+        cz_max = cz_max.max(r.cz_km_s);
     }
-    let bin = write_bin(&out_rows);
-    let Some(parsed) = read_bin(&bin) else {
-        eprintln!("roundtrip parse void — the asset stays unwritten");
+    let mut text = String::from("ra_deg\tdec_deg\tcz_km_s\te_cz_km_s\n");
+    for r in &out_rows {
+        text.push_str(&format!(
+            "{:.17e}\t{:.17e}\t{:.17e}\t{:.17e}\n",
+            r.ra_deg, r.dec_deg, r.cz_km_s, r.e_cz_km_s
+        ));
+    }
+    let Some(parsed) = omegaflow::twomrs::parse_tsv(&text) else {
+        eprintln!("roundtrip parse void — the TSV stays unwritten");
         std::process::exit(1);
     };
     if parsed.len() != out_rows.len() {
         eprintln!(
-            "roundtrip count {} != {} — the asset stays unwritten",
+            "roundtrip count {} != {} — the TSV stays unwritten",
             parsed.len(),
             out_rows.len()
         );
         std::process::exit(1);
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} void");
         std::process::exit(1);
     }
     eprintln!(
         "{out}: {} records, cz {cz_min:.0}..{cz_max:.0} km/s, {} B — roundtrip parses",
         parsed.len(),
-        bin.len()
+        text.len()
     );
     if ci && !keep_local(NETLOC, &out) {
         eprintln!("{out}: CDN upload returned void");

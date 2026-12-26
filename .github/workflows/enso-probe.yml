@@ -33,7 +33,7 @@ jobs:
             https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
           ./target/release/omni_hro_compiler \
             --lsk build/raw/naif0012.tls \
-            --out inputs/omni_hro_1min.bin --jobs 4
+            --out inputs/omni_hro_1min.tsv --jobs 4
           ./target/release/ersstv5_compiler \
             --out inputs/ersstv5_nino34.csv
           ./target/release/tao_wnd_compiler \
@@ -41,7 +41,7 @@ jobs:
             --out inputs/tao_wnd_zonal.csv
           ./target/release/usgs_comcat_compiler \
             --window-start 1973-01-01 --window-end 2026-08-01 \
-            --out inputs/usgs_comcat_m45.bin --jobs 4
+            --out inputs/usgs_comcat_m45.tsv --jobs 4
           ./target/release/qbo_compiler \
             --out inputs/qbo_30hpa.csv
           ./target/release/d20_compiler \
@@ -53,10 +53,10 @@ jobs:
             echo "SHA $(git rev-parse HEAD)"
             echo "POINT enso-bz-sst"
             cargo run --release -p omegaflow-measure --bin enso_blatt_probe -- \
-              --omni-bin inputs/omni_hro_1min.bin \
+              --omni-bin inputs/omni_hro_1min.tsv \
               --ersst-csv inputs/ersstv5_nino34.csv \
               --tao-csv inputs/tao_wnd_zonal.csv \
-              --comcat-bin inputs/usgs_comcat_m45.bin \
+              --comcat-bin inputs/usgs_comcat_m45.tsv \
               --qbo-csv inputs/qbo_30hpa.csv \
               --d20-csv inputs/d20_thermocline.csv
           } > "enso-blatt.txt"

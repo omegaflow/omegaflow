@@ -1,5 +1,5 @@
 use omegaflow::cdn::keep_local;
-use omegaflow::soho_lasco::{parse_bin, parse_text, write_bin};
+use omegaflow::soho_lasco::parse_text;
 
 const BASE: &str = "https://cdaw.gsfc.nasa.gov/CME_list/UNIVERSAL_ver2/text_ver";
 
@@ -45,8 +45,8 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => match month.as_deref() {
-            Some(m) => format!("soho_lasco_cme_{m}.bin"),
-            None => "soho_lasco_cme.bin".to_string(),
+            Some(m) => format!("soho_lasco_cme_{m}.txt"),
+            None => "soho_lasco_cme.txt".to_string(),
         },
     };
 
@@ -65,7 +65,6 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         if !parent.as_os_str().is_empty() {
             if let Err(e) = std::fs::create_dir_all(parent) {
@@ -74,23 +73,20 @@ fn main() {
             }
         }
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, body.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!(
-                "{out}: {} records, roundtrip parses ({} B)",
-                parsed.len(),
-                bytes.len()
-            );
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
-            std::process::exit(1);
-        }
+    let parsed = parse_text(&body);
+    if parsed.len() != records.len() {
+        eprintln!("{out}: raw text roundtrip differs");
+        std::process::exit(1);
     }
+    eprintln!(
+        "{out}: {} records, raw text ({} B)",
+        parsed.len(),
+        body.len()
+    );
     if ci_mode && !keep_local("cdaw.gsfc.nasa.gov", &out) {
         std::process::exit(1);
     }

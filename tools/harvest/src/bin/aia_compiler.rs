@@ -10,7 +10,6 @@ const CDN_TAG: &str = "jsoc.stanford.edu";
 const JSOC_FETCH: &str = "http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_fetch";
 const JSOC_INFO: &str = "http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info";
 const JSOC_DL: &str = "https://jsoc1.stanford.edu";
-const MAGIC: [u8; 4] = *b"AIA1";
 const BANDS: [(u32, &str); 7] = [
     (0, "94"),
     (1, "131"),
@@ -438,7 +437,7 @@ fn harvest_mode(args: &[String], lsk: &LeapSeconds) {
     let bands = parse_bands(args);
     let out = match arg_value(args, "--out") {
         Some(v) => v,
-        None => "aia_lines.bin".to_string(),
+        None => "aia_lines.csv".to_string(),
     };
     let cache_dir = match arg_value(args, "--cache-dir") {
         Some(v) => v,
@@ -589,17 +588,20 @@ fn harvest_mode(args: &[String], lsk: &LeapSeconds) {
         eprintln!("{}: no records — the bin stays unwritten (0 honored)", out);
         return;
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
+    let mut text = String::from("tdb,value,component\n");
     for (t, v, idx) in &records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&idx.to_le_bytes());
+        text.push_str(&format!("{t:.9},{v:.12e},{idx}\n"));
     }
-    if std::fs::write(&out, &buf).is_err() {
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         return;
+    }
+    match omegaflow::archivar::aia::parse_csv(text.as_bytes()) {
+        Some(parsed) if parsed.len() == records.len() => {}
+        _ => {
+            eprintln!("{}: raw CSV roundtrip void", out);
+            return;
+        }
     }
     let (t0, _, _) = records[0];
     let (t1, _, _) = records[records.len() - 1];
@@ -607,7 +609,7 @@ fn harvest_mode(args: &[String], lsk: &LeapSeconds) {
         "{}: {} records ({} B), epoch_tdb {:.0}..{:.0}",
         out,
         records.len(),
-        buf.len(),
+        text.len(),
         t0,
         t1
     );
@@ -628,7 +630,7 @@ fn parse_civil_date(s: &str) -> Option<(i64, i64, i64)> {
 fn merge_mode(args: &[String]) {
     let out = match arg_value(args, "--out") {
         Some(v) => v,
-        None => "aia_lines.bin".to_string(),
+        None => "aia_lines.csv".to_string(),
     };
     let Some(spec) = arg_value(args, "--merge") else {
         return;
@@ -640,36 +642,12 @@ fn merge_mode(args: &[String]) {
             eprintln!("{} reads void", path);
             continue;
         };
-        if bytes.len() < 8 || bytes[0..4] != MAGIC {
-            eprintln!("{} carries no AIA1 contract", path);
+        let Some(part) = omegaflow::archivar::aia::parse_csv(&bytes) else {
+            eprintln!("{} carries no AIA CSV rows", path);
             continue;
-        }
-        let n = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-        for i in 0..n {
-            let o = 8 + i * 20;
-            let Some(t) = bytes
-                .get(o..o + 8)
-                .and_then(|b| b.try_into().ok())
-                .map(f64::from_le_bytes)
-            else {
-                continue;
-            };
-            let Some(v) = bytes
-                .get(o + 8..o + 16)
-                .and_then(|b| b.try_into().ok())
-                .map(f64::from_le_bytes)
-            else {
-                continue;
-            };
-            let Some(idx) = bytes
-                .get(o + 16..o + 20)
-                .and_then(|b| b.try_into().ok())
-                .map(u32::from_le_bytes)
-            else {
-                continue;
-            };
-            records.push((t, v, idx));
-        }
+        };
+        let n = part.len();
+        records.extend(part);
         eprintln!("{}: {} records", path, n);
     }
     records.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
@@ -678,17 +656,20 @@ fn merge_mode(args: &[String]) {
         eprintln!("{}: no records — the bin stays unwritten (0 honored)", out);
         return;
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
+    let mut text = String::from("tdb,value,component\n");
     for (t, v, idx) in &records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&idx.to_le_bytes());
+        text.push_str(&format!("{t:.9},{v:.12e},{idx}\n"));
     }
-    if std::fs::write(&out, &buf).is_err() {
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         return;
+    }
+    match omegaflow::archivar::aia::parse_csv(text.as_bytes()) {
+        Some(parsed) if parsed.len() == records.len() => {}
+        _ => {
+            eprintln!("{}: raw CSV roundtrip void", out);
+            return;
+        }
     }
     let (t0, _, _) = records[0];
     let (t1, _, _) = records[records.len() - 1];
@@ -696,7 +677,7 @@ fn merge_mode(args: &[String]) {
         "{}: {} records ({} B), epoch_tdb {:.0}..{:.0}",
         out,
         records.len(),
-        buf.len(),
+        text.len(),
         t0,
         t1
     );
@@ -725,6 +706,6 @@ fn main() {
         return;
     }
     eprintln!(
-        "usage: --harvest --start YYYY.MM.DD --end YYYY.MM.DD [--bands 94,131,171,193,211,304,335] [--out aia_lines.bin] | --verify <startTAI/dur> | --file <image_lev1.fits> [--region cx,cy,r]"
+        "usage: --harvest --start YYYY.MM.DD --end YYYY.MM.DD [--bands 94,131,171,193,211,304,335] [--out aia_lines.csv] | --verify <startTAI/dur> | --file <image_lev1.fits> [--region cx,cy,r]"
     );
 }

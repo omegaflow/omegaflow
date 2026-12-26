@@ -4,8 +4,8 @@ use omegaflow::archivar::goes::{self, COMP_XRSA, COMP_XRSB};
 use omegaflow::te::{surrogate_stats, surrogate_stats_phase, transfer_entropy_lag};
 use omegaflow_measure::absent;
 
-const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.bin";
-const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.bin";
+const GOES_CDN: &str = "ssd.jpl.nasa.gov/goes_xrs.tsv";
+const F107_CDN: &str = "ssd.jpl.nasa.gov/f107_penticton.txt";
 const SURROGATE_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 const DAY: f64 = 86400.0;
 const LAGS: [usize; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -141,9 +141,9 @@ fn main() {
         "Channels: F10.7-Penticton (sfu → W/m²/Hz, noon measurement) × GOES XRSA (0,05–0,4 nm) and XRSB (0,1–0,8 nm), both W/m²@1AU, daily means over all GOES satellites."
     );
 
-    let goes_bytes = load_bin("goes_xrs.bin", GOES_CDN, arg_value(&args, "--goes-bin"));
+    let goes_bytes = load_bin("goes_xrs.tsv", GOES_CDN, arg_value(&args, "--goes-bin"));
     let f107_bytes = load_bin(
-        "f107_penticton.bin",
+        "f107_penticton.csv",
         F107_CDN,
         arg_value(&args, "--f107-bin"),
     );
@@ -153,21 +153,21 @@ fn main() {
         );
         return;
     };
-    let goes_records = match goes::parse_bin(&goes_bytes) {
+    let goes_records = match std::str::from_utf8(&goes_bytes).ok().and_then(goes::parse_tsv) {
         Some(r) => r,
         None => {
             println!(
-                "goes_xrs.bin: {} B carry no GXS1 contract — the channel stays unmeasured",
+                "goes_xrs.tsv: {} B carry no GXS1 contract — the channel stays unmeasured",
                 goes_bytes.len()
             );
             return;
         }
     };
-    let f107_records = match f107::parse_bin(&f107_bytes) {
+    let f107_records = match f107::parse_days(&f107_bytes) {
         Some(r) => r,
         None => {
             println!(
-                "f107_penticton.bin: {} B carry no F107 contract — the channel stays unmeasured",
+                "f107_penticton.csv: {} B carry no F107 contract — the channel stays unmeasured",
                 f107_bytes.len()
             );
             return;

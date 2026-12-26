@@ -1,3 +1,4 @@
+use omegaflow::archivar::usgs_comcat::{parse_tsv, write_tsv};
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
@@ -165,42 +166,6 @@ fn harvest_window(start_day: i64, end_day: i64, results: &Mutex<Vec<(i64, i64, u
     }
 }
 
-fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, val, comp) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&comp.to_le_bytes());
-    }
-    buf
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / 20 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let comp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if !(COMP_RATE..=COMP_MAX).contains(&comp) {
-            return None;
-        }
-        out.push((t, val, comp));
-    }
-    Some(out)
-}
 
 fn main() {
     omegaflow::archivar::cdn::require_ci();
@@ -209,7 +174,7 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => omegaflow::archivar::cache_root()
-            .join("usgs_comcat_m45.bin")
+            .join("usgs_comcat_m45.tsv")
             .to_string_lossy()
             .into_owned(),
     };
@@ -308,20 +273,26 @@ fn main() {
         raw.len(),
         windows.len()
     );
-    let bytes = write_bin(&raw);
+    let text = match write_tsv(&raw) {
+        Some(t) => t,
+        None => {
+            eprintln!("{}: TSV write returned void", out);
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
         }
         None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+            eprintln!("{}: roundtrip parse void — the asset stays unverified", out);
             std::process::exit(1);
         }
     }

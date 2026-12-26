@@ -3,7 +3,7 @@ use omegaflow::hdf5::{Endian, Hdf5File, decode_f32};
 use omegaflow::lsk::parse as parse_lsk;
 use omegaflow::nc4::time_row_month;
 use omegaflow::spectral::{
-    bins_from_lambda_rows, month_middle_unix, parse_spectral_bin, write_spectral_bin,
+    bins_from_lambda_rows, month_middle_unix, parse_spectral_csv, write_spectral_csv,
 };
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -19,7 +19,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "spectra.bin".to_string(),
+        None => "spectra.csv".to_string(),
     };
     let (year, month) = match arg_value(&args, "--month").as_deref().and_then(|m| {
         let (y, mo) = m.split_once('-')?;
@@ -72,7 +72,10 @@ fn main() {
         let n_months = time_raw.len() / 4;
         let mut month_row: Option<usize> = None;
         for i in 0..n_months {
-            let days = decode_f32(&time_raw, i * 4, Endian::Le).unwrap_or(f32::NAN) as f64;
+            let days = match decode_f32(&time_raw, i * 4, Endian::Le) {
+                Some(v) => v as f64,
+                None => continue,
+            };
             if time_row_month(days, (1610, 1, 1)) == Some((year, month)) {
                 month_row = Some(i);
                 break;
@@ -89,9 +92,14 @@ fn main() {
             }
         };
         for w in 0..n_wl {
-            let lam = decode_f32(&wl_raw, w * 4, Endian::Le).unwrap_or(f32::NAN) as f64;
-            let e =
-                decode_f32(&ssi_raw, (row * n_wl + w) * 4, Endian::Le).unwrap_or(f32::NAN) as f64;
+            let lam = match decode_f32(&wl_raw, w * 4, Endian::Le) {
+                Some(v) => v as f64,
+                None => continue,
+            };
+            let e = match decode_f32(&ssi_raw, (row * n_wl + w) * 4, Endian::Le) {
+                Some(v) => v as f64,
+                None => continue,
+            };
             rows.push((lam, e, 0));
         }
         eprintln!(
@@ -189,23 +197,29 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let bytes = write_spectral_bin(epoch_tdb, &bins);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = match write_spectral_csv(epoch_tdb, &bins) {
+        Some(t) => t,
+        None => {
+            eprintln!("{}: CSV write returned void — the asset stays unwritten", out);
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_spectral_bin(&bytes) {
+    match parse_spectral_csv(&text) {
         Some((epoch, parsed)) => {
             eprintln!(
                 "{}: {} Bins, epoch_tdb {} — roundtrip parses ({} B)",
                 out,
                 parsed.len(),
                 epoch,
-                bytes.len()
+                text.len()
             );
         }
         None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+            eprintln!("{}: roundtrip parse void — the asset stays unverified", out);
             std::process::exit(1);
         }
     }

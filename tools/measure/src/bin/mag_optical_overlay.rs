@@ -95,38 +95,10 @@ fn read_tkdg(path: &str) -> Result<Vec<(f64, f64)>, String> {
 }
 
 fn read_fodg(path: &str) -> Result<Vec<(f64, Vec<f32>)>, String> {
-    let data = std::fs::read(Path::new(path)).map_err(|e| format!("{path}: {e}"))?;
-    if data.len() < 16 || &data[0..4] != b"FODG" {
-        return Err(format!("{path}: not a FODG full-frame cube"));
-    }
-    let az_bins = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
-    let el_bins = u32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize;
-    let count = u32::from_le_bytes([data[12], data[13], data[14], data[15]]) as usize;
-    let cells = az_bins * el_bins;
-    let frame_bytes = 8 + cells * 4;
-    if cells == 0 || data.len() < 16 + count * frame_bytes {
-        return Err(format!(
-            "{path}: truncated — {} bytes for {count}×{cells}-cell frames",
-            data.len()
-        ));
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 16 + i * frame_bytes;
-        let epoch = f64::from_le_bytes(data[base..base + 8].try_into().unwrap());
-        let mut rows = Vec::with_capacity(cells);
-        for c in 0..cells {
-            let o = base + 8 + c * 4;
-            rows.push(f32::from_le_bytes([
-                data[o],
-                data[o + 1],
-                data[o + 2],
-                data[o + 3],
-            ]));
-        }
-        out.push((epoch, rows));
-    }
-    Ok(out)
+    let text = std::fs::read_to_string(Path::new(path)).map_err(|e| format!("{path}: {e}"))?;
+    let (_, _, frames) = omegaflow::archivar::themis_asi::parse_fodg_frames(&text)
+        .ok_or_else(|| format!("{path}: not a FODG TSV cube"))?;
+    Ok(frames)
 }
 
 fn median(values: &mut [f64]) -> f64 {
@@ -962,21 +934,11 @@ mod tests {
             let v = if i >= 6 { 500.0f32 } else { 10.0 };
             frames.push((1000.0 + i as f64 * 60.0, vec![10.0, v]));
         }
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(b"FODG");
-        bytes.extend_from_slice(&2u32.to_le_bytes());
-        bytes.extend_from_slice(&1u32.to_le_bytes());
-        bytes.extend_from_slice(&(frames.len() as u32).to_le_bytes());
-        for (e, cells) in &frames {
-            bytes.extend_from_slice(&e.to_le_bytes());
-            for c in cells {
-                bytes.extend_from_slice(&c.to_le_bytes());
-            }
-        }
+        let text = omegaflow::archivar::themis_asi::write_fodg_tsv(2, 1, &frames).unwrap();
         let dir = std::env::temp_dir().join("mag_optical_overlay_fodg_test");
         let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join("probe.bin");
-        std::fs::write(&path, &bytes).unwrap();
+        let path = dir.join("probe.tsv");
+        std::fs::write(&path, &text).unwrap();
         let read = read_fodg(path.to_str().unwrap()).expect("read");
         assert_eq!(read.len(), 10);
         let onset = cube_onset(&read, 5, 8.0, 3, f64::NEG_INFINITY).expect("onset");

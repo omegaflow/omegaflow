@@ -1,5 +1,5 @@
 use omegaflow::archivar::omni2::{
-    COMP_AE, COMP_BX, COMP_BY, COMP_BZ, COMP_DST, COMP_N1800, COMP_SYMH, COMP_V1800, parse_bin,
+    COMP_AE, COMP_BX, COMP_BY, COMP_BZ, COMP_DST, COMP_N1800, COMP_SYMH, COMP_V1800, parse_tsv,
 };
 use omegaflow::lsk::days_from_civil;
 use omegaflow::te::{PcmciParams, TeEstimator, TeNull, benjamini_hochberg, pcmci_links};
@@ -26,7 +26,7 @@ fn load_bin(path: &str) -> Option<Vec<(f64, f64, u32)>> {
             return None;
         }
     };
-    parse_bin(&bytes)
+    parse_tsv(&bytes)
 }
 
 fn channel(recs: &[(f64, f64, u32)], comp: u32, lo: f64, hi: f64, shift: f64) -> Vec<(f64, f64)> {

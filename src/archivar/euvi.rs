@@ -1,4 +1,4 @@
-pub const MAGIC: [u8; 4] = *b"EUV1";
+use crate::archivar::series_tsv;
 
 pub const COMP_171: u32 = 0;
 pub const COMP_195: u32 = 1;
@@ -35,78 +35,35 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn write_bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, val, comp) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&comp.to_le_bytes());
-    }
-    buf
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let rows = series_tsv::parse_triples(text)?;
+    if rows.iter().any(|(_, _, comp)| wavelength(*comp).is_none()) {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / 20 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let comp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        wavelength(comp)?;
-        if !t.is_finite() || !val.is_finite() {
-            return None;
-        }
-        out.push((t, val, comp));
-    }
-    Some(out)
+    Some(rows)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-        let mut buf = Vec::with_capacity(8 + records.len() * 20);
-        buf.extend_from_slice(&MAGIC);
-        buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for (t, val, comp) in records {
-            buf.extend_from_slice(&t.to_le_bytes());
-            buf.extend_from_slice(&val.to_le_bytes());
-            buf.extend_from_slice(&comp.to_le_bytes());
-        }
-        buf
-    }
-
     #[test]
     fn roundtrip() {
         let records = vec![(10.0, 1200.5, COMP_195), (20.0, 900.0, COMP_171)];
-        let bytes = write_bin(&records);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = series_tsv::write_triples(&records).unwrap();
+        assert_eq!(parse_series(&text).unwrap(), records);
     }
 
     #[test]
     fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"EUV1\x02\x00\x00\x00\x00").is_none());
-        assert!(parse_bin(b"EIT1abcdefghijklmnop").is_none());
+        assert!(parse_series("").is_none());
+        assert!(parse_series("XXXX").is_none());
     }
 
     #[test]
     fn rejects_unknown_band() {
-        let bytes = bin(&[(10.0, 1.0, 4)]);
-        assert!(parse_bin(&bytes).is_none());
+        let text = series_tsv::write_triples(&[(10.0, 1.0, 4)]).unwrap();
+        assert!(parse_series(&text).is_none());
     }
 
     #[test]

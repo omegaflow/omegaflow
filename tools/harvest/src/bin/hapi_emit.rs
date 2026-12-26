@@ -1,4 +1,4 @@
-use omegaflow::archivar::hapi_csv::{HapiParam, write_bin};
+use omegaflow::archivar::hapi_csv::{HapiParam, write_tsv};
 use omegaflow::archivar::json::{JsonVal, jpath_val, parse_json, scalar_of};
 use omegaflow::cdn::keep_local;
 
@@ -254,8 +254,8 @@ fn selftest() {
         "the Bx fill value is skipped, By has no fill"
     );
     assert_eq!(recs[0], (1.7040672e9, 1.5, 0u32));
-    let bin = write_bin(2, &recs);
-    assert_eq!(bin.len(), 12 + recs.len() * 20);
+    let text = write_tsv(&recs).expect("tsv writes");
+    assert!(text.lines().count() == recs.len() + 1);
     println!("hapi_emit selftest: fill skipped, {} records", recs.len());
 }
 
@@ -365,11 +365,14 @@ fn main() {
     }
     let recs = rows(&json, &cols);
     if recs.is_empty() {
-        eprintln!("hapi_emit: the answer carries no sample — the bin stays unwritten (0 honored)");
+        eprintln!("hapi_emit: the answer carries no sample — the TSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(cols.len() as u32, &recs);
-    if let Err(e) = std::fs::write(&out, &bytes) {
+    let Some(text) = write_tsv(&recs) else {
+        eprintln!("hapi_emit: the records carry no finite value — the TSV stays unwritten");
+        std::process::exit(1);
+    };
+    if let Err(e) = std::fs::write(&out, &text) {
         eprintln!("hapi_emit: write {out}: {e}");
         std::process::exit(1);
     }
@@ -377,7 +380,7 @@ fn main() {
         "hapi_emit: {} values, {} channels, {} bytes",
         recs.len(),
         cols.len(),
-        bytes.len()
+        text.len()
     );
     if ci_mode && !netloc.is_empty() {
         keep_local(&netloc, &out);

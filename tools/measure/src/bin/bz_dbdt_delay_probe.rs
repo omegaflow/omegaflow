@@ -1,4 +1,4 @@
-use omegaflow::archivar::omni2::{COMP_BZ, parse_bin as parse_omni2};
+use omegaflow::archivar::omni2::{COMP_BZ, parse_tsv as parse_omni2};
 use omegaflow::intermagnet::parse_bin as parse_dbdt_bin;
 use std::collections::HashMap;
 
@@ -370,7 +370,7 @@ fn main() {
         return;
     };
     println!(
-        "omni2_serie_1h.bin: Bz {} | {station} 1-min |dB/dt| {}",
+        "omni2_serie_1h.tsv: Bz {} | {station} 1-min |dB/dt| {}",
         bz.len(),
         dbdt_1m.len()
     );

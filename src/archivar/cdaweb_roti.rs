@@ -1,11 +1,7 @@
+use crate::archivar::cdf::{CdfFile, is_epoch_type, value_present};
 use crate::archivar::hapi_csv::parse_iso_seconds;
 use crate::archivar::json::{JsonVal, jnum, jpath_val, jstr, parse_json};
 use crate::archivar::{Aperture, FieldConfig};
-
-pub const MAGIC: [u8; 4] = *b"CRTI";
-pub const HEADER_BYTES: usize = 8;
-pub const FIELDS: usize = 4;
-pub const RECORD_BYTES: usize = FIELDS * 8;
 
 pub const COMP_ROTI: u32 = 0;
 
@@ -21,28 +17,84 @@ pub struct CdawebRotiRecord {
     pub roti_tecu_min: f64,
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<CdawebRotiRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
+fn epoch_var(file: &CdfFile) -> Option<&crate::archivar::cdf::CdfVar> {
+    file.var("Epoch")
+        .or_else(|| file.vars.iter().find(|v| is_epoch_type(v.data_type)))
+}
+
+fn axis(file: &CdfFile, bytes: &[u8], name: &str) -> Option<Vec<f64>> {
+    let var = file.var(name)?;
+    let records = file.var_records(bytes, var).ok()?;
+    let mut out = Vec::new();
+    for (_, values) in records {
+        out.extend(values);
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_cdf(bytes: &[u8]) -> Option<Vec<CdawebRotiRecord>> {
+    let file = CdfFile::parse(bytes).ok()?;
+    let epoch = epoch_var(&file)?;
+    let roti = file.var("rotimed")?;
+    let lat = axis(&file, bytes, "lat")?;
+    let lon = axis(&file, bytes, "lon")?;
+    let epoch_map = file.epoch_map(bytes, epoch).ok()?;
+    let records = file.var_records(bytes, roti).ok()?;
+    let mut out = Vec::new();
+    for (rec, values) in records {
+        let Some(&t) = epoch_map.get(&rec) else {
+            continue;
+        };
+        if !value_present(t) {
+            continue;
+        }
+        for (k, value) in values.iter().enumerate() {
+            let (i, j) = (k / lon.len(), k % lon.len());
+            let (Some(&la), Some(&lo)) = (lat.get(i), lon.get(j)) else {
+                break;
+            };
+            if !value_present(*value) {
+                continue;
+            }
+            out.push(CdawebRotiRecord {
+                t_unix: t,
+                lat: la,
+                lon: lo,
+                roti_tecu_min: *value,
+            });
+        }
     }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let lat = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lon = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let roti_tecu_min = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
+    out.sort_by(|a, b| {
+        a.t_unix
+            .total_cmp(&b.t_unix)
+            .then(a.lat.total_cmp(&b.lat))
+            .then(a.lon.total_cmp(&b.lon))
+    });
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_csv(text: &str) -> Option<Vec<CdawebRotiRecord>> {
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() < 4 {
+            continue;
+        }
+        let (Ok(lat), Ok(lon), Ok(t_unix), Ok(roti_tecu_min)) = (
+            cells[0].trim().parse::<f64>(),
+            cells[1].trim().parse::<f64>(),
+            cells[2].trim().parse::<f64>(),
+            cells[3].trim().parse::<f64>(),
+        ) else {
+            continue;
+        };
         if !lat.is_finite() || !lon.is_finite() || !t_unix.is_finite() || !roti_tecu_min.is_finite()
         {
-            return None;
+            continue;
         }
         out.push(CdawebRotiRecord {
             t_unix,
@@ -51,7 +103,7 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<CdawebRotiRecord>> {
             roti_tecu_min,
         });
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -202,7 +254,13 @@ pub fn parse_impc_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let records = match parse_cdf(bytes) {
+        Some(r) => r,
+        None => {
+            let text = std::str::from_utf8(bytes).ok()?;
+            parse_csv(text)?
+        }
+    };
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::with_capacity(records.len());
     for r in records {
@@ -211,32 +269,17 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         };
         out.push((t, r.roti_tecu_min, COMP_ROTI));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
-
     #[test]
-    fn roundtrip_holds_for_the_compiler_layout() {
-        let records = [
-            [-90.0, -180.0, 1_354_416_000.0, 1.5],
-            [87.5, 175.0, 1_354_416_900.0, 0.0],
-        ];
-        let parsed = parse_bin(&pack(&records)).expect("bin parses");
+    fn raw_csv_keeps_records_and_absence() {
+        let text = "-90,-180,1354416000,1.5\n87.5,175,1354416900,0\n";
+        let parsed = parse_csv(text).expect("raw CSV parses");
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].lat, -90.0);
         assert_eq!(parsed[0].lon, -180.0);
@@ -246,19 +289,15 @@ mod tests {
     }
 
     #[test]
-    fn foreign_magic_and_short_body_are_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"CRTI").is_none());
-        let good = pack(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
+    fn foreign_bytes_are_void() {
+        assert!(parse_cdf(b"XXXX").is_none());
+        assert!(parse_csv("X").is_none());
     }
 
     #[test]
-    fn an_absent_value_is_never_a_fabricated_zero() {
-        let mut bytes = pack(&[[1.0, 2.0, 100.0, 3.0]]);
-        let roti = 8 + 24;
-        bytes[roti..roti + 8].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_bin(&bytes).is_none());
+    fn an_absent_value_is_never_a_measurement() {
+        let text = "1,2,100,NaN\n";
+        assert!(parse_csv(text).is_none());
     }
 
     #[test]
@@ -273,11 +312,8 @@ mod tests {
 
     #[test]
     fn parse_series_maps_every_record_to_the_one_component() {
-        let bytes = pack(&[
-            [10.0, 20.0, 1_354_416_000.0, 1.5],
-            [10.0, 21.0, 1_354_416_900.0, 0.0],
-        ]);
-        let series = parse_series(&bytes).expect("series parses");
+        let text = "10,20,1354416000,1.5\n10,21,1354416900,0\n";
+        let series = parse_series(text.as_bytes()).expect("series parses");
         assert_eq!(series.len(), 2);
         assert!(series.iter().all(|(_, _, c)| *c == COMP_ROTI));
     }

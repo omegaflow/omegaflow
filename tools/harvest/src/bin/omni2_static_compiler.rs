@@ -1,6 +1,7 @@
 use omegaflow::archivar::omni2::{
-    COMP_AE, COMP_AL, COMP_AU, COMP_DST, COMP_SYMH, parse_bin, write_bin,
+    COMP_AE, COMP_AL, COMP_AU, COMP_DST, COMP_SYMH, parse_tsv, write_tsv,
 };
+use omegaflow::archivar::series_tsv;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 use std::process::Command;
@@ -130,7 +131,7 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(p) => p,
         None => omegaflow::archivar::cache_root()
-            .join("omni2_indices.bin")
+            .join("omni2_indices.tsv")
             .to_string_lossy()
             .into_owned(),
     };
@@ -186,22 +187,28 @@ fn main() {
         }
     }
     if raw.is_empty() {
-        eprintln!("no records — the bin stays unwritten (0 honored)");
+        eprintln!("no records — the TSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
     raw.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
-    let bytes = write_bin(&raw);
+    let text = match write_tsv(&raw) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => eprintln!("{}: {} records, roundtrip parses", out, parsed.len()),
         None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+            eprintln!("{}: roundtrip parse void — the TSV stays unverified", out);
             std::process::exit(1);
         }
     }

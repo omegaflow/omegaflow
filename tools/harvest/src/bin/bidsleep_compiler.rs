@@ -1,4 +1,4 @@
-use omegaflow::archivar::bidsleep::{COMP_IHR, COMP_MX, COMP_MY, COMP_MZ, parse_bin, write_bin};
+use omegaflow::archivar::bidsleep::{COMP_IHR, COMP_MX, COMP_MY, COMP_MZ, parse_csv};
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::LeapSeconds;
@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 const BASE: &str = "https://physionet.org/files/bidsleep-dataset/1.0.0/";
 const CDN_RELEASE: &str = "physionet.org";
-const DEFAULT_OUT: &str = "bidsleep_mehrnacht.bin";
+const DEFAULT_OUT: &str = "bidsleep_mehrnacht.csv";
 const NO_OFFSET: usize = 0;
 
 fn lock_carried<'a, T>(m: &'a Mutex<T>, what: &str) -> std::sync::MutexGuard<'a, T> {
@@ -374,23 +374,31 @@ fn main() {
         series.len() * 20 + 8,
         skipped
     );
-    let bytes = write_bin(&series);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = csv_text(&series);
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
+    match parse_csv(text.as_bytes()) {
+        Some(parsed) if parsed.len() == series.len() => {
+            eprintln!("{}: {} records, raw CSV parses", out, parsed.len());
         }
-        None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+        _ => {
+            eprintln!("{}: raw CSV parse void — the CSV stays unverified", out);
             std::process::exit(1);
         }
     }
     if ci_mode && !keep_local(CDN_RELEASE, &out) {
         std::process::exit(1);
     }
+}
+
+fn csv_text(series: &[(f64, f64, u32)]) -> String {
+    let mut text = String::from("tdb,value,component\n");
+    for (t, v, c) in series {
+        text.push_str(&format!("{t:.9},{v:.12e},{c}\n"));
+    }
+    text
 }
 
 fn merge_chunks(args: &[String]) {
@@ -418,7 +426,8 @@ fn merge_chunks(args: &[String]) {
                 std::process::exit(1);
             }
         };
-        match parse_bin(&bytes) {
+        let text = String::from_utf8_lossy(&bytes);
+        match parse_csv(text.as_bytes()) {
             Some(recs) => merged.extend(recs),
             None => {
                 eprintln!("{}: parse void — the chunk stays out (0 honored)", path);
@@ -427,8 +436,8 @@ fn merge_chunks(args: &[String]) {
         }
     }
     merged.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
-    let bytes = write_bin(&merged);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = csv_text(&merged);
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }

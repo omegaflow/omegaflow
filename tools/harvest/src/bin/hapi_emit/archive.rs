@@ -1,4 +1,4 @@
-use omegaflow::archivar::hapi_csv::write_bin;
+use omegaflow::archivar::hapi_csv::write_tsv;
 use omegaflow::cdf::{CdfFile, CdfVar, is_epoch_type, value_present};
 use omegaflow::cdf25::{Cdf25File, Cdf25Var};
 use omegaflow::netcdf::{NetcdfFile, html_hrefs};
@@ -852,7 +852,7 @@ pub fn run(key: &str, args: &[String], out_path: &str, netloc: &str, ci_mode: bo
     }
     if recs.is_empty() {
         eprintln!(
-            "hapi_emit: archive {key} carried no sample — the bin stays unwritten (0 honored)"
+            "hapi_emit: archive {key} carried no sample — the TSV stays unwritten (0 honored)"
         );
         std::process::exit(1);
     }
@@ -860,8 +860,11 @@ pub fn run(key: &str, args: &[String], out_path: &str, netloc: &str, ci_mode: bo
         Some(n) => n,
         None => spec.cols.len() as u32,
     };
-    let bin = write_bin(nchan, &recs);
-    if let Err(e) = std::fs::write(out_path, &bin) {
+    let Some(text) = write_tsv(&recs) else {
+        eprintln!("hapi_emit: archive {key}: records carry no finite value — the TSV stays unwritten");
+        std::process::exit(1);
+    };
+    if let Err(e) = std::fs::write(out_path, &text) {
         eprintln!("hapi_emit: write {out_path}: {e}");
         std::process::exit(1);
     }
@@ -869,7 +872,7 @@ pub fn run(key: &str, args: &[String], out_path: &str, netloc: &str, ci_mode: bo
         "hapi_emit: archive {key}: {} values, {} channels, {} bytes",
         recs.len(),
         nchan,
-        bin.len()
+        text.len()
     );
     if ci_mode && !netloc.is_empty() {
         omegaflow::cdn::keep_local(netloc, out_path);

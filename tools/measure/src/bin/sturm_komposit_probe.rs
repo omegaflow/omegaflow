@@ -27,7 +27,7 @@ const WDC_PATH: &str = "wdc.kugi.kyoto-u.ac.jp/wdc_ae.bin";
 const ABK_PATH: &str = "imag-data.bgs.ac.uk/abk_dbdt_1h.bin";
 const SOD_PATH: &str = "imag-data.bgs.ac.uk/sod_dbdt_1h.bin";
 const GIC_PATH: &str = "space.fmi.fi/fmi_gic_man_ascii";
-const ECOD_PATH: &str = "data.openei.org/grid_outage_events.bin";
+const ECOD_PATH: &str = "data.openei.org/grid_outage_events.tsv";
 
 fn arg_after<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
@@ -482,7 +482,7 @@ fn main() {
 
     let omni_path = path("--omni", OMNI_PATH);
     if let Some(bytes) = read(&omni_path) {
-        if let Some(recs) = omni2::parse_bin(&bytes) {
+        if let Some(recs) = omni2::parse_tsv(&bytes) {
             let mut bz = Vec::new();
             let mut speed = Vec::new();
             let mut density = Vec::new();
@@ -533,7 +533,7 @@ fn main() {
 
     let ecod_path = path("--ecod", ECOD_PATH);
     if let Some(bytes) = read(&ecod_path) {
-        if let Some(recs) = geo::parse_bin(MAGIC_GOEV, &bytes) {
+        if let Some(recs) = std::str::from_utf8(&bytes).ok().and_then(geo::parse_geo_records_tsv) {
             let mut uniq: BTreeMap<(i64, i64, i64), [Option<f64>; 3]> = BTreeMap::new();
             for r in &recs {
                 let key = (

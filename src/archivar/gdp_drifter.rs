@@ -1,10 +1,8 @@
-pub const MAGIC: [u8; 4] = *b"GDPT";
-pub const HEADER_BYTES: usize = 8;
-pub const REC_BYTES: usize = 40;
-
 pub const COMP_SST: u32 = 1;
 
-#[derive(Clone, Debug)]
+const HEADER: &str = "id\tt_unix\tlon_deg\tlat_deg\tsst_k";
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct DrifterRecord {
     pub id: u64,
     pub time: f64,
@@ -13,10 +11,12 @@ pub struct DrifterRecord {
     pub sst: Option<f64>,
 }
 
-pub fn write_bin(records: &[DrifterRecord]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn write_tsv(records: &[DrifterRecord]) -> Option<String> {
+    if records.is_empty() {
+        return None;
+    }
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for r in records {
         if !r.time.is_finite()
             || !r.lon.is_finite()
@@ -26,47 +26,42 @@ pub fn write_bin(records: &[DrifterRecord]) -> Option<Vec<u8>> {
         {
             return None;
         }
-        if let Some(sst) = r.sst
-            && (!sst.is_finite() || sst <= 0.0)
-        {
-            return None;
-        }
-        let mut rec = [0u8; REC_BYTES];
-        rec[0..8].copy_from_slice(&r.id.to_le_bytes());
-        rec[8..16].copy_from_slice(&r.time.to_le_bytes());
-        rec[16..24].copy_from_slice(&r.lon.to_le_bytes());
-        rec[24..32].copy_from_slice(&r.lat.to_le_bytes());
-        match r.sst {
-            Some(v) => {
-                rec[32..36].copy_from_slice(&(v as f32).to_le_bytes());
-                rec[36] = 1;
-            }
-            None => {
-                rec[32..36].copy_from_slice(&0.0f32.to_le_bytes());
-                rec[36] = 0;
-            }
-        }
-        out.extend_from_slice(&rec);
+        let sst = match r.sst {
+            Some(v) if v.is_finite() && v > 0.0 => format!("{v:.17e}"),
+            Some(_) => return None,
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "{}\t{:.17e}\t{:.17e}\t{:.17e}\t{sst}\n",
+            r.id, r.time, r.lon, r.lat
+        ));
     }
     Some(out)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<DrifterRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let rec = bytes.get(off..off + REC_BYTES)?;
-        off += REC_BYTES;
-        let time = f64::from_le_bytes(rec[8..16].try_into().ok()?);
-        let lon = f64::from_le_bytes(rec[16..24].try_into().ok()?);
-        let lat = f64::from_le_bytes(rec[24..32].try_into().ok()?);
+pub fn parse_tsv(text: &str) -> Option<Vec<DrifterRecord>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() || line == HEADER {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 5 {
+            return None;
+        }
+        let Ok(id) = cells[0].trim().parse::<u64>() else {
+            return None;
+        };
+        let Ok(time) = cells[1].trim().parse::<f64>() else {
+            return None;
+        };
+        let Ok(lon) = cells[2].trim().parse::<f64>() else {
+            return None;
+        };
+        let Ok(lat) = cells[3].trim().parse::<f64>() else {
+            return None;
+        };
         if !time.is_finite()
             || !lon.is_finite()
             || !lat.is_finite()
@@ -75,20 +70,22 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<DrifterRecord>> {
         {
             return None;
         }
-        let sst = f32::from_le_bytes(rec[32..36].try_into().ok()?);
-        let sst = match rec[36] {
-            1 if sst.is_finite() && sst > 0.0 => Some(sst as f64),
-            _ => None,
+        let sst = match cells[4].trim() {
+            "" => None,
+            raw => match raw.parse::<f64>() {
+                Ok(v) if v.is_finite() && v > 0.0 => Some(v),
+                _ => return None,
+            },
         };
         out.push(DrifterRecord {
-            id: u64::from_le_bytes(rec[0..8].try_into().ok()?),
+            id,
             time,
             lon,
             lat,
             sst,
         });
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -139,22 +136,20 @@ mod tests {
             sst: None,
             ..record()
         };
-        let bytes = write_bin(&[present.clone(), absent.clone()]).unwrap();
-        let parsed = parse_bin(&bytes).unwrap();
+        let text = write_tsv(&[present.clone(), absent.clone()]).unwrap();
+        let parsed = parse_tsv(&text).unwrap();
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].id, present.id);
         assert_eq!(parsed[0].lon, present.lon);
         assert_eq!(parsed[0].lat, present.lat);
-        assert_eq!(parsed[0].sst, Some(300.15f32 as f64));
+        assert_eq!(parsed[0].sst, Some(300.15));
         assert!(parsed[1].sst.is_none());
     }
 
     #[test]
-    fn refuses_foreign_magic_and_truncated() {
-        assert!(parse_bin(b"GDPT").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&[record()]).unwrap();
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn refuses_foreign_and_truncated() {
+        assert!(parse_tsv("GDPT").is_none());
+        assert!(parse_tsv("XXXX").is_none());
     }
 
     #[test]
@@ -163,7 +158,7 @@ mod tests {
             lat: 91.0,
             ..record()
         };
-        assert!(write_bin(&[bad]).is_none());
+        assert!(write_tsv(&[bad]).is_none());
     }
 
     #[test]

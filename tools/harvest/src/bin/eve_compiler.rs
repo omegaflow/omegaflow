@@ -1,4 +1,5 @@
 use omegaflow::archivar::LeapSeconds;
+use omegaflow::archivar::eve::write_tsv;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsTable};
@@ -8,7 +9,6 @@ use omegaflow::lsk::days_from_civil;
 const CDN_TAG: &str = "lasp.colorado.edu-eve";
 
 const BASE: &str = "https://lasp.colorado.edu/eve/data_access/evewebdata/products/level2b";
-const MAGIC: [u8; 4] = *b"EVL1";
 const LINES: [(u32, &str); 11] = [
     (0, "Fe XVIII 94A"),
     (1, "Fe VIII 131A"),
@@ -230,15 +230,14 @@ fn main() {
         eprintln!("{}: no records — the bin stays unwritten (0 honored)", out);
         std::process::exit(1);
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, v, idx) in &records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&idx.to_le_bytes());
-    }
-    if std::fs::write(&out, &buf).is_err() {
+    let text = match write_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{}: TSV write returned void", out);
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
@@ -248,7 +247,7 @@ fn main() {
         "{}: {} records ({} B), epoch_tdb {:.0}..{:.0}",
         out,
         records.len(),
-        buf.len(),
+        text.len(),
         t0,
         t1
     );

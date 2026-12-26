@@ -1,5 +1,5 @@
 use omegaflow::hapi_csv::parse_iso_seconds;
-use omegaflow::substorm::{SubstormOnset, parse_bin, parse_csv, write_bin};
+use omegaflow::substorm::{SubstormOnset, parse_csv};
 
 const BASE: &str = "https://supermag.jhuapl.edu/lib/services/";
 const CHUNK_S: i64 = 25 * 365 * 86400;
@@ -74,10 +74,11 @@ fn main() {
     }
     let out = match arg_value(&args, "--out") {
         Some(o) => o,
-        None => format!("substorm_{list}.bin"),
+        None => format!("substorm_{list}.csv"),
     };
 
     let mut records: Vec<SubstormOnset> = Vec::new();
+    let mut raw_text = String::new();
     let end = stop_unix;
     let mut cursor = start_unix;
     while cursor < end {
@@ -99,6 +100,10 @@ fn main() {
             chunk.len()
         );
         records.extend(chunk);
+        raw_text.push_str(&body);
+        if !raw_text.ends_with('\n') {
+            raw_text.push('\n');
+        }
         cursor = chunk_stop;
     }
     records.sort_by(|a, b| a.t_unix.total_cmp(&b.t_unix));
@@ -110,24 +115,25 @@ fn main() {
         eprintln!("no onsets — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, raw_text.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!(
-                "{out}: {} onsets, roundtrip parses ({} B)",
-                parsed.len(),
-                bytes.len()
-            );
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
-            std::process::exit(1);
-        }
+    let parsed = parse_csv(&raw_text);
+    if parsed.len() != records.len() {
+        eprintln!("{out}: raw CSV roundtrip differs");
+        std::process::exit(1);
     }
+    eprintln!(
+        "{out}: {} onsets, raw CSV ({} B)",
+        parsed.len(),
+        raw_text.len()
+    );
     if ci_mode {
         eprintln!("supermag.jhuapl.edu cannot be redistributed — no CDN upload");
         std::process::exit(2);

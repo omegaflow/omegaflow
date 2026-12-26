@@ -1,6 +1,6 @@
 use omegaflow::archivar::cache_root;
 use omegaflow::archivar::hapi_csv::{
-    HapiParam, csv_header_fields, parse_bin, parse_info, series_from_csv, write_bin,
+    HapiParam, csv_header_fields, parse_info, parse_tsv, series_from_csv, write_tsv,
 };
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::membrane::embedded_lsk;
@@ -184,7 +184,7 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => cache_root()
-            .join(format!("das2_iowa_{}.bin", slug_of(&id)))
+            .join(format!("das2_iowa_{}.tsv", slug_of(&id)))
             .to_string_lossy()
             .into_owned(),
     };
@@ -376,7 +376,7 @@ fn main() {
         };
     final_records.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
     if final_records.is_empty() {
-        eprintln!("{id}: no records — the bin stays unwritten (0 honored)");
+        eprintln!("{id}: no records — the TSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
     eprintln!(
@@ -384,20 +384,23 @@ fn main() {
         rows,
         final_records.len()
     );
-    let bytes = write_bin(nchan, &final_records);
+    let Some(text) = write_tsv(&final_records) else {
+        eprintln!("{id}: records carry no finite value or no channel — the TSV stays unwritten");
+        std::process::exit(1);
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(&text) {
         Some(parsed) => {
             eprintln!("{out}: {} records, roundtrip parses", parsed.len());
         }
         None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+            eprintln!("{out}: roundtrip parse void — the TSV stays unverified");
             std::process::exit(1);
         }
     }

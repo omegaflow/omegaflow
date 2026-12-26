@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::euvs::{COMP_LYA1216, parse_bin, write_bin};
+use omegaflow::archivar::euvs::{COMP_LYA1216, parse_csv};
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use std::process::Command;
@@ -162,29 +162,34 @@ fn main() {
         eprintln!("{}: no records — the bin stays unwritten (0 honored)", out);
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut text = String::from("tdb,value,component\n");
+    for (t, v, c) in &records {
+        text.push_str(&format!("{t:.9},{v:.12e},{c}\n"));
+    }
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
+    match parse_csv(text.as_bytes()) {
+        Some(parsed) if parsed.len() == records.len() => {
             let (t0, _, _) = parsed[0];
             let (t1, _, _) = parsed[parsed.len() - 1];
             eprintln!(
-                "{}: {} records ({} B), epoch_tdb {:.0}..{:.0}, roundtrip parses",
+                "{}: {} records ({} B), epoch_tdb {:.0}..{:.0}, raw CSV parses",
                 out,
                 parsed.len(),
-                bytes.len(),
+                text.len(),
                 t0,
                 t1
             );
         }
-        None => {
-            eprintln!(
-                "{}: roundtrip parse void — the series stays unverified",
-                out
-            );
+        _ => {
+            eprintln!("{}: raw CSV parse void — the series stays unverified", out);
             std::process::exit(1);
         }
     }

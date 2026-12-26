@@ -1,4 +1,4 @@
-use omegaflow::archivar::bc_mpo_mag::{FIELDS_PER_RECORD, parse_bin, write_bin};
+use omegaflow::archivar::bc_mpo_mag::{FIELDS_PER_RECORD, parse_tsv, write_tsv};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
@@ -102,7 +102,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "sources/psa.esa.int/bc_mpo_mag.bin".to_string(),
+        None => "sources/psa.esa.int/bc_mpo_mag.tsv".to_string(),
     };
     let (bytes, source) = match arg_value(&args, "--input") {
         Some(path) => match std::fs::read(&path) {
@@ -132,8 +132,14 @@ fn main() {
         std::process::exit(1);
     }
     records.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    let bin = write_bin(&records);
-    let Some(parsed) = parse_bin(&bin) else {
+    let text = match write_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    let Some(parsed) = parse_tsv(text.as_bytes()) else {
         eprintln!("{out}: packed read void — the series stays unverified (0 honored)");
         std::process::exit(1);
     };
@@ -144,7 +150,7 @@ fn main() {
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
@@ -153,8 +159,8 @@ fn main() {
     eprintln!(
         "{out}: {} MAG record(s) packed (unix {first:.0}..{last:.0}), {} B, sha256 {}, roundtrip holds",
         records.len(),
-        bin.len(),
-        sha256_hex(&bin)
+        text.len(),
+        sha256_hex(text.as_bytes())
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);

@@ -101,38 +101,32 @@ fn classes_table() -> Vec<Classes> {
 
 fn series(path: &str) -> Result<Vec<Sample>, String> {
     let bytes = fs::read(path).map_err(|e| format!("read {path} returned void: {e}"))?;
-    if bytes.len() < 8 {
-        return Err(format!("{path} carries {} bytes", bytes.len()));
-    }
-    match &bytes[0..4] {
-        b"MOCC" => {
-            let rows = mariner_occlt::parse_mocc_bin(&bytes)
-                .ok_or_else(|| format!("{path}: the MOCC rows do not parse"))?;
-            Ok(rows
+    if let Ok(text) = std::str::from_utf8(&bytes) {
+        if let Some(rows) = mariner_occlt::parse_tsv(text) {
+            return Ok(rows
                 .iter()
                 .map(|r| Sample {
                     time: r[0],
                     value: r[9],
                 })
-                .collect())
+                .collect());
         }
-        b"M4OD" | b"MRST" => {
-            let rows = if &bytes[0..4] == b"M4OD" {
-                mariner4_odg::parse_bin(&bytes)
-            } else {
-                mariner_rst::parse_bin(&bytes)
-            }
-            .ok_or_else(|| format!("{path}: the rows do not parse"))?;
-            Ok(rows
+        if let Some(rows) = mariner4_odg::parse_series(text) {
+            return Ok(rows
                 .into_iter()
                 .map(|(t, v, _)| Sample { time: t, value: v })
-                .collect())
+                .collect());
         }
-        other => Err(format!(
-            "{path}: signature {} is not in the gate table",
-            String::from_utf8_lossy(other)
-        )),
     }
+    if let Some(rows) = mariner_rst::parse_raw(&bytes) {
+        return Ok(rows
+            .into_iter()
+            .map(|(t, v, _)| Sample { time: t, value: v })
+            .collect());
+    }
+    Err(format!(
+        "{path}: neither a mariner occlusion TSV nor a mariner ODG TSV"
+    ))
 }
 
 fn audit(path: &str) -> Result<String, String> {

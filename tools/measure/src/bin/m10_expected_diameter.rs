@@ -5,7 +5,7 @@ use omegaflow::archivar::{
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-const EDR_URL: &str = "ser.im-ldi.com/mariner_m10_edr.bin";
+const EDR_URL: &str = "ser.im-ldi.com/mariner_m10_edr.tsv";
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 
 const R_VENUS_M: f64 = 6_051_800.0;
@@ -32,7 +32,7 @@ fn eph_key(path: &str) -> String {
         .trim_end_matches(".slice")
         .trim_end_matches(".spk")
         .trim_end_matches(".bsp")
-        .trim_end_matches(".bin")
+        .trim_end_matches(".tsv")
         .to_string()
 }
 
@@ -137,7 +137,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: m10_expected_diameter [--in <mariner_m10_edr.bin>] [--m10-eph <ephemeris_mariner10.slice>]"
+            "usage: m10_expected_diameter [--in <mariner_m10_edr.tsv>] [--m10-eph <ephemeris_mariner10.slice>]"
         );
         std::process::exit(2);
     }
@@ -167,7 +167,7 @@ fn main() {
             }
         },
     };
-    let series = match mariner_m10_edr::parse_bin(&edr_bytes) {
+    let series = match mariner_m10_edr::parse_tsv(&edr_bytes) {
         Some(s) => s,
         None => {
             eprintln!(

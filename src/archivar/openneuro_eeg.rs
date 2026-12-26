@@ -291,6 +291,278 @@ pub fn parse_bin(bytes: &[u8]) -> Option<OpenNeuroEeg> {
     })
 }
 
+enum MatSource<'a> {
+    Struct(&'a [crate::archivar::matfile::MatField]),
+    Flat(&'a [crate::archivar::matfile::MatArray]),
+}
+
+impl<'a> MatSource<'a> {
+    fn array(&self, name: &str) -> Option<&'a crate::archivar::matfile::MatArray> {
+        match self {
+            MatSource::Struct(fields) => fields
+                .iter()
+                .find(|f| f.name == name)
+                .and_then(|f| f.values.first()),
+            MatSource::Flat(arrays) => arrays.iter().find(|a| a.name == name),
+        }
+    }
+}
+
+fn mat_double(source: &MatSource, name: &str) -> Option<f64> {
+    match &source.array(name)?.data {
+        crate::archivar::matfile::MatData::Double(d) => d.first().copied(),
+        crate::archivar::matfile::MatData::Int32(v) => v.first().map(|x| *x as f64),
+        _ => None,
+    }
+}
+
+fn mat_usize(source: &MatSource, name: &str) -> Option<usize> {
+    let v = mat_double(source, name)?;
+    if !v.is_finite() || v < 0.0 || v.fract() != 0.0 {
+        return None;
+    }
+    Some(v as usize)
+}
+
+fn mat_labels(source: &MatSource) -> Option<Vec<String>> {
+    let chanlocs = source.array("chanlocs")?;
+    let crate::archivar::matfile::MatData::Struct(fields) = &chanlocs.data else {
+        return None;
+    };
+    let labels = fields.iter().find(|f| f.name == "labels")?;
+    labels
+        .values
+        .iter()
+        .map(|v| match &v.data {
+            crate::archivar::matfile::MatData::Char(c) => {
+                let s = String::from_utf8_lossy(c)
+                    .trim_end_matches('\0')
+                    .trim()
+                    .to_string();
+                if s.is_empty() { None } else { Some(s) }
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn event_string(v: &crate::archivar::matfile::MatArray) -> Option<Option<String>> {
+    match &v.data {
+        crate::archivar::matfile::MatData::Char(c) => {
+            let s = String::from_utf8_lossy(c)
+                .trim_end_matches('\0')
+                .trim()
+                .to_string();
+            if s.is_empty() {
+                Some(None)
+            } else {
+                Some(Some(s))
+            }
+        }
+        crate::archivar::matfile::MatData::Empty => Some(None),
+        _ => None,
+    }
+}
+
+fn event_scalar(v: &crate::archivar::matfile::MatArray) -> Option<Option<f64>> {
+    match &v.data {
+        crate::archivar::matfile::MatData::Double(d) => match d.as_slice() {
+            [x] => Some(Some(*x)),
+            [] => Some(None),
+            _ => None,
+        },
+        crate::archivar::matfile::MatData::Int32(x) => match x.as_slice() {
+            [x] => Some(Some(*x as f64)),
+            [] => Some(None),
+            _ => None,
+        },
+        crate::archivar::matfile::MatData::Empty => Some(None),
+        _ => None,
+    }
+}
+
+fn mat_events(fields: &[crate::archivar::matfile::MatField]) -> Option<Vec<EegEvent>> {
+    let n = fields.first()?.values.len();
+    let mut type_field = None;
+    let mut latency_field = None;
+    let mut duration_field = None;
+    let mut urevent_field = None;
+    for field in fields {
+        if field.values.len() != n {
+            return None;
+        }
+        match field.name.as_str() {
+            "type" => type_field = Some(field),
+            "latency" => latency_field = Some(field),
+            "duration" => duration_field = Some(field),
+            "urevent" => urevent_field = Some(field),
+            _ => return None,
+        }
+    }
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        out.push(EegEvent {
+            type_: match type_field {
+                Some(f) => event_string(f.values.get(i)?)?,
+                None => None,
+            },
+            latency: match latency_field {
+                Some(f) => event_scalar(f.values.get(i)?)?,
+                None => None,
+            },
+            duration: match duration_field {
+                Some(f) => event_scalar(f.values.get(i)?)?,
+                None => None,
+            },
+            urevent: match urevent_field {
+                Some(f) => event_scalar(f.values.get(i)?)?,
+                None => None,
+            },
+        });
+    }
+    Some(out)
+}
+
+fn raw_meta(eeg: &mut OpenNeuroEeg, bytes: &[u8]) {
+    let digest = crate::archivar::sha256::sha256_raw(bytes);
+    eeg.sha256.copy_from_slice(&digest);
+    eeg.snapshot_tag = String::new();
+    eeg.hexsha = String::new();
+    eeg.origin_url = String::new();
+}
+
+fn from_mat_raw(bytes: &[u8]) -> Option<OpenNeuroEeg> {
+    let arrays = crate::archivar::matfile::parse_mat(bytes)?;
+    let source = match arrays.iter().find(|a| a.name == "EEG") {
+        Some(eeg) => match &eeg.data {
+            crate::archivar::matfile::MatData::Struct(fields) => MatSource::Struct(fields),
+            _ => return None,
+        },
+        None => MatSource::Flat(&arrays),
+    };
+    let nbchan = u32::try_from(mat_usize(&source, "nbchan")?).ok()?;
+    let pnts = mat_usize(&source, "pnts")? as u64;
+    let trials = match mat_usize(&source, "trials") {
+        Some(v) => u32::try_from(v).ok()?,
+        None => 1,
+    };
+    let srate = mat_double(&source, "srate").filter(|v| v.is_finite() && *v > 0.0);
+    let labels = mat_labels(&source)?;
+    if labels.iter().any(|l| l.len() > 0xFFFF) {
+        return None;
+    }
+    let samples = match &source.array("data")?.data {
+        crate::archivar::matfile::MatData::Single(s) => Samples::Single(s.clone()),
+        crate::archivar::matfile::MatData::Double(d) => Samples::Double(d.clone()),
+        _ => return None,
+    };
+    let total = (nbchan as u64)
+        .checked_mul(pnts)?
+        .checked_mul(trials as u64)?;
+    let ok = match &samples {
+        Samples::Single(s) => s.iter().all(|x| x.is_finite()) && s.len() as u64 == total,
+        Samples::Double(d) => d.iter().all(|x| x.is_finite()) && d.len() as u64 == total,
+    };
+    if !ok {
+        return None;
+    }
+    let events = source.array("event").and_then(|event| {
+        let crate::archivar::matfile::MatData::Struct(fields) = &event.data else {
+            return None;
+        };
+        Some(Events::Normalized(mat_events(fields)?))
+    });
+    let mut eeg = OpenNeuroEeg {
+        nbchan,
+        pnts,
+        trials,
+        srate,
+        sha256: [0u8; 32],
+        snapshot_tag: String::new(),
+        hexsha: String::new(),
+        origin_url: String::new(),
+        labels,
+        events,
+        samples,
+    };
+    raw_meta(&mut eeg, bytes);
+    Some(eeg)
+}
+
+fn from_edf_raw(bytes: &[u8]) -> Option<OpenNeuroEeg> {
+    let header = crate::archivar::edf::parse_edf(bytes)?;
+    if header.data_records <= 0 {
+        return None;
+    }
+    let signal_indices: Vec<usize> = header
+        .signals
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.label != "EDF Annotations")
+        .map(|(i, _)| i)
+        .collect();
+    let nbchan = u32::try_from(signal_indices.len()).ok()?;
+    if nbchan == 0 {
+        return None;
+    }
+    let per_record = header.signals[*signal_indices.first()?].samples_per_record as u64;
+    if per_record == 0
+        || signal_indices
+            .iter()
+            .any(|&i| header.signals[i].samples_per_record as u64 != per_record)
+    {
+        return None;
+    }
+    let pnts = per_record.checked_mul(header.data_records as u64)?;
+    let labels: Vec<String> = signal_indices
+        .iter()
+        .map(|&i| header.signals[i].label.clone())
+        .collect();
+    if labels.iter().any(|l| l.len() > 0xFFFF) {
+        return None;
+    }
+    let srate = if header.record_duration_s > 0.0 {
+        Some(per_record as f64 / header.record_duration_s)
+    } else {
+        None
+    };
+    let mut samples: Vec<f64> = Vec::with_capacity((nbchan as u64 * pnts) as usize);
+    for &i in &signal_indices {
+        let channel = crate::archivar::edf::signal_samples(bytes, &header, i);
+        if channel.len() as u64 != pnts {
+            return None;
+        }
+        for value in channel {
+            samples.push(value?);
+        }
+    }
+    let mut eeg = OpenNeuroEeg {
+        nbchan,
+        pnts,
+        trials: 1,
+        srate,
+        sha256: [0u8; 32],
+        snapshot_tag: String::new(),
+        hexsha: String::new(),
+        origin_url: String::new(),
+        labels,
+        events: None,
+        samples: Samples::Double(samples),
+    };
+    raw_meta(&mut eeg, bytes);
+    Some(eeg)
+}
+
+pub fn parse_raw(bytes: &[u8]) -> Option<OpenNeuroEeg> {
+    if bytes.starts_with(b"MATLAB") {
+        from_mat_raw(bytes)
+    } else if bytes.starts_with(b"0       ") {
+        from_edf_raw(bytes)
+    } else {
+        from_edf_raw(bytes).or_else(|| from_mat_raw(bytes))
+    }
+}
+
 fn sample_at(samples: &Samples, index: usize) -> Option<f64> {
     match samples {
         Samples::Single(v) => v.get(index).map(|x| f64::from(*x)),

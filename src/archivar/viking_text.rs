@@ -1,6 +1,5 @@
 use super::units::ymd_to_days;
 
-pub const MAGIC: &[u8; 4] = b"VKTX";
 pub const COMP_RANGE_KM: u32 = 1;
 pub const COMP_RANGE_RATE_KM_S: u32 = 2;
 
@@ -87,38 +86,17 @@ pub fn parse_text(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     if out.is_empty() { None } else { Some(out) }
 }
 
-pub fn write_series(rows: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + rows.len() * 24);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(rows.len() as u32).to_le_bytes());
-    for (t, v, c) in rows {
-        out.extend_from_slice(&t.to_le_bytes());
-        out.extend_from_slice(&v.to_le_bytes());
-        out.extend_from_slice(&(*c as f64).to_le_bytes());
-    }
-    out
-}
-
 pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if data.len() < 8 || &data[0..4] != MAGIC {
-        return None;
+    let rows = parse_text(data)?;
+    let lsk = crate::archivar::embedded_lsk()?;
+    let mut out = Vec::new();
+    for (unix, value, comp) in rows {
+        let Some(t) = lsk.unix_to_tdb(unix) else {
+            continue;
+        };
+        out.push((t, value, comp));
     }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * 24 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let b = 8 + i * 24;
-        let t = f64::from_le_bytes(data.get(b..b + 8)?.try_into().ok()?);
-        let v = f64::from_le_bytes(data.get(b + 8..b + 16)?.try_into().ok()?);
-        let c = f64::from_le_bytes(data.get(b + 16..b + 24)?.try_into().ok()?);
-        if !t.is_finite() || !v.is_finite() {
-            return None;
-        }
-        out.push((t, v, c as u32));
-    }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -147,10 +125,13 @@ mod tests {
     }
 
     #[test]
-    fn series_roundtrip() {
-        let rows = vec![(1.0, 2.0, COMP_RANGE_KM), (3.0, 4.0, COMP_RANGE_RATE_KM_S)];
-        let bin = write_series(&rows);
-        assert_eq!(parse_series(&bin).expect("roundtrip"), rows);
+    fn raw_series_carries_both_components() {
+        let mut raw = RANGE.to_vec();
+        raw.extend_from_slice(DIFFERENCED);
+        let rows = parse_series(&raw).expect("raw text parses");
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|r| r.2 == COMP_RANGE_KM));
+        assert!(rows.iter().any(|r| r.2 == COMP_RANGE_RATE_KM_S));
         assert!(parse_series(b"XXXX").is_none());
     }
 }

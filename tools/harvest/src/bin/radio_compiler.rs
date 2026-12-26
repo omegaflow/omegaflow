@@ -1,11 +1,11 @@
 use omegaflow::archivar::json::{JsonVal, parse_json};
-use omegaflow::archivar::radio::{RADIO_BIN_WIDTH_HZ, RADIO_FREQ_HZ, RadioSource, write_bin};
+use omegaflow::archivar::radio::{RADIO_BIN_WIDTH_HZ, RADIO_FREQ_HZ, RadioSource, write_tsv};
 use omegaflow::cdn::keep_local;
 use std::path::Path;
 
 const NVSS_DEFAULT: &str = "tmp/nvss.json";
 const FIRST_DEFAULT: &str = "tmp/first14.json";
-const OUT_DEFAULT: &str = "tmp/radio.bin";
+const OUT_DEFAULT: &str = "tmp/radio.tsv";
 const MJY_TO_WM2HZ: f64 = 1e-29;
 
 fn val_of(el: &JsonVal, key: &str) -> Option<f64> {
@@ -113,15 +113,15 @@ fn run(
         );
     }
 
-    let bytes = write_bin(&sources).ok_or("write_bin: non-finite value refused")?;
-    std::fs::write(out_path, &bytes).map_err(|e| format!("{out_path}: {e}"))?;
-    println!("radio.bin: {} sources, {} B", sources.len(), bytes.len());
+    let text = write_tsv(&sources).ok_or("write_tsv: non-finite value refused")?;
+    std::fs::write(out_path, &text).map_err(|e| format!("{out_path}: {e}"))?;
+    println!("radio.tsv: {} sources, {} B", sources.len(), text.len());
 
     if ci {
         if !keep_local("ncei.noaa.gov", out_path) {
             return Err(format!("{out_path}: CDN upload returned void"));
         }
-        println!("radio.bin: uploaded to the CDN");
+        println!("radio.tsv: uploaded to the CDN");
     }
     Ok(())
 }

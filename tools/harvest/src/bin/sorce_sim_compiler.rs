@@ -1,5 +1,7 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::archivar::embedded_lsk;
+use omegaflow::archivar::sorce_ascii;
+use omegaflow::archivar::series_tsv;
 use omegaflow::inflate::inflate_stream;
 use std::env;
 use std::fs::File;
@@ -7,8 +9,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 
 const NETLOC: &str = "lasp.colorado.edu";
-const DEFAULT_OUT: &str = "sorce_sim.bin";
-const MAGIC: [u8; 4] = *b"SIMA";
+const DEFAULT_OUT: &str = "sorce_sim.tsv";
 const TARGETS: [f64; 3] = [240.0, 300.0, 380.0];
 const EOCD: &[u8; 4] = b"PK\x05\x06";
 const CENTRAL: &[u8; 4] = b"PK\x01\x02";
@@ -391,23 +392,21 @@ fn run(args: &[String]) -> Result<(), String> {
     records.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
     if records.is_empty() {
         return Err(format!(
-            "{}: no records — the bin stays unwritten",
+            "{}: no records — the TSV stays unwritten",
             entry.name
         ));
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, v, idx) in &records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&idx.to_le_bytes());
+    let Some(text) = series_tsv::write_triples(&records) else {
+        return Err(format!("{out}: a record is not finite — the TSV stays unwritten"));
+    };
+    if sorce_ascii::parse_series(&text).as_deref() != Some(records.as_slice()) {
+        return Err(format!("{out}: roundtrip parse void — the TSV stays unverified"));
     }
-    std::fs::write(&out, &buf).map_err(|e| format!("{out}: write void ({e})"))?;
+    std::fs::write(&out, &text).map_err(|e| format!("{out}: write void ({e})"))?;
     eprintln!(
         "{out}: {} records ({} B) from {} rows of {}",
         records.len(),
-        buf.len(),
+        text.len(),
         rows,
         entry.name
     );
@@ -418,7 +417,7 @@ fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "usage: sorce_sim_compiler <sorce_sim_...txt.zip> [--out <bin>] [--source <path|url>]"
+            "usage: sorce_sim_compiler <sorce_sim_...txt.zip> [--out <tsv>] [--source <path|url>]"
         );
         return;
     }

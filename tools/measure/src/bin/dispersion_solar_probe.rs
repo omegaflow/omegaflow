@@ -4,7 +4,6 @@ use omegaflow::te::{
     transfer_entropy_conditional_h,
 };
 
-const MAGIC: [u8; 4] = *b"AIA1";
 const DT: f64 = 24.0;
 const WINDOW: usize = 100;
 const REFRACTORY: usize = 75;
@@ -54,38 +53,13 @@ fn read_aia_lines(path: &str) -> Vec<(f64, f64, u32)> {
         eprintln!("{} reads void", path);
         return Vec::new();
     };
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        eprintln!("{} carries no AIA1 contract", path);
-        return Vec::new();
+    match omegaflow::archivar::aia::parse_csv(&bytes) {
+        Some(rows) => rows,
+        None => {
+            eprintln!("{} carries no AIA CSV rows", path);
+            Vec::new()
+        }
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let o = 8 + i * 20;
-        let Some(t) = bytes
-            .get(o..o + 8)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(v) = bytes
-            .get(o + 8..o + 16)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(idx) = bytes
-            .get(o + 16..o + 20)
-            .and_then(|b| b.try_into().ok())
-            .map(u32::from_le_bytes)
-        else {
-            continue;
-        };
-        out.push((t, v, idx));
-    }
-    out
 }
 
 fn goes_flux(path: &str, ds: &str, flags: &str) -> Vec<(f64, f64)> {
@@ -530,7 +504,7 @@ fn main() {
         }
     }
     if positions.is_empty() {
-        eprintln!("--year <aia_lines.bin> <goes-dir> absent (repeat per year)");
+        eprintln!("--year <aia_lines.csv> <goes-dir> absent (repeat per year)");
         return;
     }
     let max_lag: usize = arg_value(&args, "--max-lag")

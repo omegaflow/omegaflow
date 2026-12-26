@@ -1,4 +1,4 @@
-use omegaflow::archivar::bpa_gic::{CHANNELS, parse_bin, parse_text, write_bin};
+use omegaflow::archivar::bpa_gic::{CHANNELS, parse_text};
 use omegaflow::archivar::fetch_raw;
 use omegaflow::archivar::sha256::sha256_hex;
 
@@ -17,7 +17,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(o) => o,
-        None => "bpa_gic.bin".to_string(),
+        None => "bpa_gic.txt".to_string(),
     };
 
     let local_in = arg_value(&args, "--in").or_else(|| arg_value(&args, "--input"));
@@ -66,25 +66,26 @@ fn main() {
         CHANNELS
     );
 
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!(
-                "{out}: {} records, {} B, sha256 {}, roundtrip parses",
-                parsed.len(),
-                bytes.len(),
-                sha256_hex(&bytes)
-            );
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
-            std::process::exit(1);
-        }
+    let parsed = parse_text(&text);
+    if parsed.len() != records.len() {
+        eprintln!("{out}: raw text roundtrip differs");
+        std::process::exit(1);
     }
+    eprintln!(
+        "{out}: {} records, {} B, sha256 {}, raw source",
+        parsed.len(),
+        text.len(),
+        sha256_hex(text.as_bytes())
+    );
     if ci_mode && !omegaflow::cdn::keep_local("transmission.bpa.gov", &out) {
         std::process::exit(1);
     }

@@ -3,7 +3,7 @@ use std::io::Write;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::wallaby::{
-    KEYS, WallabySource, parse_bin, parse_json_catalogue, write_bin,
+    KEYS, WallabySource, parse_json_catalogue, parse_tsv, write_tsv,
 };
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -52,7 +52,7 @@ fn run(args: &[String]) -> Result<(), String> {
             total - sources.len()
         );
     }
-    let bytes = write_bin(&sources)
+    let bytes = write_tsv(&sources)
         .ok_or("the catalogue refuses its own rows — the table stays unwritten")?;
     if let Some(parent) = std::path::Path::new(&out_path).parent()
         && !parent.as_os_str().is_empty()
@@ -62,9 +62,9 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     let mut file = std::fs::File::create(&out_path)
         .map_err(|e| format!("create {out_path} returned void: {e}"))?;
-    file.write_all(&bytes)
+    file.write_all(bytes.as_bytes())
         .map_err(|e| format!("write {out_path} returned void: {e}"))?;
-    let parsed = parse_bin(&bytes).ok_or("catalogue roundtrip parse void — table unverified")?;
+    let parsed = parse_tsv(bytes.as_bytes()).ok_or("catalogue roundtrip parse void — table unverified")?;
     if parsed != sources {
         return Err("catalogue roundtrip differs from the written table — table unverified".into());
     }
@@ -72,7 +72,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "{out_path}: {} B, {} rows, sha256 {}",
         bytes.len(),
         parsed.len(),
-        sha256_hex(&bytes)
+        sha256_hex(bytes.as_bytes())
     );
     Ok(())
 }
@@ -100,8 +100,8 @@ mod tests {
         ]"#;
         let sources = parse_json_catalogue(text).unwrap();
         assert_eq!(sources.len(), 2);
-        let bytes = write_bin(&sources).unwrap();
-        assert_eq!(parse_bin(&bytes).unwrap(), sources);
+        let text = write_tsv(&sources).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), sources);
         assert_eq!(KEYS.len(), 7);
     }
 }

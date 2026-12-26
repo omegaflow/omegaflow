@@ -1,50 +1,13 @@
-use omegaflow::archivar::alerce_ztf::{COLUMN_NAMES, MAGIC};
-use omegaflow::archivar::{JsonVal, parse_json, scalar_of};
+use omegaflow::archivar::alerce_ztf;
+use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
-use omegaflow_harvest::table::{Table, arg_or, emit, has_flag, load_source, stat};
+use omegaflow_harvest::table::{arg_or, has_flag, load_source};
 
 const NETLOC: &str = "api.alerce.online";
 const FORMAT: &str = "alerce_ztf";
 const COMPILER: &str = "tools/harvest/src/bin/alerce_detections_compiler.rs";
 const DEFAULT_URL: &str = "https://api.alerce.online/ztf/v1/objects/ZTF20acigmel/detections";
-const DEFAULT_OUT: &str = "alerce_ztf_detections.bin";
-
-fn nullable_num(row: &JsonVal, key: &str) -> Option<f64> {
-    match row {
-        JsonVal::Obj(map) => map.get(key).and_then(scalar_of).filter(|v| v.is_finite()),
-        _ => None,
-    }
-}
-
-fn parse_table(bytes: &[u8]) -> Option<Table> {
-    let body = std::str::from_utf8(bytes).ok()?;
-    let JsonVal::Arr(rows) = parse_json(body)? else {
-        return None;
-    };
-    let mut out = Vec::with_capacity(rows.len());
-    for row in &rows {
-        let JsonVal::Obj(_) = row else {
-            continue;
-        };
-        let (Some(ra), Some(dec), Some(mjd)) = (
-            nullable_num(row, "ra"),
-            nullable_num(row, "dec"),
-            nullable_num(row, "mjd"),
-        ) else {
-            continue;
-        };
-        if !(0.0..=360.0).contains(&ra) || !(-90.0..=90.0).contains(&dec) {
-            continue;
-        }
-        let magpsf = nullable_num(row, "magpsf");
-        let magap = nullable_num(row, "magap");
-        out.push(vec![Some(ra), Some(dec), Some(mjd), magpsf, magap]);
-    }
-    Some(Table {
-        names: COLUMN_NAMES.iter().map(|s| (*s).to_string()).collect(),
-        rows: out,
-    })
-}
+const DEFAULT_OUT: &str = "alerce_ztf_detections.json";
 
 fn main() {
     omegaflow::archivar::cdn::require_ci();
@@ -58,7 +21,7 @@ fn main() {
     let Some((src, bytes)) = load_source(&args, DEFAULT_URL) else {
         std::process::exit(1);
     };
-    let Some(table) = parse_table(&bytes) else {
+    let Some(table) = alerce_ztf::parse_json(&bytes) else {
         eprintln!(
             "{src}: {} B carry no detection array — absent (0 honored)",
             bytes.len()
@@ -66,14 +29,33 @@ fn main() {
         std::process::exit(1);
     };
     if has_flag(&args, "--stat") {
-        stat(&src, &table);
+        eprintln!("{src}: {} data row(s)", table.rows.len());
+        for (j, name) in table.names.iter().enumerate() {
+            let present = table.rows.iter().filter(|r| r[j].is_some()).count();
+            eprintln!("  {name}: {present} value(s)");
+        }
         return;
     }
     let out = arg_or(&args, "--out", DEFAULT_OUT);
     let netloc = arg_or(&args, "--netloc", NETLOC);
-    if !emit(&src, &out, &table, MAGIC, &netloc, FORMAT, COMPILER) {
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, &bytes).is_err() {
+        eprintln!("{out}: write returned void");
         std::process::exit(1);
     }
+    let out_name = match std::path::Path::new(&out).file_name() {
+        Some(n) => n.to_string_lossy().into_owned(),
+        None => out.to_string(),
+    };
+    println!("url local/{netloc}/{out_name}");
+    println!("origin {src}");
+    println!("compiler {COMPILER}");
+    println!("sha256 {}", sha256_hex(&bytes));
+    println!("format {FORMAT}");
     if has_flag(&args, "--ci-mode") && !keep_local(&netloc, &out) {
         std::process::exit(1);
     }
@@ -82,7 +64,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omegaflow::archivar::alerce_ztf::parse_bin;
 
     const BODY: &str = r#"[
         {"mjd":59134.17086810013,"fid":2,"magpsf":20.4959,"magap":20.4162,"ra":335.0084159,"dec":-2.8403368},
@@ -93,8 +74,8 @@ mod tests {
 
     #[test]
     fn detections_keep_absent_magnitudes_and_drop_rows_without_position() {
-        let table = parse_table(BODY.as_bytes()).expect("array parses");
-        assert_eq!(table.names, COLUMN_NAMES);
+        let table = alerce_ztf::parse_json(BODY.as_bytes()).expect("array parses");
+        assert_eq!(table.names, alerce_ztf::COLUMN_NAMES);
         assert_eq!(table.rows.len(), 2);
         assert_eq!(table.rows[0][3], Some(20.4959));
         assert_eq!(table.rows[0][4], Some(20.4162));
@@ -103,22 +84,9 @@ mod tests {
     }
 
     #[test]
-    fn table_roundtrips_through_the_reader() {
-        let table = parse_table(BODY.as_bytes()).expect("array parses");
-        let bytes = omegaflow_harvest::table::write_bin(MAGIC, &table);
-        assert_eq!(
-            omegaflow_harvest::table::parse_bin(MAGIC, &bytes),
-            Some(table.clone())
-        );
-        let parsed = parse_bin(&bytes).expect("reader parses the compiler output");
-        assert_eq!(parsed.names, table.names);
-        assert_eq!(parsed.rows, table.rows);
-    }
-
-    #[test]
     fn non_array_bodies_are_refused() {
-        assert!(parse_table(b"{}").is_none());
-        assert!(parse_table(b"not json").is_none());
-        assert!(parse_table(b"[]").is_some_and(|t| t.rows.is_empty()));
+        assert!(alerce_ztf::parse_json(b"{}").is_none());
+        assert!(alerce_ztf::parse_json(b"not json").is_none());
+        assert!(alerce_ztf::parse_json(b"[]").is_some_and(|t| t.rows.is_empty()));
     }
 }

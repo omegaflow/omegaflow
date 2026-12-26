@@ -1,8 +1,5 @@
+use crate::archivar::text_table;
 use crate::archivar::FieldConfig;
-
-pub const MAGIC: [u8; 4] = *b"M10E";
-pub const HEADER_BYTES: usize = 12;
-pub const PIXEL_BYTES: usize = 2;
 
 pub const UNIT: &str = "relative";
 
@@ -32,49 +29,23 @@ pub fn declared_fields(names: &[String], tau: f64) -> Vec<FieldConfig> {
         .collect()
 }
 
-pub fn write_bin(images: &[(f64, Vec<u16>)]) -> Option<Vec<u8>> {
+pub fn write_tsv(images: &[(f64, Vec<u16>)]) -> Option<String> {
     let pixels = images.first()?.1.len();
-    let mut out = Vec::with_capacity(HEADER_BYTES + images.len() * (8 + pixels * PIXEL_BYTES));
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(images.len() as u32).to_le_bytes());
-    out.extend_from_slice(&(pixels as u32).to_le_bytes());
+    let mut rows = Vec::new();
     for (epoch, values) in images {
-        if values.len() != pixels {
+        if values.len() != pixels || !epoch.is_finite() {
             return None;
         }
-        out.extend_from_slice(&epoch.to_le_bytes());
-        for v in values {
-            out.extend_from_slice(&v.to_le_bytes());
+        for (j, v) in values.iter().enumerate() {
+            rows.push((*epoch, f64::from(*v), j as u32));
         }
     }
-    Some(out)
+    text_table::write_series(&rows)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let pixels = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let per = 8 + pixels.checked_mul(PIXEL_BYTES)?;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(per)? {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count.saturating_mul(pixels));
-    for _ in 0..count {
-        let epoch = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        if !epoch.is_finite() {
-            return None;
-        }
-        for j in 0..pixels {
-            let at = off + 8 + j * PIXEL_BYTES;
-            let value = u16::from_le_bytes(bytes.get(at..at + PIXEL_BYTES)?.try_into().ok()?);
-            out.push((epoch, value as f64, j as u32));
-        }
-        off += per;
-    }
-    Some(out)
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    text_table::parse_series(text)
 }
 
 #[cfg(test)]
@@ -82,13 +53,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrip_flattens_each_image_to_column_rows() {
+    fn tsv_roundtrip_flattens_each_image_to_column_rows() {
         let images = vec![
             (1.5e8, vec![10u16, 20, 30]),
             (1.5e8 + 1.0, vec![40u16, 50, 60]),
         ];
-        let bytes = write_bin(&images).expect("bin writes");
-        let series = parse_bin(&bytes).expect("series parses");
+        let text = write_tsv(&images).expect("tsv writes");
+        let series = parse_tsv(text.as_bytes()).expect("series parses");
         assert_eq!(
             series,
             vec![
@@ -104,13 +75,11 @@ mod tests {
 
     #[test]
     fn parse_rejects_foreign_truncated_and_non_finite() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(&MAGIC).is_none());
-        let bytes = write_bin(&[(1.0, vec![1u16, 2])]).unwrap();
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        let nan = write_bin(&[(f64::NAN, vec![1u16, 2])]).unwrap();
-        assert!(parse_bin(&nan).is_none());
+        assert!(parse_tsv(b"").is_none());
+        assert!(parse_tsv(b"XXXX").is_none());
+        let text = write_tsv(&[(1.0, vec![1u16, 2])]).unwrap();
+        assert!(parse_tsv(format!("{text}extra\n").as_bytes()).is_none());
+        assert!(write_tsv(&[(f64::NAN, vec![1u16, 2])]).is_none());
     }
 
     #[test]

@@ -5,11 +5,11 @@ use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsHeader, FitsImage};
 use omegaflow::json::{JsonVal, parse_json};
 use omegaflow::lsk::days_from_civil;
-use omegaflow::mwo_magnetogram::{Record, parse_bin, write_bin};
+use omegaflow::mwo_magnetogram::{Record, parse_tsv, write_tsv};
 use std::process::Command;
 
 const NETLOC: &str = "dataverse.harvard.edu";
-const DEFAULT_OUT: &str = "mwo_magnetogram.bin";
+const DEFAULT_OUT: &str = "mwo_magnetogram.tsv";
 const FITS_BZERO_ABSENT: f64 = 0.0;
 const DATASET: &str =
     "https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/VQK56Z";
@@ -294,12 +294,18 @@ fn main() {
         scans,
         failed_years
     );
-    let bytes = write_bin(&records);
+    let bytes = match write_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("write {out}: TSV returned void");
+            std::process::exit(1);
+        }
+    };
     if std::fs::write(&out, &bytes).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(bytes.as_bytes()) {
         Some(parsed) => eprintln!(
             "{out}: {} records, roundtrip parses ({} B)",
             parsed.len(),
@@ -395,7 +401,7 @@ mod tests {
     #[test]
     fn bin_roundtrip_keeps_the_daily_pair() {
         let records = vec![(-1013, -2.1e-5, 1.18e-3), (-1044, 3.4e-5, 1.21e-3)];
-        let bytes = write_bin(&records);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), records);
     }
 }

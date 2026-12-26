@@ -1,7 +1,3 @@
-pub const MAGIC: [u8; 4] = *b"2MRS";
-pub const RECORD_BYTES: usize = 32;
-pub const FIELD_COUNT: usize = 4;
-
 pub struct TwomrsRow {
     pub ra_deg: f64,
     pub dec_deg: f64,
@@ -36,42 +32,26 @@ pub fn record(
     })
 }
 
-pub fn row_record(row: &TwomrsRow) -> [f64; 4] {
-    [row.ra_deg, row.dec_deg, row.cz_km_s, row.e_cz_km_s]
-}
-
-pub fn write_bin(records: &[[f64; 4]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
+pub fn parse_tsv(text: &str) -> Option<Vec<TwomrsRow>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with("ra_deg\t") {
+            continue;
         }
-    }
-    out
-}
-
-pub fn read_bin(data: &[u8]) -> Option<Vec<[f64; 4]>> {
-    if data.len() < 8 || data[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * RECORD_BYTES;
-        let mut r = [0.0f64; 4];
-        for k in 0..FIELD_COUNT {
-            let mut buf = [0u8; 8];
-            buf.copy_from_slice(&data[base + k * 8..base + k * 8 + 8]);
-            r[k] = f64::from_le_bytes(buf);
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 4 {
+            return None;
         }
-        out.push(r);
+        let row = record(
+            Some(cells[0].trim().parse::<f64>().ok()?),
+            Some(cells[1].trim().parse::<f64>().ok()?),
+            Some(cells[2].trim().parse::<f64>().ok()?),
+            Some(cells[3].trim().parse::<f64>().ok()?),
+        )?;
+        out.push(row);
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -97,30 +77,11 @@ mod tests {
     }
 
     #[test]
-    fn test_bin_roundtrip() {
-        let records = vec![
-            [183.25, -2.5, 9372.0, 14.0],
-            [359.995, 89.14652, -300.0, 12.0],
-            [0.00354, -89.33452, 51864.0, 999.0],
-        ];
-        let bin = write_bin(&records);
-        assert_eq!(bin.len(), 8 + records.len() * RECORD_BYTES);
-        assert_eq!(&bin[0..4], b"2MRS");
-        let parsed = read_bin(&bin).expect("roundtrip parses");
-        assert_eq!(parsed.len(), records.len());
-        for (a, b) in parsed.iter().zip(records.iter()) {
-            for k in 0..FIELD_COUNT {
-                assert_eq!(a[k], b[k]);
-            }
-        }
-        assert!(read_bin(&bin[..7]).is_none());
-        assert!(read_bin(&bin[..9]).is_none());
-        let mut wrong = bin.clone();
-        wrong[0] = b'X';
-        assert!(read_bin(&wrong).is_none());
-        let mut short = bin.clone();
-        let n = u32::from_le_bytes(short[4..8].try_into().unwrap());
-        short[4..8].copy_from_slice(&(n + 1).to_le_bytes());
-        assert!(read_bin(&short).is_none());
+    fn test_tsv_rows_parse() {
+        let text = "ra_deg\tdec_deg\tcz_km_s\te_cz_km_s\n183.25\t-2.5\t9372\t14\n";
+        let rows = parse_tsv(text).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].ra_deg, 183.25);
+        assert!(parse_tsv("2MRS").is_none());
     }
 }

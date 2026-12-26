@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 
 const BAND_LO: f64 = 0.044;
 const BAND_HI: f64 = 0.058;
@@ -266,7 +266,7 @@ fn fmt_peak(p: Option<(f64, f64, f64, f64)>) -> String {
 }
 
 fn main() {
-    let Some(pasf) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin")
+    let Some(pasf) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv")
         .ok()
         .and_then(|b| parse_bin(&b))
     else {

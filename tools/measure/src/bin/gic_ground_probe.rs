@@ -215,7 +215,7 @@ fn main() {
         arg_after(&args, "--gic"),
         "gic_ground/fmi_gic_1min_man_ascii",
     );
-    let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.bin");
+    let omni_path = omegaflow::or_temp(arg_after(&args, "--omni"), "gic_te/omni2_serie_1h.tsv");
     let (Some(start), Some(end)) = (
         arg_after(&args, "--start").and_then(day_from_iso),
         arg_after(&args, "--end").and_then(day_from_iso),
@@ -384,7 +384,7 @@ fn main() {
             return;
         }
     };
-    let Some(omni_recs) = omni2::parse_bin(&omni_bytes) else {
+    let Some(omni_recs) = omni2::parse_tsv(&omni_bytes) else {
         eprintln!("OMNI asset parses void — incremental arm omitted");
         return;
     };

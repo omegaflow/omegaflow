@@ -1,12 +1,3 @@
-pub const MAGIC: [u8; 3] = [0xCF, 0x86, 0x09];
-pub const FRAME_HEADER: usize = 19;
-pub const SLOTS: usize = 26;
-pub const RECORD_BYTES: usize = SLOTS * 8;
-
-const SLOT_VAL: usize = 3;
-const SLOT_EPOCH: usize = 4;
-const SLOT_CHANNEL: usize = 9;
-
 pub const REGIONS: &[&str] = &[
     "masie_ice_extent_northern_hemisphere",
     "masie_ice_extent_beaufort_sea",
@@ -27,49 +18,105 @@ pub const REGIONS: &[&str] = &[
     "masie_ice_extent_cook_inlet",
 ];
 
+const KM2_TO_M2: f64 = 1.0e6;
+
 pub fn component_name(comp: u32) -> Option<&'static str> {
     let idx = comp.checked_sub(1)? as usize;
     REGIONS.get(idx).copied()
 }
 
-fn slot(bytes: &[u8], off: usize, k: usize) -> Option<f64> {
-    let p = off + k * 8;
-    Some(f64::from_le_bytes(bytes.get(p..p + 8)?.try_into().ok()?))
+pub struct MasieRow {
+    pub epoch_unix: f64,
+    pub values: Vec<Option<f64>>,
 }
 
-fn component_of(channel: f64) -> Option<u32> {
-    if !channel.is_finite() || channel < 1.0 || channel > REGIONS.len() as f64 {
+fn parse_yyyyddd(cell: &str) -> Option<(i64, i64)> {
+    let t = cell.trim();
+    if t.len() != 7 || !t.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let comp = channel as u32;
-    if comp as f64 != channel {
+    let year: i64 = t.get(0..4)?.parse().ok()?;
+    let yday: i64 = t.get(4..7)?.parse().ok()?;
+    if !(1..=366).contains(&yday) {
         return None;
     }
-    Some(comp)
+    Some((year, yday))
 }
 
-pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < FRAME_HEADER || bytes[0..3] != MAGIC {
+fn day_unix(year: i64, yday: i64) -> Option<f64> {
+    let base = super::lsk::days_from_civil(year, 1, 1)?;
+    Some(((base + yday - 1) * 86400) as f64)
+}
+
+fn parse_cell(cell: &str) -> Option<f64> {
+    let t = cell.trim();
+    if t.is_empty() {
         return None;
     }
-    let n = u32::from_le_bytes(bytes.get(15..19)?.try_into().ok()?) as usize;
-    if bytes.len() != FRAME_HEADER + n * RECORD_BYTES {
-        return None;
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+fn region_name(cell: &str) -> String {
+    let c = cell.trim();
+    match c.find(')') {
+        Some(i) => c[i + 1..].trim().to_string(),
+        None => c.to_string(),
     }
-    let mut out = Vec::with_capacity(n);
-    let mut off = FRAME_HEADER;
-    for _ in 0..n {
-        let val = slot(bytes, off, SLOT_VAL)?;
-        let epoch = slot(bytes, off, SLOT_EPOCH)?;
-        let channel = slot(bytes, off, SLOT_CHANNEL)?;
-        off += RECORD_BYTES;
-        let Some(comp) = component_of(channel) else {
-            continue;
-        };
-        if !epoch.is_finite() || !val.is_finite() {
+}
+
+pub fn parse_csv(text: &str) -> Option<(Vec<String>, Vec<MasieRow>)> {
+    let mut names: Option<Vec<String>> = None;
+    let mut rows = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end();
+        if line.trim().is_empty() {
             continue;
         }
-        out.push((epoch, val, comp));
+        if names.is_none() {
+            if line.trim_start().starts_with("yyyyddd") {
+                let parsed: Vec<String> = line.split(',').skip(1).map(region_name).collect();
+                if !parsed.is_empty() {
+                    names = Some(parsed);
+                }
+            }
+            continue;
+        }
+        let cells: Vec<&str> = line.split(',').collect();
+        if cells.len() < 2 {
+            continue;
+        }
+        let Some((year, yday)) = parse_yyyyddd(cells[0]) else {
+            continue;
+        };
+        let Some(epoch_unix) = day_unix(year, yday) else {
+            continue;
+        };
+        let values: Vec<Option<f64>> = cells[1..].iter().map(|c| parse_cell(c)).collect();
+        if values.iter().any(|v| v.is_some()) {
+            rows.push(MasieRow { epoch_unix, values });
+        }
+    }
+    let names = names?;
+    if rows.is_empty() {
+        return None;
+    }
+    Some((names, rows))
+}
+
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let lsk = crate::archivar::embedded_lsk()?;
+    let (_, rows) = parse_csv(text)?;
+    let mut out = Vec::new();
+    for row in &rows {
+        let Some(epoch_tdb) = lsk.unix_to_tdb(row.epoch_unix) else {
+            continue;
+        };
+        for (region, value) in row.values.iter().enumerate() {
+            let Some(v) = value else {
+                continue;
+            };
+            out.push((epoch_tdb, v * KM2_TO_M2, (region + 1) as u32));
+        }
     }
     if out.is_empty() { None } else { Some(out) }
 }
@@ -78,45 +125,27 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 mod tests {
     use super::*;
 
-    fn record(epoch: f64, val: f64, channel: f64) -> [f64; 26] {
-        let mut r = [0.0f64; 26];
-        r[SLOT_VAL] = val;
-        r[SLOT_EPOCH] = epoch;
-        r[SLOT_CHANNEL] = channel;
-        r
-    }
-
-    fn frame(records: &[[f64; 26]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&0.0f64.to_le_bytes());
-        out.extend_from_slice(&0u32.to_le_bytes());
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
+    const PROBE: &str = "MASIE NSIDC/NIC Sea Ice Product G02186 - Daily Ice Extent by Region in Square Kilometers\n\
+yyyyddd, (0) Northern_Hemisphere, (1) Beaufort_Sea, (2) Chukchi_Sea\n\
+ 2006001,13034723.95, 1069710.81,  966006.16\n\
+ 2006002,13034723.95,            ,  966006.16\n\
+ 2006003,       0.00,     11408.53,    6420.96\n";
 
     #[test]
-    fn a_two_record_frame_roundtrips() {
-        let records = [
-            record(1136073600.0, 1.3034e13, 1.0),
-            record(1.0e9, 0.0, 17.0),
-        ];
-        let bytes = frame(&records);
-        assert_eq!(bytes.len(), FRAME_HEADER + 2 * RECORD_BYTES);
-        let series = parse_series(&bytes).expect("frame parses");
-        assert_eq!(series, vec![(1136073600.0, 1.3034e13, 1), (1.0e9, 0.0, 17)]);
-    }
-
-    #[test]
-    fn a_foreign_or_truncated_frame_is_void() {
-        assert!(parse_series(b"XX").is_none());
-        let good = frame(&[record(1.0, 1.0, 1.0)]);
-        assert!(parse_series(&good[..good.len() - 1]).is_none());
+    fn raw_csv_reads_the_region_header_and_cells() {
+        let (names, rows) = parse_csv(PROBE).expect("the probe parses");
+        assert_eq!(
+            names,
+            vec!["Northern_Hemisphere", "Beaufort_Sea", "Chukchi_Sea"]
+        );
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].values[0], Some(13034723.95));
+        assert_eq!(rows[1].values[1], None);
+        assert_eq!(rows[2].values[0], Some(0.0));
+        let series = parse_series(PROBE).expect("series parses");
+        assert_eq!(series.len(), 8);
+        assert_eq!(series[0].2, 1);
+        assert!((series[0].1 - 13034723.95 * 1e6).abs() < 1.0);
     }
 
     #[test]
@@ -128,5 +157,11 @@ mod tests {
         assert_eq!(component_name(17), Some("masie_ice_extent_cook_inlet"));
         assert_eq!(component_name(0), None);
         assert_eq!(component_name(18), None);
+    }
+
+    #[test]
+    fn foreign_text_is_void() {
+        assert!(parse_csv("XXXX").is_none());
+        assert!(parse_series("XXXX").is_none());
     }
 }

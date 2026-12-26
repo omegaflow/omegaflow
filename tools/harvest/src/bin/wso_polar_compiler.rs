@@ -1,6 +1,6 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
-use omegaflow::wso_polar::{parse_bin, write_bin};
+use omegaflow::wso_polar::{parse_tsv, write_tsv};
 use std::process::Command;
 
 const POLAR_URL: &str = "http://wso.stanford.edu/Polar.html";
@@ -64,7 +64,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "wso_polar.bin".to_string(),
+        None => "wso_polar.tsv".to_string(),
     };
 
     let Some(body) = fetch(POLAR_URL) else {
@@ -110,17 +110,23 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = match write_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!(
                 "{out}: {} records, roundtrip parses ({} B)",
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
         None => {

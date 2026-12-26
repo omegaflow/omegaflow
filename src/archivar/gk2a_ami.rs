@@ -1,7 +1,5 @@
-pub const MAGIC: [u8; 4] = *b"GKA1";
-pub const VERSION: u8 = 1;
-pub const HEADER_BYTES: usize = 12;
-pub const REC_BYTES: usize = 56;
+pub const HEADER: &str =
+    "t_tdb_s\tband_id\tcalib\tband_wavelength\tesun\tkappa0\tcenter_lat\tcenter_lon\trad_mean\trad_std\trad_min\trad_max\tvalid\ttotal";
 
 pub const CALIB_L1B: u8 = 0;
 pub const CALIB_GSICS_PENDING: u8 = 1;
@@ -31,89 +29,82 @@ fn calib_known(calib: u8) -> bool {
     matches!(calib, CALIB_L1B | CALIB_GSICS_PENDING | CALIB_GSICS)
 }
 
-pub fn write_bin(records: &[AmiGranule]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.push(VERSION);
-    out.extend_from_slice(&[0u8; 3]);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+fn granule_valid(g: &AmiGranule) -> bool {
+    g.t.is_finite()
+        && g.band_wavelength.is_finite()
+        && g.esun.is_finite()
+        && g.kappa0.is_finite()
+        && g.center_lat.is_finite()
+        && g.center_lon.is_finite()
+        && g.rad_mean.is_finite()
+        && g.rad_mean > 0.0
+        && g.rad_std.is_finite()
+        && g.rad_min.is_finite()
+        && g.rad_max.is_finite()
+        && calib_known(g.calib)
+}
+
+pub fn write_tsv(records: &[AmiGranule]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for g in records {
-        if !g.t.is_finite()
-            || !g.band_wavelength.is_finite()
-            || !g.esun.is_finite()
-            || !g.kappa0.is_finite()
-            || !g.center_lat.is_finite()
-            || !g.center_lon.is_finite()
-            || !g.rad_mean.is_finite()
-            || g.rad_mean <= 0.0
-            || !g.rad_std.is_finite()
-            || !g.rad_min.is_finite()
-            || !g.rad_max.is_finite()
-            || !calib_known(g.calib)
-        {
+        if !granule_valid(g) {
             return None;
         }
-        let mut rec = [0u8; REC_BYTES];
-        rec[0..8].copy_from_slice(&g.t.to_le_bytes());
-        rec[8] = g.band_id;
-        rec[9] = g.calib;
-        rec[12..16].copy_from_slice(&g.band_wavelength.to_le_bytes());
-        rec[16..20].copy_from_slice(&g.esun.to_le_bytes());
-        rec[20..24].copy_from_slice(&g.kappa0.to_le_bytes());
-        rec[24..28].copy_from_slice(&g.center_lat.to_le_bytes());
-        rec[28..32].copy_from_slice(&g.center_lon.to_le_bytes());
-        rec[32..36].copy_from_slice(&g.rad_mean.to_le_bytes());
-        rec[36..40].copy_from_slice(&g.rad_std.to_le_bytes());
-        rec[40..44].copy_from_slice(&g.rad_min.to_le_bytes());
-        rec[44..48].copy_from_slice(&g.rad_max.to_le_bytes());
-        rec[48..52].copy_from_slice(&g.valid.to_le_bytes());
-        rec[52..56].copy_from_slice(&g.total.to_le_bytes());
-        out.extend_from_slice(&rec);
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            g.t,
+            g.band_id,
+            g.calib,
+            g.band_wavelength,
+            g.esun,
+            g.kappa0,
+            g.center_lat,
+            g.center_lon,
+            g.rad_mean,
+            g.rad_std,
+            g.rad_min,
+            g.rad_max,
+            g.valid,
+            g.total
+        ));
     }
     Some(out)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<AmiGranule>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC || bytes[4] != VERSION {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<AmiGranule>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let rec = bytes.get(off..off + REC_BYTES)?;
-        off += REC_BYTES;
-        let f32_at = |r: std::ops::Range<usize>| {
-            rec.get(r)
-                .and_then(|x| x.try_into().ok())
-                .map(f32::from_le_bytes)
-        };
-        let calib = rec[9];
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 14 {
+            return None;
+        }
         let g = AmiGranule {
-            t: f64::from_le_bytes(rec[0..8].try_into().ok()?),
-            band_id: rec[8],
-            calib,
-            band_wavelength: f32_at(12..16)?,
-            esun: f32_at(16..20)?,
-            kappa0: f32_at(20..24)?,
-            center_lat: f32_at(24..28)?,
-            center_lon: f32_at(28..32)?,
-            rad_mean: f32_at(32..36)?,
-            rad_std: f32_at(36..40)?,
-            rad_min: f32_at(40..44)?,
-            rad_max: f32_at(44..48)?,
-            valid: u32::from_le_bytes(rec[48..52].try_into().ok()?),
-            total: u32::from_le_bytes(rec[52..56].try_into().ok()?),
+            t: cols[0].trim().parse::<f64>().ok()?,
+            band_id: cols[1].trim().parse::<u8>().ok()?,
+            calib: cols[2].trim().parse::<u8>().ok()?,
+            band_wavelength: cols[3].trim().parse::<f32>().ok()?,
+            esun: cols[4].trim().parse::<f32>().ok()?,
+            kappa0: cols[5].trim().parse::<f32>().ok()?,
+            center_lat: cols[6].trim().parse::<f32>().ok()?,
+            center_lon: cols[7].trim().parse::<f32>().ok()?,
+            rad_mean: cols[8].trim().parse::<f32>().ok()?,
+            rad_std: cols[9].trim().parse::<f32>().ok()?,
+            rad_min: cols[10].trim().parse::<f32>().ok()?,
+            rad_max: cols[11].trim().parse::<f32>().ok()?,
+            valid: cols[12].trim().parse::<u32>().ok()?,
+            total: cols[13].trim().parse::<u32>().ok()?,
         };
-        if !calib_known(g.calib)
-            || !g.t.is_finite()
-            || !g.band_wavelength.is_finite()
-            || !g.rad_mean.is_finite()
-            || g.rad_mean <= 0.0
-        {
+        if !granule_valid(&g) {
             return None;
         }
         out.push(g);
@@ -154,8 +145,8 @@ mod tests {
     #[test]
     fn roundtrip() {
         let g = granule();
-        let bytes = write_bin(std::slice::from_ref(&g)).unwrap();
-        let parsed = parse_bin(&bytes).unwrap();
+        let text = write_tsv(std::slice::from_ref(&g)).unwrap();
+        let parsed = parse_tsv(text.as_bytes()).unwrap();
         assert_eq!(parsed.len(), 1);
         let b = &parsed[0];
         assert_eq!(b.t, g.t);
@@ -172,24 +163,24 @@ mod tests {
     }
 
     #[test]
-    fn refuses_foreign_magic_and_truncated() {
-        assert!(parse_bin(b"GAB1").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&[granule()]).unwrap();
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn refuses_foreign_text_and_truncated_rows() {
+        assert!(parse_tsv(b"GAB1").is_none());
+        assert!(parse_tsv(b"XXXX").is_none());
+        let text = write_tsv(&[granule()]).unwrap();
+        assert!(parse_tsv(format!("{text}\n").as_bytes()).is_none());
     }
 
     #[test]
     fn refuses_unknown_calibration_and_nonpositive_radiance() {
         let mut g = granule();
         g.calib = 9;
-        assert!(write_bin(&[g]).is_none());
+        assert!(write_tsv(&[g]).is_none());
         let mut g = granule();
         g.rad_mean = 0.0;
-        assert!(write_bin(&[g]).is_none());
+        assert!(write_tsv(&[g]).is_none());
         let mut g = granule();
         g.rad_mean = f32::NAN;
-        assert!(write_bin(&[g]).is_none());
+        assert!(write_tsv(&[g]).is_none());
     }
 
     #[test]

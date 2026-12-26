@@ -155,18 +155,18 @@ fn main() {
         std::process::exit(1);
     }
     records.sort_by(|a, b| a.t.total_cmp(&b.t));
-    let Some(bin) = goes_abi::write_bin(&records) else {
+    let Some(text) = goes_abi::write_tsv(&records) else {
         eprintln!(
-            "noaa-goes18: a record refuses the GAB1 gate — the manifest stays unwritten (0 honored)"
+            "noaa-goes18: a record refuses the gate — the manifest stays unwritten (0 honored)"
         );
         std::process::exit(1);
     };
-    let out = "data/noaa-goes18.s3.amazonaws.com/goes18_abi.bin";
-    if std::fs::write(out, &bin).is_err() {
+    let out = "data/noaa-goes18.s3.amazonaws.com/goes18_abi.tsv";
+    if std::fs::write(out, &text).is_err() {
         eprintln!("write {out} void");
         std::process::exit(1);
     }
-    let Some(parsed) = goes_abi::parse_bin(&bin) else {
+    let Some(parsed) = goes_abi::parse_tsv(&text) else {
         eprintln!("{out}: roundtrip parse void — the manifest stays unverified");
         std::process::exit(1);
     };
@@ -179,7 +179,7 @@ fn main() {
         parsed.len(),
         first.t,
         last.t,
-        bin.len()
+        text.len()
     );
     if ci_mode && !keep_local(CDN_TAG, out) {
         eprintln!("upload {out}: did not reach the CDN");

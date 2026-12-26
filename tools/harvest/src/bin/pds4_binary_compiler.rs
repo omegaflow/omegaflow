@@ -4,7 +4,7 @@ use omegaflow::archivar::pds4::{
     parse_label as parse_text_label, parse_table as parse_text_table,
 };
 use omegaflow::archivar::pds4_binary::{
-    Pds4BinaryRow, Pds4BinaryTable, decode_rows, pack, parse_label, parse_table,
+    Pds4BinaryRow, Pds4BinaryTable, decode_rows, parse_label, parse_table, write_table,
 };
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
@@ -49,7 +49,7 @@ fn asset_name(label_spec: &str) -> String {
     let base = label_spec.rsplit('/').next().unwrap_or(label_spec);
     let last = base.split_once('?').map(|(h, _)| h).unwrap_or(base);
     let stem = last.split('.').next().unwrap_or(last);
-    format!("{ASSET_PREFIX}{}.bin", stem.to_ascii_lowercase())
+    format!("{ASSET_PREFIX}{}.tsv", stem.to_ascii_lowercase())
 }
 
 fn print_register_lines(asset: &str, netloc: &str) {
@@ -255,9 +255,10 @@ fn compile_pair(
         Some(dir) => format!("{}/{asset}", dir.trim_end_matches('/')),
         None => format!("data/{netloc}/pds4_binary/{asset}"),
     };
-    let bin = pack(&table);
+    let text = write_table(&table);
+    let bin = text.into_bytes();
     let Some(parsed) = parse_table(&bin) else {
-        eprintln!("{asset}: packed read void — the table stays unverified (0 honored)");
+        eprintln!("{asset}: table read void — the table stays unverified (0 honored)");
         return None;
     };
     if parsed != table {

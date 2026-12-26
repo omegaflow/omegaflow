@@ -1,4 +1,4 @@
-use omegaflow::archivar::omni2::{COMP_BZ, COMP_N1800, COMP_V1800, parse_bin};
+use omegaflow::archivar::omni2::{COMP_BZ, COMP_N1800, COMP_V1800, parse_tsv};
 use omegaflow::archivar::{JsonVal, fetch_raw, parse_json, scalar_of};
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag};
 use std::fmt::Write as _;
@@ -76,7 +76,7 @@ fn load_omni2(path: &str) -> Vec<(f64, f64, u32)> {
         eprintln!("{path} reads void — the top series stays pending (raw input required)");
         return Vec::new();
     };
-    match parse_bin(&bytes) {
+    match parse_tsv(&bytes) {
         Some(recs) => recs,
         None => {
             eprintln!("{path} parses void — the top series stays pending");

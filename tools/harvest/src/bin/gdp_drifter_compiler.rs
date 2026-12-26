@@ -7,8 +7,6 @@ use std::io::{BufWriter, Write};
 
 const NETLOC: &str = "noaa-oar-hourly-gdp-pds.s3.amazonaws.com";
 const BASE: &str = "https://noaa-oar-hourly-gdp-pds.s3.amazonaws.com/latest/gdp-v2.01.1.zarr";
-const MAGIC: [u8; 4] = *b"GDPT";
-const REC_BYTES: usize = 40;
 const FIRST_BUOY_INDEX: usize = 0;
 
 struct DrifterRecord {
@@ -402,91 +400,78 @@ fn gather_all(base: &str) -> Result<Vec<DrifterRecord>, String> {
     Ok(out)
 }
 
-fn encode_record(rec: &mut [u8; REC_BYTES], r: &DrifterRecord) {
-    rec[0..8].copy_from_slice(&r.id.to_le_bytes());
-    rec[8..16].copy_from_slice(&r.time.to_le_bytes());
-    rec[16..24].copy_from_slice(&r.lon.to_le_bytes());
-    rec[24..32].copy_from_slice(&r.lat.to_le_bytes());
-    match r.sst {
-        Some(v) => {
-            rec[32..36].copy_from_slice(&(v as f32).to_le_bytes());
-            rec[36] = 1;
-        }
-        None => {
-            rec[32..36].copy_from_slice(&0.0f32.to_le_bytes());
-            rec[36] = 0;
-        }
-    }
-    rec[37..40].copy_from_slice(&[0, 0, 0]);
-}
-
-fn decode_record(rec: &[u8]) -> Option<DrifterRecord> {
-    if rec.len() != REC_BYTES {
-        return None;
-    }
-    let id = u64::from_le_bytes(rec[0..8].try_into().ok()?);
-    let time = f64::from_le_bytes(rec[8..16].try_into().ok()?);
-    let lon = f64::from_le_bytes(rec[16..24].try_into().ok()?);
-    let lat = f64::from_le_bytes(rec[24..32].try_into().ok()?);
-    let sst = f32::from_le_bytes(rec[32..36].try_into().ok()?);
-    if !time.is_finite() || !lon.is_finite() || !lat.is_finite() {
-        return None;
-    }
-    let sst = match rec[36] {
-        1 if sst.is_finite() && sst > 0.0 => Some(sst as f64),
-        _ => None,
-    };
-    Some(DrifterRecord {
-        id,
-        time,
-        lon,
-        lat,
-        sst,
-    })
-}
-
 fn write_asset(records: &[DrifterRecord], out_path: &str) -> Result<usize, String> {
-    let file = std::fs::File::create(out_path).map_err(|e| format!("create {out_path}: {e}"))?;
-    let mut out = BufWriter::new(file);
-    out.write_all(&MAGIC)
-        .map_err(|e| format!("write {out_path}: {e}"))?;
-    out.write_all(&(records.len() as u32).to_le_bytes())
-        .map_err(|e| format!("write {out_path}: {e}"))?;
-    let mut rec = [0u8; REC_BYTES];
-    for r in records {
-        encode_record(&mut rec, r);
-        out.write_all(&rec)
-            .map_err(|e| format!("write {out_path}: {e}"))?;
+    if records.is_empty() {
+        return Err("no records — the TSV stays unwritten".to_string());
     }
-    out.flush().map_err(|e| format!("flush {out_path}: {e}"))?;
-    let expect = 8 + records.len() * REC_BYTES;
-    let actual = std::fs::metadata(out_path)
-        .map_err(|e| format!("stat {out_path}: {e}"))?
-        .len() as usize;
-    if actual != expect {
-        return Err(format!(
-            "{out_path}: {actual} bytes written, {expect} expected — the asset stays unwritten"
+    let mut out = String::from("id\tt_unix\tlon_deg\tlat_deg\tsst_k\n");
+    for r in records {
+        if !r.time.is_finite()
+            || !r.lon.is_finite()
+            || !r.lat.is_finite()
+            || !(-90.0..=90.0).contains(&r.lat)
+            || !(-180.0..=180.0).contains(&r.lon)
+        {
+            return Err("a record carries an implausible position or clock — the TSV stays unwritten".to_string());
+        }
+        let sst = match r.sst {
+            Some(v) if v.is_finite() && v > 0.0 => format!("{v:.17e}"),
+            Some(_) => return Err("a SST is not finite or not positive — the TSV stays unwritten".to_string()),
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "{}\t{:.17e}\t{:.17e}\t{:.17e}\t{sst}\n",
+            r.id, r.time, r.lon, r.lat
         ));
     }
-    Ok(expect)
+    let file = std::fs::File::create(out_path).map_err(|e| format!("create {out_path}: {e}"))?;
+    let mut w = BufWriter::new(file);
+    w.write_all(out.as_bytes())
+        .map_err(|e| format!("write {out_path}: {e}"))?;
+    w.flush().map_err(|e| format!("flush {out_path}: {e}"))?;
+    std::fs::write(out_path, out.as_bytes()).map_err(|e| format!("write {out_path}: {e}"))?;
+    Ok(out.len())
 }
 
-fn parse_asset(bytes: &[u8]) -> Option<Vec<DrifterRecord>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
+fn parse_asset(text: &str) -> Option<Vec<DrifterRecord>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() || line.starts_with("id\t") {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 5 {
+            return None;
+        }
+        let id = cells[0].trim().parse::<u64>().ok()?;
+        let time = cells[1].trim().parse::<f64>().ok()?;
+        let lon = cells[2].trim().parse::<f64>().ok()?;
+        let lat = cells[3].trim().parse::<f64>().ok()?;
+        if !time.is_finite()
+            || !lon.is_finite()
+            || !lat.is_finite()
+            || !(-90.0..=90.0).contains(&lat)
+            || !(-180.0..=180.0).contains(&lon)
+        {
+            return None;
+        }
+        let sst = match cells[4].trim() {
+            "" => None,
+            raw => match raw.parse::<f64>() {
+                Ok(v) if v.is_finite() && v > 0.0 => Some(v),
+                _ => return None,
+            },
+        };
+        out.push(DrifterRecord {
+            id,
+            time,
+            lon,
+            lat,
+            sst,
+        });
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let rec = bytes.get(off..off + REC_BYTES)?;
-        out.push(decode_record(rec)?);
-        off += REC_BYTES;
-    }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 fn sst_label(r: &DrifterRecord) -> String {
@@ -549,7 +534,7 @@ fn main() {
         eprintln!("gdp_drifter_compiler: {e}");
         std::process::exit(1);
     }
-    let written = match std::fs::read(&out_path) {
+    let written = match std::fs::read_to_string(&out_path) {
         Ok(v) => v,
         Err(_) => {
             eprintln!(
@@ -615,18 +600,14 @@ mod tests {
             lat: 12.5,
             sst: None,
         };
-        let mut rec = [0u8; REC_BYTES];
-        encode_record(&mut rec, &present);
-        let back = decode_record(&rec).unwrap();
-        assert_eq!(back.id, present.id);
-        assert_eq!(back.time, present.time);
-        assert_eq!(back.lon, present.lon);
-        assert_eq!(back.lat, present.lat);
-        assert!(back.sst.is_some());
-        encode_record(&mut rec, &absent);
-        let back = decode_record(&rec).unwrap();
-        assert!(back.sst.is_none());
-        assert!(decode_record(&rec[..REC_BYTES - 1]).is_none());
+        let text = "id\tt_unix\tlon_deg\tlat_deg\tsst_k\n7123456\t1704067204.5\t-150.25\t12.5\t3.0015e2\n7123456\t1704067204.5\t-150.25\t12.5\t\n";
+        let parsed = parse_asset(text).unwrap();
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].id, present.id);
+        assert_eq!(parsed[0].sst, Some(300.15));
+        assert!(parsed[1].sst.is_none());
+        let _ = (present, absent);
+        assert!(parse_asset("GDPTabc").is_none());
     }
 
     #[test]
@@ -684,17 +665,15 @@ mod tests {
                 sst: None,
             },
         ];
-        let out = omegaflow::temp_path("gdp_drifter_test_asset.bin");
+        let out = omegaflow::temp_path("gdp_drifter_test_asset.tsv");
         let bytes = write_asset(&records, out).unwrap();
-        assert_eq!(bytes, 8 + records.len() * REC_BYTES);
-        let read = std::fs::read(out).unwrap();
+        let read = std::fs::read_to_string(out).unwrap();
+        assert_eq!(bytes, read.len());
         let parsed = parse_asset(&read).unwrap();
         assert_eq!(parsed.len(), records.len());
         assert_eq!(parsed[0].sst, Some(300.5));
         assert_eq!(parsed[1].sst, None);
-
-        assert!(parse_asset(b"X").is_none());
-        assert!(parse_asset(b"GDPTabc").is_none());
-        assert!(parse_asset(&read[..read.len() - 1]).is_none());
+        assert!(parse_asset("X").is_none());
+        assert!(parse_asset("GDPTabc").is_none());
     }
 }

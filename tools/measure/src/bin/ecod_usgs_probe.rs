@@ -1,5 +1,5 @@
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::geo::{self, MAGIC_GOEV};
+use omegaflow::archivar::geo;
 use omegaflow::mathematikerin::te::transfer_entropy_binned;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -172,7 +172,7 @@ fn quantile(sorted: &[f64], p: f64) -> Option<f64> {
 
 fn load_events(path: &str, lsk: &omegaflow::archivar::lsk::LeapSeconds) -> Option<Vec<Event>> {
     let bytes = std::fs::read(path).ok()?;
-    let recs = geo::parse_bin(MAGIC_GOEV, &bytes)?;
+    let recs = std::str::from_utf8(&bytes).ok().and_then(geo::parse_geo_records_tsv)?;
     let mut groups: HashMap<(u64, u64, u64), (f64, f64, f64)> = HashMap::new();
     for r in &recs {
         let key = (r.t.to_bits(), r.lat.to_bits(), r.lon.to_bits());
@@ -629,7 +629,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let outage_path = omegaflow::or_temp(
         arg_after(&args, "--outage"),
-        "ecod_usgs/grid_outage_events.bin",
+        "ecod_usgs/grid_outage_events.tsv",
     );
     let dir = omegaflow::or_temp(arg_after(&args, "--dir"), "ecod_usgs/iaga");
     let draws = arg_after(&args, "--draws")

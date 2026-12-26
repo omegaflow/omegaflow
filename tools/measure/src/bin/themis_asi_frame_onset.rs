@@ -7,7 +7,6 @@ const FRAME_W: usize = 256;
 const FRAME_H: usize = 256;
 const FRAME_BYTES: usize = FRAME_W * FRAME_H * 2;
 
-const MAGIC: &[u8; 4] = b"FODG";
 const DAY_S: f64 = 86400.0;
 const HOUR_S: f64 = 3600.0;
 const PGM_MAXVAL: u32 = 65535;
@@ -232,20 +231,12 @@ fn parse_frames(
     Ok(frames)
 }
 
-fn write_fodg(frames: &[Binned], az_bins: usize, el_bins: usize) -> Vec<u8> {
-    let cells = az_bins * el_bins;
-    let mut out = Vec::with_capacity(16 + frames.len() * (8 + cells * 4));
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(az_bins as u32).to_le_bytes());
-    out.extend_from_slice(&(el_bins as u32).to_le_bytes());
-    out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
-    for f in frames {
-        out.extend_from_slice(&f.epoch.to_le_bytes());
-        for v in &f.cells {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
+fn write_fodg(frames: &[Binned], az_bins: usize, el_bins: usize) -> Option<String> {
+    let raw: Vec<(f64, Vec<f32>)> = frames
+        .iter()
+        .map(|f| (f.epoch, f.cells.clone()))
+        .collect();
+    omegaflow::archivar::themis_asi::write_fodg_tsv(az_bins, el_bins, &raw)
 }
 
 fn collect_inputs(args: &[String]) -> Result<Vec<PathBuf>, String> {
@@ -399,7 +390,7 @@ fn main() {
     let out_path = match arg_value(&args, "--out") {
         Some(p) => p,
         None => {
-            eprintln!("themis_asi_frame_onset needs --out <file.bin>");
+            eprintln!("themis_asi_frame_onset needs --out <file.tsv>");
             std::process::exit(2);
         }
     };
@@ -635,7 +626,11 @@ fn main() {
         }
     }
 
-    match std::fs::write(&out_path, write_fodg(&frames, az_bins, el_bins)) {
+    let Some(text) = write_fodg(&frames, az_bins, el_bins) else {
+        eprintln!("themis_asi_frame_onset: TSV serialization void");
+        std::process::exit(1);
+    };
+    match std::fs::write(&out_path, text) {
         Ok(()) => println!("wrote {} frame(s) -> {}", frames.len(), out_path),
         Err(e) => {
             eprintln!("themis_asi_frame_onset: {out_path} write void: {e}");
@@ -730,25 +725,17 @@ mod tests {
     }
 
     #[test]
-    fn the_fodg_header_carries_magic_and_grid() {
+    fn the_fodg_tsv_carries_grid_and_rows() {
         let frames = vec![Binned {
             epoch: 1715320800.0,
             cells: vec![1.0; 4],
         }];
-        let bytes = write_fodg(&frames, 2, 2);
-        assert_eq!(&bytes[0..4], MAGIC);
-        assert_eq!(
-            u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
-            2
-        );
-        assert_eq!(
-            u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
-            2
-        );
-        assert_eq!(
-            u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]),
-            1
-        );
-        assert_eq!(bytes.len(), 16 + 8 + 4 * 4);
+        let text = write_fodg(&frames, 2, 2).unwrap();
+        assert!(text.starts_with("# az_bins 2\n# el_bins 2\n"));
+        let parsed = omegaflow::archivar::themis_asi::parse_fodg_frames(&text).unwrap();
+        assert_eq!(parsed.0, 2);
+        assert_eq!(parsed.1, 2);
+        assert_eq!(parsed.2.len(), 1);
+        assert_eq!(parsed.2[0].1.len(), 4);
     }
 }

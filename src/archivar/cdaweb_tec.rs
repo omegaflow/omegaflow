@@ -1,13 +1,9 @@
 use crate::archivar::{Aperture, FieldConfig};
 
-pub const MAGIC: [u8; 4] = *b"CTEC";
-pub const HEADER_BYTES: usize = 8;
-pub const FIELDS: usize = 4;
-pub const RECORD_BYTES: usize = FIELDS * 8;
-
 pub const COMP_TEC: u32 = 0;
 
 const COLUMNS: &[(u32, &str, &str)] = &[(COMP_TEC, "cdaweb_tec_tecu", "TECU")];
+const HEADER: &str = "lat_deg\tlon_deg\ttec_tecu\tt_unix";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CdawebTecRecord {
@@ -17,25 +13,43 @@ pub struct CdawebTecRecord {
     pub tec_tecu: f64,
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<CdawebTecRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+pub fn write_tsv(records: &[CdawebTecRecord]) -> Option<String> {
+    if records.is_empty() {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
+    let mut out = String::from(HEADER);
+    out.push('\n');
+    for r in records {
+        if !r.t_unix.is_finite()
+            || !r.lat.is_finite()
+            || !r.lon.is_finite()
+            || !r.tec_tecu.is_finite()
+        {
+            return None;
+        }
+        out.push_str(&format!(
+            "{:.17e}\t{:.17e}\t{:.17e}\t{:.17e}\n",
+            r.lat, r.lon, r.tec_tecu, r.t_unix
+        ));
     }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let lat = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lon = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let tec_tecu = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
+    Some(out)
+}
+
+pub fn parse_tsv(text: &str) -> Option<Vec<CdawebTecRecord>> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line == HEADER {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 4 {
+            return None;
+        }
+        let lat = cells[0].trim().parse::<f64>().ok()?;
+        let lon = cells[1].trim().parse::<f64>().ok()?;
+        let tec_tecu = cells[2].trim().parse::<f64>().ok()?;
+        let t_unix = cells[3].trim().parse::<f64>().ok()?;
         if !lat.is_finite() || !lon.is_finite() || !tec_tecu.is_finite() || !t_unix.is_finite() {
             return None;
         }
@@ -46,7 +60,7 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<CdawebTecRecord>> {
             tec_tecu,
         });
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -71,8 +85,8 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
         .collect()
 }
 
-pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let records = parse_tsv(text)?;
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::with_capacity(records.len());
     for r in records {
@@ -81,54 +95,51 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         };
         out.push((t, r.tec_tecu, COMP_TEC));
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
-
     #[test]
-    fn roundtrip_holds_for_the_compiler_layout() {
+    fn tsv_roundtrip_holds_for_the_compiler_layout() {
         let records = [
-            [87.5, -180.0, 3.9, 1_602_633_600.0],
-            [85.0, -175.0, 0.0, 1_602_634_500.0],
+            CdawebTecRecord {
+                lat: 87.5,
+                lon: -180.0,
+                tec_tecu: 3.9,
+                t_unix: 1_602_633_600.0,
+            },
+            CdawebTecRecord {
+                lat: 85.0,
+                lon: -175.0,
+                tec_tecu: 0.0,
+                t_unix: 1_602_634_500.0,
+            },
         ];
-        let parsed = parse_bin(&pack(&records)).expect("bin parses");
-        assert_eq!(parsed.len(), 2);
-        assert_eq!(parsed[0].lat, 87.5);
-        assert_eq!(parsed[0].lon, -180.0);
-        assert_eq!(parsed[0].tec_tecu, 3.9);
-        assert_eq!(parsed[0].t_unix, 1_602_633_600.0);
-        assert_eq!(parsed[1].tec_tecu, 0.0);
+        let text = write_tsv(&records).expect("tsv writes");
+        assert_eq!(parse_tsv(&text).as_deref(), Some(records.as_slice()));
+        let series = parse_series(&text).expect("series parses");
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].2, COMP_TEC);
     }
 
     #[test]
-    fn foreign_magic_and_short_body_are_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"TECU").is_none());
-        let good = pack(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
+    fn foreign_text_is_void() {
+        assert!(parse_tsv("XXXX").is_none());
+        assert!(parse_tsv("CTEC").is_none());
     }
 
     #[test]
     fn an_absent_value_is_never_a_fabricated_zero() {
-        let mut bytes = pack(&[[1.0, 2.0, 3.0, 100.0]]);
-        let tec = 8 + 16;
-        bytes[tec..tec + 8].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_bin(&bytes).is_none());
+        assert!(write_tsv(&[CdawebTecRecord {
+            lat: f64::NAN,
+            lon: 1.0,
+            tec_tecu: 1.0,
+            t_unix: 100.0,
+        }])
+        .is_none());
     }
 
     #[test]
@@ -139,17 +150,5 @@ mod tests {
         assert_eq!(fields.len(), 1);
         assert_eq!(fields[0].name, "cdaweb_tec_tecu");
         assert_eq!(fields[0].unit, "TECU");
-    }
-
-    #[test]
-    fn parse_series_maps_every_record_to_the_one_component() {
-        let bytes = pack(&[
-            [10.0, 20.0, 1.5, 1_602_633_600.0],
-            [10.0, 21.0, 0.0, 1_602_633_700.0],
-        ]);
-        let series = parse_series(&bytes).expect("series parses");
-        assert_eq!(series.len(), 2);
-        assert_eq!(series[0].2, COMP_TEC);
-        assert!(series.iter().all(|(_, _, c)| *c == COMP_TEC));
     }
 }

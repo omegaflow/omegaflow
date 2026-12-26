@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_asset_bytes;
-use omegaflow::rixs::{SpinBin, parse_spin_bin};
+use omegaflow::rixs::{SpinBin, parse_spin_text};
 
-const RIXS_SPIN_CDN: &str = "crystallography.net/rixs_spin.bin";
+const RIXS_SPIN_CDN: &str = "crystallography.net/rixs_spin.txt";
 const MIN_N: usize = 30;
 const CHANNELS: [&str; 3] = ["Spin", "Lattice", "Supercurrent"];
 
@@ -16,8 +16,8 @@ fn doping_name(d: u8) -> &'static str {
 
 fn load_spin(path: Option<String>) -> Option<SpinBin> {
     if let Some(p) = path {
-        match std::fs::read(&p) {
-            Ok(bytes) => match parse_spin_bin(&bytes) {
+        match std::fs::read_to_string(&p) {
+            Ok(text) => match parse_spin_text(&text) {
                 Some(bin) => return Some(bin),
                 None => {
                     eprintln!(
@@ -37,10 +37,10 @@ fn load_spin(path: Option<String>) -> Option<SpinBin> {
         }
     }
     match fetch_asset_bytes(RIXS_SPIN_CDN) {
-        Some(bytes) => match parse_spin_bin(&bytes) {
+        Some(bytes) => match std::str::from_utf8(&bytes).ok().and_then(parse_spin_text) {
             Some(bin) => Some(bin),
             None => {
-                eprintln!("rixs_cuprate_probe: the CDN spin bin parses void");
+                eprintln!("rixs_cuprate_probe: the CDN spin text parses void");
                 None
             }
         },

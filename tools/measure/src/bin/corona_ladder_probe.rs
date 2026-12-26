@@ -1,6 +1,5 @@
 use omegaflow::te::{phase_randomized_surrogate, transfer_entropy_lag_h};
 
-const MAGIC: [u8; 4] = *b"EVL1";
 const DT: f64 = 10.0;
 const WINDOW: usize = 120;
 const THRESH_FACTOR: f64 = 1.3;
@@ -32,38 +31,13 @@ fn read_eve_lines(path: &str) -> Vec<(f64, f64, u32)> {
         eprintln!("{} reads void", path);
         return Vec::new();
     };
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        eprintln!("{} carries no EVL1 contract", path);
-        return Vec::new();
+    match omegaflow::archivar::eve::parse_tsv(&bytes) {
+        Some(rows) => rows,
+        None => {
+            eprintln!("{} carries no EVE TSV contract", path);
+            Vec::new()
+        }
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let o = 8 + i * 20;
-        let Some(t) = bytes
-            .get(o..o + 8)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(v) = bytes
-            .get(o + 8..o + 16)
-            .and_then(|b| b.try_into().ok())
-            .map(f64::from_le_bytes)
-        else {
-            continue;
-        };
-        let Some(idx) = bytes
-            .get(o + 16..o + 20)
-            .and_then(|b| b.try_into().ok())
-            .map(u32::from_le_bytes)
-        else {
-            continue;
-        };
-        out.push((t, v, idx));
-    }
-    out
 }
 
 fn bin_median(series: &[(f64, f64)], t0: f64, bins: usize) -> Vec<Option<f32>> {
@@ -152,7 +126,7 @@ fn stack_pair(
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(path) = arg_value(&args, "--eve") else {
-        eprintln!("--eve <eve_lines.bin> absent");
+        eprintln!("--eve <eve_lines.tsv> absent");
         return;
     };
     let factor = arg_value(&args, "--h")

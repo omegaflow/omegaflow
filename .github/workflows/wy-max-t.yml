@@ -51,7 +51,7 @@ jobs:
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk build/raw/naif0012.tls \
-            --out inputs/omni2_serie_1h.bin \
+            --out inputs/omni2_serie_1h.tsv \
             --window-start 2024-01-01 --window-end 2025-12-31 \
             --decimate-min 60 --jobs 4
           ./target/release/intermagnet_dbdt_compiler \
@@ -129,7 +129,7 @@ jobs:
             echo "POINT ${{ matrix.point }} SHARD ${{ matrix.shard.id }}"
             cargo run --release -p omegaflow-measure --bin wy_max_t_probe -- \
               ${{ matrix.args }} --n-perm 9999 \
-              --omni-bin inputs/omni2_serie_1h.bin \
+              --omni-bin inputs/omni2_serie_1h.tsv \
               --dbdt-bin inputs/${{ matrix.dbdt }} \
               --perm-from ${{ matrix.shard.from }} --perm-to ${{ matrix.shard.to }} \
               --out-null "null-${{ matrix.point }}-${{ matrix.shard.id }}.bin"
@@ -178,7 +178,7 @@ jobs:
             echo "POINT ${{ matrix.point }} COMBINE"
             cargo run --release -p omegaflow-measure --bin wy_max_t_probe -- \
               ${{ matrix.args }} --n-perm 9999 \
-              --omni-bin inputs/omni2_serie_1h.bin \
+              --omni-bin inputs/omni2_serie_1h.tsv \
               --dbdt-bin inputs/${{ matrix.dbdt }} \
               --combine null-${{ matrix.point }}-*.bin
           } > "wy-max-t-${{ matrix.point }}-combined.txt"

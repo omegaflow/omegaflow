@@ -1,15 +1,16 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::pds3_table::{
-    Pds3Table, TableColumn, TableRow, decode_rows, pack, parse_label, parse_table,
+    Pds3Table, TableColumn, TableRow, decode_rows, parse_label,
 };
 use omegaflow::archivar::sha256::sha256_hex;
+use omegaflow::archivar::viking_grav;
 use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-geosciences.wustl.edu";
 const LABEL_URL: &str = "https://pds-geosciences.wustl.edu/premgn/mg_1001/vikgrav/vmar001l.lbl";
 const DAT_URL: &str = "https://pds-geosciences.wustl.edu/premgn/mg_1001/vikgrav/vmar001l.dat";
-const ASSET: &str = "viking_grav_vmar001l.bin";
-const DEFAULT_OUT: &str = "sources/pds-geosciences.wustl.edu/viking_grav/viking_grav_vmar001l.bin";
+const ASSET: &str = "viking_grav_vmar001l.tsv";
+const DEFAULT_OUT: &str = "sources/pds-geosciences.wustl.edu/viking_grav/viking_grav_vmar001l.tsv";
 
 fn arg_value(args: &[String], key: &str) -> Option<String> {
     args.iter()
@@ -120,34 +121,38 @@ fn main() {
         );
         std::process::exit(1);
     }
-    let bin = pack(&table);
-    let Some(parsed) = parse_table(&bin) else {
-        eprintln!("viking_grav: packed read void — the table stays unverified (0 honored)");
+    let columns: Vec<String> = table.columns.iter().map(|c| c.name.clone()).collect();
+    let rows: Vec<Vec<Option<f64>>> = table
+        .rows
+        .iter()
+        .map(|r| r.values.clone())
+        .collect();
+    let Some(text) = viking_grav::write_tsv(&columns, &rows) else {
+        eprintln!("viking_grav: TSV serialization void — the table stays unwritten (0 honored)");
         std::process::exit(1);
     };
-    if parsed != table {
+    let Some(parsed) = viking_grav::parse_tsv(&text) else {
+        eprintln!("viking_grav: TSV read void — the table stays unverified (0 honored)");
+        std::process::exit(1);
+    };
+    if parsed != rows {
         eprintln!("viking_grav: roundtrip void — the table stays unverified (0 honored)");
         std::process::exit(1);
     }
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out_path, &bin).is_err() {
+    if std::fs::write(&out_path, &text).is_err() {
         eprintln!("viking_grav: write {out_path} returned void — the asset stays unwritten");
         std::process::exit(1);
     }
-    let columns = table
-        .columns
-        .iter()
-        .map(|c| c.name.as_str())
-        .collect::<Vec<_>>()
-        .join(" | ");
+    let column_list = columns.join(" | ");
     println!(
-        "viking_grav: {out_path}: {} row(s), {} column(s) ({columns}), {} byte(s), sha256 {}, roundtrip reads back; skipped {skipped} row(s), {trailing} trailing byte(s)",
+        "viking_grav: {out_path}: {} row(s), {} column(s) ({column_list}), {} byte(s), sha256 {}, roundtrip reads back; skipped {skipped} row(s), {trailing} trailing byte(s)",
         table.rows.len(),
         table.columns.len(),
-        bin.len(),
-        sha256_hex(&bin),
+        text.len(),
+        sha256_hex(text.as_bytes()),
     );
     println!("url local/{NETLOC}/{ASSET}");
     println!("format viking_grav");

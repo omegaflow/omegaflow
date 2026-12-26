@@ -32,7 +32,7 @@ jobs:
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk build/raw/naif0012.tls \
-            --out inputs/omni2_serie_1h.bin \
+            --out inputs/omni2_serie_1h.tsv \
             --window-start 2024-01-01 --window-end 2025-12-31 \
             --decimate-min 60 --jobs 4
           ./target/release/intermagnet_dbdt_compiler \
@@ -81,7 +81,7 @@ jobs:
             to=$(( from + 1000 ))
             cargo run --release -p omegaflow-measure --bin bz_retro_probe -- \
               ${{ matrix.args }} --threads 4 --perm-from "$from" --perm-to "$to" \
-              --omni-bin inputs/omni2_serie_1h.bin \
+              --omni-bin inputs/omni2_serie_1h.tsv \
               --dbdt-bin inputs/${{ matrix.dbdt }} \
               --out-null "bz-null-${{ matrix.point }}-${{ matrix.shard }}.bin"
           } > "bz-yearly-maxt-${{ matrix.point }}-${{ matrix.shard }}.txt"
@@ -129,7 +129,7 @@ jobs:
         run: |
           cargo run --release -p omegaflow-measure --bin bz_retro_probe -- \
             ${{ matrix.args }} --threads 4 \
-            --omni-bin inputs/omni2_serie_1h.bin \
+            --omni-bin inputs/omni2_serie_1h.tsv \
             --dbdt-bin inputs/${{ matrix.dbdt }} \
             --combine bz-null-${{ matrix.point }}-* > "bz-yearly-maxt-${{ matrix.point }}.txt"
       - uses: actions/upload-artifact@v4

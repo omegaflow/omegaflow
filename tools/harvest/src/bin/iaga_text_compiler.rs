@@ -1,4 +1,6 @@
-use omegaflow::archivar::geo::{GeoRec, MAGIC_IAGA, parse_bin, verify_bin, write_bin};
+use omegaflow::archivar::geo::{
+    GeoRec, parse_geo_records_tsv, write_geo_records_tsv,
+};
 use omegaflow::archivar::iaga::{parse_text, to_geo_rows};
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::quaoar_occlt::{zip_entries, zip_extract};
@@ -8,7 +10,7 @@ use std::process::Command;
 
 const NETLOC: &str = "zenodo.org";
 const ZIP_URL: &str = "https://zenodo.org/api/records/10594301/files/Mag_Data.zip/content";
-const DEFAULT_OUT: &str = "sources/zenodo.org/iaga_text.bin";
+const DEFAULT_OUT: &str = "sources/zenodo.org/iaga_text.tsv";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -43,7 +45,7 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
-    let out = match arg_value(&args, "--out-bin") {
+    let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => DEFAULT_OUT.to_string(),
     };
@@ -103,17 +105,23 @@ fn main() {
         std::process::exit(1);
     }
     records.sort_by(|a, b| a.t.total_cmp(&b.t).then(a.comp.cmp(&b.comp)));
-    let bin = write_bin(MAGIC_IAGA, &records);
+    let text = match write_geo_records_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void — the asset stays unwritten");
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} void");
         std::process::exit(1);
     }
-    match parse_bin(MAGIC_IAGA, &bin) {
+    match parse_geo_records_tsv(&text) {
         Some(roundtrip)
             if roundtrip.len() == records.len()
                 && roundtrip
@@ -126,18 +134,11 @@ fn main() {
                 records.len(),
                 parsed,
                 members,
-                bin.len()
+                text.len()
             );
         }
         _ => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
-            std::process::exit(1);
-        }
-    }
-    match verify_bin(MAGIC_IAGA, &bin) {
-        Some(n) => eprintln!("{out}: verify {} records", n),
-        None => {
-            eprintln!("{out}: verify void — the asset stays unverified");
+            eprintln!("{out}: roundtrip parse void — the asset stays unverified");
             std::process::exit(1);
         }
     }

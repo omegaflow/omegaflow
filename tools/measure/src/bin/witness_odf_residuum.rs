@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use omegaflow::archivar::vmf3::{GridCell, Vmf3Product, grid_product, parse_grid_bin};
+use omegaflow::archivar::vmf3::{GridCell, Vmf3Product, grid_product, parse_grid};
 use omegaflow::archivar::{
     BodyEphemeris, C_LIGHT, body_barycenter_position, body_barycenter_velocity,
     body_fixed_to_icrs_smooth, parse_exact_ephemeris_named,
@@ -17,7 +17,7 @@ use omegaflow::odp::{dsn_host, dsn_station};
 
 const PROG: &str = "witness-resid";
 
-const VMF3_GRID_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_grid.bin";
+const VMF3_GRID_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_grid.txt";
 const TROPO_RATE_DT_S: f64 = 30.0;
 
 const TROPO_CONVENTION: &str = "the tropospheric range correction enters the modeled two-way range-rate: the VMF3 grid product (vmf3_bin, 1x1) is bilinearly interpolated at the receive station lat/lon and the observation mjd, the empirical b/c from the degree-12 SH model are added, and the one-way slant delay tau(el) = mf_h(el)*zhd + mf_w(el)*zwd is formed at the geometric elevation of the line of sight; the two-way range-rate correction is 2*d(tau)/dt, a symmetric-in-sign forward difference over TROPO_RATE_DT_S with the station held at the receive epoch (Earth rotation over 30 s is sub-metre for the delay derivative); the entry point is the line `let rate = ... + tropo_rate` in the model loop; pending (nicht_gemessen) grid asset, coefficients, or elevation at or below the horizon -> no tropospheric term (the geometric rate stands, 0 honored, named)";
@@ -359,7 +359,7 @@ fn run(witness: Witness, gravitator: &str) {
     eprintln!("{tag} tropo: {TROPO_CONVENTION}");
     let grid_cells: Option<Vec<GridCell>> = std::fs::read(VMF3_GRID_PATH)
         .ok()
-        .and_then(|d| parse_grid_bin(&d));
+        .and_then(|d| parse_grid(&d));
     match &grid_cells {
         Some(cells) => eprintln!("{tag} tropo grid: {VMF3_GRID_PATH} ({} cells)", cells.len()),
         None => eprintln!(

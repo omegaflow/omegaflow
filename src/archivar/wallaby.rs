@@ -1,11 +1,5 @@
 use super::json::JsonVal;
-
-pub const MAGIC: [u8; 4] = *b"WAB1";
-pub const VERSION: u8 = 1;
-pub const HEADER_BYTES: usize = 12;
-pub const REC_BYTES: usize = 7 * 8;
-
-const ABSENT: f64 = f64::NAN;
+use super::text_table;
 
 pub const KEYS: [&str; 7] = ["ra", "dec", "freq", "w20", "w50", "dist_h", "log_m_hi"];
 pub const COMP_NAMES: [&str; 7] = [
@@ -113,56 +107,49 @@ fn plausible(source: &WallabySource) -> bool {
         && source.log_m_hi.is_none_or(|v| v.is_finite())
 }
 
-pub fn write_bin(sources: &[WallabySource]) -> Option<Vec<u8>> {
-    if sources.len() > u32::MAX as usize || sources.iter().any(|s| !plausible(s)) {
+pub fn write_tsv(sources: &[WallabySource]) -> Option<String> {
+    if sources.iter().any(|s| !plausible(s)) {
         return None;
     }
-    let mut out = Vec::with_capacity(HEADER_BYTES + sources.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.push(VERSION);
-    out.push(0);
-    out.extend_from_slice(&[0u8; 2]);
-    out.extend_from_slice(&(sources.len() as u32).to_le_bytes());
-    for s in sources {
-        out.extend_from_slice(&s.ra.to_le_bytes());
-        out.extend_from_slice(&s.dec.to_le_bytes());
-        out.extend_from_slice(&s.freq.to_le_bytes());
-        out.extend_from_slice(&s.w20.unwrap_or(ABSENT).to_le_bytes());
-        out.extend_from_slice(&s.w50.unwrap_or(ABSENT).to_le_bytes());
-        out.extend_from_slice(&s.dist_h.unwrap_or(ABSENT).to_le_bytes());
-        out.extend_from_slice(&s.log_m_hi.unwrap_or(ABSENT).to_le_bytes());
-    }
-    Some(out)
+    let names: Vec<String> = KEYS.iter().map(|k| (*k).to_string()).collect();
+    let rows: Vec<Vec<Option<f64>>> = sources
+        .iter()
+        .map(|s| {
+            vec![
+                Some(s.ra),
+                Some(s.dec),
+                Some(s.freq),
+                s.w20,
+                s.w50,
+                s.dist_h,
+                s.log_m_hi,
+            ]
+        })
+        .collect();
+    text_table::write_table(&names, &rows)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<WallabySource>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC || bytes[4] != VERSION || bytes[5] != 0 {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<WallabySource>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let (names, rows) = text_table::parse_table(text)?;
+    let wanted: Vec<String> = KEYS.iter().map(|k| (*k).to_string()).collect();
+    if names != wanted {
         return None;
     }
-    let count = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES.checked_add(count.checked_mul(REC_BYTES)?)? {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    let mut off = HEADER_BYTES;
-    for _ in 0..count {
-        let get = |i: usize| -> Option<f64> {
-            let start = off + i * 8;
-            Some(f64::from_le_bytes(
-                bytes.get(start..start + 8)?.try_into().ok()?,
-            ))
-        };
-        let opt = |v: f64| if v.is_nan() { None } else { Some(v) };
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        if row.len() != 7 {
+            return None;
+        }
         let source = WallabySource {
-            ra: get(0)?,
-            dec: get(1)?,
-            freq: get(2)?,
-            w20: opt(get(3)?),
-            w50: opt(get(4)?),
-            dist_h: opt(get(5)?),
-            log_m_hi: opt(get(6)?),
+            ra: row[0]?,
+            dec: row[1]?,
+            freq: row[2]?,
+            w20: row[3],
+            w50: row[4],
+            dist_h: row[5],
+            log_m_hi: row[6],
         };
-        off += REC_BYTES;
         if !plausible(&source) {
             return None;
         }
@@ -197,9 +184,9 @@ mod tests {
     #[test]
     fn table_roundtrips() {
         let sources = parse_json_catalogue(JSON).unwrap();
-        let bytes = write_bin(&sources).unwrap();
-        assert_eq!(parse_bin(&bytes).unwrap(), sources);
-        assert_eq!(parse_bin(&bytes[..bytes.len() - 1]), None);
+        let text = write_tsv(&sources).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), sources);
+        assert!(parse_tsv(format!("{text}1\t2\n").as_bytes()).is_none());
     }
 
     #[test]
@@ -209,7 +196,7 @@ mod tests {
         assert!(parse_json_catalogue(r#"[{"ra":1,"dec":0,"freq":0}]"#).is_none());
         assert!(parse_json_catalogue(r#"[{"ra":1,"dec":0}]"#).is_none());
         assert!(
-            write_bin(&[WallabySource {
+            write_tsv(&[WallabySource {
                 ra: -1.0,
                 dec: 0.0,
                 freq: 1.0,
@@ -220,6 +207,6 @@ mod tests {
             }])
             .is_none()
         );
-        assert!(parse_bin(b"WAB1").is_none());
+        assert!(parse_tsv(b"WAB1").is_none());
     }
 }

@@ -1,6 +1,3 @@
-pub const MAGIC: [u8; 4] = *b"DSN1";
-pub const VERSION: u8 = 1;
-
 pub const BANDS: [&str; 8] = ["S", "X", "K", "Ka", "Ku", "L", "N", "?"];
 
 pub const DIR_DOWN: u8 = 0;
@@ -222,104 +219,21 @@ pub fn records_at(epoch_tdb: f64, signals: Vec<Signal>) -> Vec<Record> {
         .collect()
 }
 
-pub fn write_bin(epoch_unix: f64, records: &[Record]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(16 + records.len() * 40);
-    buf.extend_from_slice(&MAGIC);
-    buf.push(VERSION);
-    buf.extend_from_slice(&epoch_unix.to_le_bytes());
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        buf.extend_from_slice(&r.t.to_le_bytes());
-        let (pad, present) = match r.power {
-            Some(power) => (power, 1u8),
-            None => (0.0, 0u8),
-        };
-        buf.extend_from_slice(&pad.to_le_bytes());
-        buf.push(present);
-        buf.push(if r.active { 1 } else { 0 });
-        buf.push(if r.uplink { 1 } else { 0 });
-        buf.push(band_index(&r.band) as u8);
-        let dish = r.dish.as_bytes();
-        buf.push(dish.len().min(255) as u8);
-        buf.extend_from_slice(&dish[..dish.len().min(255)]);
-        let sc = r.spacecraft.as_bytes();
-        buf.push(sc.len().min(255) as u8);
-        buf.extend_from_slice(&sc[..sc.len().min(255)]);
-    }
-    buf
-}
-
-fn take_u8(bytes: &[u8], off: &mut usize) -> Option<u8> {
-    let v = *bytes.get(*off)?;
-    *off += 1;
-    Some(v)
-}
-
-fn take_str(bytes: &[u8], off: &mut usize) -> Option<String> {
-    let len = take_u8(bytes, off)? as usize;
-    let s = bytes.get(*off..*off + len)?;
-    *off += len;
-    std::str::from_utf8(s).ok().map(str::to_string)
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Snapshot> {
-    if bytes.len() < 17 || bytes[0..4] != MAGIC || bytes[4] != VERSION {
-        return None;
-    }
-    let mut off = 5usize;
-    let epoch_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-    off += 8;
-    let count = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?) as usize;
-    off += 4;
-    if !epoch_unix.is_finite() || count > bytes.len() {
-        return None;
-    }
-    let mut records = Vec::with_capacity(count);
-    for _ in 0..count {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let raw_power = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let flags = take_u8(bytes, &mut off)?;
-        let active = take_u8(bytes, &mut off)? != 0;
-        let uplink = take_u8(bytes, &mut off)? != 0;
-        let band_code = take_u8(bytes, &mut off)? as usize;
-        if band_code >= BANDS.len() {
-            return None;
-        }
-        let dish = take_str(bytes, &mut off)?;
-        let spacecraft = take_str(bytes, &mut off)?;
-        if !t.is_finite() {
-            return None;
-        }
-        let power = if flags & 1 != 0 {
-            if !raw_power.is_finite() {
-                return None;
-            }
-            Some(raw_power)
-        } else {
-            None
-        };
-        records.push(Record {
-            t,
-            dish,
-            spacecraft,
-            band: BANDS[band_code].to_string(),
-            uplink,
-            active,
-            power,
-        });
-    }
+pub fn parse_snapshot(bytes: &[u8]) -> Option<Snapshot> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let (epoch_unix, signals) = parse_xml(text)?;
+    let lsk = crate::archivar::embedded_lsk()?;
+    let epoch_tdb = lsk.unix_to_tdb(epoch_unix)?;
     Some(Snapshot {
         epoch_unix,
-        records,
+        records: records_at(epoch_tdb, signals),
     })
 }
 
 pub type SeriesRows = (Vec<(f64, f64, u32)>, Vec<String>);
 
 pub fn series_parse(bytes: &[u8]) -> Option<SeriesRows> {
-    let snapshot = parse_bin(bytes)?;
+    let snapshot = parse_snapshot(bytes)?;
     let mut rows = Vec::new();
     for r in &snapshot.records {
         let dir = if r.uplink { DIR_UP } else { DIR_DOWN };
@@ -377,23 +291,17 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_keeps_the_snapshot() {
-        let (epoch, signals) = parse_xml(SAMPLE).unwrap();
-        let records = records_at(epoch, signals);
-        let bytes = write_bin(epoch, &records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed.epoch_unix, epoch);
-        assert_eq!(parsed.records, records);
-        assert!(parse_bin(b"XX").is_none());
-        assert!(parse_bin(b"DSN1\x02").is_none());
+    fn raw_xml_keeps_the_snapshot() {
+        let parsed = parse_snapshot(SAMPLE.as_bytes()).unwrap();
+        assert_eq!(parsed.epoch_unix, 1790904871.0);
+        assert_eq!(parsed.records.len(), 5);
+        assert!(parse_snapshot(b"XX").is_none());
+        assert!(parse_snapshot(b"DSN1\x02").is_none());
     }
 
     #[test]
     fn series_projects_activity_and_power() {
-        let (epoch, signals) = parse_xml(SAMPLE).unwrap();
-        let records = records_at(epoch, signals);
-        let bytes = write_bin(epoch, &records);
-        let (rows, names) = series_parse(&bytes).unwrap();
+        let (rows, names) = series_parse(SAMPLE.as_bytes()).unwrap();
         assert_eq!(names.len(), 32);
         assert_eq!(
             names[component_of("X", DIR_DOWN, KIND_POWER) as usize],

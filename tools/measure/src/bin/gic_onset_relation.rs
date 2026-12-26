@@ -2,7 +2,7 @@ use omegaflow::archivar::bpa_gic;
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::fmi::{self, GicGrain};
 use omegaflow::archivar::geo::GeoRec;
-use omegaflow::archivar::mcon_event::{parse_bin as parse_mcon, unix_from_jd};
+use omegaflow::archivar::mcon_event::{parse_events as parse_mcon, unix_from_jd};
 use std::collections::BTreeMap;
 
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
@@ -10,10 +10,10 @@ const DAY_S: f64 = 86400.0;
 const HOUR: f64 = 3600.0;
 const PRE_S: f64 = 3600.0;
 fn default_mcon() -> &'static str {
-    omegaflow::temp_path("mcpherron_onsets.bin")
+    omegaflow::temp_path("mcpherron_onsets.zip")
 }
 const DEFAULT_GIC: &str = "space.fmi.fi/fmi_gic_1min_man_ascii";
-const DEFAULT_GIC2: &str = "transmission.bpa.gov/bpa_gic.bin";
+const DEFAULT_GIC2: &str = "transmission.bpa.gov/bpa_gic.txt";
 const SURROGATE_OFFSETS_H: [f64; 10] = [-24.0, -12.0, -6.0, -3.0, -1.0, 1.0, 3.0, 6.0, 12.0, 24.0];
 
 fn civil_from_days(z: i64) -> (i64, i64, i64) {
@@ -401,10 +401,10 @@ fn report_bpa_gic(gic2_arg: &str, epochs: &[f64], window_s: f64, control_s: f64)
             return;
         }
     };
-    let recs = match bpa_gic::parse_bin(&bytes) {
-        Some(r) => r,
-        None => {
-            println!("bpa_gic: bytes carry no BPAG records — the series stays pending");
+    let recs = match std::str::from_utf8(&bytes).ok().map(bpa_gic::parse_text) {
+        Some(r) if !r.is_empty() => r,
+        _ => {
+            println!("bpa_gic: bytes carry no BPA GIC rows — the series stays pending");
             return;
         }
     };
@@ -476,28 +476,14 @@ fn report_bpa_gic(gic2_arg: &str, epochs: &[f64], window_s: f64, control_s: f64)
 #[cfg(test)]
 mod tests {
     use super::*;
-    use omegaflow::archivar::mcon_event::{
-        MconEvent, PRES_ALL, REC_BYTES, encode_rec, write_header,
-    };
-
     fn synthetic_mcon() -> Vec<u8> {
-        let mut bin = Vec::new();
-        write_header(&mut bin, 2);
+        let mut table = String::from(
+            "jd_utc\tsml_nt\tamplitude_nt\tbay_decrease_nt\tbay_duration_min\tbay_width_min\n",
+        );
         for jd in [2439314.5f64, 2439315.5f64] {
-            let r = MconEvent {
-                present: PRES_ALL,
-                jd_utc: jd,
-                sml: -178.0,
-                amplitude: 163.0,
-                bay_decrease: 134.0,
-                bay_duration: 12.0,
-                bay_width: 36.0,
-            };
-            let mut buf = [0u8; REC_BYTES];
-            encode_rec(&mut buf, &r);
-            bin.extend_from_slice(&buf);
+            table.push_str(&format!("{jd}\t-178\t163\t134\t12\t36\n"));
         }
-        bin
+        table.into_bytes()
     }
 
     #[test]

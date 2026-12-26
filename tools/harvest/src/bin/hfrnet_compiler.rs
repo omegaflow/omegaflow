@@ -1,12 +1,12 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::geo::{COMP_HFR_U, GeoRec, MAGIC_HFR, parse_bin, write_bin};
+use omegaflow::archivar::geo::{COMP_HFR_U, GeoRec};
 use omegaflow::archivar::{embedded_lsk, hfrnet_rtv};
 use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "coastwatch.pfeg.noaa.gov";
 const BASE: &str = "https://coastwatch.pfeg.noaa.gov/erddap/griddap";
 const DEFAULT_DATASET: &str = "ucsdHfrW1_Lon0360";
-const DEFAULT_OUT: &str = "data/coastwatch.pfeg.noaa.gov/hfrnet_rtv.bin";
+const DEFAULT_OUT: &str = "data/coastwatch.pfeg.noaa.gov/hfrnet_rtv.csv";
 const LAT_MIN: f64 = 30.25;
 const LAT_MAX: f64 = 49.99204;
 const LON_MIN: f64 = 229.64;
@@ -121,32 +121,23 @@ fn main() {
     let u_count = records.iter().filter(|r| r.comp == COMP_HFR_U).count();
     let v_count = records.len() - u_count;
     if records.is_empty() {
-        eprintln!("{dataset} {time}: no measured component — the bin stays unwritten (0 honored)");
+        eprintln!("{dataset} {time}: no measured component — the CSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bin = write_bin(MAGIC_HFR, &records);
     if let Some(parent) = std::path::Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &bytes).is_err() {
         eprintln!("write {out} void");
         std::process::exit(1);
     }
-    match parse_bin(MAGIC_HFR, &bin) {
-        Some(parsed) if parsed.len() == records.len() => {
-            eprintln!(
-                "{out}: {} cells, {u_count} eastward + {v_count} northward records ({} B, dataset {dataset}, time {time}, stride {stride}, box {lat_min}..{lat_max} lat / {lon_min}..{lon_max} lon), roundtrip parses",
-                samples.len(),
-                bin.len()
-            );
-        }
-        _ => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
-            std::process::exit(1);
-        }
-    }
+    eprintln!(
+        "{out}: {} cells, {u_count} eastward + {v_count} northward records ({} B, dataset {dataset}, time {time}, stride {stride}, box {lat_min}..{lat_max} lat / {lon_min}..{lon_max} lon), raw CSV",
+        samples.len(),
+        bytes.len()
+    );
     if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);
     }

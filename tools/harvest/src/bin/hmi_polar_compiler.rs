@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsCompressedImage, FitsHeader};
-use omegaflow::hmi_polar::{parse_bin, write_bin};
+use omegaflow::hmi_polar::{parse_tsv, write_tsv};
 use omegaflow::json::{JsonVal, jnum, parse_json};
 use omegaflow::lsk::days_from_civil;
 
@@ -295,7 +295,7 @@ fn main() {
     let ci_mode = has_flag(&args, "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "hmi_polar.bin".to_string(),
+        None => "hmi_polar.tsv".to_string(),
     };
     let cache_dir = match arg_value(&args, "--cache-dir") {
         Some(v) => v,
@@ -373,17 +373,23 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = match write_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!(
                 "{out}: {} records, roundtrip parses ({} B)",
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
         None => {

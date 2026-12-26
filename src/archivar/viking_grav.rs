@@ -1,5 +1,4 @@
 use crate::archivar::FieldConfig;
-use crate::archivar::pds3_table::parse_table;
 
 pub const COMP_LATITUDE: u32 = 0;
 pub const COMP_LONGITUDE: u32 = 1;
@@ -58,67 +57,114 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
     out
 }
 
-pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let table = parse_table(bytes)?;
+pub fn write_tsv(columns: &[String], rows: &[Vec<Option<f64>>]) -> Option<String> {
+    if columns.is_empty() || rows.is_empty() {
+        return None;
+    }
+    let mut out = columns.join("\t");
+    out.push('\n');
+    for row in rows {
+        if row.len() != columns.len() {
+            return None;
+        }
+        for (i, v) in row.iter().enumerate() {
+            if i > 0 {
+                out.push('\t');
+            }
+            if let Some(x) = v {
+                if !x.is_finite() {
+                    return None;
+                }
+                out.push_str(&format!("{x:.17e}"));
+            }
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
+pub fn parse_tsv(text: &str) -> Option<Vec<Vec<Option<f64>>>> {
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    let names: Vec<&str> = header.trim_end_matches('\r').split('\t').collect();
+    if names.is_empty() || !names.iter().any(|n| comp_of_column(n).is_some()) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for line in lines {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != names.len() {
+            return None;
+        }
+        let mut row = Vec::with_capacity(cells.len());
+        for cell in cells {
+            let t = cell.trim();
+            if t.is_empty() {
+                row.push(None);
+            } else {
+                let v = t.parse::<f64>().ok()?;
+                if !v.is_finite() {
+                    return None;
+                }
+                row.push(Some(v));
+            }
+        }
+        out.push(row);
+    }
+    if out.is_empty() { None } else { Some(out) }
+}
+
+pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    let names: Vec<String> = header
+        .trim_end_matches('\r')
+        .split('\t')
+        .map(str::to_string)
+        .collect();
     let lsk = crate::archivar::embedded_lsk()?;
     let tdb = crate::archivar::parse_iso_tdb(VIKING_GRAV_DECLARED_CATALOG_EPOCH_ISO, &lsk)?;
+    let rows = parse_tsv(text)?;
     let mut out = Vec::new();
-    for row in &table.rows {
-        for (ci, c) in table.columns.iter().enumerate() {
-            let Some(comp) = comp_of_column(&c.name) else {
+    for row in &rows {
+        for (ci, name) in names.iter().enumerate() {
+            let Some(comp) = comp_of_column(name) else {
                 continue;
             };
-            if let Some(v) = row.values.get(ci).copied().flatten() {
-                out.push((tdb, v, comp));
+            if let Some(Some(v)) = row.get(ci) {
+                out.push((tdb, *v, comp));
             }
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::archivar::pds3_table::{Pds3Table, TableColumn, TableRow};
 
-    fn column(name: &str, unit: &str, start_byte: usize, bytes: usize) -> TableColumn {
-        TableColumn {
-            name: name.to_string(),
-            unit: Some(unit.to_string()),
-            data_type: Some("REAL".to_string()),
-            missing_constant: None,
-            sampling_name: String::new(),
-            sampling_unit: String::new(),
-            sampling_min: None,
-            sampling_max: None,
-            start_byte,
-            bytes,
-        }
-    }
-
-    fn fixture() -> Pds3Table {
-        Pds3Table {
-            columns: vec![
-                column("LATITUDE", "DEGREES", 1, 8),
-                column("LONGITUDE", "DEGREES", 11, 9),
-                column("ACCELERATION", "MM/(SEC^2)", 22, 7),
-                column("ALTITUDE", "KILOMETERS", 31, 9),
-            ],
-            rows: vec![
-                TableRow {
-                    values: vec![Some(12.5), Some(310.25), Some(-140.5), Some(1500.0)],
-                },
-                TableRow {
-                    values: vec![Some(-3.0), Some(-180.0), None, Some(200.0)],
-                },
-            ],
-        }
+    fn fixture() -> String {
+        let columns = vec![
+            "LATITUDE".to_string(),
+            "LONGITUDE".to_string(),
+            "ACCELERATION".to_string(),
+            "ALTITUDE".to_string(),
+        ];
+        let rows = vec![
+            vec![Some(12.5), Some(310.25), Some(-140.5), Some(1500.0)],
+            vec![Some(-3.0), Some(-180.0), None, Some(200.0)],
+        ];
+        write_tsv(&columns, &rows).unwrap()
     }
 
     #[test]
     fn each_present_cell_folds_onto_the_declared_catalog_epoch() {
-        let bin = crate::archivar::pds3_table::pack(&fixture());
-        let series = parse_series(&bin).expect("the packed table reads back");
+        let text = fixture();
+        let series = parse_series(&text).expect("the TSV table reads back");
         let lsk = crate::archivar::embedded_lsk().unwrap();
         let tdb =
             crate::archivar::parse_iso_tdb(VIKING_GRAV_DECLARED_CATALOG_EPOCH_ISO, &lsk).unwrap();
@@ -134,8 +180,8 @@ mod tests {
 
     #[test]
     fn an_absent_cell_stays_absent() {
-        let bin = crate::archivar::pds3_table::pack(&fixture());
-        let series = parse_series(&bin).unwrap();
+        let text = fixture();
+        let series = parse_series(&text).unwrap();
         assert_eq!(
             series
                 .iter()
@@ -147,7 +193,8 @@ mod tests {
 
     #[test]
     fn a_foreign_asset_is_void() {
-        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series("XXXX").is_none());
+        assert!(parse_tsv("P3FW").is_none());
     }
 
     #[test]

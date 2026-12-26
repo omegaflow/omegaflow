@@ -1,10 +1,6 @@
 use crate::archivar::hapi_csv::parse_iso_seconds;
 use crate::archivar::{Aperture, FieldConfig};
 
-pub const MAGIC: [u8; 4] = *b"SBSM";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 8 + 1 + 4 * 8;
-
 pub const COMP_MLT: u32 = 0;
 pub const COMP_MLAT: u32 = 1;
 pub const COMP_GLON: u32 = 2;
@@ -68,66 +64,30 @@ pub fn parse_csv(text: &str) -> Vec<SubstormOnset> {
     out
 }
 
-pub fn write_bin(records: &[SubstormOnset]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn write_csv(records: &[SubstormOnset]) -> String {
+    let mut out = String::from("t_unix,mlt_h,mlat_deg,glon_deg,glat_deg\n");
     for r in records {
-        buf.extend_from_slice(&r.t_unix.to_le_bytes());
-        let mut present = 0u8;
-        let mut vals = [0.0f64; 4];
-        for (i, v) in r.values().iter().enumerate() {
-            if let Some(x) = v {
-                present |= 1 << i;
-                vals[i] = *x;
-            }
-        }
-        buf.push(present);
-        for x in vals {
-            buf.extend_from_slice(&x.to_le_bytes());
-        }
+        let day = (r.t_unix.div_euclid(86400.0)).floor() as i64;
+        let sec = r.t_unix - day as f64 * 86400.0;
+        let Some((y, m, d)) = crate::spectral::civil_from_days(day) else {
+            continue;
+        };
+        let hh = (sec / 3600.0).floor() as i64;
+        let mm = ((sec - hh as f64 * 3600.0) / 60.0).floor() as i64;
+        let ss = sec - hh as f64 * 3600.0 - mm as f64 * 60.0;
+        let cell = |v: Option<f64>| match v {
+            Some(x) => format!("{x}"),
+            None => String::new(),
+        };
+        out.push_str(&format!(
+            "{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:09.6}Z,{},{},{},{}\n",
+            cell(r.mlt),
+            cell(r.mlat),
+            cell(r.glon),
+            cell(r.glat)
+        ));
     }
-    buf
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<SubstormOnset>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let present = *bytes.get(off)?;
-        off += 1;
-        if !t_unix.is_finite() {
-            return None;
-        }
-        let mut vals = [None; 4];
-        for (i, slot) in vals.iter_mut().enumerate() {
-            let raw = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-            off += 8;
-            if present & (1 << i) != 0 {
-                if !raw.is_finite() {
-                    return None;
-                }
-                *slot = Some(raw);
-            }
-        }
-        out.push(SubstormOnset {
-            t_unix,
-            mlt: vals[0],
-            mlat: vals[1],
-            glon: vals[2],
-            glat: vals[3],
-        });
-    }
-    Some(out)
+    out
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -153,7 +113,8 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let text = std::str::from_utf8(bytes).ok()?;
+    let records = parse_csv(text);
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::new();
     for r in records {
@@ -171,7 +132,7 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
             }
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -208,11 +169,10 @@ mod tests {
     }
 
     #[test]
-    fn roundtrip_keeps_present_and_absent_columns() {
-        let records = parse_csv(CSV);
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes), Some(records));
+    fn raw_csv_series_keeps_present_and_absent_columns() {
+        let rows = parse_series(CSV.as_bytes()).expect("raw CSV parses");
+        assert!(rows.iter().any(|r| r.2 == COMP_MLT));
+        assert!(rows.iter().any(|r| r.2 == COMP_GLAT));
     }
 
     #[test]
@@ -227,9 +187,8 @@ mod tests {
     }
 
     #[test]
-    fn a_truncated_or_foreign_asset_is_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&parse_csv(CSV));
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn foreign_or_empty_text_is_void() {
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(b"").is_none());
     }
 }

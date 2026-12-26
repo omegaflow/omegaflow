@@ -1,4 +1,3 @@
-use omegaflow::archivar::aia::MAGIC;
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::{JsonVal, parse_json};
 use omegaflow::cdn::keep_local;
@@ -127,13 +126,9 @@ fn write_aia(
     if records.is_empty() {
         return Err("no DATAMEAN record — the bin stays unwritten (0 honored)".into());
     }
-    let mut buf = Vec::with_capacity(8 + records.len() * 20);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
+    let mut buf = String::from("tdb,value,component\n");
     for (t, v, c) in records.iter() {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&v.to_le_bytes());
-        buf.extend_from_slice(&c.to_le_bytes());
+        buf.push_str(&format!("{t},{v},{c}\n"));
     }
     std::fs::write(out_path, &buf).map_err(|e| format!("write {out_path} returned void: {e}"))?;
     eprintln!(

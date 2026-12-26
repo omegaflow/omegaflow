@@ -22,7 +22,7 @@ fn month_mean(bucket: BTreeMap<Month, (f64, u32)>) -> BTreeMap<Month, f64> {
 
 pub fn months_from_bin(path: &str) -> Result<BTreeMap<Month, f64>, String> {
     let bytes = fs::read(path).map_err(|e| format!("read {path} returned void: {e}"))?;
-    let rows = f107::parse_bin(&bytes).ok_or_else(|| format!("{path} does not parse as F107"))?;
+    let rows = f107::parse_days(&bytes).ok_or_else(|| format!("{path} does not parse as F107"))?;
     let mut bucket: BTreeMap<Month, (f64, u32)> = BTreeMap::new();
     for (day, value) in rows {
         if !value.is_finite() {

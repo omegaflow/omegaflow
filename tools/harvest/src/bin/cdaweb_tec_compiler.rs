@@ -1,12 +1,12 @@
+use omegaflow::archivar::cdaweb_tec::{CdawebTecRecord, parse_tsv, parse_series, write_tsv};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdf::{CdfFile, value_present};
 use omegaflow::cdn::keep_local;
 
-const MAGIC: &[u8; 4] = b"CTEC";
 const FIELDS: usize = 4;
 const NETLOC: &str = "cdaweb.gsfc.nasa.gov";
-const OUT_PATH: &str = "cdaweb_tec.bin";
+const OUT_PATH: &str = "cdaweb_tec.tsv";
 const COMPILER: &str = "tools/harvest/src/bin/cdaweb_tec_compiler.rs";
 const TTL_S: f64 = 86400.0;
 const CADENCE_S: f64 = 900.0;
@@ -89,34 +89,15 @@ fn probe(path: &str) {
     }
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+fn to_records(records: &[[f64; FIELDS]]) -> Option<Vec<CdawebTecRecord>> {
+    let mut out = Vec::with_capacity(records.len());
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
+        out.push(CdawebTecRecord {
+            lat: r[0],
+            lon: r[1],
+            tec_tecu: r[2],
+            t_unix: r[3],
+        });
     }
     Some(out)
 }
@@ -224,11 +205,18 @@ fn finish(mut records: Vec<[f64; FIELDS]>, out: &str, origin: Option<&str>) {
             .then(a[2].total_cmp(&b[2]))
     });
 
-    let bytes_out = write_bin(&records);
+    let Some(t_records) = to_records(&records) else {
+        eprintln!("record conversion void — the TSV stays unwritten");
+        std::process::exit(1);
+    };
+    let Some(text) = write_tsv(&t_records) else {
+        eprintln!("a record is not finite — the TSV stays unwritten");
+        std::process::exit(1);
+    };
     if let Some(parent) = std::path::Path::new(out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(out, &bytes_out).is_err() {
+    if std::fs::write(out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
@@ -249,22 +237,15 @@ fn finish(mut records: Vec<[f64; FIELDS]>, out: &str, origin: Option<&str>) {
     );
     eprintln!(
         "  records {} bytes, sha256 {}",
-        bytes_out.len(),
-        sha256_hex(&bytes_out)
+        text.len(),
+        sha256_hex(text.as_bytes())
     );
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
+    match (parse_tsv(&text), parse_series(&text)) {
+        (Some(parsed), Some(series)) if parsed == t_records && !series.is_empty() => {
+            eprintln!("  roundtrip: {} records parse, identical ({} series)", parsed.len(), series.len());
         }
-        Some(parsed) => {
-            eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("  roundtrip parse void — the TSV stays unverified");
             std::process::exit(1);
         }
     }
@@ -278,7 +259,7 @@ fn finish(mut records: Vec<[f64; FIELDS]>, out: &str, origin: Option<&str>) {
         println!("origin {src}");
     }
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(text.as_bytes()));
     println!("format cdaweb_tec");
     println!("ttl {}", TTL_S as u64);
     println!("cmap .");
@@ -342,23 +323,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
+    fn tsv_roundtrip_preserves_records() {
         let records = vec![
-            [87.5, -180.0, 3.9, 1_602_633_600.0],
-            [85.0, -175.0, 12.5, 1_602_634_500.0],
+            CdawebTecRecord {
+                lat: 87.5,
+                lon: -180.0,
+                tec_tecu: 3.9,
+                t_unix: 1_602_633_600.0,
+            },
+            CdawebTecRecord {
+                lat: 85.0,
+                lon: -175.0,
+                tec_tecu: 12.5,
+                t_unix: 1_602_634_500.0,
+            },
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(&text), Some(records));
     }
 
     #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"TECU").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn parse_tsv_rejects_foreign_text() {
+        assert!(parse_tsv("XXXX").is_none());
+        assert!(parse_tsv("TECU").is_none());
     }
 
     #[test]

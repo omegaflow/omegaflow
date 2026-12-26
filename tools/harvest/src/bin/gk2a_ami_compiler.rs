@@ -1,3 +1,4 @@
+use omegaflow::archivar::gk2a_ami::{AmiGranule, parse_tsv, write_tsv};
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{
     Endian, Hdf5Attribute, Hdf5Datatype, Hdf5File, Hdf5Object, decode_f32, decode_f64,
@@ -536,49 +537,47 @@ fn decode_rec(buf: &[u8]) -> Option<Granule> {
     })
 }
 
+fn to_ami(g: &Granule) -> AmiGranule {
+    AmiGranule {
+        t: g.t,
+        band_id: g.band_id,
+        calib: g.calib,
+        band_wavelength: g.band_wavelength,
+        esun: g.esun,
+        kappa0: g.kappa0,
+        center_lat: g.center_lat,
+        center_lon: g.center_lon,
+        rad_mean: g.rad_mean,
+        rad_std: g.rad_std,
+        rad_min: g.rad_min,
+        rad_max: g.rad_max,
+        valid: g.valid,
+        total: g.total,
+    }
+}
+
 fn write_asset(records: &[Granule], out_path: &str) -> Result<usize, String> {
-    let file = std::fs::File::create(out_path).map_err(|e| format!("create {out_path}: {e}"))?;
-    let mut out = BufWriter::new(file);
-    let mut hdr = Vec::with_capacity(HDR_LEN);
-    hdr.extend_from_slice(&MAGIC);
-    hdr.push(VERSION);
-    hdr.extend_from_slice(&[0u8; 3]);
-    hdr.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    out.write_all(&hdr)
-        .map_err(|e| format!("write {out_path}: {e}"))?;
-    let mut rec = [0u8; REC_BYTES];
-    for r in records {
-        encode_rec(&mut rec, r);
-        out.write_all(&rec)
-            .map_err(|e| format!("write {out_path}: {e}"))?;
-    }
-    out.flush().map_err(|e| format!("flush {out_path}: {e}"))?;
-    let expect = HDR_LEN + records.len() * REC_BYTES;
-    let actual = std::fs::metadata(out_path)
-        .map_err(|e| format!("stat {out_path}: {e}"))?
-        .len() as usize;
-    if actual != expect {
-        return Err(format!(
-            "{out_path}: {actual} B written, {expect} expected — the asset stays unwritten"
-        ));
-    }
-    Ok(expect)
+    let rows: Vec<AmiGranule> = records.iter().map(to_ami).collect();
+    let text = write_tsv(&rows).ok_or_else(|| format!("{out_path}: TSV write returned void"))?;
+    std::fs::write(out_path, &text).map_err(|e| format!("write {out_path}: {e}"))?;
+    Ok(text.len())
 }
 
 fn verify_asset(out_path: &str, records: &[Granule]) -> Result<(), String> {
     let bytes = std::fs::read(out_path).map_err(|e| format!("read {out_path}: {e}"))?;
-    if bytes.len() < HDR_LEN || bytes[0..4] != MAGIC {
-        return Err(format!("{out_path}: magic absent — the asset stays unread"));
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| "count unread")?) as usize;
-    if n != records.len() {
+    let text = std::str::from_utf8(&bytes).map_err(|_| format!("{out_path}: TSV stays unread"))?;
+    let parsed = parse_tsv(text.as_bytes()).ok_or_else(|| format!("{out_path}: TSV parse void"))?;
+    if parsed.len() != records.len() {
         return Err(format!(
-            "{out_path}: {n} records, {} expected",
+            "{out_path}: {} records, {} expected",
+            parsed.len(),
             records.len()
         ));
     }
-    let last = decode_rec(&bytes[bytes.len() - REC_BYTES..])
-        .ok_or_else(|| format!("{out_path}: last record stays unread"))?;
+    let last = match parsed.last() {
+        Some(g) => g,
+        None => return Err(format!("{out_path}: no record parses")),
+    };
     eprintln!(
         "last granule: t {:.1} band {} wavelength {:.4} um center ({:.3}, {:.3}) deg mean {:.4} W m-2 sr-1 um-1",
         last.t, last.band_id, last.band_wavelength, last.center_lat, last.center_lon, last.rad_mean
@@ -803,7 +802,7 @@ fn main() {
     let ci_mode = has_flag(&args, "--ci-mode");
     let out_path = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "gk2a_ami_rad.bin".to_string(),
+        None => "gk2a_ami_rad.tsv".to_string(),
     };
     let input = arg_value(&args, "--input");
     let url = arg_value(&args, "--url");
@@ -824,7 +823,7 @@ fn main() {
         },
         (None, None) => {
             eprintln!(
-                "usage: gk2a_ami_compiler (--input <granule.nc> | --url <https url>) --out <gk2a_ami_rad.bin> [--ci-mode] [--probe]"
+                "usage: gk2a_ami_compiler (--input <granule.nc> | --url <https url>) --out <gk2a_ami_rad.tsv> [--ci-mode] [--probe]"
             );
             std::process::exit(1);
         }
@@ -876,9 +875,8 @@ fn main() {
         std::process::exit(1);
     }
     eprintln!(
-        "{}: 1 record, {} B -> {}",
+        "{}: 1 record -> {}",
         out_path,
-        HDR_LEN + REC_BYTES,
         out_path
     );
     if ci_mode && !keep_local(CDN_TAG, &out_path) {

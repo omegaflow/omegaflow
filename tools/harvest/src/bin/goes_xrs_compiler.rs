@@ -1,4 +1,5 @@
-use omegaflow::archivar::goes::{COMP_XRSA, COMP_XRSB, parse_bin, write_bin};
+use omegaflow::archivar::goes::{COMP_XRSA, COMP_XRSB, parse_tsv};
+use omegaflow::archivar::series_tsv;
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5File, decode_f32, decode_f64};
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
@@ -410,27 +411,35 @@ fn main() {
     }
     raw.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
     if raw.is_empty() {
-        eprintln!("{}: no records — the bin stays unwritten (0 honored)", out);
+        eprintln!("{}: no records — the TSV stays unwritten (0 honored)", out);
         std::process::exit(1);
     }
+    let Some(text) = series_tsv::write_triples(&raw) else {
+        eprintln!("{}: a record is not finite — the TSV stays unwritten", out);
+        std::process::exit(1);
+    };
     eprintln!(
         "{}: {} records ({}), {} B",
         out,
         raw.len(),
         decimate_label,
-        raw.len() * 20 + 8
+        text.len()
     );
-    let bytes = write_bin(&raw);
-    if std::fs::write(&out, &bytes).is_err() {
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(&text) {
         Some(parsed) => {
             eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
         }
         None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+            eprintln!("{}: roundtrip parse void — the TSV stays unverified", out);
             std::process::exit(1);
         }
     }

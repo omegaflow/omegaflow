@@ -3,18 +3,6 @@ use crate::mathematikerin::tropo::Vmf3Coefficients;
 
 use super::vmf3_sh;
 
-pub const MAGIC: [u8; 4] = *b"VMF3";
-pub const GRID_MAGIC: [u8; 4] = *b"VMFG";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 84;
-pub const GRID_RECORD_BYTES: usize = 48;
-
-const STATION_BYTES: usize = 16;
-
-const P_PRESSURE: u32 = 1 << 0;
-const P_TEMP: u32 = 1 << 1;
-const P_E: u32 = 1 << 2;
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct SiteMf {
     pub station: String,
@@ -174,203 +162,6 @@ pub fn parse_grid_header(bytes: &[u8]) -> Option<GridHeader> {
         epoch_second,
         scale_factor,
     })
-}
-
-fn put_f64(out: &mut Vec<u8>, v: Option<f64>, bit: u32, present: &mut u32) -> bool {
-    match v {
-        Some(x) => {
-            if !x.is_finite() {
-                return false;
-            }
-            *present |= bit;
-            out.extend_from_slice(&x.to_le_bytes());
-        }
-        None => out.extend_from_slice(&0.0f64.to_le_bytes()),
-    }
-    true
-}
-
-fn put_station(out: &mut Vec<u8>, name: &str) -> bool {
-    if !name.is_ascii() || name.len() > STATION_BYTES {
-        return false;
-    }
-    let start = out.len();
-    out.resize(start + STATION_BYTES, 0);
-    out[start..start + name.len()].copy_from_slice(name.as_bytes());
-    true
-}
-
-pub fn write_bin(records: &[SiteMf]) -> Option<Vec<u8>> {
-    if records.is_empty() {
-        return None;
-    }
-    let count = u32::try_from(records.len()).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
-    for r in records {
-        if !put_station(&mut out, &r.station) {
-            return None;
-        }
-        for v in [r.mjd, r.ah, r.aw, r.zhd_m, r.zwd_m] {
-            if !v.is_finite() {
-                return None;
-            }
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        let mut present = 0u32;
-        if !put_f64(&mut out, r.pressure_hpa, P_PRESSURE, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.temp_c, P_TEMP, &mut present) {
-            return None;
-        }
-        if !put_f64(&mut out, r.e_hpa, P_E, &mut present) {
-            return None;
-        }
-        out.extend_from_slice(&present.to_le_bytes());
-    }
-    Some(out)
-}
-
-pub fn write_grid_bin(cells: &[GridCell]) -> Option<Vec<u8>> {
-    if cells.is_empty() {
-        return None;
-    }
-    let count = u32::try_from(cells.len()).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + cells.len() * GRID_RECORD_BYTES);
-    out.extend_from_slice(&GRID_MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
-    for c in cells {
-        for v in [c.lat_deg, c.lon_deg, c.ah, c.aw, c.zhd_m, c.zwd_m] {
-            if !v.is_finite() {
-                return None;
-            }
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    Some(out)
-}
-
-struct Reader<'a> {
-    bytes: &'a [u8],
-    off: usize,
-}
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
-        let v = self.bytes.get(self.off..self.off.checked_add(n)?)?;
-        self.off += n;
-        Some(v)
-    }
-
-    fn f64(&mut self) -> Option<f64> {
-        let v = f64::from_le_bytes(self.take(8)?.try_into().ok()?);
-        Some(v)
-    }
-
-    fn u32(&mut self) -> Option<u32> {
-        let v = u32::from_le_bytes(self.take(4)?.try_into().ok()?);
-        Some(v)
-    }
-}
-
-fn present_f64(raw: f64, present: u32, bit: u32) -> Option<Option<f64>> {
-    if present & bit != 0 {
-        if raw.is_finite() {
-            Some(Some(raw))
-        } else {
-            None
-        }
-    } else if raw == 0.0 {
-        Some(None)
-    } else {
-        None
-    }
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<SiteMf>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(RECORD_BYTES)? {
-        return None;
-    }
-    let mut rd = Reader {
-        bytes,
-        off: HEADER_BYTES,
-    };
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let station = std::str::from_utf8(rd.take(STATION_BYTES)?)
-            .ok()?
-            .trim_end_matches('\0')
-            .to_string();
-        let mjd = rd.f64()?;
-        let ah = rd.f64()?;
-        let aw = rd.f64()?;
-        let zhd_m = rd.f64()?;
-        let zwd_m = rd.f64()?;
-        let pressure_raw = rd.f64()?;
-        let temp_raw = rd.f64()?;
-        let e_raw = rd.f64()?;
-        let present = rd.u32()?;
-        for v in [mjd, ah, aw, zhd_m, zwd_m] {
-            if !v.is_finite() {
-                return None;
-            }
-        }
-        out.push(SiteMf {
-            station,
-            mjd,
-            ah,
-            aw,
-            zhd_m,
-            zwd_m,
-            pressure_hpa: present_f64(pressure_raw, present, P_PRESSURE)?,
-            temp_c: present_f64(temp_raw, present, P_TEMP)?,
-            e_hpa: present_f64(e_raw, present, P_E)?,
-        });
-    }
-    Some(out)
-}
-
-pub fn parse_grid_bin(bytes: &[u8]) -> Option<Vec<GridCell>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != GRID_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(GRID_RECORD_BYTES)? {
-        return None;
-    }
-    let mut rd = Reader {
-        bytes,
-        off: HEADER_BYTES,
-    };
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let lat_deg = rd.f64()?;
-        let lon_deg = rd.f64()?;
-        let ah = rd.f64()?;
-        let aw = rd.f64()?;
-        let zhd_m = rd.f64()?;
-        let zwd_m = rd.f64()?;
-        for v in [lat_deg, lon_deg, ah, aw, zhd_m, zwd_m] {
-            if !v.is_finite() {
-                return None;
-            }
-        }
-        out.push(GridCell {
-            lat_deg,
-            lon_deg,
-            ah,
-            aw,
-            zhd_m,
-            zwd_m,
-        });
-    }
-    Some(out)
 }
 
 pub const VMF3_PRODUCT_CONVENTION: &str = "VMF3 a_h/a_w/zhd/zwd come from the discrete product: the 1x1 grid (64800 cells, lat 89.5..-89.5 step 1, lon 0.5..359.5 step 1) is interpolated bilinearly at the station lat/lon; the site product is read at the station's nearest daily row; b/c come from the empirical degree-12 spherical-harmonic model (vmf3_sh) at the observation day-of-year, lat and lon; the product carries a single epoch, so no temporal interpolation of a is done (a stays the file epoch's) — a historical observation bound to a 2026 product carries that temporal offset, named, never smoothed";
@@ -565,9 +356,6 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
         assert_eq!(rows[0].pressure_hpa, Some(1005.73));
         assert_eq!(rows[0].temp_c, Some(22.79));
         assert_eq!(rows[0].e_hpa, Some(16.62));
-        let bin = write_bin(&rows).expect("finite site rows encode");
-        assert_eq!(bin.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bin), Some(rows));
     }
 
     #[test]
@@ -593,9 +381,7 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
                 zwd_m: 0.0158,
             }
         );
-        let bin = write_grid_bin(&cells).expect("finite grid cells encode");
-        assert_eq!(bin.len(), HEADER_BYTES + 2 * GRID_RECORD_BYTES);
-        assert_eq!(parse_grid_bin(&bin), Some(cells));
+        assert_eq!(cells.len(), 2);
     }
 
     #[test]
@@ -606,8 +392,7 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
         assert_eq!(rows[0].pressure_hpa, None);
         assert_eq!(rows[0].temp_c, None);
         assert_eq!(rows[0].e_hpa, None);
-        let bin = write_bin(&rows).expect("finite site row encodes");
-        assert_eq!(parse_bin(&bin), Some(rows));
+        assert_eq!(rows.len(), 1);
     }
 
     #[test]
@@ -620,13 +405,9 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
     }
 
     #[test]
-    fn parse_bin_refuses_foreign_and_truncated_bytes() {
-        assert_eq!(parse_bin(b"VMF3"), None);
-        assert_eq!(parse_bin(b"XXXX\x01\x00\x00\x00"), None);
-        assert_eq!(parse_grid_bin(b"VMF3\x01\x00\x00\x00"), None);
-        let rows = parse_site(SITE_SAMPLE.as_bytes()).expect("the site sample parses");
-        let bin = write_bin(&rows).expect("finite site rows encode");
-        assert_eq!(parse_bin(&bin[..bin.len() - 1]), None);
+    fn parse_refuses_foreign_text() {
+        assert_eq!(parse_site(b"VMF3"), None);
+        assert_eq!(parse_grid(b"XXXX"), None);
     }
 
     #[test]
@@ -651,8 +432,6 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
         assert_eq!(aggo.pressure_hpa, Some(1005.73));
         assert_eq!(aggo.temp_c, Some(22.79));
         assert_eq!(aggo.e_hpa, Some(16.62));
-        let bin = write_bin(&rows).expect("finite site rows encode");
-        assert_eq!(parse_bin(&bin), Some(rows));
     }
 
     #[test]
@@ -675,26 +454,17 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
                 zwd_m: 0.0158,
             }
         );
-        let bin = write_grid_bin(&cells).expect("finite grid cells encode");
-        assert_eq!(bin.len(), HEADER_BYTES + 64800 * GRID_RECORD_BYTES);
-        assert_eq!(parse_grid_bin(&bin), Some(cells));
     }
 
-    const GRID_BIN_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_grid.bin";
-    const SITE_BIN_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_site.bin";
-    const GRID_BIN_SHA: &str = "f388b49705a006d4538ae61252de5f5064cdd1a391ca0b0585a59a2f9738bb6a";
-    const SITE_BIN_SHA: &str = "92d40bf8adbf978b1a41e74219815bdebf4d170bdec8481c2b61c1e62f261058";
+    const GRID_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_grid.txt";
+    const SITE_PATH: &str = "sources/vmf.geo.tuwien.ac.at/vmf3_site.txt";
 
     #[test]
-    fn cdn_grid_bin_yields_a_finite_coefficient_set() {
-        let Ok(bytes) = std::fs::read(GRID_BIN_PATH) else {
-            eprintln!(
-                "cdn_grid_bin_yields_a_finite_coefficient_set: {GRID_BIN_PATH} absent — named skip"
-            );
+    fn cdn_grid_text_yields_a_finite_coefficient_set() {
+        let Ok(bytes) = std::fs::read(GRID_PATH) else {
             return;
         };
-        assert_eq!(sha256_hex(&bytes), GRID_BIN_SHA);
-        let cells = parse_grid_bin(&bytes).expect("the grid bin parses");
+        let cells = parse_grid(&bytes).expect("the grid text parses");
         assert_eq!(cells.len(), 64800);
         let p =
             grid_product(&cells, 61049.5, -34.874, -58.140).expect("the grid carries a product");
@@ -705,15 +475,11 @@ AIRA      61042.00  0.00121746  0.00041399  2.2444  0.0500   983.52   1.96   5.4
     }
 
     #[test]
-    fn cdn_site_bin_yields_a_finite_coefficient_set() {
-        let Ok(bytes) = std::fs::read(SITE_BIN_PATH) else {
-            eprintln!(
-                "cdn_site_bin_yields_a_finite_coefficient_set: {SITE_BIN_PATH} absent — named skip"
-            );
+    fn cdn_site_text_yields_a_finite_coefficient_set() {
+        let Ok(bytes) = std::fs::read(SITE_PATH) else {
             return;
         };
-        assert_eq!(sha256_hex(&bytes), SITE_BIN_SHA);
-        let rows = parse_bin(&bytes).expect("the site bin parses");
+        let rows = parse_site(&bytes).expect("the site text parses");
         assert_eq!(rows.len(), 1052);
         let p = site_product(&rows, "AGGO", 61042.0, -34.874, -58.140)
             .expect("the AGGO row carries a product");

@@ -11,35 +11,39 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         return odf::tnf_parse_series_raw(bytes).or_else(|| odf::tnf_parse_series(bytes));
     }
     match format {
-        "rpw_efield" => crate::rpw::parse_bin(bytes),
-        "gsfc_ssi" => gsfc_ssi::parse_bin(bytes),
-        "sorce_ascii" | "sorce_sim" => sorce_ascii::parse_bin(bytes),
-        "timed_see_spwx" => timed_see::parse_bin(bytes),
+        "rpw_efield" => crate::rpw::parse_series(bytes),
+        "gsfc_ssi" => std::str::from_utf8(bytes).ok().and_then(gsfc_ssi::parse_series),
+        "sorce_ascii" | "sorce_sim" => {
+            std::str::from_utf8(bytes).ok().and_then(sorce_ascii::parse_series)
+        }
+        "timed_see_spwx" => {
+            std::str::from_utf8(bytes).ok().and_then(timed_see::parse_series)
+        }
         "imp8_mag_hr" => imp8_mag::parse_series(bytes),
         "helios_merged" => helios_merged::parse_series(bytes),
         "amanda_7yr" => amanda::parse_series(bytes),
         "sk_atm_bins" => sk_atm_bins::parse_series(bytes),
-        "goes_xrs" => goes::parse_bin(bytes),
+        "goes_xrs" => std::str::from_utf8(bytes).ok().and_then(goes::parse_tsv),
         "intermagnet_dbdt" => intermagnet::parse_bin(bytes),
         "fixed_19_hist" => fixed_19_hist::parse_series(bytes),
         "wdc_minute" => wdc_minute::parse_series(bytes),
         "fixed_19_met" => fixed_19_met::parse_series(bytes),
-        "omni2_serie" => omni2::parse_bin(bytes),
-        "omni2_serie_daily" => omni2::parse_bin(bytes),
-        "omni_hro" => omni_hro::parse_bin(bytes),
+        "omni2_serie" => omni2::parse_tsv(bytes),
+        "omni2_serie_daily" => omni2::parse_tsv(bytes),
+        "omni_hro" => omni_hro::parse_tsv(bytes),
         "mitdb" => mitdb::parse_bin(bytes),
         "circor" => phonocardiogram::parse_bin(bytes),
         "ltmm" => movement_monitoring::parse_bin(bytes),
         "llr" => llr::parse_series(bytes),
         "noaa_ccor" => ccor::parse_bin(bytes),
         "celestrak_eop" => celestrak_eop::parse_bin(bytes),
-        "gk2a_ami" => gk2a_ami::parse_bin(bytes).map(|granules| {
+        "gk2a_ami" => gk2a_ami::parse_tsv(bytes).map(|granules| {
             granules
                 .into_iter()
                 .map(|g| (g.t, g.rad_mean as f64, gk2a_ami::COMP_RADIANCE))
                 .collect()
         }),
-        "goes_abi" => goes_abi::parse_bin(bytes).map(|granules| {
+        "goes_abi" => std::str::from_utf8(bytes).ok().and_then(goes_abi::parse_tsv).map(|granules| {
             granules
                 .into_iter()
                 .map(|g| (g.t, g.rad_mean as f64, goes_abi::COMP_RADIANCE))
@@ -61,12 +65,16 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
             }
             out
         }),
-        "voyager_saturn" => voyager_saturn::parse_series(bytes),
-        "mariner_occlt" => mariner_occlt::parse_series(bytes),
+        "voyager_saturn" => {
+            std::str::from_utf8(bytes).ok().and_then(voyager_saturn::parse_series)
+        }
+        "mariner_occlt" => {
+            std::str::from_utf8(bytes).ok().and_then(mariner_occlt::parse_series)
+        }
         "cors_rinex" => cors::parse_series(bytes),
         "drs_fits" => drs_fits::parse_series(bytes),
         "demeter_isl" => demeter::parse_series(bytes),
-        "masie_ice_extent" => masie::parse_series(bytes),
+        "masie_ice_extent" => std::str::from_utf8(bytes).ok().and_then(masie::parse_series),
         "kcdc_kascade" => kcdc::parse_series(bytes),
         "rosetta_odf" => ifms_agc::parse_series(bytes).map(|rows| {
             let mut out = Vec::with_capacity(rows.len() * 2);
@@ -100,24 +108,20 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "hips3d" => hips3d::parse_asset(bytes),
         "gras_2c" => gras_2c::parse_series(bytes),
         "pds4_acs_nir" => acs_nir::parse_series(bytes),
-        "iris" => iris::parse_bin(bytes),
-        "themis_asi" => themis_asi::parse_bin(bytes),
-        "themis_asi_timed_keogram" => themis_asi::parse_tkdg(bytes),
+        "iris" => iris::parse_series(bytes),
+        "themis_asi" => themis_asi::parse_series(bytes),
+        "themis_asi_timed_keogram" => themis_asi::parse_text(bytes),
         "themis_asi_fodg" => themis_asi::parse_fodg(bytes),
-        "mariner_m10_edr" => mariner_m10_edr::parse_bin(bytes),
-        "mariner_rst" => mariner_rst::parse_bin(bytes),
-        "mariner4_odg" => mariner4_odg::parse_bin(bytes),
-        "bepicolombo_plasma" => bepicolombo::parse_bin(bytes),
-        "keogram" => keogram::parse_bin(bytes).map(|rows| {
-            rows.into_iter()
-                .map(|(t, comp, mean)| (t, mean, comp))
-                .collect()
-        }),
+        "mariner_m10_edr" => mariner_m10_edr::parse_tsv(bytes),
+        "mariner_rst" => mariner_rst::parse_raw(bytes),
+        "mariner4_odg" => std::str::from_utf8(bytes).ok().and_then(mariner4_odg::parse_series),
+        "bepicolombo_plasma" => bepicolombo::parse_series(bytes),
+        "keogram" => keogram::parse_series(bytes),
         "galileo_odr" => galileo_odr::parse_series(bytes),
         "galileo_ionocal" => ionocal::parse_series(bytes),
         "cassini_rsr" => cassini_rsr::parse_series(bytes),
         "flac" => flac::parse_series(bytes),
-        "bidsleep" => bidsleep::parse_bin(bytes),
+        "bidsleep" => bidsleep::parse_series(bytes),
         "fits_velocity" => {
             let raw = if bytes.starts_with(&[0x1f, 0x8b]) {
                 crate::archivar::inflate::gunzip(bytes)?
@@ -128,24 +132,24 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         }
         "las" => crate::las::las_series::parse_series(bytes),
         "hamqsl_solar" => hamqsl::parse_bin(bytes),
-        "usgs_comcat_m45" => usgs_comcat::parse_bin(bytes),
+        "usgs_comcat_m45" => usgs_comcat::parse_tsv(bytes),
         "gwosc_events" => gwosc_events::parse_series(bytes),
-        "usgs_geomag_efield" => usgs_geomag::parse_bin(bytes),
+        "usgs_geomag_efield" => usgs_geomag::parse_series(bytes),
         "quake_ptevent" => quake_event::parse_series(bytes),
         "mcon_event" => mcon_event::parse_series(bytes),
         "f107" => f107::parse_series(bytes),
-        "mdi_polar" => mdi_polar::parse_series(bytes),
+        "mdi_polar" => std::str::from_utf8(bytes).ok().and_then(mdi_polar::parse_series),
         "kpvt_polar" => kpvt_polar::parse_series(bytes),
         "soho_eit_195" => soho_eit::parse_series(bytes),
         "soho_sem" => soho_sem::parse_series(bytes),
         "mwo_magnetogram" => mwo_magnetogram::parse_series(bytes),
-        "goes_euvs" => euvs::parse_bin(bytes),
-        "euvi" => euvi::parse_bin(bytes),
-        "aia" => aia::parse_bin(bytes),
+        "goes_euvs" => euvs::parse_series(bytes),
+        "euvi" => std::str::from_utf8(bytes).ok().and_then(euvi::parse_series),
+        "aia" => aia::parse_series(bytes),
         "aia_cutout" => aia_cutout::parse_series(bytes),
-        "hmi" => hmi::parse_bin(bytes),
-        "eve" => eve::parse_bin(bytes),
-        "hapi_csv" => hapi_csv::parse_bin(bytes),
+        "hmi" => hmi::parse_tsv(bytes),
+        "eve" => eve::parse_series(bytes),
+        "hapi_csv" => std::str::from_utf8(bytes).ok().and_then(hapi_csv::parse_tsv),
         "kasi" => kasi::parse_series(bytes),
         "wqp_result" => wqp_result::parse_series(bytes),
         "fink" => fink::parse_series(bytes),
@@ -159,7 +163,7 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "wdc_ae" => wdc_ae::parse_series(bytes),
         "substorm" => substorm::parse_series(bytes),
         "bpa_gic" => bpa_gic::parse_series(bytes),
-        "cdaweb_tec" => cdaweb_tec::parse_series(bytes),
+        "cdaweb_tec" => std::str::from_utf8(bytes).ok().and_then(cdaweb_tec::parse_series),
         "cdaweb_roti" => cdaweb_roti::parse_series(bytes),
         "impc_roti" => cdaweb_roti::parse_impc_series(bytes),
         "goes16_mag" => goes16_mag::parse_series(bytes),
@@ -170,23 +174,23 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "superdarn_cpcp" => superdarn_cpcp::parse_series(bytes),
         "superdarn_cpcp_nc" => superdarn_cpcp::parse_series(bytes),
         "supermag_index" => supermag_index::parse_series(bytes),
-        "swpc_efield" => swpc_efield::parse_bin(bytes),
+        "swpc_efield" => swpc_efield::parse_tsv(bytes),
         "ssusi_aurora" => ssusi_aurora::parse_series(bytes),
         "ampere_fac" => ampere_fac::parse_series(bytes),
         "dmsp16_ssj" => dmsp16_ssj::parse_series(bytes),
         "dmsp17_ssj" => dmsp16_ssj::parse_series(bytes),
         "dmsp18_ssj" => dmsp16_ssj::parse_series(bytes),
-        "pcn" => pcn::parse_series(bytes),
+        "pcn" => std::str::from_utf8(bytes).ok().and_then(pcn::parse_series),
         "oe417" => oe417::parse_series(bytes),
-        "viking_grav" => viking_grav::parse_series(bytes),
-        "agrav" => agrav::parse_series(bytes),
+        "viking_grav" => std::str::from_utf8(bytes).ok().and_then(viking_grav::parse_series),
+        "agrav" => std::str::from_utf8(bytes).ok().and_then(agrav::parse_series),
         "fermi_4lac" => fermi_4lac::parse_series(bytes),
         "fdsn_event" => fdsn_event::parse_series(bytes),
         "gfc" => gfc::parse_series(bytes),
         "emm_exi_l2a" => emm_exi::parse_series(bytes),
         "vlf_awesome" => vlf_awesome::parse_series(bytes),
         "ucar_fpi" => fpi_ucar::parse_series(bytes),
-        "vnrd" => vnrd::parse_bin(bytes),
+        "vnrd" => std::str::from_utf8(bytes).ok().and_then(vnrd::parse_series),
         _ => None,
     }
 }
@@ -250,10 +254,10 @@ pub fn verify_records(format: &str, bytes: &[u8]) -> Option<usize> {
             crate::gaia_sso::parse_observation_csv(text, &lsk).map(|(bodies, _)| bodies.len())
         }
         "blinkverse" | "blinkverse_frb" => blinkverse::parse_bin(bytes).map(|t| t.rows.len()),
-        "lamost_dr10" => lamost::parse_bin(bytes).map(|t| t.rows.len()),
-        "alerce_ztf" => alerce_ztf::parse_bin(bytes).map(|t| t.rows.len()),
+        "lamost_dr10" => lamost::parse_tsv(bytes).map(|t| t.rows.len()),
+        "alerce_ztf" => alerce_ztf::parse_json(bytes).map(|t| t.rows.len()),
         "heasarc_w3browse" => heasarc_w3browse::parse_bin(bytes).map(|t| t.rows.len()),
-        "osc_transients" => osc::parse_bin(bytes).map(|t| t.rows.len()),
+        "osc_transients" => osc::parse_json(bytes).map(|t| t.rows.len()),
         "zcta_gazetteer" => crate::archivar::zcta::parse_bin(bytes).map(|rows| rows.len()),
         "openmadrigal" => openmadrigal::parse_isprint(bytes).map(|print| print.rows.len()),
         "mpcobs" => {
@@ -294,13 +298,16 @@ pub fn verify_records(format: &str, bytes: &[u8]) -> Option<usize> {
             Some(n)
         }
         "aia_cutout" => aia_cutout::parse_bin(bytes).map(|rows| rows.len()),
-        "hips_png" => hips::parse_bin(bytes).map(|_| 1),
+        "hips_png" => hips::parse_asset(bytes).map(|_| 1),
         "hips3d" => hips3d::parse_bin(bytes).map(|m| m.tiles.len()),
-        "wallaby_pdr2" => wallaby::parse_bin(bytes).map(|rows| rows.len()),
+        "wallaby_pdr2" => wallaby::parse_tsv(bytes).map(|rows| rows.len()),
         "tar_zst" => tar_zst::parse_bin(bytes).map(|members| members.len()),
         "astrometry_series" => astrometry_series_counts(bytes).map(|(_, samples)| samples),
         "nsdb" => nsdb::parse_bin(bytes).map(|obs| obs.len()),
-        "viking_grav" => pds3_table::parse_table(bytes).map(|t| t.rows.len()),
+        "viking_grav" => std::str::from_utf8(bytes)
+            .ok()
+            .and_then(viking_grav::parse_tsv)
+            .map(|rows| rows.len()),
         _ => None,
     }
 }
@@ -476,25 +483,25 @@ pub fn series_named(format: &str, bytes: &[u8]) -> Option<NamedSeries> {
             (names, recs)
         }
         "iris" => {
-            let recs = iris::parse_bin(bytes)?;
+            let recs = iris::parse_series(bytes)?;
             let max_comp = recs.iter().map(|r| r.2).max()?;
             let names: Vec<String> = (0..=max_comp).map(iris::component_name).collect();
             (names, recs)
         }
         "bepicolombo_plasma" => {
-            let recs = bepicolombo::parse_bin(bytes)?;
+            let recs = bepicolombo::parse_series(bytes)?;
             let max_comp = recs.iter().map(|r| r.2).max()?;
             let names: Vec<String> = (0..=max_comp).map(bepicolombo::component_name).collect();
             (names, recs)
         }
         "themis_asi" => {
-            let recs = themis_asi::parse_bin(bytes)?;
+            let recs = themis_asi::parse_series(bytes)?;
             let max_comp = recs.iter().map(|r| r.2).max()?;
             let names: Vec<String> = (0..=max_comp).map(themis_asi::component_name).collect();
             (names, recs)
         }
         "themis_asi_timed_keogram" => {
-            let recs = themis_asi::parse_tkdg(bytes)?;
+            let recs = themis_asi::parse_text(bytes)?;
             let max_comp = recs.iter().map(|r| r.2).max()?;
             let names: Vec<String> = (0..=max_comp)
                 .map(themis_asi::tkdg_component_name)
@@ -510,7 +517,7 @@ pub fn series_named(format: &str, bytes: &[u8]) -> Option<NamedSeries> {
             (names, recs)
         }
         "keogram" => {
-            let recs = keogram::parse_bin(bytes)?;
+            let recs = keogram::parse_csv(bytes)?;
             let mut names: Vec<String> = Vec::new();
             let mut rows: Vec<(f64, f64, u32)> = Vec::with_capacity(recs.len());
             for (t, comp, mean) in recs {
@@ -1115,8 +1122,10 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
 }
 
 pub fn geo_series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<crate::geo::GeoRec>> {
-    if format == "fdsn_waveform"
-        && let Ok(text) = std::str::from_utf8(bytes)
+    if matches!(
+        format,
+        "fdsn_waveform" | "iaga_text" | "emodnet_hfr" | "grid_outage_event"
+    ) && let Ok(text) = std::str::from_utf8(bytes)
         && let Some(rows) = crate::geo::parse_geo_records_tsv(text)
     {
         return Some(rows);
@@ -1131,6 +1140,34 @@ pub fn geo_series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<crate::geo
         return crate::archivar::esacci_sst::parse_raw(bytes);
     }
     match format {
+        "gdp_drifter" => {
+            let text = std::str::from_utf8(bytes).ok()?;
+            let records = gdp_drifter::parse_tsv(text)?;
+            return Some(gdp_drifter::to_geo(&records));
+        }
+        "hfrnet_rtv" => {
+            let text = std::str::from_utf8(bytes).ok()?;
+            let lsk = crate::archivar::embedded_lsk()?;
+            let samples = hfrnet_rtv::parse_csv(text, &lsk)?;
+            return Some(hfrnet_rtv::to_geo_rows(&samples));
+        }
+        "noaa_ghcn_d" => {
+            let text = std::str::from_utf8(bytes).ok()?;
+            return crate::geo::parse_geo_records_tsv(text);
+        }
+        "copernicus_cdm_obs" => {
+            let text = std::str::from_utf8(bytes).ok()?;
+            if let Some(rows) = crate::geo::parse_geo_records_tsv(text) {
+                return Some(rows);
+            }
+            let lsk = crate::archivar::embedded_lsk()?;
+            let recs = if text.contains("observed_variable") {
+                crate::copernicus::parse_cdm_obs(text, &lsk)
+            } else {
+                crate::copernicus::parse_imma1(text, &lsk)
+            };
+            return if recs.is_empty() { None } else { Some(recs) };
+        }
         "opensensemap_temperatur" => return crate::geo::parse_opensensemap_json(bytes),
         "ooi_pco2" => return crate::geo::parse_ooi_pco2_csv(bytes),
         "hadisst_sst" => return crate::archivar::hadisst::parse_raw(bytes),
@@ -1669,68 +1706,58 @@ pub struct NexradLevel2 {
     pub samples: Vec<NexradRadialSample>,
 }
 
+fn nexrad_kind(name: &[u8; 3]) -> Option<u32> {
+    match name {
+        b"REF" => Some(crate::geo::COMP_NXR_REF),
+        b"VEL" => Some(crate::geo::COMP_NXR_VEL),
+        b"SW " | b"SW\0" => Some(crate::geo::COMP_NXR_SW),
+        _ => None,
+    }
+}
+
 pub fn parse_nexrad_level2_bin(bytes: &[u8]) -> Option<NexradLevel2> {
-    const REC_BYTES: usize = 44;
-    const SITE_BYTES: usize = 1 + 4 + 8 + 8 + 8;
-    const HEADER_BYTES: usize = 8 + SITE_BYTES;
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != crate::geo::MAGIC_NXR {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * REC_BYTES {
-        return None;
-    }
-    let site = match bytes[8] {
-        0 => None,
-        1 => {
-            let stid = bytes[9..13].try_into().ok()?;
-            let lat_deg = f64::from_le_bytes(bytes[13..21].try_into().ok()?);
-            let lon_deg = f64::from_le_bytes(bytes[21..29].try_into().ok()?);
-            let alt_m = f64::from_le_bytes(bytes[29..37].try_into().ok()?);
-            if !lat_deg.is_finite() || !lon_deg.is_finite() || !alt_m.is_finite() {
-                return None;
-            }
-            Some(nexrad::NexradSite {
-                stid,
-                lat_deg,
-                lon_deg,
-                alt_m,
-            })
-        }
+    let volume = nexrad::parse_nexrad(bytes)?;
+    let (date, time_ms) = match (volume.date, volume.time_ms) {
+        (Some(d), Some(t)) => (d, t),
         _ => return None,
     };
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let s = bytes.get(off..off + REC_BYTES)?;
-        let f64_of = |r: std::ops::Range<usize>| {
-            s.get(r)
-                .and_then(|x| x.try_into().ok())
-                .map(f64::from_le_bytes)
-        };
-        let t = f64_of(0..8)?;
-        let az_deg = f64_of(8..16)?;
-        let el_deg = f64_of(16..24)?;
-        let range_km = f64_of(24..32)?;
-        let value = f64_of(32..40)?;
-        let kind = u32::from_le_bytes(s.get(40..44)?.try_into().ok()?);
-        if !t.is_finite()
-            || !az_deg.is_finite()
-            || !el_deg.is_finite()
-            || !range_km.is_finite()
-            || !value.is_finite()
-        {
-            return None;
+    let t = (date as f64 - 1.0) * 86400.0 + time_ms as f64 / 1000.0;
+    if !t.is_finite() {
+        return None;
+    }
+    let site = volume.stid.and_then(|stid| nexrad::nexrad_site(&stid));
+    let mut out = Vec::new();
+    for radial in &volume.radials {
+        for moment in &radial.moments {
+            let Some(kind) = nexrad_kind(&moment.name) else {
+                continue;
+            };
+            if moment.scale == 0.0 || !moment.scale.is_finite() || !moment.offset.is_finite() {
+                continue;
+            }
+            for (g, raw) in moment.values.iter().enumerate() {
+                if *raw == 0 || *raw == 1 {
+                    continue;
+                }
+                let value = (*raw as f64 - moment.offset as f64) / moment.scale as f64;
+                let range_km =
+                    moment.first_gate_km as f64 + g as f64 * moment.gate_width_km as f64;
+                if !value.is_finite() || !range_km.is_finite() {
+                    continue;
+                }
+                out.push(NexradRadialSample {
+                    t,
+                    az_deg: radial.az_angle_deg as f64,
+                    el_deg: radial.el_angle_deg as f64,
+                    range_km,
+                    value,
+                    kind,
+                });
+            }
         }
-        out.push(NexradRadialSample {
-            t,
-            az_deg,
-            el_deg,
-            range_km,
-            value,
-            kind,
-        });
-        off += REC_BYTES;
+    }
+    if out.is_empty() {
+        return None;
     }
     Some(NexradLevel2 { site, samples: out })
 }
@@ -4822,7 +4849,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        let Some(stars) = crate::decaps::parse_bin(&buf) else {
+        let Some(stars) = crate::decaps::parse_table(&buf) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<&FieldConfig> = src
@@ -4949,7 +4976,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        let Some(table) = alerce_ztf::parse_bin(&buf) else {
+        let Some(table) = alerce_ztf::parse_json(&buf) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
@@ -4965,7 +4992,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        let Some(table) = lamost::parse_bin(&buf) else {
+        let Some(table) = lamost::parse_tsv(&buf) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
@@ -4981,7 +5008,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        let Some(table) = osc::parse_bin(&buf) else {
+        let Some(table) = osc::parse_json(&buf) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
@@ -5047,7 +5074,10 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        let Some(rows) = twomass::read_bin(&buf) else {
+        let Ok(text) = std::str::from_utf8(&buf) else {
+            return ExtractResult::Measurements(vec![]);
+        };
+        let Some(rows) = twomass::parse_tsv(text) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
@@ -5056,11 +5086,11 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
         }
         let mut channels: Vec<(Channel, FieldConfig)> = Vec::new();
         for r in &rows {
-            if !r[0].is_finite() || !r[1].is_finite() {
+            if !r.ra_deg.is_finite() || !r.dec_deg.is_finite() {
                 continue;
             }
-            let ra = r[0].to_radians();
-            let dec = r[1].to_radians();
+            let ra = r.ra_deg.to_radians();
+            let dec = r.dec_deg.to_radians();
             let (sa, ca) = ra.sin_cos();
             let (sd, cd) = dec.sin_cos();
             let p = [cd * ca, cd * sa, sd];
@@ -5143,7 +5173,7 @@ fn extract_raw(src: &SourceConfig, body: &str, now: f64, lsk: &LeapSeconds) -> E
             use std::io::Read;
             f.read_to_end(&mut buf).ok();
         }
-        let Some(sources) = wallaby::parse_bin(&buf) else {
+        let Some(sources) = wallaby::parse_tsv(&buf) else {
             return ExtractResult::Measurements(vec![]);
         };
         let fields: Vec<FieldConfig> = src.extracts.iter().flat_map(extract_fields).collect();
@@ -8687,17 +8717,19 @@ mod fixed_width_series_tests {
     }
 
     #[test]
-    fn hapi_csv_series_parses_written_bin_and_rejects_foreign_bytes() {
-        let bin = hapi_csv::write_bin(2, &[(1.0, 5.0, 1), (2.0, 6.0, 2)]);
-        let series = series_parse_bin("hapi_csv", &bin).expect("series parses");
+    fn hapi_csv_series_parses_written_tsv_and_rejects_foreign_bytes() {
+        let text = hapi_csv::write_tsv(&[(1.0, 5.0, 1), (2.0, 6.0, 2)]).unwrap();
+        let series = series_parse_bin("hapi_csv", text.as_bytes()).expect("series parses");
         assert_eq!(series, vec![(1.0, 5.0, 1), (2.0, 6.0, 2)]);
         assert!(series_parse_bin("hapi_csv", b"XXXX").is_none());
     }
 
     #[test]
     fn omni2_daily_series_carries_its_own_names_not_the_hourly_ones() {
-        let bin = omni2::write_bin(&[(1.0, -3.2, omni2::COMP_BZ), (2.0, 4.1, omni2::COMP_BY)]);
-        let series = series_parse_bin("omni2_serie_daily", &bin).expect("daily series parses");
+        let text = omni2::write_tsv(&[(1.0, -3.2, omni2::COMP_BZ), (2.0, 4.1, omni2::COMP_BY)])
+            .expect("TSV writes");
+        let series =
+            series_parse_bin("omni2_serie_daily", text.as_bytes()).expect("daily series parses");
         assert_eq!(
             series,
             vec![(1.0, -3.2, omni2::COMP_BZ), (2.0, 4.1, omni2::COMP_BY)]
@@ -8780,7 +8812,7 @@ mod fixed_width_series_tests {
                 },
             ],
         };
-        let bin = pds4_binary::pack(&table);
+        let bin = pds4_binary::write_table(&table).into_bytes();
         let series = series_parse_bin("pds4_binary", &bin).expect("series parses");
         assert_eq!(series, vec![(1.0, 9.0, 1), (2.0, 8.0, 1)]);
     }
@@ -8793,7 +8825,7 @@ mod fixed_width_series_tests {
                 values: vec![Some(2.0), Some(8.0)],
             }],
         };
-        let bin = pds4_binary::pack(&table);
+        let bin = pds4_binary::write_table(&table).into_bytes();
         let named = series_named("pds4_binary", &bin).expect("named series parses");
         assert_eq!(named.names, vec!["TIME", "DOPPLER"]);
         assert_eq!(named.rows.len(), 1);
@@ -8880,14 +8912,14 @@ mod fixed_width_series_tests {
 
     #[test]
     fn gras_2c_series_reads_records() {
-        let bin = gras_2c::write_bin(&[(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 1)]);
+        let bin = gras_2c::write_table(&[(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 1)]).into_bytes();
         let series = series_parse_bin("gras_2c", &bin).expect("series parses");
         assert_eq!(series, vec![(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 1)]);
     }
 
     #[test]
     fn gras_2c_named_series_carries_gate_channels_without_a_band() {
-        let bin = gras_2c::write_bin(&[(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 3)]);
+        let bin = gras_2c::write_table(&[(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 3)]).into_bytes();
         let named = series_named("gras_2c", &bin).expect("named series parses");
         assert_eq!(
             named.names,
@@ -8907,7 +8939,7 @@ mod fixed_width_series_tests {
 
     #[test]
     fn gras_2c_declares_gate_channels_without_field_lines() {
-        let bin = gras_2c::write_bin(&[(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 3)]);
+        let bin = gras_2c::write_table(&[(1.5e9, 2.5, 0), (1.5e9 + 1.0, -3.5, 3)]).into_bytes();
         let named = series_named("gras_2c", &bin).expect("named series parses");
         let fields = series_declared_fields("gras_2c", &named.names, 604800.0);
         assert_eq!(fields.len(), 4);
@@ -8969,6 +9001,7 @@ mod fixed_width_series_tests {
     #[test]
     fn named_series_is_none_for_foreign_formats() {
         assert!(series_named("drs_fits", b"XXXX").is_none());
+    assert!(series_parse_bin("drs_fits", b"XXXX").is_none());
         assert!(series_named("pds3_fixed_width", b"XXXX").is_none());
         assert!(series_named("pds4_binary", b"XXXX").is_none());
         assert!(series_named("pds4_fits", b"XXXX").is_none());
@@ -9262,9 +9295,8 @@ mod alerce_ztf_tests {
             ],
         };
         let lsk = crate::archivar::embedded_lsk().unwrap();
-        let parsed = alerce_ztf::parse_bin(&alerce_ztf::write_bin(&table)).expect("roundtrip");
         let channels = alerce_ztf_channels(
-            &parsed,
+            &table,
             &[
                 field("alerce_ztf_detection_magpsf"),
                 field("alerce_ztf_detection_magap"),
@@ -9529,56 +9561,47 @@ mod tar_fits_tests {
 mod themis_asi_bin_tests {
     use super::*;
 
+    const TKDG_ROWS: usize = 256;
+
     fn tkdg(frames: &[(f64, Vec<u16>)]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&themis_asi::TKDG_MAGIC);
-        out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
+        let mut out = String::new();
         for (epoch, rows) in frames {
-            assert_eq!(rows.len(), themis_asi::TKDG_ROW_COUNT);
-            out.extend_from_slice(&epoch.to_le_bytes());
+            assert_eq!(rows.len(), TKDG_ROWS);
+            out.push_str(&format!("{epoch}"));
             for value in rows {
-                out.extend_from_slice(&value.to_le_bytes());
+                out.push_str(&format!(",{value}"));
             }
+            out.push('\n');
         }
-        out
+        out.into_bytes()
     }
 
     fn fodg(frames: &[(f64, Vec<f32>)], az_bins: u32, el_bins: u32) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&themis_asi::FODG_MAGIC);
-        out.extend_from_slice(&az_bins.to_le_bytes());
-        out.extend_from_slice(&el_bins.to_le_bytes());
-        out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
-        for (epoch, cells) in frames {
-            assert_eq!(cells.len(), (az_bins * el_bins) as usize);
-            out.extend_from_slice(&epoch.to_le_bytes());
-            for value in cells {
-                out.extend_from_slice(&value.to_le_bytes());
-            }
-        }
-        out
+        themis_asi::write_fodg_tsv(az_bins as usize, el_bins as usize, frames)
+            .unwrap_or_default()
+            .into_bytes()
     }
 
     #[test]
     fn timed_keogram_reaches_samples_and_declared_fields() {
         let epoch = 1_765_000_000.0;
-        let mut rows = vec![0u16; themis_asi::TKDG_ROW_COUNT];
+        let mut rows = vec![0u16; TKDG_ROWS];
         rows[3] = 42;
         rows[255] = 900;
         let bytes = tkdg(&[(epoch, rows)]);
         let rows = series_parse_bin("themis_asi_timed_keogram", &bytes).expect("tkdg parses");
-        assert_eq!(rows.len(), themis_asi::TKDG_ROW_COUNT);
+        assert_eq!(rows.len(), TKDG_ROWS);
         assert_eq!(rows[3], (epoch, 42.0, 3));
         assert_eq!(rows[255], (epoch, 900.0, 255));
 
         let named = series_named("themis_asi_timed_keogram", &bytes).expect("named series");
-        assert_eq!(named.names.len(), themis_asi::TKDG_ROW_COUNT);
+        assert_eq!(named.names.len(), TKDG_ROWS);
         assert_eq!(
             named.names[3],
             "themis_asi_timed_keogram_row_0003".to_string()
         );
         let fields = series_declared_fields("themis_asi_timed_keogram", &named.names, 60.0);
-        assert_eq!(fields.len(), themis_asi::TKDG_ROW_COUNT);
+        assert_eq!(fields.len(), TKDG_ROWS);
         assert_eq!(fields[3].key, "themis_asi_timed_keogram_row_0003");
         assert_eq!(fields[3].unit, themis_asi::UNIT);
         assert_eq!(fields[3].tau, 60.0);
@@ -9617,10 +9640,9 @@ mod themis_asi_bin_tests {
     fn foreign_truncated_and_empty_grid_bins_stay_void() {
         assert!(series_parse_bin("themis_asi_timed_keogram", b"XXXX").is_none());
         assert!(series_parse_bin("themis_asi_fodg", b"XXXX").is_none());
-        let ok = tkdg(&[(1.0, vec![0u16; themis_asi::TKDG_ROW_COUNT])]);
+        let ok = tkdg(&[(1.0, vec![0u16; TKDG_ROWS])]);
         assert!(series_parse_bin("themis_asi_timed_keogram", &ok[..ok.len() - 1]).is_none());
-        let empty_grid = fodg(&[], 0, 2);
-        assert!(series_parse_bin("themis_asi_fodg", &empty_grid).is_none());
+        assert!(themis_asi::write_fodg_tsv(0, 2, &[]).is_none());
     }
 }
 

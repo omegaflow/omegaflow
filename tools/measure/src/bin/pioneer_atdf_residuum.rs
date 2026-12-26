@@ -2,7 +2,7 @@ use omegaflow::archivar::{
     BodyEphemeris, J2000_EPOCH, body_barycenter_position, body_barycenter_velocity,
     parse_exact_ephemeris_named,
 };
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 use omegaflow::odp::dsn_host;
 use std::collections::HashMap;
 
@@ -73,7 +73,7 @@ fn run(eph: &HashMap<String, BodyEphemeris>) {
         );
         return;
     };
-    let path = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin";
+    let path = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv";
     let Ok(bytes) = std::fs::read(path) else {
         eprintln!("pioneer10: skyfreq bin void ({path})");
         return;

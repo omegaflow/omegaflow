@@ -32,7 +32,7 @@ jobs:
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk build/raw/naif0012.tls \
-            --out inputs/omni2_serie_1h.bin \
+            --out inputs/omni2_serie_1h.tsv \
             --window-start 2024-01-01 --window-end 2025-12-31 \
             --decimate-min 60 --jobs 4
           ./target/release/intermagnet_dbdt_compiler \
@@ -76,7 +76,7 @@ jobs:
             echo "POINT ${{ matrix.point }}"
             cargo run --release -p omegaflow-measure --bin bz_retro_probe -- \
               ${{ matrix.args }} --threads 4 \
-              --omni-bin inputs/omni2_serie_1h.bin \
+              --omni-bin inputs/omni2_serie_1h.tsv \
               --dbdt-bin inputs/${{ matrix.dbdt }}
           } > "bz-yearly-${{ matrix.point }}.txt"
       - uses: actions/upload-artifact@v4

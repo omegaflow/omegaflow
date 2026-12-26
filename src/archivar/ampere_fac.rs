@@ -1,9 +1,6 @@
 use crate::archivar::{Aperture, FieldConfig};
 
-pub const MAGIC: [u8; 4] = *b"AMPF";
-pub const HEADER_BYTES: usize = 8;
-pub const FIELDS: usize = 5;
-pub const RECORD_BYTES: usize = FIELDS * 8;
+pub const HEADER: &str = "lat_deg\tlon_deg\tr_km\tt_unix\tfac_uam2";
 
 pub const COMP_FAC: u32 = 0;
 
@@ -18,27 +15,47 @@ pub struct AmpereFacRecord {
     pub fac_uam2: f64,
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<AmpereFacRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+pub fn write_tsv(records: &[AmpereFacRecord]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
+    for r in records {
+        if !r.lat.is_finite()
+            || !r.lon.is_finite()
+            || !r.r_km.is_finite()
+            || !r.t_unix.is_finite()
+            || !r.fac_uam2.is_finite()
+        {
+            return None;
+        }
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\n",
+            r.lat, r.lon, r.r_km, r.t_unix, r.fac_uam2
+        ));
+    }
+    Some(out)
+}
+
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<AmpereFacRecord>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let lat = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let lon = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let r_km = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let fac_uam2 = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 5 {
+            return None;
+        }
+        let lat = cols[0].trim().parse::<f64>().ok()?;
+        let lon = cols[1].trim().parse::<f64>().ok()?;
+        let r_km = cols[2].trim().parse::<f64>().ok()?;
+        let t_unix = cols[3].trim().parse::<f64>().ok()?;
+        let fac_uam2 = cols[4].trim().parse::<f64>().ok()?;
         if !lat.is_finite()
             || !lon.is_finite()
             || !r_km.is_finite()
@@ -81,7 +98,7 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let records = parse_tsv(bytes)?;
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::with_capacity(records.len());
     for r in records {
@@ -97,25 +114,24 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 mod tests {
     use super::*;
 
-    fn pack(records: &[[f64; FIELDS]]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            for v in r {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
+    fn rec(lat: f64, lon: f64, r_km: f64, t_unix: f64, fac_uam2: f64) -> AmpereFacRecord {
+        AmpereFacRecord {
+            t_unix,
+            lat,
+            lon,
+            r_km,
+            fac_uam2,
         }
-        out
     }
 
     #[test]
     fn roundtrip_holds_for_the_compiler_layout() {
-        let records = [
-            [80.0, 100.0, 6800.0, 1_672_531_200.0, 1.25],
-            [75.0, 250.0, 6900.0, 1_672_531_320.0, -0.5],
+        let records = vec![
+            rec(80.0, 100.0, 6800.0, 1_672_531_200.0, 1.25),
+            rec(75.0, 250.0, 6900.0, 1_672_531_320.0, -0.5),
         ];
-        let parsed = parse_bin(&pack(&records)).expect("bin parses");
+        let text = write_tsv(&records).unwrap();
+        let parsed = parse_tsv(text.as_bytes()).expect("tsv parses");
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].lat, 80.0);
         assert_eq!(parsed[0].lon, 100.0);
@@ -126,19 +142,18 @@ mod tests {
     }
 
     #[test]
-    fn foreign_magic_and_short_body_are_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"AMPF").is_none());
-        let good = pack(&[[0.0; FIELDS]]);
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
+    fn foreign_text_and_short_body_are_void() {
+        assert!(parse_tsv(b"XXXX").is_none());
+        assert!(parse_tsv(b"AMPF").is_none());
+        let good = write_tsv(&[rec(0.0, 0.0, 0.0, 0.0, 0.0)]).unwrap();
+        assert!(parse_tsv(&good.as_bytes()[..good.len() - 2]).is_none());
     }
 
     #[test]
     fn an_absent_value_is_never_a_fabricated_zero() {
-        let mut bytes = pack(&[[80.0, 100.0, 6800.0, 100.0, 1.25]]);
-        let fac = HEADER_BYTES + 32;
-        bytes[fac..fac + 8].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_bin(&bytes).is_none());
+        let bad = format!("{HEADER}\n80\t100\t6800\t100\tNaN\n");
+        assert!(parse_tsv(bad.as_bytes()).is_none());
+        assert!(write_tsv(&[rec(80.0, 100.0, 6800.0, 100.0, f64::NAN)]).is_none());
     }
 
     #[test]
@@ -156,11 +171,12 @@ mod tests {
 
     #[test]
     fn parse_series_maps_every_record_to_the_one_component() {
-        let bytes = pack(&[
-            [80.0, 100.0, 6800.0, 1_672_531_200.0, 1.25],
-            [75.0, 250.0, 6900.0, 1_672_531_320.0, -0.5],
-        ]);
-        let series = parse_series(&bytes).expect("series parses");
+        let text = write_tsv(&[
+            rec(80.0, 100.0, 6800.0, 1_672_531_200.0, 1.25),
+            rec(75.0, 250.0, 6900.0, 1_672_531_320.0, -0.5),
+        ])
+        .unwrap();
+        let series = parse_series(text.as_bytes()).expect("series parses");
         assert_eq!(series.len(), 2);
         assert_eq!(series[0].2, COMP_FAC);
         assert_eq!(series[0].1, 1.25);

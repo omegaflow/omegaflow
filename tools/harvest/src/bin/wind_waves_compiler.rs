@@ -2,7 +2,7 @@ use omegaflow::cdf::{CdfFile, value_present};
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
 use omegaflow::wind::{
-    RECEIVER_RAD1, RECEIVER_RAD2, RECEIVER_TNR, parse_bin, receiver_name, write_bin,
+    RECEIVER_RAD1, RECEIVER_RAD2, RECEIVER_TNR, parse_tsv, receiver_name, write_tsv,
 };
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
@@ -413,7 +413,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => String::from("wind_waves.bin"),
+        None => String::from("wind_waves.tsv"),
     };
     let jobs: usize = arg_value(&args, "--jobs")
         .and_then(|v| v.parse().ok())
@@ -541,17 +541,23 @@ fn main() {
             .then(a.1.total_cmp(&b.1))
             .then(a.4.cmp(&b.4))
     });
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let text = match write_tsv(&records) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void — the asset stays unwritten");
+            std::process::exit(1);
+        }
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!("{out}: {} records, roundtrip parses", parsed.len());
         }
         None => {
-            eprintln!("{out}: roundtrip parse void — the bin stays unverified");
+            eprintln!("{out}: roundtrip parse void — the asset stays unverified");
             std::process::exit(1);
         }
     }

@@ -1,16 +1,15 @@
 use omegaflow::archivar::sha256::sha256_hex;
+use omegaflow::archivar::text_table;
 use omegaflow::cdn::keep_local;
 use std::process::Command;
 
-const MAGIC: &[u8; 4] = b"LMST";
-const VERSION: u32 = 1;
 const NETLOC: &str = "www.lamost.org";
 const FORMAT: &str = "lamost_dr10";
 const COMPILER: &str = "tools/harvest/src/bin/lamost_compiler.rs";
 const TAP_ROOT: &str = "https://www.lamost.org/dr10/v2.0/voservice/tap/sync";
 const TABLE: &str = "xmatch_obs.sdssdr14";
 const TTL_S: u64 = 31_536_000;
-const DEFAULT_OUT: &str = "lamost_dr10.bin";
+const DEFAULT_OUT: &str = "lamost_dr10.tsv";
 const ABSENT_SENTINEL: f64 = -999.0;
 
 const SOURCE_COLUMNS: [&str; 6] = [
@@ -193,85 +192,13 @@ fn build_table(fields: &[String], rows: &[Vec<String>]) -> Option<Table> {
     Some(table)
 }
 
-fn write_bin(table: &Table) -> Vec<u8> {
-    let n_cols = table.names.len();
-    let words = (n_cols + 63) / 64;
-    let mut out = Vec::new();
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&VERSION.to_le_bytes());
-    out.extend_from_slice(&(n_cols as u32).to_le_bytes());
-    out.extend_from_slice(&(table.rows.len() as u32).to_le_bytes());
-    for name in &table.names {
-        let b = name.as_bytes();
-        out.extend_from_slice(&(b.len() as u16).to_le_bytes());
-        out.extend_from_slice(b);
-    }
-    for row in &table.rows {
-        let mut mask = vec![0u64; words];
-        for (j, cell) in row.iter().enumerate() {
-            if cell.is_some() {
-                mask[j / 64] |= 1u64 << (j % 64);
-            }
-        }
-        for w in &mask {
-            out.extend_from_slice(&w.to_le_bytes());
-        }
-        for cell in row {
-            if let Some(v) = cell {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-    }
-    out
+fn write_bin(table: &Table) -> Option<String> {
+    text_table::write_table(&table.names, &table.rows)
 }
 
 fn parse_bin(bytes: &[u8]) -> Option<Table> {
-    if bytes.len() < 16 || &bytes[0..4] != MAGIC {
-        return None;
-    }
-    let version = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
-    if version != VERSION {
-        return None;
-    }
-    let n_cols = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let n_rows = u32::from_le_bytes(bytes[12..16].try_into().ok()?) as usize;
-    if n_cols == 0 || n_cols > bytes.len() / 2 {
-        return None;
-    }
-    let mut pos = 16usize;
-    let mut names = Vec::with_capacity(n_cols);
-    for _ in 0..n_cols {
-        let len = u16::from_le_bytes(bytes.get(pos..pos + 2)?.try_into().ok()?) as usize;
-        pos += 2;
-        let raw = bytes.get(pos..pos + len)?;
-        names.push(String::from_utf8(raw.to_vec()).ok()?);
-        pos += len;
-    }
-    let words = (n_cols + 63) / 64;
-    let min_row = words.checked_mul(8)?;
-    if bytes.len().checked_sub(pos)? < n_rows.checked_mul(min_row)? {
-        return None;
-    }
-    let mut rows = Vec::with_capacity(n_rows);
-    for _ in 0..n_rows {
-        let mut mask = vec![0u64; words];
-        for w in mask.iter_mut() {
-            *w = u64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-            pos += 8;
-        }
-        let mut row = vec![None; n_cols];
-        for (j, slot) in row.iter_mut().enumerate() {
-            if mask[j / 64] & (1u64 << (j % 64)) != 0 {
-                let v = f64::from_le_bytes(bytes.get(pos..pos + 8)?.try_into().ok()?);
-                pos += 8;
-                *slot = Some(v);
-            }
-        }
-        rows.push(row);
-    }
-    if pos != bytes.len() {
-        return None;
-    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    let (names, rows) = text_table::parse_table(text)?;
     Some(Table { names, rows })
 }
 
@@ -280,12 +207,18 @@ fn emit(src: &str, out: &str, table: &Table) {
         eprintln!("{out}: 0 rows — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes_out = write_bin(table);
+    let bytes_out = match write_bin(table) {
+        Some(t) => t,
+        None => {
+            eprintln!("{out}: TSV write returned void");
+            std::process::exit(1);
+        }
+    };
     if std::fs::write(out, &bytes_out).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes_out) {
+    match parse_bin(bytes_out.as_bytes()) {
         Some(parsed) if parsed == *table => {
             eprintln!(
                 "{out}: {} row(s), {} column(s), {} B — roundtrip parses",
@@ -303,7 +236,7 @@ fn emit(src: &str, out: &str, table: &Table) {
             std::process::exit(1);
         }
     }
-    println!("url local/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.tsv");
     println!("origin {src}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
@@ -311,7 +244,7 @@ fn emit(src: &str, out: &str, table: &Table) {
     for (key, name) in FIELD_SPECS {
         println!("field {key} {name} inverse-square em mag {TTL_S} 0.0 0.0");
     }
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(bytes_out.as_bytes()));
 }
 
 fn main() {
@@ -319,7 +252,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "lamost_compiler --out <file.bin> [--limit N] [--url <endpoint>] [--stat] [--ci-mode]"
+            "lamost_compiler --out <file.tsv> [--limit N] [--url <endpoint>] [--stat] [--ci-mode]"
         );
         eprintln!("  reads the LAMOST DR10 SDSS-DR14 crossmatch catalogue over TAP");
         eprintln!(
@@ -438,9 +371,8 @@ mod tests {
     fn bin_roundtrip_preserves_absence() {
         let (fields, rows) = votable_rows(BODY).expect("votable");
         let table = build_table(&fields, &rows).expect("columns");
-        let bytes = write_bin(&table);
-        assert_eq!(&bytes[0..4], MAGIC);
-        assert_eq!(parse_bin(&bytes), Some(table));
+        let text = write_bin(&table).unwrap();
+        assert_eq!(parse_bin(text.as_bytes()), Some(table));
     }
 
     #[test]
@@ -448,8 +380,8 @@ mod tests {
         assert!(parse_bin(b"XXXX").is_none());
         let (fields, rows) = votable_rows(BODY).expect("votable");
         let table = build_table(&fields, &rows).expect("columns");
-        let good = write_bin(&table);
-        let short = good[..good.len() - 1].to_vec();
+        let good = write_bin(&table).unwrap();
+        let short = good.as_bytes()[..good.len() - 2].to_vec();
         assert!(parse_bin(&short).is_none());
     }
 

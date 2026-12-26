@@ -1,4 +1,4 @@
-use omegaflow::archivar::f107::{parse_bin, write_bin};
+use omegaflow::archivar::f107::{parse_text, SFU_PER_WM2_HZ};
 use omegaflow::archivar::fetch_raw;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
@@ -40,7 +40,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "f107_penticton.bin".to_string(),
+        None => "f107_penticton.txt".to_string(),
     };
     let now_unix = match std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -83,13 +83,25 @@ fn main() {
         eprintln!("no valid records — the series stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut raw = String::new();
+    for (day, flux_wm2_hz) in &records {
+        let Some((y, m, d)) = civil_from_days(*day) else {
+            continue;
+        };
+        raw.push_str(&format!(
+            "{:04}{:02}{:02} PENT {:.6}\n",
+            y,
+            m,
+            d,
+            *flux_wm2_hz * SFU_PER_WM2_HZ
+        ));
+    }
+    if std::fs::write(&out, raw.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
+    match parse_text(&raw) {
+        Some(parsed) if parsed.len() == records.len() => {
             let (d0, v0) = parsed[0];
             let (d1, v1) = parsed[parsed.len() - 1];
             let span = |d: i64| -> String {
@@ -99,7 +111,7 @@ fn main() {
                 }
             };
             eprintln!(
-                "{}: {} records ({}..{}), flux {:.0}..{:.0} sfu, {} skipped lines, {} void years — roundtrip parses ({} B)",
+                "{}: {} records ({}..{}), flux {:.0}..{:.0} sfu, {} skipped lines, {} void years — raw text parses ({} B)",
                 out,
                 parsed.len(),
                 span(d0),
@@ -108,12 +120,12 @@ fn main() {
                 v0 / 1e-22,
                 skipped_lines,
                 void_years,
-                bytes.len()
+                raw.len()
             );
         }
-        None => {
+        _ => {
             eprintln!(
-                "{}: roundtrip parse void — the series stays unverified",
+                "{}: raw text roundtrip void — the series stays unverified",
                 out
             );
             std::process::exit(1);

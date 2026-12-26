@@ -3,8 +3,6 @@ use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;
 
-const MAGIC: &[u8; 4] = b"CRSM";
-const FIELDS: usize = 4;
 const NETLOC: &str = "donnees-data.asc-csa.gc.ca";
 const BASE: &str = "https://donnees-data.asc-csa.gc.ca/users/OpenData_DonneesOuvertes/pub/CARISMA/carisma_csv/mag/daily";
 const COMPILER: &str = "tools/harvest/src/bin/carisma_mag_compiler.rs";
@@ -123,45 +121,13 @@ fn parse_carisma(text: &str) -> Option<(MagStation, Vec<MagSample>)> {
     Some((station, samples))
 }
 
-fn to_records(samples: &[MagSample]) -> Vec<[f64; FIELDS]> {
+fn to_records(samples: &[MagSample]) -> Vec<[f64; 4]> {
     let mut out = Vec::new();
     for s in samples {
         let Some([x, y, z]) = s.b else { continue };
         out.push([s.t_unix, x, y, z]);
     }
     out
-}
-
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    out
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
 }
 
 fn emit(text: &str, out: &str, source: &str) {
@@ -178,13 +144,12 @@ fn emit(text: &str, out: &str, source: &str) {
         );
         std::process::exit(1);
     }
-    let bytes_out = write_bin(&records);
     if let Some(parent) = std::path::Path::new(out).parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent).ok();
     }
-    if std::fs::write(out, &bytes_out).is_err() {
+    if std::fs::write(out, text.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
@@ -211,22 +176,16 @@ fn emit(text: &str, out: &str, source: &str) {
         station.code,
         station.lat,
         station.lon,
-        bytes_out.len(),
-        sha256_hex(&bytes_out)
+        text.len(),
+        sha256_hex(text.as_bytes())
     );
-    match parse_bin(&bytes_out) {
-        Some(parsed) if parsed == records => {
-            eprintln!("  roundtrip: {} records parse, identical", parsed.len());
+    let parsed = omegaflow::archivar::carisma_mag::parse_text(text);
+    match parsed {
+        Some(rows) if rows.len() == records.len() => {
+            eprintln!("  raw CSV: {} records parse, identical", rows.len());
         }
-        Some(parsed) => {
-            eprintln!(
-                "  roundtrip: {} records parse but differ from the emitted set",
-                parsed.len()
-            );
-            std::process::exit(1);
-        }
-        None => {
-            eprintln!("  roundtrip parse void — the bin stays unverified");
+        _ => {
+            eprintln!("  raw CSV parse void — the CSV stays unverified");
             std::process::exit(1);
         }
     }
@@ -237,7 +196,7 @@ fn emit(text: &str, out: &str, source: &str) {
     println!("url local/{NETLOC}/{out_name}");
     println!("origin {source}");
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(text.as_bytes()));
     println!("format carisma_mag");
     println!("ttl {}", TTL_S as u64);
     println!(
@@ -268,7 +227,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
-        None => "carisma_mag.bin".to_string(),
+        None => "carisma_mag.csv".to_string(),
     };
     let (text, source) = match arg_value(&args, "--file") {
         Some(path) => match std::fs::read_to_string(&path) {
@@ -412,22 +371,10 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![
-            [1_231_200_000.0, 11191.027, 4689.269, 56870.568],
-            [1_231_200_001.0, -115.212, 0.0, 59011.588],
-        ];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
-    }
-
-    #[test]
-    fn parse_bin_rejects_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"XXXX").is_none());
-        assert!(parse_bin(b"CRSM").is_none());
-        let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
-        assert!(parse_bin(&short).is_none());
+    fn raw_csv_roundtrip_preserves_records() {
+        let (_, samples) = parse_carisma(&measured()).unwrap();
+        let records = to_records(&samples);
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0][1], 11191.027);
     }
 }

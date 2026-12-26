@@ -2,7 +2,7 @@ use omegaflow::archivar::membrane::MAX_SAMPLES;
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
 use omegaflow::twomass::{
-    MAGIC, RECORD_BYTES, Selection, file_list, parse_psc_row, read_bin, row_record,
+    PscRow, Selection, file_list, parse_psc_row, parse_tsv, write_tsv,
 };
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, BufWriter, Write};
@@ -247,8 +247,11 @@ fn harvest(reader: &mut dyn BufRead, selection: &Selection, rows_path: &str) -> 
             continue;
         };
         if selection.keep(&row, &mut seen) {
-            for v in row_record(&row) {
-                w.write_all(&v.to_le_bytes())
+            let Some(text) = write_tsv(std::slice::from_ref(&row)) else {
+                return Err(format!("rows {rows_path}: a selected row is not finite"));
+            };
+            if let Some((_, body)) = text.split_once('\n') {
+                w.write_all(body.as_bytes())
                     .map_err(|_| format!("rows {rows_path}: write void"))?;
             }
             selected += 1;
@@ -269,39 +272,47 @@ fn harvest(reader: &mut dyn BufRead, selection: &Selection, rows_path: &str) -> 
 }
 
 fn finalize(rows_path: &str, out: &str, ci: bool) -> Result<(), String> {
-    let bytes = std::fs::read(rows_path).map_err(|_| format!("rows {rows_path}: read void"))?;
-    if bytes.is_empty() || bytes.len() % RECORD_BYTES != 0 {
+    let text = std::fs::read_to_string(rows_path)
+        .map_err(|_| format!("rows {rows_path}: read void"))?;
+    let rows: Vec<PscRow> = if text.trim().is_empty() {
+        Vec::new()
+    } else {
+        let header = "ra_deg\tdec_deg\tjmag\te_jmag\thmag\te_hmag\tkmag\te_kmag\n";
+        let full = format!("{header}{text}");
+        parse_tsv(&full).ok_or_else(|| format!("rows {rows_path}: TSV reads void"))?
+    };
+    if rows.is_empty() {
         return Err(format!(
-            "rows {rows_path}: {} bytes — no {}-byte records — the asset stays unwritten",
-            bytes.len(),
-            RECORD_BYTES
+            "rows {rows_path}: no rows — the TSV stays unwritten"
         ));
     }
-    let count = bytes.len() / RECORD_BYTES;
+    let count = rows.len();
     if count > MAX_SAMPLES {
         return Err(format!(
             "selection carries {count} sources over MAX_SAMPLES {MAX_SAMPLES} — the asset stays unwritten"
         ));
     }
-    let mut bin = Vec::with_capacity(8 + bytes.len());
-    bin.extend_from_slice(&MAGIC);
-    bin.extend_from_slice(&(count as u32).to_le_bytes());
-    bin.extend_from_slice(&bytes);
-    let Some(parsed) = read_bin(&bin) else {
+    let Some(canonical) = write_tsv(&rows) else {
+        return Err("a row is not finite — the TSV stays unwritten".into());
+    };
+    let Some(parsed) = parse_tsv(&canonical) else {
         return Err("roundtrip parse void — the asset stays unwritten".into());
     };
+    if parsed.len() != count {
+        return Err("roundtrip count differs — the asset stays unwritten".into());
+    }
     let mut jmin = f64::INFINITY;
     let mut jmax = 0.0f64;
     for r in &parsed {
-        if r[2] > 0.0 {
-            jmin = jmin.min(r[2]);
-            jmax = jmax.max(r[2]);
+        if let Some(j) = r.jmag {
+            jmin = jmin.min(j);
+            jmax = jmax.max(j);
         }
     }
-    std::fs::write(out, &bin).map_err(|_| format!("write {out} void"))?;
+    std::fs::write(out, &canonical).map_err(|_| format!("write {out} void"))?;
     eprintln!(
         "{out}: {count} sources, jmag {jmin:.3}..{jmax:.3}, {} B — roundtrip parses",
-        bin.len()
+        canonical.len()
     );
     if ci && !keep_local(NETLOC, out) {
         return Err(format!("{out}: CDN upload returned void"));

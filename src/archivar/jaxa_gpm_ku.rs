@@ -1,15 +1,10 @@
 use crate::archivar::FieldConfig;
 
-pub const MAGIC: [u8; 4] = *b"GPMK";
-pub const REC_BYTES: usize = 26 * 8;
 pub const COMP_ECHO_POWER: u32 = 0;
 pub const TTL_S: f64 = 86400.0;
 pub const TAU_S: f64 = 86400.0;
 pub const FORCE_EM: f64 = 0.0;
 pub const KERNEL_INVERSE_SQUARE: f64 = 0.0;
-pub const SLOT_VAL: usize = 3;
-pub const SLOT_EPOCH: usize = 4;
-pub const SLOT_PRESENCE: usize = 25;
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
     match comp {
@@ -33,94 +28,103 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
     }]
 }
 
-pub fn write_bin(records: &[[f64; 26]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
+pub fn write_table(rows: &[(f64, Option<f64>, u32)]) -> String {
+    let mut out = String::from("epoch_tdb\tjaxa_gpm_ku_echo_power_w\n");
+    for (epoch, value, comp) in rows {
+        if *comp != COMP_ECHO_POWER {
+            continue;
+        }
+        match value {
+            Some(v) if v.is_finite() && epoch.is_finite() => {
+                out.push_str(&format!("{epoch}\t{v}\n"));
+            }
+            _ => {
+                if epoch.is_finite() {
+                    out.push_str(&format!("{epoch}\t\n"));
+                }
+            }
         }
     }
     out
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; 26]>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let base = 8 + i * REC_BYTES;
-        let mut r = [0.0f64; 26];
-        for (k, slot) in r.iter_mut().enumerate() {
-            let o = base + k * 8;
-            *slot = f64::from_le_bytes(bytes[o..o + 8].try_into().ok()?);
-        }
-        out.push(r);
-    }
-    Some(out)
-}
-
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
-    Some(
-        records
-            .iter()
-            .filter(|r| r[SLOT_PRESENCE] == 1.0)
-            .map(|r| (r[SLOT_EPOCH], r[SLOT_VAL], COMP_ECHO_POWER))
-            .collect(),
-    )
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut out = Vec::new();
+    let mut saw_header = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cells: Vec<&str> = if line.contains('\t') {
+            line.split('\t').collect()
+        } else if line.contains(',') {
+            line.split(',').collect()
+        } else {
+            line.split_whitespace().collect()
+        };
+        if cells.len() < 2 {
+            return None;
+        }
+        if cells[0].trim().eq_ignore_ascii_case("epoch_tdb") {
+            saw_header = true;
+            continue;
+        }
+        let epoch = match cells[0].trim().parse::<f64>() {
+            Ok(v) if v.is_finite() => v,
+            _ => continue,
+        };
+        let cell = cells[1].trim();
+        if cell.is_empty() {
+            continue;
+        }
+        let value = match cell.parse::<f64>() {
+            Ok(v) if v.is_finite() => v,
+            _ => return None,
+        };
+        out.push((epoch, value, COMP_ECHO_POWER));
+    }
+    if out.is_empty() && !saw_header {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn record(val: Option<f64>, epoch: f64) -> [f64; 26] {
-        let mut r = [0.0f64; 26];
-        r[0] = 1.0;
-        r[SLOT_EPOCH] = epoch;
-        r[7] = 100.0;
-        r[8] = KERNEL_INVERSE_SQUARE;
-        r[9] = FORCE_EM;
-        match val {
-            Some(v) => {
-                r[SLOT_VAL] = v;
-                r[SLOT_PRESENCE] = 1.0;
-            }
-            None => r[SLOT_PRESENCE] = 0.0,
-        }
-        r
-    }
-
     #[test]
-    fn bin_roundtrip_keeps_every_wire_slot() {
-        let records = vec![record(Some(1.0e-12), 1400.0), record(None, 1400.0)];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + 2 * REC_BYTES);
-        assert_eq!(parse_bin(&bytes).expect("roundtrip parses"), records);
-    }
-
-    #[test]
-    fn an_absent_bin_keeps_no_series_row() {
-        let bytes = write_bin(&[record(Some(2.0e-13), 1400.0), record(None, 1400.0)]);
+    fn table_roundtrip_keeps_present_rows_and_omits_absent() {
+        let rows = vec![
+            (1400.0, Some(1.0e-12), COMP_ECHO_POWER),
+            (1400.0, None, COMP_ECHO_POWER),
+            (1401.0, Some(2.0e-13), COMP_ECHO_POWER),
+        ];
+        let table = write_table(&rows);
+        let parsed = parse_series(table.as_bytes()).expect("table parses");
         assert_eq!(
-            parse_series(&bytes).expect("series parses"),
-            vec![(1400.0, 2.0e-13, COMP_ECHO_POWER)]
+            parsed,
+            vec![
+                (1400.0, 1.0e-12, COMP_ECHO_POWER),
+                (1401.0, 2.0e-13, COMP_ECHO_POWER)
+            ]
         );
     }
 
     #[test]
-    fn a_foreign_or_truncated_bin_is_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&[record(Some(1.0), 2.0)]);
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
-        assert!(parse_series(b"GPMK\x01\x00\x00\x00").is_none());
+    fn an_absent_table_keeps_no_series_row() {
+        let table = write_table(&[(1400.0, None, COMP_ECHO_POWER)]);
+        let parsed = parse_series(table.as_bytes()).expect("a valid table parses");
+        assert!(parsed.is_empty());
+    }
+
+    #[test]
+    fn a_foreign_or_truncated_table_is_void() {
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(b"epoch_tdb\tjaxa_gpm_ku_echo_power_w\n1400\tnot_a_number\n").is_none());
     }
 
     #[test]

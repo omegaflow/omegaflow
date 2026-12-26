@@ -1,11 +1,11 @@
 use omegaflow::archivar::fetch_asset_bytes;
 use omegaflow::archivar::omni2::{
-    COMP_AE, COMP_BX, COMP_BY, COMP_BZ, COMP_DST, COMP_N1800, COMP_SYMH, COMP_V1800, parse_bin,
+    COMP_AE, COMP_BX, COMP_BY, COMP_BZ, COMP_DST, COMP_N1800, COMP_SYMH, COMP_V1800, parse_tsv,
 };
 use omegaflow::lsk::days_from_civil;
 
-const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin";
-const OMNI2_INDICES_CDN: &str = "ssd.jpl.nasa.gov/omni2_indices.bin";
+const OMNI2_1H_CDN: &str = "cdaweb.gsfc.nasa.gov/omni2_serie_1h.tsv";
+const OMNI2_INDICES_CDN: &str = "ssd.jpl.nasa.gov/omni2_indices.tsv";
 const HOUR: f64 = 3600.0;
 const J2000_UNIX_OFFSET: f64 = 946728000.0;
 const CARRINGTON_DAY: f64 = 27.2753;
@@ -24,32 +24,32 @@ fn year_epoch(y: i64) -> Option<f64> {
 
 fn load_solar_wind() -> Option<Vec<(f64, f64, u32)>> {
     let cache = omegaflow::archivar::content_dir()
-        .join("omni2_serie_1h.bin")
+        .join("omni2_serie_1h.tsv")
         .to_string_lossy()
         .into_owned();
     let bytes = match std::fs::read(&cache) {
         Ok(b) => b,
         Err(_) => {
-            eprintln!("omni2_serie_1h.bin absent locally — fetching the CDN asset");
+            eprintln!("omni2_serie_1h.tsv absent locally — fetching the CDN asset");
             fetch_asset_bytes(OMNI2_1H_CDN)?
         }
     };
-    parse_bin(&bytes)
+    parse_tsv(&bytes)
 }
 
 fn load_indices() -> Option<Vec<(f64, f64, u32)>> {
     let cache = omegaflow::archivar::content_dir()
-        .join("omni2_indices.bin")
+        .join("omni2_indices.tsv")
         .to_string_lossy()
         .into_owned();
     let bytes = match std::fs::read(&cache) {
         Ok(b) => b,
         Err(_) => {
-            eprintln!("omni2_indices.bin absent locally — fetching the CDN asset");
+            eprintln!("omni2_indices.tsv absent locally — fetching the CDN asset");
             fetch_asset_bytes(OMNI2_INDICES_CDN)?
         }
     };
-    parse_bin(&bytes)
+    parse_tsv(&bytes)
 }
 
 fn channel(recs: &[(f64, f64, u32)], comp: u32, lo: f64, hi: f64, shift: f64) -> Vec<(f64, f64)> {

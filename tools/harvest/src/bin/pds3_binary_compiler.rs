@@ -135,7 +135,7 @@ fn asset_name(dat_spec: &str) -> String {
     let base = dat_spec.rsplit('/').next().unwrap_or(dat_spec);
     let last = base.split_once('?').map(|(h, _)| h).unwrap_or(base);
     let stem = last.split('.').next().unwrap_or(last);
-    format!("pds3_binary_{}.bin", stem.to_ascii_lowercase())
+    format!("pds3_binary_{}.tsv", stem.to_ascii_lowercase())
 }
 
 fn print_register_lines(asset: &str) {
@@ -234,8 +234,8 @@ fn compile_entry(
         (false, Some(d)) => format!("{}/{asset}", d.trim_end_matches('/')),
         (false, None) => format!("data/{NETLOC}/pds3_binary/{asset}"),
     };
-    let bin = pack(&table);
-    let Some(parsed) = parse_table(&bin) else {
+    let text = pack(&table)?;
+    let Some(parsed) = parse_table(text.as_bytes()) else {
         eprintln!("{asset}: packed read void — the table stays unverified (0 honored)");
         return None;
     };
@@ -246,15 +246,15 @@ fn compile_entry(
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out_path, &bin).is_err() {
+    if std::fs::write(&out_path, &text).is_err() {
         eprintln!("write {out_path} returned void");
         return None;
     }
     eprintln!(
         "{out_path}: {} row(s) packed, {} byte(s), sha256 {}, roundtrip holds",
         table.rows.len(),
-        bin.len(),
-        sha256_hex(&bin)
+        text.len(),
+        sha256_hex(text.as_bytes())
     );
     print_inventory(
         &asset,

@@ -1,26 +1,15 @@
+use omegaflow::archivar::gaia_rrl::{RrlRecord, parse_tsv, write_tsv};
 use omegaflow::cdn::keep_local;
 use std::process::Command;
 
-const MAGIC: [u8; 4] = *b"GRRL";
-const HEADER_BYTES: usize = 8;
-const RECORD_BYTES: usize = 51;
 const GAIA_TAP_SYNC: &str = "https://gea.esac.esa.int/tap-server/tap/sync";
 const CDN_RELEASE: &str = "gea.esac.esa.int";
-const DEFAULT_OUT: &str = "sources/gea.esac.esa.int/gaia_rrl.bin";
+const DEFAULT_OUT: &str = "sources/gea.esac.esa.int/gaia_rrl.tsv";
 const USER_AGENT: &str = "omegaflow-gaia-rrl-compiler/1.0";
 
 pub const RRL_ADQL: &str = "SELECT g.source_id, g.ra, g.dec, g.phot_g_mean_mag, g.parallax, g.bp_rp, v.best_class_name FROM gaiadr3.vari_classifier_result AS v JOIN gaiadr3.gaia_source AS g ON g.source_id = v.source_id WHERE v.best_class_name = 'RR'";
 
 #[derive(Clone, PartialEq, Debug)]
-pub struct RrlRecord {
-    pub source_id: u64,
-    pub ra_deg: f64,
-    pub dec_deg: f64,
-    pub g_mag: Option<f64>,
-    pub parallax_mas: Option<f64>,
-    pub bp_rp: Option<f64>,
-}
-
 pub struct RrlCounts {
     pub header_rows: usize,
     pub rows: usize,
@@ -187,70 +176,6 @@ fn push_optional(out: &mut Vec<u8>, value: Option<f64>) -> Option<()> {
     Some(())
 }
 
-pub fn write_bin(records: &[RrlRecord]) -> Option<Vec<u8>> {
-    let count = u32::try_from(records.len()).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
-    for r in records {
-        if !ra_dec_plausible(r.ra_deg, r.dec_deg) {
-            return None;
-        }
-        out.extend_from_slice(&r.source_id.to_le_bytes());
-        out.extend_from_slice(&r.ra_deg.to_le_bytes());
-        out.extend_from_slice(&r.dec_deg.to_le_bytes());
-        push_optional(&mut out, r.g_mag)?;
-        push_optional(&mut out, r.parallax_mas)?;
-        push_optional(&mut out, r.bp_rp)?;
-    }
-    Some(out)
-}
-
-fn read_optional(bytes: &[u8], off: &mut usize) -> Option<Option<f64>> {
-    let flag = *bytes.get(*off)?;
-    *off += 1;
-    let raw = f64::from_le_bytes(bytes.get(*off..*off + 8)?.try_into().ok()?);
-    *off += 8;
-    match flag {
-        0 => Some(None),
-        1 if raw.is_finite() => Some(Some(raw)),
-        _ => None,
-    }
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<RrlRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count * RECORD_BYTES {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let source_id = u64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        let ra_deg = f64::from_le_bytes(bytes.get(off + 8..off + 16)?.try_into().ok()?);
-        let dec_deg = f64::from_le_bytes(bytes.get(off + 16..off + 24)?.try_into().ok()?);
-        off += 24;
-        let g_mag = read_optional(bytes, &mut off)?;
-        let parallax_mas = read_optional(bytes, &mut off)?;
-        let bp_rp = read_optional(bytes, &mut off)?;
-        if !ra_dec_plausible(ra_deg, dec_deg) {
-            return None;
-        }
-        out.push(RrlRecord {
-            source_id,
-            ra_deg,
-            dec_deg,
-            g_mag,
-            parallax_mas,
-            bp_rp,
-        });
-    }
-    Some(out)
-}
-
 fn tap_csv(adql: &str) -> Option<(String, Vec<u8>)> {
     let out = Command::new("curl")
         .arg("-sS")
@@ -302,7 +227,7 @@ fn main() {
             }
             "--ci-mode" => ci_mode = true,
             "--help" | "-h" => {
-                println!("usage: gaia_rrl_compiler [--out <gaia_rrl.bin>] [--ci-mode]");
+                println!("usage: gaia_rrl_compiler [--out <gaia_rrl.tsv>] [--ci-mode]");
                 return;
             }
             other => {
@@ -349,17 +274,17 @@ fn main() {
         );
         std::process::exit(1);
     }
-    let Some(bytes) = write_bin(&records) else {
+    let Some(text) = write_tsv(&records) else {
         println!(
             "gaia_rrl: a held record is not finite or not serializable — the asset stays unwritten"
         );
         std::process::exit(1);
     };
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) if parsed == records => {
             println!(
                 "gaia_rrl: {} B -> {} ({} records, roundtrip reads back)",
-                bytes.len(),
+                text.len(),
                 out_path,
                 parsed.len()
             );
@@ -372,7 +297,7 @@ fn main() {
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out_path, &bytes).is_err() {
+    if std::fs::write(&out_path, &text).is_err() {
         println!("gaia_rrl: write {out_path} returned void — the asset stays unwritten");
         std::process::exit(1);
     }
@@ -406,17 +331,17 @@ mod tests {
     #[test]
     fn roundtrip_preserves_present_and_absent_columns() {
         let (records, _) = parse_rrl_csv(SAMPLE).expect("the measured header is present");
-        let bytes = write_bin(&records).expect("finite records encode");
-        let parsed = parse_bin(&bytes).expect("the encoded asset reads back");
+        let text = write_tsv(&records).expect("finite records encode");
+        let parsed = parse_tsv(text.as_bytes()).expect("the encoded asset reads back");
         assert_eq!(parsed, records);
-        assert_eq!(bytes.len(), HEADER_BYTES + 2 * RECORD_BYTES);
+        assert!(text.starts_with("source_id\tra_deg"));
     }
 
     #[test]
     fn parse_bin_refuses_a_truncated_asset() {
         let (records, _) = parse_rrl_csv(SAMPLE).expect("the measured header is present");
-        let bytes = write_bin(&records).expect("finite records encode");
-        assert_eq!(parse_bin(&bytes[..bytes.len() - 1]), None);
+        let text = write_tsv(&records).expect("finite records encode");
+        assert_eq!(parse_tsv(&text.as_bytes()[..text.len() - 2]), None);
     }
 
     #[test]

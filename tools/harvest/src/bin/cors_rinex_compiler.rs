@@ -1,5 +1,5 @@
 use omegaflow::archivar::cors::{
-    CorsRecord, PRES_POSITION, pack_station, parse_bin, satellite_of, station_of, write_bin,
+    CorsRecord, PRES_POSITION, pack_station, parse_rinex_records, satellite_of, station_of,
 };
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::rinex::{
@@ -131,12 +131,11 @@ fn run(args: &[String]) -> Result<(), String> {
                             *obs_b.get(1).unwrap_or(&b' '),
                         ];
                         let present = if position.is_some() { PRES_POSITION } else { 0 };
-                        let (lat, lon, alt) = position.unwrap_or((0.0, 0.0, 0.0));
                         records.push(CorsRecord {
                             epoch,
-                            lat,
-                            lon,
-                            alt,
+                            lat: position.map(|p| p.0),
+                            lon: position.map(|p| p.1),
+                            alt: position.map(|p| p.2),
                             freq: 0.0,
                             bin_width: 0.0,
                             value: *value,
@@ -170,12 +169,11 @@ fn run(args: &[String]) -> Result<(), String> {
                 };
                 let sat_id = gps_sat(n.prn);
                 let present = if position.is_some() { PRES_POSITION } else { 0 };
-                let (lat, lon, alt) = position.unwrap_or((0.0, 0.0, 0.0));
                 records.push(CorsRecord {
                     epoch,
-                    lat,
-                    lon,
-                    alt,
+                    lat: position.map(|p| p.0),
+                    lon: position.map(|p| p.1),
+                    alt: position.map(|p| p.2),
                     freq: 0.0,
                     bin_width: 0.0,
                     value: n.a0,
@@ -202,15 +200,15 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err("no measured observation — the asset stays unwritten (0 honored)".into());
     }
 
-    let bytes = write_bin(&records);
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(&out_path, &bytes)
+    std::fs::write(&out_path, text.as_bytes())
         .map_err(|e| format!("write {out_path} returned void: {e}"))?;
 
-    let parsed =
-        parse_bin(&bytes).ok_or_else(|| format!("{out_path}: roundtrip parse returned void"))?;
+    let ellipsoid = receiver_ellipsoid_for_compiler(BIN);
+    let parsed = parse_rinex_records(text.as_bytes(), &lsk, ellipsoid)
+        .ok_or_else(|| format!("{out_path}: raw RINEX parse returned void"))?;
     if parsed.len() != records.len() {
         return Err(format!(
             "{out_path}: {} rows read back, {} written — the asset stays unverified",

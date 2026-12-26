@@ -1,4 +1,4 @@
-use omegaflow::archivar::agrav::{AgravRecord, parse_records, plausible_gravity, write_bin};
+use omegaflow::archivar::agrav::{AgravRecord, plausible_gravity, to_rows, write_tsv};
 use omegaflow::archivar::json::{JsonVal, jstr, parse_json};
 use omegaflow::archivar::{LeapSeconds, cache_root, embedded_lsk, parse_iso_tdb};
 use omegaflow::cdn::keep_local;
@@ -8,7 +8,7 @@ use std::process::Command;
 const NETLOC: &str = "api.sedoo.fr";
 const BASE: &str = "https://api.sedoo.fr/get-agrav-rest";
 const STATIONS_URL: &str = "https://api.sedoo.fr/get-agrav-rest/station/nearto?longitude=0&latitude=0&radiusKm=20000&institutionUuid=";
-const ASSET: &str = "agrav.bin";
+const ASSET: &str = "agrav.tsv";
 const USER_AGENT: &str = "omegaflow-agrav-compiler/1.0";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
@@ -104,7 +104,7 @@ fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("usage: agrav_compiler [--out <agrav.bin>] [--ci-mode]");
+        println!("usage: agrav_compiler [--out <agrav.tsv>] [--ci-mode]");
         return;
     }
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
@@ -165,28 +165,32 @@ fn main() {
         );
         std::process::exit(1);
     }
-    let Some(bytes) = write_bin(&records) else {
+    let Some(text) = write_tsv(&records) else {
         eprintln!(
-            "agrav: a held record is not finite or not serializable — the asset stays unwritten"
+            "agrav: a held record is not finite — the TSV stays unwritten"
         );
         std::process::exit(1);
     };
-    match parse_records(&bytes) {
-        Some(parsed) if parsed == records => eprintln!(
-            "agrav: {} gravity record(s) from {} station(s) — {} B, roundtrip reads back",
+    let Some(rows) = to_rows(&records) else {
+        eprintln!("agrav: a held record is not finite — the TSV stays unwritten");
+        std::process::exit(1);
+    };
+    match omegaflow::archivar::agrav::parse_series(&text) {
+        Some(parsed) if parsed == rows => eprintln!(
+            "agrav: {} gravity record(s) from {} station(s) — {} B, TSV reads back",
             records.len(),
             answered,
-            bytes.len()
+            text.len()
         ),
         _ => {
-            eprintln!("agrav: the roundtrip does not read back — the asset stays unwritten");
+            eprintln!("agrav: the TSV does not read back — the asset stays unwritten");
             std::process::exit(1);
         }
     }
     if let Some(parent) = Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("agrav: write {out} returned void — the asset stays unwritten");
         std::process::exit(1);
     }

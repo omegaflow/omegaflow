@@ -5,10 +5,9 @@ use omegaflow::hdf5::Hdf5File;
 use omegaflow::lsk::days_from_civil;
 use omegaflow::netcdf::nc4_group;
 
-const MAGIC: &[u8; 4] = b"SSUI";
 const FIELDS: usize = 3;
 const NETLOC: &str = "cdaweb.gsfc.nasa.gov";
-const OUT_PATH: &str = "ssusi_aurora.bin";
+const OUT_PATH: &str = "ssusi_aurora.tsv";
 const COMPILER: &str = "tools/harvest/src/bin/ssusi_compiler.rs";
 const ORIGIN: &str = "https://cdaweb.gsfc.nasa.gov/pub/data/dmsp/dmspf16/ssusi/data/edr-aurora/";
 const TTL: f64 = 86400.0;
@@ -81,32 +80,38 @@ fn parse_record(bytes: &[u8]) -> Option<[f64; FIELDS]> {
     Some([epoch, north, south])
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+const HEADER: &str = "t_unix\tpower_north_gw\tpower_south_gw";
+
+fn write_bin(records: &[[f64; FIELDS]]) -> String {
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
+        out.push_str(&format!("{}\t{}\t{}\n", r[0], r[1], r[2]));
     }
     out
 }
 
 fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    if lines.next()?.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != FIELDS {
+            return None;
+        }
         let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+        for (j, col) in cols.iter().enumerate() {
+            r[j] = col.trim().parse::<f64>().ok()?;
+            if !r[j].is_finite() {
+                return None;
+            }
         }
         out.push(r);
     }
@@ -186,9 +191,9 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, skipped: usize, out: &str) {
     eprintln!(
         "  records {} bytes, sha256 {}",
         bytes_out.len(),
-        sha256_hex(&bytes_out)
+        sha256_hex(bytes_out.as_bytes())
     );
-    match parse_bin(&bytes_out) {
+    match parse_bin(bytes_out.as_bytes()) {
         Some(parsed) if parsed == *records => {
             eprintln!("  roundtrip: {} records parse, identical", parsed.len());
         }
@@ -212,7 +217,7 @@ fn emit(records: &mut Vec<[f64; FIELDS]>, skipped: usize, out: &str) {
     println!("url local/{NETLOC}/{out_name}");
     println!("origin {ORIGIN}");
     println!("compiler {COMPILER}");
-    println!("sha256 {}", sha256_hex(&bytes_out));
+    println!("sha256 {}", sha256_hex(bytes_out.as_bytes()));
     println!("format ssusi_aurora");
     println!("ttl {}", TTL as u64);
     println!(
@@ -277,16 +282,16 @@ mod tests {
     #[test]
     fn bin_roundtrip_preserves_records() {
         let records = vec![[1_700_000_000.0, 12.5, 3.25], [1_700_000_002.0, 0.5, 1.0]];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
+        let text = write_bin(&records);
+        assert!(text.starts_with(HEADER));
+        assert_eq!(parse_bin(text.as_bytes()).as_deref(), Some(records.as_slice()));
     }
 
     #[test]
     fn parse_bin_rejects_foreign_magic_and_short_body() {
         assert!(parse_bin(b"XXXX").is_none());
         let good = write_bin(&[[0.0; FIELDS]]);
-        let short = good[..good.len() - 1].to_vec();
+        let short = good.as_bytes()[..good.len() - 2].to_vec();
         assert!(parse_bin(&short).is_none());
     }
 

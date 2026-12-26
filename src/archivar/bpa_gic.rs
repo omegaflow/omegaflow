@@ -1,10 +1,7 @@
 use crate::archivar::{Aperture, FieldConfig};
 use crate::lsk::days_from_civil;
 
-pub const MAGIC: [u8; 4] = *b"BPAG";
-pub const HEADER_BYTES: usize = 8;
 pub const CHANNELS: usize = 11;
-pub const RECORD_BYTES: usize = 8 + 2 + CHANNELS * 8;
 
 pub const COMP_EUGENE_OR: u32 = 0;
 pub const COMP_SPOKANE_WA: u32 = 1;
@@ -101,7 +98,7 @@ fn parse_stamp(cell: &str) -> Option<f64> {
     let mut t = time.split(':');
     let hh: i64 = t.next()?.parse().ok()?;
     let mm: i64 = t.next()?.parse().ok()?;
-    let ss: i64 = t.next().unwrap_or("00").parse().ok()?;
+    let ss: i64 = t.next()?.parse().ok()?;
     if !(0..24).contains(&hh) || !(0..60).contains(&mm) || !(0..60).contains(&ss) {
         return None;
     }
@@ -143,75 +140,6 @@ pub fn parse_text(text: &str) -> Vec<BpaGicRecord> {
     out
 }
 
-pub fn write_bin(records: &[BpaGicRecord]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        buf.extend_from_slice(&r.t_unix.to_le_bytes());
-        let mut present = 0u16;
-        let mut vals = [0.0f64; CHANNELS];
-        for (i, v) in r.values().iter().enumerate() {
-            if let Some(x) = v {
-                present |= 1 << i;
-                vals[i] = *x;
-            }
-        }
-        buf.extend_from_slice(&present.to_le_bytes());
-        for x in vals {
-            buf.extend_from_slice(&x.to_le_bytes());
-        }
-    }
-    buf
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<BpaGicRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t_unix = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let present = u16::from_le_bytes(bytes.get(off..off + 2)?.try_into().ok()?);
-        off += 2;
-        if !t_unix.is_finite() {
-            return None;
-        }
-        let mut vals = [None; CHANNELS];
-        for (i, slot) in vals.iter_mut().enumerate() {
-            let raw = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-            off += 8;
-            if present & (1 << i) != 0 {
-                if !raw.is_finite() {
-                    return None;
-                }
-                *slot = Some(raw);
-            }
-        }
-        out.push(BpaGicRecord {
-            t_unix,
-            eugene_or: vals[0],
-            spokane_wa: vals[1],
-            the_dalles_or: vals[2],
-            lewiston_id: vals[3],
-            kalispell_mt: vals[4],
-            monroe_wa: vals[5],
-            wilsonville_or: vals[6],
-            vancouver_wa: vals[7],
-            ellensburg_wa: vals[8],
-            bothell_wa: vals[9],
-            moses_lake_wa: vals[10],
-        });
-    }
-    Some(out)
-}
-
 pub fn component_name(comp: u32) -> Option<&'static str> {
     COLUMNS.iter().find(|c| c.0 == comp).map(|c| c.1)
 }
@@ -235,7 +163,8 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_bin(bytes)?;
+    let text = std::str::from_utf8(bytes).ok()?;
+    let records = parse_text(text);
     let lsk = crate::archivar::embedded_lsk()?;
     let mut out = Vec::new();
     for r in records {
@@ -248,7 +177,7 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
             }
         }
     }
-    Some(out)
+    if out.is_empty() { None } else { Some(out) }
 }
 
 #[cfg(test)]
@@ -328,20 +257,11 @@ Date/Time       	Eugene, OR	Spokane, WA\n\
     }
 
     #[test]
-    fn roundtrip_keeps_present_and_absent_channels() {
-        let records = parse_text(HEADER);
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes), Some(records));
-    }
-
-    #[test]
-    fn an_absent_channel_stays_absent_through_the_roundtrip() {
-        let records = parse_text(HEADER);
-        let bytes = write_bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed[1].spokane_wa, None);
-        assert_eq!(parsed[1].eugene_or, Some(2.231375));
+    fn raw_text_series_keeps_present_and_absent_channels() {
+        let rows = parse_series(HEADER.as_bytes()).expect("raw text parses");
+        assert!(!rows.is_empty());
+        assert!(rows.iter().any(|r| r.2 == COMP_EUGENE_OR));
+        assert_eq!(rows.iter().filter(|r| r.2 == COMP_SPOKANE_WA).count(), 1);
     }
 
     #[test]
@@ -359,9 +279,8 @@ Date/Time       	Eugene, OR	Spokane, WA\n\
     }
 
     #[test]
-    fn a_truncated_or_foreign_asset_is_void() {
-        assert!(parse_bin(b"XXXX").is_none());
-        let bytes = write_bin(&parse_text(HEADER));
-        assert!(parse_bin(&bytes[..bytes.len() - 1]).is_none());
+    fn foreign_or_empty_text_is_void() {
+        assert!(parse_series(b"XXXX").is_none());
+        assert!(parse_series(b"").is_none());
     }
 }

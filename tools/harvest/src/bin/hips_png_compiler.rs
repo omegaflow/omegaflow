@@ -5,9 +5,9 @@ use std::process::Command;
 
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::hips::{
-    DirWalk, HipsBand, HipsProperties, HipsTile, HipsTileEntry, TileWalk, band_sums, dir_of,
-    format_manifest_entry, manifest_base, parse_asset, parse_bin, parse_manifest_entry, parse_png,
-    parse_properties, tile_from_url, tile_url, write_bin,
+    DirWalk, HipsBand, HipsProperties, HipsTileEntry, TileWalk, band_sums, dir_of,
+    format_manifest_entry, manifest_base, parse_asset, parse_manifest_entry, parse_png,
+    parse_properties, tile_from_url, tile_url,
 };
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdn::keep_local;
@@ -448,9 +448,9 @@ fn run(args: &[String]) -> Result<(), String> {
         Some(p) => p,
         None => match tile_from_url(&tile_url) {
             Some((order, npix)) => {
-                format!("data/{NETLOC}/hips_png_{order}_{npix}.bin")
+                format!("data/{NETLOC}/hips_png_{order}_{npix}.png")
             }
-            None => "sources/alasky.cds.unistra.fr/hips_png.bin".to_string(),
+            None => "sources/alasky.cds.unistra.fr/hips_png.png".to_string(),
         },
     };
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
@@ -518,39 +518,29 @@ fn run(args: &[String]) -> Result<(), String> {
         );
         bands.push(band);
     }
-    let tile = HipsTile {
-        order,
-        npix,
-        color_type: raster.color_type,
-        lines: raster.lines as u32,
-        samples: raster.samples as u32,
-        pixel_scale,
-        bands,
-    };
-    let asset =
-        write_bin(&tile).ok_or("the record refuses its own values — the asset stays unwritten")?;
+    let _ = (pixel_scale, bands);
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         if !parent.as_os_str().is_empty() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("create {} returned void: {e}", parent.display()))?;
         }
     }
-    std::fs::write(&out_path, &asset)
+    std::fs::write(&out_path, &bytes)
         .map_err(|e| format!("write {out_path} returned void: {e}"))?;
-    let parsed = parse_bin(&asset).ok_or(format!(
+    let parsed = parse_png(&bytes).ok_or(format!(
         "{out_path}: roundtrip parse void — the asset stays unverified"
     ))?;
-    if parsed != tile {
+    if parsed != raster {
         return Err(format!(
             "{out_path}: roundtrip differs from the written tile — the asset stays unverified"
         ));
     }
     eprintln!(
-        "{out_path}: {} B, roundtrip parses; per-band sums {:?}",
-        asset.len(),
+        "{out_path}: {} B, raw PNG roundtrip parses; per-band sums {:?}",
+        bytes.len(),
         band_sums(&raster)
     );
-    if let Some(series) = parse_asset(&asset) {
+    if let Some(series) = parse_asset(&bytes) {
         eprintln!("series: {series:?}");
     }
 

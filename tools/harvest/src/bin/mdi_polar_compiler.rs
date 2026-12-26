@@ -4,10 +4,10 @@ use omegaflow::cdn::keep_local;
 use omegaflow::fits::{FitsCompressedImage, FitsHeader};
 use omegaflow::json::{JsonVal, jnum, parse_json};
 use omegaflow::lsk::days_from_civil;
-use omegaflow::mdi_polar::{parse_bin, write_bin};
+use omegaflow::mdi_polar::{parse_records, write_tsv};
 
 const NETLOC: &str = "jsoc.stanford.edu";
-const DEFAULT_OUT: &str = "mdi_polar.bin";
+const DEFAULT_OUT: &str = "mdi_polar.tsv";
 const FITS_BZERO_ABSENT: f64 = 0.0;
 const JSOC_INFO: &str = "http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_info";
 const JSOC_FETCH: &str = "http://jsoc.stanford.edu/cgi-bin/ajax/jsoc_fetch";
@@ -377,23 +377,26 @@ fn main() {
         skipped
     );
     if records.is_empty() {
-        eprintln!("no records — the bin stays unwritten (0 honored)");
+        eprintln!("no records — the TSV stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let Some(text) = write_tsv(&records) else {
+        eprintln!("a polar value is non-finite — the TSV stays unwritten");
+        std::process::exit(1);
+    };
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
+    match parse_records(&text) {
+        Some(parsed) if parsed == records => {
             eprintln!(
                 "{out}: {} records, roundtrip parses ({} B)",
                 parsed.len(),
-                bytes.len()
+                text.len()
             );
         }
-        None => {
+        _ => {
             eprintln!("{out}: roundtrip parse void");
             std::process::exit(1);
         }
@@ -442,9 +445,9 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_carries_the_polar_triple() {
+    fn tsv_roundtrip_carries_the_polar_triple() {
         let records = vec![(9594, 1.2e-4, -9.0e-5, 1.05e-4)];
-        let bytes = write_bin(&records);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_records(&text).unwrap(), records);
     }
 }

@@ -1,4 +1,4 @@
-use omegaflow::archivar::giro_fastchar::{parse_bin, parse_text, write_bin};
+use omegaflow::archivar::giro_fastchar::parse_text;
 use omegaflow::cdn::keep_local;
 use omegaflow::hapi_csv::parse_iso_seconds;
 
@@ -69,7 +69,7 @@ fn main() {
     }
     let out = match arg_value(&args, "--out") {
         Some(o) => o,
-        None => format!("giro_fastchar_{station}.bin"),
+        None => format!("giro_fastchar_{station}.txt"),
     };
     let from_date = fmt_fastchar(start_unix as i64).replace(':', "%3A");
     let to_date = fmt_fastchar(stop_unix as i64).replace(':', "%3A");
@@ -77,7 +77,7 @@ fn main() {
         "{BASE}?ursiCode={station}&charName={char_name}&DMUF=3000&fromDate={from_date}&toDate={to_date}"
     );
     let Some(body) = omegaflow::archivar::fetch_raw(&url, None, &[]) else {
-        eprintln!("{url} fetch void — the bin stays unwritten (0 honored)");
+        eprintln!("{url} fetch void — the raw text stays unwritten (0 honored)");
         std::process::exit(1);
     };
     if let Some(line) = body
@@ -93,30 +93,26 @@ fn main() {
         records.len()
     );
     if records.is_empty() {
-        eprintln!("no records — the bin stays unwritten (0 honored)");
+        eprintln!("no records — the raw text stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, body.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!(
-                "{out}: {} records, roundtrip parses ({} B)",
-                parsed.len(),
-                bytes.len()
-            );
-        }
-        None => {
-            eprintln!("{out}: roundtrip parse void");
-            std::process::exit(1);
-        }
+    let parsed = parse_text(&body);
+    if parsed.len() != records.len() {
+        eprintln!("{out}: raw text roundtrip differs");
+        std::process::exit(1);
     }
+    eprintln!(
+        "{out}: {} records, raw text ({} B)",
+        parsed.len(),
+        body.len()
+    );
     if ci_mode && !keep_local("lgdc.uml.edu", &out) {
         std::process::exit(1);
     }

@@ -10,7 +10,6 @@ const BAND_COL0: usize = 120;
 const BAND_COL1: usize = 135;
 const BAND_COLS: usize = BAND_COL1 - BAND_COL0 + 1;
 
-const MAGIC: &[u8; 4] = b"TKDG";
 const DAY_S: f64 = 86400.0;
 const HOUR_S: f64 = 3600.0;
 const PGM_MAXVAL: u32 = 65535;
@@ -250,15 +249,19 @@ fn profile_stats(profile: &[u16]) -> (f64, usize) {
     (mean, argmax)
 }
 
-fn write_tkdg(frames: &[Frame]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + frames.len() * (8 + FRAME_H * 2));
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(frames.len() as u32).to_le_bytes());
+fn write_csv(frames: &[Frame]) -> String {
+    let mut out = String::from("epoch");
+    for row in 0..FRAME_H {
+        out.push_str(&format!(",row_{row:03}"));
+    }
+    out.push('\n');
     for f in frames {
-        out.extend_from_slice(&f.epoch.to_le_bytes());
+        out.push_str(&format!("{:.6}", f.epoch));
         for v in &f.profile {
-            out.extend_from_slice(&v.to_le_bytes());
+            out.push(',');
+            out.push_str(&v.to_string());
         }
+        out.push('\n');
     }
     out
 }
@@ -304,7 +307,7 @@ fn main() {
     let out_path = match arg_value(&args, "--out") {
         Some(p) => p,
         None => {
-            eprintln!("themis_asi_timed_keogram needs --out <file.bin>");
+            eprintln!("themis_asi_timed_keogram needs --out <file.csv>");
             std::process::exit(2);
         }
     };
@@ -427,7 +430,7 @@ fn main() {
         }
     }
 
-    match std::fs::write(&out_path, write_tkdg(&frames)) {
+    match std::fs::write(&out_path, write_csv(&frames)) {
         Ok(()) => println!("wrote {} frame(s) -> {}", frames.len(), out_path),
         Err(e) => {
             eprintln!("themis_asi_timed_keogram: {out_path} write void: {e}");
@@ -477,18 +480,16 @@ mod tests {
     }
 
     #[test]
-    fn the_tkdg_header_carries_magic_and_count() {
+    fn csv_carries_epoch_and_profile() {
         let frames = vec![Frame {
             epoch: 1715320800.0,
             profile: vec![7u16; FRAME_H],
         }];
-        let bytes = write_tkdg(&frames);
-        assert_eq!(&bytes[0..4], MAGIC);
-        assert_eq!(
-            u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
-            1
-        );
-        assert_eq!(bytes.len(), 8 + 8 + FRAME_H * 2);
+        let text = write_csv(&frames);
+        let parsed =
+            omegaflow::themis_asi::parse_text(text.as_bytes()).expect("raw CSV parses");
+        assert_eq!(parsed.len(), FRAME_H);
+        assert_eq!(parsed[0], (1715320800.0, 7.0, 0));
     }
 
     #[test]

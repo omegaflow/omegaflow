@@ -1,3 +1,5 @@
+use super::text_table;
+
 pub const RECORD_BYTES: usize = 4260;
 pub const SFDU_LABEL_BYTES: usize = 20;
 pub const SAMPLE_RESOLUTION_OFFSET: usize = 68;
@@ -13,7 +15,6 @@ pub const DATA_WORDS: usize = 1000;
 pub const SFDU_CONTROL_AUTHORITY: [u8; 4] = *b"NJPL";
 pub const SFDU_DATA_DESCRIPTION_ID: [u8; 4] = *b"C997";
 
-pub const MAGIC: [u8; 4] = *b"CRSR";
 pub const COMP_I: u32 = 1;
 pub const COMP_Q: u32 = 2;
 
@@ -141,42 +142,30 @@ pub fn series(records: &[RsrRecord], lsk: &crate::lsk::LeapSeconds) -> Vec<(f64,
     out
 }
 
-pub fn write_series(rows: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + rows.len() * 20);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&(rows.len() as u32).to_le_bytes());
-    for (t, v, c) in rows {
-        out.extend_from_slice(&t.to_le_bytes());
-        out.extend_from_slice(&v.to_le_bytes());
-        out.extend_from_slice(&c.to_le_bytes());
+pub fn write_series(rows: &[(f64, f64, u32)]) -> Option<String> {
+    if rows
+        .iter()
+        .any(|&(_, _, c)| !matches!(c, COMP_I | COMP_Q))
+    {
+        return None;
     }
-    out
+    text_table::write_series(rows)
 }
 
 pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if data.len() < 8 || data[0..4] != MAGIC {
+    let text = std::str::from_utf8(data).ok()?;
+    let rows = text_table::parse_series(text)?;
+    if rows
+        .iter()
+        .any(|&(_, _, c)| !matches!(c, COMP_I | COMP_Q))
+    {
         return None;
     }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    if data.len() != 8 + count * 20 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = 8 + i * 20;
-        let t = f64::from_le_bytes(data.get(base..base + 8)?.try_into().ok()?);
-        let v = f64::from_le_bytes(data.get(base + 8..base + 16)?.try_into().ok()?);
-        let c = u32::from_le_bytes(data.get(base + 16..base + 20)?.try_into().ok()?);
-        if !t.is_finite() || !v.is_finite() {
-            return None;
-        }
-        out.push((t, v, c));
-    }
-    Some(out)
+    Some(rows)
 }
 
 pub fn shard_name(prefix: &str, ord: usize) -> String {
-    format!("{prefix}_s{ord}.bin")
+    format!("{prefix}_s{ord}.tsv")
 }
 
 #[cfg(test)]
@@ -272,8 +261,8 @@ mod tests {
     #[test]
     fn series_roundtrip() {
         let rows = vec![(1.5e9, -3.0, COMP_I), (1.5e9, 7.0, COMP_Q)];
-        let bytes = write_series(&rows);
-        assert_eq!(parse_series(&bytes).unwrap(), rows);
+        let text = write_series(&rows).unwrap();
+        assert_eq!(parse_series(text.as_bytes()).unwrap(), rows);
         assert!(parse_series(b"X").is_none());
     }
 

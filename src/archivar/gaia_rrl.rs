@@ -1,8 +1,7 @@
+use crate::archivar::text_table;
 use crate::archivar::FieldConfig;
 
-pub const MAGIC: [u8; 4] = *b"GRRL";
-pub const HEADER_BYTES: usize = 8;
-pub const RECORD_BYTES: usize = 51;
+pub const HEADER: &str = "source_id\tra_deg\tdec_deg\tg_mag\tparallax_mas\tbp_rp";
 
 pub const COMP_G: u32 = 0;
 pub const COMP_PARALLAX: u32 = 1;
@@ -26,53 +25,86 @@ pub struct RrlRecord {
     pub bp_rp: Option<f64>,
 }
 
-fn read_optional(bytes: &[u8], off: &mut usize) -> Option<Option<f64>> {
-    let flag = *bytes.get(*off)?;
-    *off += 1;
-    let raw = f64::from_le_bytes(bytes.get(*off..*off + 8)?.try_into().ok()?);
-    *off += 8;
-    match flag {
-        0 => Some(None),
-        1 if raw.is_finite() => Some(Some(raw)),
-        _ => None,
-    }
+fn record_valid(r: &RrlRecord) -> bool {
+    r.ra_deg.is_finite()
+        && (0.0..360.0).contains(&r.ra_deg)
+        && r.dec_deg.is_finite()
+        && (-90.0..=90.0).contains(&r.dec_deg)
+        && r.g_mag.is_none_or(|v| v.is_finite())
+        && r.parallax_mas.is_none_or(|v| v.is_finite())
+        && r.bp_rp.is_none_or(|v| v.is_finite())
 }
 
-pub fn parse_records(bytes: &[u8]) -> Option<Vec<RrlRecord>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != HEADER_BYTES + count * RECORD_BYTES {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let source_id = u64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        let ra_deg = f64::from_le_bytes(bytes.get(off + 8..off + 16)?.try_into().ok()?);
-        let dec_deg = f64::from_le_bytes(bytes.get(off + 16..off + 24)?.try_into().ok()?);
-        if !ra_deg.is_finite()
-            || !(0.0..360.0).contains(&ra_deg)
-            || !dec_deg.is_finite()
-            || !(-90.0..=90.0).contains(&dec_deg)
-        {
+pub fn write_tsv(records: &[RrlRecord]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
+    for r in records {
+        if !record_valid(r) {
             return None;
         }
-        off += 24;
-        let g_mag = read_optional(bytes, &mut off)?;
-        let parallax_mas = read_optional(bytes, &mut off)?;
-        let bp_rp = read_optional(bytes, &mut off)?;
-        out.push(RrlRecord {
+        out.push_str(&format!(
+            "{}\t{}\t{}",
+            r.source_id, r.ra_deg, r.dec_deg
+        ));
+        for v in [r.g_mag, r.parallax_mas, r.bp_rp] {
+            match v {
+                Some(x) => out.push_str(&format!("\t{x}")),
+                None => out.push('\t'),
+            }
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<RrlRecord>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
+        return None;
+    }
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 6 {
+            return None;
+        }
+        let source_id = cols[0].trim().parse::<u64>().ok()?;
+        let ra_deg = cols[1].trim().parse::<f64>().ok()?;
+        let dec_deg = cols[2].trim().parse::<f64>().ok()?;
+        let opt = |s: &str| -> Option<Option<f64>> {
+            let t = s.trim();
+            if t.is_empty() {
+                return Some(None);
+            }
+            let v = t.parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            Some(Some(v))
+        };
+        let record = RrlRecord {
             source_id,
             ra_deg,
             dec_deg,
-            g_mag,
-            parallax_mas,
-            bp_rp,
-        });
+            g_mag: opt(cols[3])?,
+            parallax_mas: opt(cols[4])?,
+            bp_rp: opt(cols[5])?,
+        };
+        if !record_valid(&record) {
+            return None;
+        }
+        out.push(record);
     }
     Some(out)
+}
+
+pub fn parse_records(bytes: &[u8]) -> Option<Vec<RrlRecord>> {
+    parse_tsv(bytes)
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -102,7 +134,7 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let records = parse_records(bytes)?;
+    let records = parse_tsv(bytes)?;
     let lsk = crate::archivar::embedded_lsk()?;
     let tdb = crate::archivar::parse_iso_tdb(RRL_DECLARED_CATALOG_EPOCH_ISO, &lsk)?;
     let mut out = Vec::new();
@@ -123,30 +155,6 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn encode(records: &[RrlRecord]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for r in records {
-            out.extend_from_slice(&r.source_id.to_le_bytes());
-            out.extend_from_slice(&r.ra_deg.to_le_bytes());
-            out.extend_from_slice(&r.dec_deg.to_le_bytes());
-            for v in [r.g_mag, r.parallax_mas, r.bp_rp] {
-                match v {
-                    Some(x) => {
-                        out.push(1);
-                        out.extend_from_slice(&x.to_le_bytes());
-                    }
-                    None => {
-                        out.push(0);
-                        out.extend_from_slice(&0.0f64.to_le_bytes());
-                    }
-                }
-            }
-        }
-        out
-    }
 
     fn record(source_id: u64, g: Option<f64>, par: Option<f64>, bp: Option<f64>) -> RrlRecord {
         RrlRecord {
@@ -170,25 +178,24 @@ mod tests {
             ),
             record(6070124184786140032, None, None, Some(1.869997)),
         ];
-        let bytes = encode(&records);
-        assert_eq!(bytes.len(), HEADER_BYTES + 2 * RECORD_BYTES);
-        assert_eq!(parse_records(&bytes), Some(records));
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()), Some(records));
     }
 
     #[test]
     fn absent_is_never_a_fabricated_zero() {
-        let bytes = encode(&[record(2, None, None, None)]);
-        let parsed = parse_records(&bytes).expect("the encoded asset reads back");
+        let text = write_tsv(&[record(2, None, None, None)]).unwrap();
+        let parsed = parse_tsv(text.as_bytes()).expect("the encoded asset reads back");
         assert_eq!(parsed[0].g_mag, None);
         assert_eq!(parsed[0].parallax_mas, None);
         assert_eq!(parsed[0].bp_rp, None);
-        assert_eq!(parse_series(&bytes), Some(Vec::new()));
+        assert_eq!(parse_series(text.as_bytes()), Some(Vec::new()));
     }
 
     #[test]
     fn series_folds_each_present_field_onto_the_declared_catalog_epoch() {
-        let bytes = encode(&[record(2, Some(17.7), None, Some(0.98))]);
-        let series = parse_series(&bytes).expect("the encoded asset reads back");
+        let text = write_tsv(&[record(2, Some(17.7), None, Some(0.98))]).unwrap();
+        let series = parse_series(text.as_bytes()).expect("the encoded asset reads back");
         assert_eq!(series.len(), 2);
         let lsk = crate::archivar::embedded_lsk().unwrap();
         let tdb = crate::archivar::parse_iso_tdb(RRL_DECLARED_CATALOG_EPOCH_ISO, &lsk).unwrap();
@@ -198,9 +205,9 @@ mod tests {
 
     #[test]
     fn a_truncated_or_foreign_asset_is_void() {
-        assert!(parse_records(b"XXXX").is_none());
-        let bytes = encode(&[record(2, Some(1.0), None, None)]);
-        assert!(parse_records(&bytes[..bytes.len() - 1]).is_none());
+        assert!(parse_tsv(b"XXXX").is_none());
+        let text = write_tsv(&[record(2, Some(1.0), None, None)]).unwrap();
+        assert!(parse_tsv(&text.as_bytes()[..text.len() - 3]).is_none());
     }
 
     #[test]

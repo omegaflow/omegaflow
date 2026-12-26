@@ -1,5 +1,4 @@
 const MAGIC: [u8; 4] = *b"fLaC";
-const BIN_MAGIC: [u8; 4] = *b"FLCS";
 const STREAMINFO_TYPE: u8 = 0;
 const NO_PREDICTION: i64 = 0;
 
@@ -433,43 +432,62 @@ pub fn decode(buf: &[u8]) -> Option<FlacDecoded> {
     })
 }
 
-pub const SERIES_HEADER_BYTES: usize = 4 + 4 + 8 + 8;
-pub const SERIES_REC_BYTES: usize = 8;
+pub const SERIES_HEADER: &str = "epoch_unix\tsample_rate_hz\tvalue";
 
-pub fn write_series(samples: &[f64], epoch: f64, sample_rate: f64) -> Vec<u8> {
-    let mut out = Vec::with_capacity(SERIES_HEADER_BYTES + samples.len() * SERIES_REC_BYTES);
-    out.extend_from_slice(&BIN_MAGIC);
-    out.extend_from_slice(&(samples.len() as u32).to_le_bytes());
-    out.extend_from_slice(&epoch.to_le_bytes());
-    out.extend_from_slice(&sample_rate.to_le_bytes());
-    for s in samples {
-        out.extend_from_slice(&s.to_le_bytes());
+pub fn write_series(samples: &[f64], epoch: f64, sample_rate: f64) -> Option<String> {
+    if samples.is_empty()
+        || !epoch.is_finite()
+        || epoch <= 0.0
+        || !sample_rate.is_finite()
+        || sample_rate <= 0.0
+    {
+        return None;
     }
-    out
+    let mut out = String::from(SERIES_HEADER);
+    out.push('\n');
+    for s in samples {
+        if !s.is_finite() {
+            return None;
+        }
+        out.push_str(&format!("{epoch}\t{sample_rate}\t{s}\n"));
+    }
+    Some(out)
 }
 
 pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if data.len() < SERIES_HEADER_BYTES || data[0..4] != BIN_MAGIC {
+    let text = std::str::from_utf8(data).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != SERIES_HEADER {
         return None;
     }
-    let count = u32::from_le_bytes(data[4..8].try_into().ok()?) as usize;
-    let epoch = f64::from_le_bytes(data[8..16].try_into().ok()?);
-    let sample_rate = f64::from_le_bytes(data[16..24].try_into().ok()?);
-    if !epoch.is_finite() || epoch <= 0.0 || !sample_rate.is_finite() || sample_rate <= 0.0 {
-        return None;
-    }
-    if data.len() != SERIES_HEADER_BYTES + count * SERIES_REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(count);
-    for i in 0..count {
-        let base = SERIES_HEADER_BYTES + i * SERIES_REC_BYTES;
-        let v = f64::from_le_bytes(data.get(base..base + 8)?.try_into().ok()?);
-        if !v.is_finite() {
+    let mut epoch: Option<f64> = None;
+    let mut sample_rate: Option<f64> = None;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 3 {
             return None;
         }
-        let t = epoch + i as f64 / sample_rate;
-        out.push((t, v, COMP_PCM));
+        let e = cols[0].trim().parse::<f64>().ok()?;
+        let r = cols[1].trim().parse::<f64>().ok()?;
+        let v = cols[2].trim().parse::<f64>().ok()?;
+        if !e.is_finite() || e <= 0.0 || !r.is_finite() || r <= 0.0 || !v.is_finite() {
+            return None;
+        }
+        match (epoch, sample_rate) {
+            (Some(ke), Some(kr)) if ke != e || kr != r => return None,
+            (Some(_), Some(_)) => {}
+            (None, None) => {
+                epoch = Some(e);
+                sample_rate = Some(r);
+            }
+            _ => return None,
+        }
+        out.push((e + out.len() as f64 / r, v, COMP_PCM));
     }
     Some(out)
 }
@@ -526,8 +544,8 @@ mod tests {
 
     #[test]
     fn series_roundtrip_derives_time() {
-        let bytes = write_series(&[1.0, -2.0, 3.0], 1.5e9, 1000.0);
-        let series = parse_series(&bytes).unwrap();
+        let text = write_series(&[1.0, -2.0, 3.0], 1.5e9, 1000.0).unwrap();
+        let series = parse_series(text.as_bytes()).unwrap();
         assert_eq!(series.len(), 3);
         assert_eq!(series[0], (1.5e9, 1.0, COMP_PCM));
         assert_eq!(series[1], (1.5e9 + 0.001, -2.0, COMP_PCM));
@@ -536,14 +554,11 @@ mod tests {
 
     #[test]
     fn series_rejects_truncated_and_bad_epoch() {
-        let bytes = write_series(&[1.0, 2.0], 1.5e9, 1000.0);
-        assert!(parse_series(&bytes[..bytes.len() - 1]).is_none());
-        let mut bad = write_series(&[1.0], 0.0, 1000.0);
-        bad[8..16].copy_from_slice(&0.0f64.to_le_bytes());
-        assert!(parse_series(&bad).is_none());
-        let mut nan = write_series(&[1.0], 1.5e9, 1000.0);
-        nan[8..16].copy_from_slice(&f64::NAN.to_le_bytes());
-        assert!(parse_series(&nan).is_none());
+        let text = write_series(&[1.0, 2.0], 1.5e9, 1000.0).unwrap();
+        assert!(parse_series(&text.as_bytes()[..text.len() - 1]).is_none());
+        assert!(write_series(&[1.0], 0.0, 1000.0).is_none());
+        assert!(write_series(&[1.0], f64::NAN, 1000.0).is_none());
+        assert!(parse_series(b"epoch_unix\tsample_rate_hz\tvalue\n0\t1000\t1\n").is_none());
     }
 
     #[test]

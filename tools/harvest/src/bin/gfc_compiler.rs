@@ -1,7 +1,7 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::gfc::{
     FUNC_GFC, FUNC_GFCT, SLOT_BIN_WIDTH, SLOT_CHANNEL, SLOT_EPOCH, SLOT_FREQ, SLOT_KERNEL,
-    SLOT_PRESENCE, SLOT_TTL, SLOT_VAL, channel_of, channels, parse_head, write_bin,
+    SLOT_PRESENCE, SLOT_TTL, SLOT_VAL, channel_of, channels, parse_head, write_tsv,
 };
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::types::NO_CADENCE;
@@ -14,7 +14,7 @@ const NETLOC: &str = "icgem.gfz.de";
 const FORMAT: &str = "gfc";
 const COMPILER: &str = "tools/harvest/src/bin/gfc_compiler.rs";
 const DEFAULT_URL: &str = "https://icgem.gfz.de/getmodel/gfc/8e01a2aba4f291ac0638b79a390155713b70fdc9b266981023c756839c11c9b8/XGM2019e.gfc";
-const OUT_PATH: &str = "sources/icgem.gfz.de/gfc.bin";
+const OUT_PATH: &str = "sources/icgem.gfz.de/gfc.tsv";
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -200,8 +200,8 @@ fn compile(
         );
     }
 
-    let bytes_out = write_bin(&records).ok_or("framing returned void")?;
-    match omegaflow::archivar::gfc::parse_records(&bytes_out) {
+    let text_out = write_tsv(&records).ok_or("framing returned void")?;
+    match omegaflow::archivar::gfc::parse_records(text_out.as_bytes()) {
         Some(parsed) if parsed == records => {}
         _ => {
             return Err(format!(
@@ -216,8 +216,8 @@ fn compile(
                 .map_err(|e| format!("create {} void: {e}", parent.display()))?;
         }
     }
-    std::fs::write(out, &bytes_out).map_err(|e| format!("write {out} void: {e}"))?;
-    let sha = sha256_hex(&bytes_out);
+    std::fs::write(out, &text_out).map_err(|e| format!("write {out} void: {e}"))?;
+    let sha = sha256_hex(text_out.as_bytes());
 
     eprintln!(
         "{}: product_type {}, modelname {}, d/o {} (cap {}), norm {}, tide_system {}, GM {:e}, radius {} m",
@@ -234,7 +234,7 @@ fn compile(
     eprintln!(
         "{out}: {lines_parsed} coefficient line(s) -> {} record(s) (of {lines_seen} read, {lines_capped} beyond the cap, {lines_ignored} other functional(s) skipped), {} B, sha256 {sha}",
         records.len(),
-        bytes_out.len()
+        text_out.len()
     );
 
     let name = Path::new(out)
@@ -295,7 +295,7 @@ fn parse_ttl(raw: Option<&str>) -> Result<f64, String> {
 fn run(args: &[String]) -> Result<(), String> {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "usage: gfc_compiler [--input <x.gfc>|--url <url>] [--out <file.bin>] --ttl <secs|no-sampling> [--max-degree <n>] [--epoch <ISO-8601>] [--ci-mode]"
+            "usage: gfc_compiler [--input <x.gfc>|--url <url>] [--out <file.tsv>] --ttl <secs|no-sampling> [--max-degree <n>] [--epoch <ISO-8601>] [--ci-mode]"
         );
         return Ok(());
     }
@@ -466,26 +466,26 @@ gfc 2 2 2.439370331756250E-06 -1.400307649958125E-06 0.0 0.0\n";
 
     #[test]
     fn the_same_source_compiles_to_the_same_bytes_twice() {
-        let a = std::env::temp_dir().join("gfc_probe_a.bin");
-        let b = std::env::temp_dir().join("gfc_probe_b.bin");
+        let a = std::env::temp_dir().join("gfc_probe_a.tsv");
+        let b = std::env::temp_dir().join("gfc_probe_b.tsv");
         compile_probe(PROBE, a.to_str().expect("path"));
         compile_probe(PROBE, b.to_str().expect("path"));
-        let first = std::fs::read(&a).expect("first bin");
-        let second = std::fs::read(&b).expect("second bin");
+        let first = std::fs::read(&a).expect("first tsv");
+        let second = std::fs::read(&b).expect("second tsv");
         assert_eq!(first, second, "the compiler is not deterministic");
     }
 
     #[test]
     fn a_changed_coefficient_changes_exactly_that_record_and_by_its_factor() {
-        let a = std::env::temp_dir().join("gfc_probe_c.bin");
-        let b = std::env::temp_dir().join("gfc_probe_d.bin");
+        let a = std::env::temp_dir().join("gfc_probe_c.tsv");
+        let b = std::env::temp_dir().join("gfc_probe_d.tsv");
         compile_probe(PROBE, a.to_str().expect("path"));
         let louder = PROBE.replace("2.439370331756250E-06", "4.878740663512500E-06");
         compile_probe(&louder, b.to_str().expect("path"));
-        let first = omegaflow::archivar::gfc::parse_records(&std::fs::read(&a).expect("first bin"))
+        let first = omegaflow::archivar::gfc::parse_records(&std::fs::read(&a).expect("first tsv"))
             .expect("records a");
         let second =
-            omegaflow::archivar::gfc::parse_records(&std::fs::read(&b).expect("second bin"))
+            omegaflow::archivar::gfc::parse_records(&std::fs::read(&b).expect("second tsv"))
                 .expect("records b");
         assert_eq!(first.len(), second.len());
         let mut changed = 0;

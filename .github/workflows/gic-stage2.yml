@@ -75,7 +75,7 @@ jobs:
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk "$RUN_DIR/data/naif0012.tls" \
-            --out "$RUN_DIR/data/omni2_serie_1h.bin" \
+            --out "$RUN_DIR/data/omni2_serie_1h.tsv" \
             --window-start "$OMNI_START" --window-end "$OMNI_END" \
             --decimate-min "$OMNI_DECIMATE_MIN" --jobs 4
       - name: Hash the inputs and build the runtime register overlay
@@ -85,7 +85,7 @@ jobs:
           export RUN_DIR
           ABK_SHA=$(sha256sum "$RUN_DIR/data/abk_dbdt_1h.bin" | cut -d' ' -f1)
           SOD_SHA=$(sha256sum "$RUN_DIR/data/sod_dbdt_1h.bin" | cut -d' ' -f1)
-          OMNI_SHA=$(sha256sum "$RUN_DIR/data/omni2_serie_1h.bin" | cut -d' ' -f1)
+          OMNI_SHA=$(sha256sum "$RUN_DIR/data/omni2_serie_1h.tsv" | cut -d' ' -f1)
           {
             echo "repo_sha $(git rev-parse HEAD)"
             echo "compiler_intermagnet_dbdt_compiler_sha256 $(sha256sum target/release/intermagnet_dbdt_compiler | cut -d' ' -f1)"
@@ -121,7 +121,7 @@ jobs:
           blocks = [
               b
               for b in text.split("\n\n")
-              if "title cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin" not in b
+              if "title cdaweb.gsfc.nasa.gov/omni2_serie_1h.tsv" not in b
           ]
           text = "\n\n".join(blocks) + "\n"
 
@@ -171,10 +171,10 @@ jobs:
           featureOfInterest at sun
           format omni2_serie
           wasGeneratedBy tools/harvest/src/bin/omni2_compiler.rs
-          harvest tools/harvest/src/bin/omni2_compiler.rs --source low-res --lsk naif0012.tls --out data/omni2_serie_1h.bin --window-start {os.environ['OMNI_START']} --window-end {os.environ['OMNI_END']} --decimate-min {os.environ['OMNI_DECIMATE_MIN']}
+          harvest tools/harvest/src/bin/omni2_compiler.rs --source low-res --lsk naif0012.tls --out data/omni2_serie_1h.tsv --window-start {os.environ['OMNI_START']} --window-end {os.environ['OMNI_END']} --decimate-min {os.environ['OMNI_DECIMATE_MIN']}
           Dataset sha256:{os.environ['OMNI_SHA']}
-          title cdaweb.gsfc.nasa.gov/omni2_serie_1h.bin
-          accessURL file://{run}/data/omni2_serie_1h.bin
+          title cdaweb.gsfc.nasa.gov/omni2_serie_1h.tsv
+          accessURL file://{run}/data/omni2_serie_1h.tsv
           temporalResolution 3600
           license CC0-1.0 https://spdf.gsfc.nasa.gov/data_use_policy.html"""
 

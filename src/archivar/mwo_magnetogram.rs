@@ -1,4 +1,4 @@
-pub const MAGIC: [u8; 4] = *b"MWO1";
+pub const HEADER: &str = "day_unix\tmean_blos_t\tmean_abs_blos_t";
 
 pub const COMP_MEAN: u32 = 0;
 pub const COMP_MEAN_ABS: u32 = 1;
@@ -6,8 +6,6 @@ pub const COMP_MEAN_ABS: u32 = 1;
 pub const SECONDS_PER_DAY: f64 = 86400.0;
 
 pub type Record = (i64, f64, f64);
-
-pub const RECORD_BYTES: usize = 8 + 2 * 8;
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
     match comp {
@@ -17,35 +15,40 @@ pub fn component_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn write_bin(records: &[Record]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (d, mean, mean_abs) in records {
-        buf.extend_from_slice(&d.to_le_bytes());
-        buf.extend_from_slice(&mean.to_le_bytes());
-        buf.extend_from_slice(&mean_abs.to_le_bytes());
+pub fn write_tsv(records: &[Record]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
+    for &(d, mean, mean_abs) in records {
+        if !mean.is_finite() || !mean_abs.is_finite() {
+            return None;
+        }
+        out.push_str(&format!("{d}\t{mean}\t{mean_abs}\n"));
     }
-    buf
+    Some(out)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<Record>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<Record>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let d = i64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let mean = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let mean_abs = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 3 {
+            return None;
+        }
+        let d = cols[0].trim().parse::<i64>().ok()?;
+        let mean = cols[1].trim().parse::<f64>().ok()?;
+        let mean_abs = cols[2].trim().parse::<f64>().ok()?;
+        if !mean.is_finite() || !mean_abs.is_finite() {
+            return None;
+        }
         out.push((d, mean, mean_abs));
     }
     Some(out)
@@ -53,7 +56,7 @@ pub fn parse_bin(bytes: &[u8]) -> Option<Vec<Record>> {
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let lsk = crate::archivar::embedded_lsk()?;
-    let records = parse_bin(bytes)?;
+    let records = parse_tsv(bytes)?;
     let mut out = Vec::with_capacity(records.len() * 2);
     for (day, mean, mean_abs) in records {
         let Some(t) = lsk.unix_to_tdb(day as f64 * SECONDS_PER_DAY) else {
@@ -72,16 +75,15 @@ mod tests {
     #[test]
     fn roundtrip() {
         let records = vec![(1013, -2.1e-5, 1.18e-3), (1044, 3.4e-5, 1.21e-3)];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + 2 * RECORD_BYTES);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), records);
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"MWO1\x01\x00\x00\x00\x00").is_none());
-        assert!(parse_bin(b"KPP1abcdefghijklmnop").is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_tsv(b"").is_none());
+        assert!(parse_tsv(b"MWO1\t1\t0").is_none());
+        assert!(parse_tsv(b"KPP1abcdefghijklmnop").is_none());
     }
 
     #[test]

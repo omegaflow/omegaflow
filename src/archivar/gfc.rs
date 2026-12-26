@@ -1,9 +1,7 @@
 use crate::archivar::{Aperture, FieldConfig};
 
-pub const MAGIC: [u8; 3] = [0xCF, 0x86, 0x09];
-pub const FRAME_HEADER: usize = 19;
 pub const SLOTS: usize = 26;
-pub const RECORD_BYTES: usize = SLOTS * 8;
+pub const GFC_TSV_HEADER: &str = "s00\ts01\ts02\ts03\ts04\ts05\ts06\ts07\ts08\ts09\ts10\ts11\ts12\ts13\ts14\ts15\ts16\ts17\ts18\ts19\ts20\ts21\ts22\ts23\ts24\ts25";
 
 pub const SLOT_VAL: usize = 3;
 pub const SLOT_EPOCH: usize = 4;
@@ -85,42 +83,50 @@ pub fn declared_fields(tau: f64) -> Vec<FieldConfig> {
     out
 }
 
-pub fn write_bin(records: &[[f64; 26]]) -> Option<Vec<u8>> {
+pub fn write_tsv(records: &[[f64; 26]]) -> Option<String> {
     if records.is_empty() {
         return None;
     }
-    let response_epoch = records
-        .iter()
-        .map(|r| r[SLOT_EPOCH])
-        .fold(f64::NEG_INFINITY, f64::max);
-    let mut out = Vec::with_capacity(FRAME_HEADER + records.len() * RECORD_BYTES);
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&response_epoch.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+    let mut out = String::from(GFC_TSV_HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
+        if r.iter().any(|v| !v.is_finite()) {
+            return None;
         }
+        for (i, v) in r.iter().enumerate() {
+            if i > 0 {
+                out.push('\t');
+            }
+            out.push_str(&format!("{v}"));
+        }
+        out.push('\n');
     }
     Some(out)
 }
 
 pub fn parse_records(bytes: &[u8]) -> Option<Vec<[f64; 26]>> {
-    if bytes.len() < FRAME_HEADER || bytes.get(0..3)? != MAGIC.as_slice() {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != GFC_TSV_HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes.get(15..19)?.try_into().ok()?) as usize;
-    if bytes.len() != FRAME_HEADER + n * RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = FRAME_HEADER;
-    for _ in 0..n {
-        let mut r = [0.0f64; 26];
-        for slot in r.iter_mut() {
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-            off += 8;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != SLOTS {
+            return None;
+        }
+        let mut r = [0.0f64; SLOTS];
+        for (i, col) in cols.iter().enumerate() {
+            let v = col.trim().parse::<f64>().ok()?;
+            if !v.is_finite() {
+                return None;
+            }
+            r[i] = v;
         }
         out.push(r);
     }
@@ -978,29 +984,28 @@ mod tests {
     }
 
     #[test]
-    fn frame_roundtrips_and_carries_the_wire_magic() {
+    fn frame_roundtrips_as_tsv() {
         let records = vec![
             record(0.0, 1.0, 1.0, 0.0, 0.0),
-            record(0.0, -4.84e-4, 2.0, 2.0, 0.0),
+            record(0.0, -4.84e-4, 2.0, 2.0, 2.0),
         ];
-        let bytes = write_bin(&records).expect("non-empty frames");
-        assert_eq!(&bytes[0..3], MAGIC.as_slice());
-        assert_eq!(bytes.len(), FRAME_HEADER + 2 * RECORD_BYTES);
-        assert_eq!(parse_records(&bytes), Some(records));
-        assert!(write_bin(&[]).is_none());
+        let text = write_tsv(&records).expect("non-empty frames");
+        assert!(text.starts_with(GFC_TSV_HEADER));
+        assert_eq!(parse_records(text.as_bytes()), Some(records));
+        assert!(write_tsv(&[]).is_none());
     }
 
     #[test]
     fn series_folds_each_coefficient_onto_its_channel() {
-        let bytes = write_bin(&[record(0.0, 2.44e-6, 1.0, 2.0, 2.0)]).expect("frames");
-        assert_eq!(parse_series(&bytes), Some(vec![(0.0, 2.44e-6, 1)]));
+        let text = write_tsv(&[record(0.0, 2.44e-6, 1.0, 2.0, 2.0)]).expect("frames");
+        assert_eq!(parse_series(text.as_bytes()), Some(vec![(0.0, 2.44e-6, 1)]));
     }
 
     #[test]
     fn a_foreign_or_truncated_frame_is_void() {
         assert!(parse_records(b"XXXX").is_none());
-        let good = write_bin(&[record(1.0, 1.0, 1.0, 0.0, 0.0)]).expect("frames");
-        assert!(parse_records(&good[..good.len() - 1]).is_none());
+        let good = write_tsv(&[record(1.0, 1.0, 1.0, 0.0, 0.0)]).expect("frames");
+        assert!(parse_records(&good.as_bytes()[..good.len() - 1]).is_none());
     }
 
     #[test]
@@ -1365,8 +1370,8 @@ gfc      2     2    2.439370331756250E-06   -1.400307649958125E-06    8.11752994
             record(0.0, -4.841694947475625E-04, 1.0, 2.0, 0.0),
             record(0.0, -1.400307649958125E-06, 2.0, 2.0, 2.0),
         ];
-        let bytes = write_bin(&records).expect("frames");
-        let model = GfcModel::from_wire(head, &bytes).expect("the wire model parses");
+        let bytes = write_tsv(&records).expect("frames");
+        let model = GfcModel::from_wire(head, bytes.as_bytes()).expect("the wire model parses");
         let sums = model.harmonic_sums(90.0, 0.0, model.head.radius_m).unwrap();
         assert!(sums.sigma.is_finite());
     }
@@ -1383,32 +1388,32 @@ gfc      2     2    2.439370331756250E-06   -1.400307649958125E-06    8.11752994
 
     #[test]
     fn the_delivery_gate_refuses_a_frame_without_a_head() {
-        let bytes = write_bin(&[record(0.0, 1.0, 1.0, 0.0, 0.0)]).expect("frames");
+        let bytes = write_tsv(&[record(0.0, 1.0, 1.0, 0.0, 0.0)]).expect("frames");
         assert_eq!(
-            gate_delivery(None, &bytes),
+            gate_delivery(None, bytes.as_bytes()),
             Err(DeliveryRefusal::HeadAbsent)
         );
     }
 
     #[test]
     fn the_delivery_gate_admits_a_frame_within_the_head() {
-        let bytes = write_bin(&[
+        let bytes = write_tsv(&[
             record(0.0, 1.0, 1.0, 0.0, 0.0),
             record(0.0, -4.841694947475625E-04, 1.0, 2.0, 0.0),
         ])
         .expect("frames");
         let head = measured_model_head(2);
-        let coeffs = gate_delivery(Some(&head), &bytes).expect("the frame is within the head");
+        let coeffs = gate_delivery(Some(&head), bytes.as_bytes()).expect("the frame is within the head");
         assert!(coeffs.iter().any(|k| k.n == 2 && k.m == 0));
     }
 
     #[test]
     fn the_delivery_gate_refuses_a_coefficient_beyond_the_head() {
         let bytes =
-            write_bin(&[record(0.0, -4.841694947475625E-04, 1.0, 3.0, 0.0)]).expect("frames");
+            write_tsv(&[record(0.0, -4.841694947475625E-04, 1.0, 3.0, 0.0)]).expect("frames");
         let head = measured_model_head(2);
         assert_eq!(
-            gate_delivery(Some(&head), &bytes),
+            gate_delivery(Some(&head), bytes.as_bytes()),
             Err(DeliveryRefusal::DegreeBeyondHead {
                 n: 3,
                 max_degree: 2
@@ -1423,14 +1428,9 @@ gfc      2     2    2.439370331756250E-06   -1.400307649958125E-06    8.11752994
             gate_delivery(Some(&head), b"XXXX"),
             Err(DeliveryRefusal::FrameUnread)
         );
-        let mut empty = Vec::new();
-        empty.extend_from_slice(&MAGIC);
-        empty.extend_from_slice(&0.0f64.to_le_bytes());
-        empty.extend_from_slice(&0u32.to_le_bytes());
-        empty.extend_from_slice(&0u32.to_le_bytes());
-        assert_eq!(empty.len(), FRAME_HEADER);
+        let empty = GFC_TSV_HEADER.as_bytes();
         assert_eq!(
-            gate_delivery(Some(&head), &empty),
+            gate_delivery(Some(&head), empty),
             Err(DeliveryRefusal::NoCoefficients)
         );
     }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::cors::{
-    CorsRecord, PRES_POSITION, pack_station, parse_bin, satellite_of, station_of, write_bin,
+    CorsRecord, PRES_POSITION, pack_station, satellite_of, station_of,
 };
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::rinex::{
@@ -129,12 +129,11 @@ fn collect(
                 sats.push(sat_name);
             }
             let present = if position.is_some() { PRES_POSITION } else { 0 };
-            let (lat, lon, alt) = position.unwrap_or((0.0, 0.0, 0.0));
             records.push(CorsRecord {
                 epoch: e.epoch_unix,
-                lat,
-                lon,
-                alt,
+                lat: position.map(|p| p.0),
+                lon: position.map(|p| p.1),
+                alt: position.map(|p| p.2),
                 freq: 0.0,
                 bin_width: 0.0,
                 value,
@@ -273,30 +272,20 @@ fn main() {
     };
     report(&summary, &records);
 
-    let bytes = write_bin(&records);
     if let Some(parent) = std::path::Path::new(&out_path).parent() {
         if !parent.as_os_str().is_empty() {
             let _ = std::fs::create_dir_all(parent);
         }
     }
-    if let Err(e) = std::fs::write(&out_path, &bytes) {
+    if let Err(e) = std::fs::write(&out_path, text.as_bytes()) {
         eprintln!("cors_compiler: write {out_path} returned void: {e}");
         std::process::exit(1);
     }
-
-    match parse_bin(&bytes) {
-        Some(parsed) if parsed.len() == records.len() => {
-            eprintln!(
-                "{} records, {} B -> {out_path}, roundtrip parses",
-                parsed.len(),
-                bytes.len()
-            );
-        }
-        _ => {
-            eprintln!("{out_path}: roundtrip parse returned void — the bin stays unverified");
-            std::process::exit(1);
-        }
-    }
+    eprintln!(
+        "{} records, {} B raw RINEX -> {out_path}",
+        records.len(),
+        text.len()
+    );
 
     if ci_mode && !keep_local(NETLOC, &out_path) {
         eprintln!("upload: {out_path} did not reach the CDN");
@@ -382,12 +371,8 @@ mod tests {
 
         let expected_epoch = 1704326400.0;
         assert!((r.epoch - expected_epoch).abs() < 1e-3);
-
-        let bytes = write_bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed[0].sat, *b"G01");
-        assert!((parsed[0].value - 21345678.123).abs() < 1e-3);
+        assert_eq!(records[0].sat, *b"G01");
+        assert!((records[0].value - 21345678.123).abs() < 1e-3);
     }
 
     #[test]

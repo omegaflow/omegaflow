@@ -32,11 +32,11 @@ jobs:
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk build/raw/naif0012.tls \
-            --out inputs/omni2_serie_1h.bin \
+            --out inputs/omni2_serie_1h.tsv \
             --window-start 2015-01-01 --window-end 2026-12-31 \
             --decimate-min 60 --jobs 4
           ./target/release/omni2_static_compiler \
-            --out inputs/omni2_indices.bin \
+            --out inputs/omni2_indices.tsv \
             --window-start 2015 --window-end 2026 \
             --symh
       - name: Compile the LAIC event windows from USGS FDSN, BGS HAPI and NASA OMNI HAPI
@@ -64,7 +64,7 @@ jobs:
           - point: 01-bz
             bin: nobel_probe_bz
             args: --window-start 2015 --window-end 2026 --max-lag 2 --null-lag 12 --bins 4
-            raw: --omni-bin inputs/omni2_serie_1h.bin --indices-bin inputs/omni2_indices.bin
+            raw: --omni-bin inputs/omni2_serie_1h.tsv --indices-bin inputs/omni2_indices.tsv
           - point: 02-laic
             bin: nobel_probe_laic
             args: ""

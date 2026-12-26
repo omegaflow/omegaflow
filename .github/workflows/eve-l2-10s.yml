@@ -48,13 +48,13 @@ jobs:
           name=$(basename "$(cat build/eve_input_path)")
           cargo run --release -p omegaflow-harvest --bin eve_l2_10s_compiler -- \
             --file "build/${name}" \
-            --out build/eve_l2_10s.bin
-          test -s build/eve_l2_10s.bin
-          sha256sum build/eve_l2_10s.bin
+            --out build/eve_l2_10s.tsv
+          test -s build/eve_l2_10s.tsv
+          sha256sum build/eve_l2_10s.tsv
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: eve-l2-10s
           path: |
             build/EVL_L2_*.fit.gz
-            build/eve_l2_10s.bin
+            build/eve_l2_10s.tsv

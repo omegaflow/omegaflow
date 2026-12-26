@@ -1,6 +1,6 @@
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
-use omegaflow::rpw::{COMP_EY, COMP_EZ, parse_bin, write_bin};
+use omegaflow::rpw::{COMP_EY, COMP_EZ, parse_table};
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -193,7 +193,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(p) => p,
-        None => "rpw_efield.bin".to_string(),
+        None => "rpw_efield.csv".to_string(),
     };
     let decimate_min: Option<f64> = arg_value(&args, "--decimate-min").and_then(|v| v.parse().ok());
     if let Some(m) = decimate_min {
@@ -320,48 +320,60 @@ fn main() {
     }
     if args.iter().any(|a| a == "--merge") {
         match std::fs::read(&out) {
-            Ok(existing) => match parse_bin(&existing) {
-                Some(mut old) => {
-                    let main_len = records_tdb.len();
-                    let old_len = old.len();
-                    let mut merged = records_tdb;
-                    merged.append(&mut old);
-                    merged.sort_by(|a, b| a.0.total_cmp(&b.0));
-                    merged.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
-                    eprintln!(
-                        "{}: {} harvested + {} existing = {} merged ({} dups dropped)",
-                        out,
-                        main_len,
-                        old_len,
-                        merged.len(),
-                        main_len + old_len - merged.len()
-                    );
-                    records_tdb = merged;
+            Ok(existing) => {
+                let text = String::from_utf8_lossy(&existing);
+                match parse_table(&text) {
+                    Some(mut old) => {
+                        let main_len = records_tdb.len();
+                        let old_len = old.len();
+                        let mut merged = records_tdb;
+                        merged.append(&mut old);
+                        merged.sort_by(|a, b| a.0.total_cmp(&b.0));
+                        merged.dedup_by(|a, b| a.0 == b.0 && a.2 == b.2);
+                        eprintln!(
+                            "{}: {} harvested + {} existing = {} merged ({} dups dropped)",
+                            out,
+                            main_len,
+                            old_len,
+                            merged.len(),
+                            main_len + old_len - merged.len()
+                        );
+                        records_tdb = merged;
+                    }
+                    None => {
+                        eprintln!("{}: existing CSV parses void — the CSV stays unwritten", out);
+                        std::process::exit(1);
+                    }
                 }
-                None => {
-                    eprintln!(
-                        "{}: existing bin parses void — the bin stays unwritten",
-                        out
-                    );
-                    std::process::exit(1);
-                }
-            },
+            }
             Err(_) => {
-                eprintln!("{}: no existing bin — the harvest stands alone", out);
+                eprintln!("{}: no existing CSV — the harvest stands alone", out);
             }
         }
     }
-    let bytes = write_bin(&records_tdb);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut text = String::from("tdb,ey,ez\n");
+    for (t, v, comp) in &records_tdb {
+        if *comp == COMP_EY {
+            text.push_str(&format!("{t:.9},{v:.12e},\n"));
+        } else {
+            text.push_str(&format!("{t:.9},,{v:.12e}\n"));
+        }
+    }
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
+    match parse_table(&text) {
+        Some(parsed) if parsed.len() == records_tdb.len() => {
+            eprintln!("{}: {} records, raw CSV parses", out, parsed.len());
         }
-        None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+        _ => {
+            eprintln!("{}: raw CSV parse void — the CSV stays unverified", out);
             std::process::exit(1);
         }
     }

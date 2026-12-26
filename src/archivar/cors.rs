@@ -1,6 +1,8 @@
-pub const MAGIC: [u8; 4] = *b"CRX1";
-
-pub const REC_BYTES: usize = 72;
+use crate::archivar::inflate::gunzip;
+use crate::archivar::rinex::{
+    RinexFileType, crx2rnx, ecef_to_geodetic, is_hatanaka, parse_rinex_header, parse_rinex_nav_gps,
+    parse_rinex_nav_gps3, parse_rinex_obs, receiver_ellipsoid_for_compiler,
+};
 
 pub const PRES_POSITION: u32 = 1 << 0;
 pub const PRES_FREQ: u32 = 1 << 1;
@@ -24,9 +26,9 @@ pub const OBS_S5: u32 = obs_pack(*b"S5");
 
 pub struct CorsRecord {
     pub epoch: f64,
-    pub lat: f64,
-    pub lon: f64,
-    pub alt: f64,
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
+    pub alt: Option<f64>,
     pub freq: f64,
     pub bin_width: f64,
     pub value: f64,
@@ -58,110 +60,134 @@ pub fn satellite_of(sat: [u8; 3]) -> String {
     String::from_utf8_lossy(&sat).trim_end().to_string()
 }
 
-pub fn encode_rec(buf: &mut [u8; REC_BYTES], r: &CorsRecord) {
-    buf[0..8].copy_from_slice(&r.epoch.to_le_bytes());
-    buf[8..16].copy_from_slice(&r.lat.to_le_bytes());
-    buf[16..24].copy_from_slice(&r.lon.to_le_bytes());
-    buf[24..32].copy_from_slice(&r.alt.to_le_bytes());
-    buf[32..40].copy_from_slice(&r.freq.to_le_bytes());
-    buf[40..48].copy_from_slice(&r.bin_width.to_le_bytes());
-    buf[48..56].copy_from_slice(&r.value.to_le_bytes());
-    buf[56..59].copy_from_slice(&r.sat);
-    buf[59..61].copy_from_slice(&r.obs);
-    buf[64..68].copy_from_slice(&r.station.to_le_bytes());
-    buf[68..72].copy_from_slice(&r.present.to_le_bytes());
+fn sat_bytes(sat: &str) -> [u8; 3] {
+    let b = sat.as_bytes();
+    let mut out = [b' '; 3];
+    for (i, c) in b.iter().take(3).enumerate() {
+        out[i] = *c;
+    }
+    out
 }
 
-pub fn decode_rec(buf: &[u8; REC_BYTES]) -> Option<CorsRecord> {
-    let f = |a: usize| -> Option<f64> {
-        buf.get(a..a + 8)
-            .and_then(|x| x.try_into().ok())
-            .map(f64::from_le_bytes)
+fn gps_sat(prn: u32) -> [u8; 3] {
+    let s = format!("G{prn:02}");
+    sat_bytes(&s)
+}
+
+fn obs_pair(obs: &str) -> [u8; 2] {
+    let b = obs.as_bytes();
+    let first = match b.first() {
+        Some(v) => *v,
+        None => b' ',
     };
-    let epoch = f(0)?;
-    let lat = f(8)?;
-    let lon = f(16)?;
-    let alt = f(24)?;
-    let freq = f(32)?;
-    let bin_width = f(40)?;
-    let value = f(48)?;
-    let sat = [*buf.get(56)?, *buf.get(57)?, *buf.get(58)?];
-    let obs = [*buf.get(59)?, *buf.get(60)?];
-    let station = u32::from_le_bytes(buf.get(64..68)?.try_into().ok()?);
-    let present = u32::from_le_bytes(buf.get(68..72)?.try_into().ok()?);
-    if !epoch.is_finite() || !value.is_finite() {
-        return None;
-    }
-    if present & PRES_POSITION != 0 && !(lat.is_finite() && lon.is_finite() && alt.is_finite()) {
-        return None;
-    }
-    if present & PRES_FREQ != 0 && !freq.is_finite() {
-        return None;
-    }
-    if present & PRES_BIN_WIDTH != 0 && !bin_width.is_finite() {
-        return None;
-    }
-    Some(CorsRecord {
-        epoch,
-        lat,
-        lon,
-        alt,
-        freq,
-        bin_width,
-        value,
-        sat,
-        obs,
-        station,
-        present,
-    })
+    let second = match b.get(1) {
+        Some(v) => *v,
+        None => b' ',
+    };
+    [first, second]
 }
 
-pub fn write_bin(records: &[CorsRecord]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * REC_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for r in records {
-        let mut rec = [0u8; REC_BYTES];
-        encode_rec(&mut rec, r);
-        buf.extend_from_slice(&rec);
+pub fn parse_rinex_records(
+    bytes: &[u8],
+    lsk: &crate::lsk::LeapSeconds,
+    ellipsoid: Option<(f64, f64)>,
+) -> Option<Vec<CorsRecord>> {
+    let decoded = if bytes.starts_with(&[0x1f, 0x8b]) {
+        gunzip(bytes)?
+    } else {
+        bytes.to_vec()
+    };
+    let raw_text = String::from_utf8_lossy(&decoded).into_owned();
+    let expanded = if is_hatanaka(&raw_text) {
+        crx2rnx(&raw_text)?
+    } else {
+        raw_text
+    };
+    let text = expanded.as_str();
+    let header = parse_rinex_header(text)?;
+    let position = ellipsoid.and_then(|(a, e2)| {
+        header
+            .approx_pos_xyz
+            .and_then(|(x, y, z)| ecef_to_geodetic(x, y, z, a, e2))
+    });
+    let station = pack_station(&header.marker_name);
+    let present = if position.is_some() { PRES_POSITION } else { 0 };
+    let (lat, lon, alt) = match position {
+        Some(p) => (Some(p.0), Some(p.1), Some(p.2)),
+        None => (None, None, None),
+    };
+    let mut records = Vec::new();
+    match header.file_type {
+        RinexFileType::Observation => {
+            let n_obs = header.obs_types.len();
+            for e in parse_rinex_obs(text, n_obs) {
+                let Some(epoch) = lsk.unix_to_tdb(e.epoch_unix) else {
+                    continue;
+                };
+                for sat in &e.sats {
+                    let sat_id = sat_bytes(&sat.sat);
+                    for (i, v) in sat.values.iter().enumerate() {
+                        let Some(value) = v else { continue };
+                        if !value.is_finite() {
+                            continue;
+                        }
+                        let Some(obs_name) = header.obs_types.get(i) else {
+                            continue;
+                        };
+                        let obs = obs_pair(obs_name);
+                        records.push(CorsRecord {
+                            epoch,
+                            lat,
+                            lon,
+                            alt,
+                            freq: 0.0,
+                            bin_width: 0.0,
+                            value: *value,
+                            sat: sat_id,
+                            obs,
+                            station,
+                            present,
+                        });
+                    }
+                }
+            }
+        }
+        RinexFileType::Navigation => {
+            let navs = if header.version >= 3.0 {
+                parse_rinex_nav_gps3(text)
+            } else {
+                parse_rinex_nav_gps(text)
+            };
+            for n in navs {
+                let Some(epoch) = lsk.unix_to_tdb(n.epoch_unix) else {
+                    continue;
+                };
+                records.push(CorsRecord {
+                    epoch,
+                    lat,
+                    lon,
+                    alt,
+                    freq: 0.0,
+                    bin_width: 0.0,
+                    value: n.a0,
+                    sat: gps_sat(n.prn),
+                    obs: *b"a0",
+                    station,
+                    present,
+                });
+            }
+        }
+        RinexFileType::Unknown => return None,
     }
-    buf
-}
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<CorsRecord>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let rec: &[u8; REC_BYTES] = bytes.get(off..off + REC_BYTES)?.try_into().ok()?;
-        out.push(decode_rec(rec)?);
-        off += REC_BYTES;
-    }
-    Some(out)
+    if records.is_empty() { None } else { Some(records) }
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / REC_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let rec: &[u8; REC_BYTES] = bytes.get(off..off + REC_BYTES)?.try_into().ok()?;
-        off += REC_BYTES;
-        let Some(r) = decode_rec(rec) else {
-            continue;
-        };
+    let lsk = crate::archivar::embedded_lsk()?;
+    let ellipsoid = receiver_ellipsoid_for_compiler("cors_rinex_compiler");
+    let records = parse_rinex_records(bytes, &lsk, ellipsoid)?;
+    let mut out = Vec::with_capacity(records.len());
+    for r in records {
         out.push((r.epoch, r.value, obs_pack(r.obs)));
     }
     Some(out)
@@ -171,85 +197,77 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 mod tests {
     use super::*;
 
-    fn sample() -> CorsRecord {
-        CorsRecord {
-            epoch: 758_937_600.0,
-            lat: 30.40741930,
-            lon: -91.18025411,
-            alt: -5.208,
-            freq: crate::spectral::SPECTRAL_NO_BAND,
-            bin_width: crate::spectral::SPECTRAL_NO_BAND,
-            value: 21_345_678.123,
-            sat: *b"G02",
-            obs: *b"C1",
-            station: pack_station("1lsu"),
-            present: PRES_POSITION,
-        }
+    fn obs_file() -> String {
+        let mut s = String::new();
+        s.push_str(
+            "     2.11           OBSERVATION DATA    G (GPS)             RINEX VERSION / TYPE\n",
+        );
+        s.push_str(&format!("{:60}{:>20}\n", "1LSU", "MARKER NAME"));
+        s.push_str(
+            "  4100516.2851  -455185.4244   4404346.7061                  APPROX POSITION XYZ\n",
+        );
+        s.push_str(
+            "        0.0000        0.0000        0.0000                  ANTENNA: DELTA H/E/N\n",
+        );
+        s.push_str(
+            "     2    C1    L1                                          # / TYPES OF OBSERV\n",
+        );
+        s.push_str("    30.0000                                                  INTERVAL\n");
+        s.push_str(
+            "                                                            END OF HEADER       \n",
+        );
+        let epoch = format!(
+            "{:>3}{:>3}{:>3}{:>3}{:>3}{:>11.7}{:>3}{:>3}G01G02",
+            24i64, 1i64, 4i64, 0i64, 0i64, 0.0, 0i64, 2i64
+        );
+        s.push_str(&epoch);
+        s.push('\n');
+        let cell = |v: Option<f64>| -> String {
+            match v {
+                Some(x) => format!("{x:>14.3}  "),
+                None => "                ".to_string(),
+            }
+        };
+        s.push_str(&format!(
+            "{}{}\n",
+            cell(Some(21345678.123)),
+            cell(Some(-12345678.123))
+        ));
+        s.push_str(&format!("{}{}\n", cell(None), cell(Some(-12345679.123))));
+        s
     }
 
     #[test]
-    fn roundtrip() {
-        let records = vec![sample()];
-        let bytes = write_bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed.len(), 1);
-        let r = &parsed[0];
-        assert_eq!(r.epoch, 758_937_600.0);
-        assert_eq!(r.sat, *b"G02");
-        assert_eq!(r.obs, *b"C1");
-        assert_eq!(station_of(r.station), "1LSU");
-        assert_eq!(satellite_of(r.sat), "G02");
-        assert!((r.value - 21_345_678.123).abs() < 1e-3);
-        assert_eq!(r.present & PRES_POSITION, PRES_POSITION);
-    }
-
-    #[test]
-    fn absent_position_carries_no_flag() {
-        let mut r = sample();
-        r.present = 0;
-        r.lat = 0.0;
-        r.lon = 0.0;
-        r.alt = 0.0;
-        let bytes = write_bin(&[r]);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed[0].present & PRES_POSITION, 0);
-    }
-
-    #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"CRX1abc").is_none());
+    fn raw_rinex_obs_yields_measured_records() {
+        let lsk = crate::lsk::LeapSeconds {
+            delta_t_a: 32.184,
+            deltas: vec![(0.0, -1e12)],
+        };
+        let records =
+            parse_rinex_records(obs_file().as_bytes(), &lsk, Some((6_378_137.0, 6.694e-3)))
+                .expect("raw RINEX parses");
+        assert_eq!(records.len(), 2);
+        assert_eq!(station_of(records[0].station), "1LSU");
+        assert_eq!(records[0].sat, *b"G01");
+        assert_eq!(records[0].obs, *b"C1");
+        assert!((records[0].value - 21345678.123).abs() < 1e-3);
+        assert_eq!(records[0].present & PRES_POSITION, PRES_POSITION);
     }
 
     #[test]
     fn parse_series_emits_epoch_value_comp() {
-        let mut l1 = sample();
-        l1.obs = *b"L1";
-        l1.value = 100.0;
-        let mut s5 = sample();
-        s5.obs = *b"S5";
-        s5.value = 45.5;
-        let bytes = write_bin(&[l1, s5]);
-        let series = parse_series(&bytes).unwrap();
-        assert_eq!(series.len(), 2);
-        assert_eq!(series[0], (758_937_600.0, 100.0, OBS_L1));
-        assert_eq!(series[1], (758_937_600.0, 45.5, OBS_S5));
+        let lsk = crate::lsk::LeapSeconds {
+            delta_t_a: 32.184,
+            deltas: vec![(0.0, -1e12)],
+        };
+        let records = parse_rinex_records(obs_file().as_bytes(), &lsk, None).expect("parses");
+        assert!(records.iter().any(|r| obs_pack(r.obs) == OBS_C1));
+        assert!(records.iter().any(|r| obs_pack(r.obs) == OBS_L1));
     }
 
     #[test]
-    fn parse_series_skips_nonfinite_value() {
-        let mut absent = sample();
-        absent.value = f64::NAN;
-        let good = sample();
-        let bytes = write_bin(&[absent, good]);
-        let series = parse_series(&bytes).unwrap();
-        assert_eq!(series.len(), 1);
-        assert_eq!(series[0].2, OBS_C1);
-    }
-
-    #[test]
-    fn parse_series_rejects_foreign_bytes() {
-        assert!(parse_series(b"X").is_none());
-        assert!(parse_series(b"CRX1abc").is_none());
+    fn foreign_or_empty_rinex_is_void() {
+        assert!(parse_rinex_records(b"X", &crate::lsk::LeapSeconds { delta_t_a: 0.0, deltas: vec![] }, None).is_none());
+        assert!(parse_rinex_records(b"", &crate::lsk::LeapSeconds { delta_t_a: 0.0, deltas: vec![] }, None).is_none());
     }
 }

@@ -2,10 +2,10 @@ use omegaflow::archivar::asset_path::{compiled, raw};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::FitsImage;
-use omegaflow::kpvt_polar::{parse_bin, write_bin};
+use omegaflow::kpvt_polar::parse_text;
 
 const NETLOC: &str = "nispdata.nso.edu";
-const DEFAULT_OUT: &str = "kpvt_polar.bin";
+const DEFAULT_OUT: &str = "kpvt_polar.csv";
 const INDEX: &str = "https://nispdata.nso.edu/ftp/kpvt/synoptic/mag/";
 const BASE: &str = "https://nispdata.nso.edu/ftp/kpvt/synoptic/mag/";
 const CAP_SIN: f64 = 0.866_025_403_784_438_6;
@@ -174,19 +174,27 @@ fn main() {
         eprintln!("no records — the bin stays unwritten (0 honored)");
         std::process::exit(1);
     }
-    let bytes = write_bin(&records);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut text = String::from("day,north,south,avg\n");
+    for (day, north, south, avg) in &records {
+        text.push_str(&format!("{day},{north:.12e},{south:.12e},{avg:.12e}\n"));
+    }
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => eprintln!(
-            "{out}: {} records, roundtrip parses ({} B)",
+    match parse_text(&text) {
+        Some(parsed) if parsed.len() == records.len() => eprintln!(
+            "{out}: {} records, raw CSV parses ({} B)",
             parsed.len(),
-            bytes.len()
+            text.len()
         ),
-        None => {
-            eprintln!("{out}: roundtrip parse void");
+        _ => {
+            eprintln!("{out}: raw CSV parse void");
             std::process::exit(1);
         }
     }

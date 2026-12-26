@@ -1,7 +1,7 @@
 use omegaflow::cdf::{CdfFile, value_present};
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
-use omegaflow::rpw::{COMP_EY, COMP_EZ, parse_bin, write_bin};
+use omegaflow::rpw::{COMP_EY, COMP_EZ, parse_table};
 use std::collections::HashMap;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
@@ -408,7 +408,7 @@ fn main() {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(&args, "--out") {
         Some(p) => p,
-        None => "rpw_efield_lira.bin".to_string(),
+        None => "rpw_efield_lira.csv".to_string(),
     };
     let decimate_min: Option<f64> = arg_value(&args, "--decimate-min").and_then(|v| v.parse().ok());
     if let Some(m) = decimate_min {
@@ -577,7 +577,7 @@ fn main() {
     let main_len = harvested;
     if args.iter().any(|a| a == "--merge") {
         match std::fs::read(&out) {
-            Ok(existing) => match parse_bin(&existing) {
+            Ok(existing) => match parse_table(&String::from_utf8_lossy(&existing)) {
                 Some(mut old) => {
                     let old_len = old.len();
                     raw.append(&mut old);
@@ -617,17 +617,29 @@ fn main() {
         );
         std::process::exit(1);
     }
-    let bytes = write_bin(&raw);
-    if std::fs::write(&out, &bytes).is_err() {
+    let mut text = String::from("tdb,ey,ez\n");
+    for (t, v, comp) in &raw {
+        if *comp == COMP_EY {
+            text.push_str(&format!("{t:.9},{v:.12e},\n"));
+        } else {
+            text.push_str(&format!("{t:.9},,{v:.12e}\n"));
+        }
+    }
+    if let Some(parent) = std::path::Path::new(&out).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::write(&out, text.as_bytes()).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
-        Some(parsed) => {
-            eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
+    match parse_table(&text) {
+        Some(parsed) if parsed.len() == raw.len() => {
+            eprintln!("{}: {} records, raw CSV parses", out, parsed.len());
         }
-        None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+        _ => {
+            eprintln!("{}: raw CSV parse void — the CSV stays unverified", out);
             std::process::exit(1);
         }
     }

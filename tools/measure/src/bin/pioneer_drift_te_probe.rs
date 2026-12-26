@@ -1,4 +1,4 @@
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 use omegaflow::te::topological_te_phase;
 
 const JD_UNIX_EPOCH: f64 = 2440587.5;
@@ -85,7 +85,7 @@ fn span_text(first: i64, last: i64) -> String {
 }
 
 fn main() {
-    let path = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.bin";
+    let path = "sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq.csv";
     let Ok(bytes) = std::fs::read(path) else {
         eprintln!("pioneer10: skyfreq bin void ({path})");
         return;

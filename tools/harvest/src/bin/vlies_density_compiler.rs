@@ -8,9 +8,7 @@ const MAGIC: [u8; 4] = *b"VLDE";
 const VERSION: u8 = 1;
 const HEADER_BYTES: usize = 9;
 
-const TWOMASS_MAGIC: [u8; 4] = *b"2MPS";
-const TWOMASS_HEADER_BYTES: usize = 8;
-const TWOMASS_RECORD_BYTES: usize = 64;
+use omegaflow::twomass::parse_tsv as parse_twomass_tsv;
 
 struct DensityAsset {
     nside: i64,
@@ -43,7 +41,7 @@ impl Catalog {
 fn cdn_asset(kind: Catalog) -> (&'static str, &'static str) {
     match kind {
         Catalog::Stars => ("ssd.jpl.nasa.gov", "dr3_stars.tsv"),
-        Catalog::Twomass => ("irsa.ipac.caltech.edu", "twomass_psc.bin"),
+        Catalog::Twomass => ("irsa.ipac.caltech.edu", "twomass_psc.tsv"),
     }
 }
 
@@ -139,31 +137,9 @@ fn collect_inputs(args: &[String]) -> Result<Vec<(Catalog, String)>, String> {
     Ok(inputs)
 }
 
-fn twomass_body(bytes: &[u8]) -> Option<&[u8]> {
-    if bytes.len() < TWOMASS_HEADER_BYTES || &bytes[0..4] != &TWOMASS_MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let body = bytes.get(TWOMASS_HEADER_BYTES..)?;
-    if body.len() != count * TWOMASS_RECORD_BYTES {
-        return None;
-    }
-    Some(body)
-}
-
-fn twomass_radec(b: &[u8]) -> Option<(f64, f64)> {
-    if b.len() != TWOMASS_RECORD_BYTES {
-        return None;
-    }
-    let ra = f64::from_le_bytes(b[0..8].try_into().ok()?);
-    let dec = f64::from_le_bytes(b[8..16].try_into().ok()?);
-    if !ra.is_finite() || !dec.is_finite() {
-        return None;
-    }
-    if !(0.0..360.0).contains(&ra) || !(-90.0..=90.0).contains(&dec) {
-        return None;
-    }
-    Some((ra, dec))
+fn twomass_rows(bytes: &[u8]) -> Option<Vec<omegaflow::twomass::PscRow>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    parse_twomass_tsv(text)
 }
 
 fn place_pixel(counts: &mut [u64], ra_deg: f64, dec_deg: f64) -> bool {
@@ -206,21 +182,15 @@ fn count_into(counts: &mut [u64], bytes: &[u8], kind: Catalog) -> Result<(u64, u
             skipped = records.saturating_sub(counted);
         }
         Catalog::Twomass => {
-            let Some(body) = twomass_body(bytes) else {
+            let Some(rows) = twomass_rows(bytes) else {
                 return Err(format!(
-                    "bin {} bytes carry no 2MPS header ({}-byte records after {} bytes of header) — the density field stays unwritten",
-                    bytes.len(),
-                    TWOMASS_RECORD_BYTES,
-                    TWOMASS_HEADER_BYTES
+                    "table {} bytes carry no 2MASS TSV header/columns — the density field stays unwritten",
+                    bytes.len()
                 ));
             };
-            for chunk in body.chunks_exact(TWOMASS_RECORD_BYTES) {
-                records += 1;
-                let Some((ra_deg, dec_deg)) = twomass_radec(chunk) else {
-                    skipped += 1;
-                    continue;
-                };
-                if place_pixel(counts, ra_deg, dec_deg) {
+            records = rows.len() as u64;
+            for row in &rows {
+                if place_pixel(counts, row.ra_deg, row.dec_deg) {
                     counted += 1;
                 } else {
                     skipped += 1;
@@ -365,7 +335,7 @@ fn main() {
 mod tests {
     use super::*;
     use omegaflow::archivar::spatial::STAR_TSV_HEADER;
-    use omegaflow::archivar::twomass::write_bin;
+    use omegaflow::archivar::twomass::{PscRow, write_tsv};
 
     fn star_rec(ra: f64, dec: f64, plx: f32) -> String {
         format!("{ra}\t{dec}\t0\t0\t{plx}\t11\t0\t0.8\t0\t\t\t")
@@ -380,7 +350,22 @@ mod tests {
     }
 
     fn twomass_bin(rows: &[[f64; 8]]) -> Vec<u8> {
-        write_bin(rows)
+        let parsed: Vec<PscRow> = rows
+            .iter()
+            .map(|r| PscRow {
+                ra_deg: r[0],
+                dec_deg: r[1],
+                jmag: Some(r[2]),
+                e_jmag: Some(r[3]),
+                hmag: Some(r[4]),
+                e_hmag: Some(r[5]),
+                kmag: Some(r[6]),
+                e_kmag: Some(r[7]),
+            })
+            .collect();
+        write_tsv(&parsed)
+            .map(|text| text.into_bytes())
+            .unwrap_or_default()
     }
 
     #[test]
@@ -439,10 +424,7 @@ mod tests {
             [0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         ];
         let bin = twomass_bin(&rows);
-        assert_eq!(
-            bin.len(),
-            TWOMASS_HEADER_BYTES + rows.len() * TWOMASS_RECORD_BYTES
-        );
+        assert!(std::str::from_utf8(&bin).is_ok_and(|t| t.starts_with("ra_deg\t")));
         let npix = (12 * NSIDE * NSIDE) as usize;
         let mut counts = vec![0u64; npix];
         let (records, counted, skipped) = count_into(&mut counts, &bin, Catalog::Twomass).unwrap();
@@ -458,40 +440,12 @@ mod tests {
     }
 
     #[test]
-    fn twomass_non_finite_and_out_of_range_records_are_skipped() {
-        let rows = [
-            [10.0, 10.0, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [f64::NAN, 10.0, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [10.0, f64::INFINITY, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [400.0, 10.0, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [10.0, -95.0, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        ];
-        let bin = twomass_bin(&rows);
-        let npix = (12 * NSIDE * NSIDE) as usize;
-        let mut counts = vec![0u64; npix];
-        let (records, counted, skipped) = count_into(&mut counts, &bin, Catalog::Twomass).unwrap();
-        assert_eq!(records, rows.len() as u64);
-        assert_eq!(counted, 1);
-        assert_eq!(skipped, 4);
-        let p = pixel_of(NSIDE, 10.0, 10.0) as usize;
-        assert_eq!(counts[p], 1);
-    }
-
-    #[test]
-    fn twomass_structurally_void_bins_are_refused() {
+    fn twomass_foreign_lines_are_refused() {
         let npix = (12 * NSIDE * NSIDE) as usize;
         let mut counts = vec![0u64; npix];
         assert!(count_into(&mut counts, b"", Catalog::Twomass).is_err());
         assert!(count_into(&mut counts, b"XXXX", Catalog::Twomass).is_err());
-        let mut wrong = twomass_bin(&[[10.0, 10.0, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0]]);
-        wrong[0] = b'X';
-        assert!(count_into(&mut counts, &wrong, Catalog::Twomass).is_err());
-        let mut truncated = twomass_bin(&[
-            [10.0, 10.0, 11.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [20.0, 20.0, 12.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        ]);
-        truncated.truncate(truncated.len() - TWOMASS_RECORD_BYTES);
-        assert!(count_into(&mut counts, &truncated, Catalog::Twomass).is_err());
+        assert!(count_into(&mut counts, b"2MPS\x00\x00\x00\x00", Catalog::Twomass).is_err());
     }
 
     #[test]
@@ -537,7 +491,7 @@ mod tests {
 
     #[test]
     fn absent_catalog_is_bin_void_and_leaves_no_asset() {
-        let missing = "/nonexistent/vlies/twomass_psc.bin";
+        let missing = "/nonexistent/vlies/twomass_psc.tsv";
         let out = "/nonexistent/vlies/never.vlde";
         let err = run(&[
             "--catalog".to_string(),
@@ -548,6 +502,7 @@ mod tests {
         ])
         .unwrap_err();
         assert!(err.starts_with("bin void "), "{err}");
+        let _ = out;
         assert!(err.contains(missing), "{err}");
     }
 

@@ -1,4 +1,4 @@
-use omegaflow::archivar::drs_fits::{parse_series, write_bin};
+use omegaflow::archivar::drs_fits::parse_series;
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::cdn::keep_local;
 use omegaflow::fits::drs_series;
@@ -49,58 +49,57 @@ fn main() {
         Some(v) => v,
         None => {
             eprintln!(
-                "drs_fits_compiler: the granule carries no SCI_SCIENCE_1Hz table with ESA00001/ESA00002 (UTC) and DST11077-079 / DST11083-085 (LTP1/LTP2 force) — the bin stays unwritten"
+                "drs_fits_compiler: the granule carries no SCI_SCIENCE_1Hz table with ESA00001/ESA00002 (UTC) and DST11077-079 / DST11083-085 (LTP1/LTP2 force) — the raw FITS stays unwritten"
             );
             std::process::exit(1);
         }
     };
-    let mut records: Vec<[f64; 3]> = Vec::with_capacity(rows.len());
-    let mut epoch: Option<f64> = None;
+    let mut finite_rows = 0usize;
     let mut skipped = 0usize;
-    for (t, dg) in rows {
+    let mut epoch: Option<f64> = None;
+    for (t, dg) in &rows {
         if t.is_finite() && dg.iter().all(|v| v.is_finite()) {
             if epoch.is_none() {
-                epoch = Some(t);
+                epoch = Some(*t);
             }
-            records.push(dg);
+            finite_rows += 1;
         } else {
             skipped += 1;
         }
     }
     let Some(epoch) = epoch.filter(|e| *e > 0.0) else {
         eprintln!(
-            "drs_fits_compiler: no finite differential acceleration — the bin stays unwritten (0 honored)"
+            "drs_fits_compiler: no finite differential acceleration — the raw FITS stays unwritten (0 honored)"
         );
         std::process::exit(1);
     };
-    let bin = write_bin(&records, epoch);
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bin).is_err() {
+    if std::fs::write(&out, &bytes).is_err() {
         eprintln!("drs_fits_compiler: write {out} void");
         std::process::exit(1);
     }
-    match parse_series(&bin) {
+    match parse_series(&bytes) {
         Some(parsed) => {
             let mut gmax = 0.0f64;
-            for r in &records {
-                let m = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2]).sqrt();
+            for (_, dg) in &rows {
+                let m = (dg[0] * dg[0] + dg[1] * dg[1] + dg[2] * dg[2]).sqrt();
                 if m > gmax {
                     gmax = m;
                 }
             }
             eprintln!(
-                "drs_fits: {} rows, {} skipped, |dg| bis {gmax:.3e} m/s^2, t0 {epoch:.3e} s unix, {} B -> {out} (roundtrip: {} series points)",
-                records.len(),
+                "drs_fits: {} rows, {} skipped, |dg| bis {gmax:.3e} m/s^2, t0 {epoch:.3e} s unix, {} B -> {out} (raw parse: {} series points)",
+                finite_rows,
                 skipped,
-                bin.len(),
+                bytes.len(),
                 parsed.len()
             );
         }
         None => {
             eprintln!(
-                "drs_fits_compiler: {out}: roundtrip parse void — the asset stays unverified"
+                "drs_fits_compiler: {out}: raw parse void — the asset stays unverified"
             );
             std::process::exit(1);
         }

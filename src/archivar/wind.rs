@@ -1,10 +1,10 @@
-pub const MAGIC: [u8; 4] = *b"WAV1";
+pub const HEADER: &str = "t_tdb_s\tfreq_hz\tbin_width_hz\tvalue\treceiver";
 
 pub const RECEIVER_RAD1: u32 = 1;
 pub const RECEIVER_RAD2: u32 = 2;
 pub const RECEIVER_TNR: u32 = 3;
 
-pub const RECORD_BYTES: usize = 36;
+type WindRec = (f64, f64, f64, f64, u32);
 
 pub fn receiver_name(r: u32) -> &'static str {
     match r {
@@ -15,44 +15,50 @@ pub fn receiver_name(r: u32) -> &'static str {
     }
 }
 
-pub fn write_bin(records: &[(f64, f64, f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
+pub fn write_tsv(records: &[WindRec]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for &(t, freq, binw, val, recv) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&freq.to_le_bytes());
-        buf.extend_from_slice(&binw.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&recv.to_le_bytes());
+        if !matches!(recv, RECEIVER_RAD1 | RECEIVER_RAD2 | RECEIVER_TNR)
+            || !t.is_finite()
+            || !freq.is_finite()
+            || !binw.is_finite()
+            || !val.is_finite()
+        {
+            return None;
+        }
+        out.push_str(&format!("{t}\t{freq}\t{binw}\t{val}\t{recv}\n"));
     }
-    buf
+    Some(out)
 }
 
-type WindRec = (f64, f64, f64, f64, u32);
-
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<WindRec>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<WindRec>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let freq = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let binw = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let recv = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if !matches!(recv, RECEIVER_RAD1 | RECEIVER_RAD2 | RECEIVER_TNR) {
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 5 {
+            return None;
+        }
+        let t = cols[0].trim().parse::<f64>().ok()?;
+        let freq = cols[1].trim().parse::<f64>().ok()?;
+        let binw = cols[2].trim().parse::<f64>().ok()?;
+        let val = cols[3].trim().parse::<f64>().ok()?;
+        let recv = cols[4].trim().parse::<u32>().ok()?;
+        if !matches!(recv, RECEIVER_RAD1 | RECEIVER_RAD2 | RECEIVER_TNR)
+            || !t.is_finite()
+            || !freq.is_finite()
+            || !binw.is_finite()
+            || !val.is_finite()
+        {
             return None;
         }
         out.push((t, freq, binw, val, recv));
@@ -71,20 +77,19 @@ mod tests {
             (10.0, 1078.0e3, 3.0e3, -0.5e-4, RECEIVER_RAD2),
             (20.0, 40.0e3, 2.0e3, 2.0e-5, RECEIVER_TNR),
         ];
-        let bytes = write_bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
+        let text = write_tsv(&records).unwrap();
+        let parsed = parse_tsv(text.as_bytes()).unwrap();
         assert_eq!(parsed, records);
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"WAV1abc").is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_tsv(b"X").is_none());
+        assert!(parse_tsv(b"WAV1abc").is_none());
     }
 
     #[test]
     fn rejects_unknown_receiver() {
-        let bytes = write_bin(&[(10.0, 1.0e3, 1.0e3, 1.0, 7)]);
-        assert!(parse_bin(&bytes).is_none());
+        assert!(write_tsv(&[(10.0, 1.0e3, 1.0e3, 1.0, 7)]).is_none());
     }
 }

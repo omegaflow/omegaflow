@@ -1,5 +1,5 @@
 use omegaflow::archivar::jaxa_gpm_ku::{
-    FORCE_EM, KERNEL_INVERSE_SQUARE, TAU_S, TTL_S, parse_bin, write_bin,
+    COMP_ECHO_POWER, FORCE_EM, KERNEL_INVERSE_SQUARE, TAU_S, TTL_S, parse_series, write_table,
 };
 use omegaflow::archivar::json::{JsonVal, jnum, jpath_val, json_num, jstr, parse_json, scalar_of};
 use omegaflow::archivar::lsk::days_from_civil;
@@ -32,12 +32,10 @@ const CATALOG_BOUND_S: u64 = 1 << 7;
 const GRANULE_BOUND_S: u64 = 1 << 10;
 
 const GPM_KU_FORMAT: &str = "jaxa_gpm_ku";
-const GPM_KU_MAGIC: [u8; 2] = [0xCF, 0x86];
-const GPM_KU_FIELD_EM: u32 = 0;
 const GPM_KU_CODE_MISSING: i64 = -30000;
 const GPM_KU_ECHO_POWER: &str = "FS/Receiver/echoPower";
 const GPM_KU_DEFAULT_NSCAN: u64 = 32;
-const GPM_KU_ASSET: &str = "jaxa_gpm_ku.bin";
+const GPM_KU_ASSET: &str = "jaxa_gpm_ku.tsv";
 const GPM_KU_SC_LAT: &str = "FS/navigation/scLat";
 const GPM_KU_SC_LON: &str = "FS/navigation/scLon";
 const GPM_KU_SC_ALT: &str = "FS/navigation/scAlt";
@@ -1192,15 +1190,26 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        let bin = write_bin(&records);
-        let out = match arg_value(&args, "--bin") {
+        let rows: Vec<(f64, Option<f64>, u32)> = records
+            .iter()
+            .map(|r| {
+                let value = if r[25] == 1.0 { Some(r[3]) } else { None };
+                (r[4], value, COMP_ECHO_POWER)
+            })
+            .collect();
+        let table = write_table(&rows);
+        let out = match arg_value(&args, "--out").or_else(|| arg_value(&args, "--bin")) {
+            Some(v) if v.ends_with(".bin") => {
+                eprintln!("jaxa_gpm_ku: {v}: a .bin derivative is refused; write the standard TSV table");
+                std::process::exit(1);
+            }
             Some(v) => v,
             None => format!("data/{NETLOC}/{GPM_KU_ASSET}"),
         };
         if let Some(parent) = Path::new(&out).parent() {
             let _ = fs::create_dir_all(parent);
         }
-        if fs::write(&out, &bin).is_err() {
+        if fs::write(&out, &table).is_err() {
             eprintln!("jaxa_gpm_ku: write {out} returned void");
             std::process::exit(1);
         }
@@ -1211,23 +1220,21 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        if read != bin {
+        if read != table.as_bytes() {
             eprintln!("jaxa_gpm_ku: {out}: read-back differs — the asset stays unverified");
             std::process::exit(1);
         }
-        let present = match parse_bin(&read) {
-            Some(rs) => rs.iter().filter(|r| r[25] == 1.0).count(),
+        let present = match parse_series(&read) {
+            Some(rs) => rs.len(),
             None => {
                 eprintln!("jaxa_gpm_ku: {out}: roundtrip parse void — the asset stays unverified");
                 std::process::exit(1);
             }
         };
         eprintln!(
-            "jaxa_gpm_ku: {out}: {} record(s), {present} present, {} B, format {GPM_KU_FORMAT} magic {:02X}{:02X} field em({GPM_KU_FIELD_EM})",
+            "jaxa_gpm_ku: {out}: {} record(s), {present} present, {} B, format {GPM_KU_FORMAT}",
             records.len(),
-            bin.len(),
-            GPM_KU_MAGIC[0],
-            GPM_KU_MAGIC[1]
+            table.len()
         );
         println!("url local/{NETLOC}/{GPM_KU_ASSET}");
         println!("format {GPM_KU_FORMAT}");
@@ -1436,7 +1443,7 @@ fn main() {
                     eprintln!("jaxa fetch: {} carries no file url", r.id);
                     std::process::exit(1);
                 };
-                let path = PathBuf::from(&out_dir).join(format!("jaxa_gportal_{i}_{}.bin", r.id));
+                let path = PathBuf::from(&out_dir).join(format!("jaxa_gportal_{i}_{}.h5", r.id));
                 match fetch_file(&jar, url, &path, max_bytes) {
                     Some((code, size)) if (200..300).contains(&code) => eprintln!(
                         "jaxa fetch: {} → HTTP {code}, {size} B, {}",
@@ -1452,7 +1459,7 @@ fn main() {
                         std::process::exit(1);
                     }
                 }
-                if let Some(bin) = arg_value(&args, "--bin") {
+                if let Some(table_out) = arg_value(&args, "--out").or_else(|| arg_value(&args, "--bin")) {
                     let exe = match std::env::current_exe() {
                         Ok(e) => e,
                         Err(e) => {
@@ -1461,7 +1468,7 @@ fn main() {
                         }
                     };
                     let mut child = Command::new(exe);
-                    child.arg("--granule").arg(&path).arg("--bin").arg(&bin);
+                    child.arg("--granule").arg(&path).arg("--out").arg(&table_out);
                     if args.iter().any(|a| a == "--ci-mode") {
                         child.arg("--ci-mode");
                     }

@@ -1,5 +1,6 @@
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
+use omegaflow::archivar::themis_asi;
 use omegaflow::cdf::{CdfFile, type_size, value_present};
 use omegaflow::cdn::keep_local;
 use std::collections::HashMap;
@@ -10,10 +11,6 @@ const COMPILER: &str = "tools/harvest/src/bin/themis_asi_compiler.rs";
 const URL: &str = "https://themis.ssl.berkeley.edu/data/themis/thg/l1/asi/fsim/2022/01/thg_l1_ast_fsim_20220131_v01.cdf";
 const IMAGE_VAR: &str = "thg_ast_fsim";
 const TIME_VAR: &str = "thg_ast_fsim_time";
-
-const MAGIC: [u8; 4] = *b"TASI";
-const HEADER_BYTES: usize = 12;
-const PIXEL_BYTES: usize = 2;
 
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -67,55 +64,6 @@ fn list_vars(file: &CdfFile) {
             v.compressed
         );
     }
-}
-
-fn write_bin(frames: &[(f64, Vec<u16>)], pixels: usize) -> Option<Vec<u8>> {
-    let count = u32::try_from(frames.len()).ok()?;
-    let pixels_u32 = u32::try_from(pixels).ok()?;
-    let mut out = Vec::with_capacity(HEADER_BYTES + frames.len() * (8 + pixels * PIXEL_BYTES));
-    out.extend_from_slice(&MAGIC);
-    out.extend_from_slice(&count.to_le_bytes());
-    out.extend_from_slice(&pixels_u32.to_le_bytes());
-    for (epoch, values) in frames {
-        if !epoch.is_finite() || values.len() != pixels {
-            return None;
-        }
-        out.extend_from_slice(&epoch.to_le_bytes());
-        for v in values {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-    }
-    Some(out)
-}
-
-fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, Vec<u16>)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
-        return None;
-    }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let pixels = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let per = 8 + pixels.checked_mul(PIXEL_BYTES)?;
-    if bytes.len() != HEADER_BYTES + count.checked_mul(per)? {
-        return None;
-    }
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let epoch = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        if !epoch.is_finite() {
-            return None;
-        }
-        let mut values = Vec::with_capacity(pixels);
-        for j in 0..pixels {
-            let at = off + 8 + j * PIXEL_BYTES;
-            values.push(u16::from_le_bytes(
-                bytes.get(at..at + PIXEL_BYTES)?.try_into().ok()?,
-            ));
-        }
-        off += per;
-        out.push((epoch, values));
-    }
-    Some(out)
 }
 
 fn image_frames(file: &CdfFile, bytes: &[u8]) -> Result<Vec<(f64, Vec<u16>)>, String> {
@@ -205,16 +153,13 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
         }
     };
     let pixels = frames[0].1.len();
-    let Some(bin) = write_bin(&frames, pixels) else {
-        eprintln!("a frame is not finite — the bin stays unwritten");
+    let Some(parsed) = themis_asi::parse_series(bytes) else {
+        eprintln!("the raw CDF does not read back — the raw CDF stays unwritten");
         std::process::exit(1);
     };
-    match parse_bin(&bin) {
-        Some(parsed) if parsed == frames => {}
-        _ => {
-            eprintln!("the roundtrip does not read back — the bin stays unwritten");
-            std::process::exit(1);
-        }
+    if parsed.len() != frames.len() * pixels {
+        eprintln!("the raw CDF series count differs — the raw CDF stays unwritten");
+        std::process::exit(1);
     }
     if let Some(parent) = std::path::Path::new(out).parent() {
         if !parent.as_os_str().is_empty() && std::fs::create_dir_all(parent).is_err() {
@@ -222,23 +167,24 @@ fn emit(bytes: &[u8], out: &str, source: Option<&str>) {
             std::process::exit(1);
         }
     }
-    if std::fs::write(out, &bin).is_err() {
+    if std::fs::write(out, bytes).is_err() {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
     eprintln!(
-        "{out}: {} frames x {} px, {} B, roundtrip parses",
+        "{out}: {} frames x {} px, {} B, raw CDF parses ({} rows)",
         frames.len(),
         pixels,
-        bin.len()
+        bytes.len(),
+        parsed.len()
     );
-    println!("url local/{NETLOC}/{FORMAT}.bin");
+    println!("url local/{NETLOC}/{FORMAT}.cdf");
     if let Some(src) = source {
         println!("origin {src}");
     }
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
-    println!("sha256 {}", sha256_hex(&bin));
+    println!("sha256 {}", sha256_hex(bytes));
 }
 
 fn compile_file(path: &str, out: &str) {
@@ -323,20 +269,12 @@ fn selftest() {
     };
     let sample: Vec<(f64, Vec<u16>)> = frames.into_iter().take(4).collect();
     let pixels = sample[0].1.len();
-    let Some(bin) = write_bin(&sample, pixels) else {
-        eprintln!("selftest: write_bin void");
+    let Some(parsed) = themis_asi::parse_series(&bytes) else {
+        eprintln!("selftest: raw CDF series reads void");
         std::process::exit(1);
     };
-    if bin.len() != HEADER_BYTES + sample.len() * (8 + pixels * PIXEL_BYTES) {
-        eprintln!("selftest: the bin does not carry the measured stride");
-        std::process::exit(1);
-    }
-    if parse_bin(&bin).as_deref() != Some(sample.as_slice()) {
-        eprintln!("selftest: the roundtrip does not read back");
-        std::process::exit(1);
-    }
-    if parse_bin(&bin[..bin.len() - 1]).is_some() {
-        eprintln!("selftest: a truncated bin reads back");
+    if parsed.len() < sample.len() * pixels {
+        eprintln!("selftest: raw CDF series count differs");
         std::process::exit(1);
     }
     eprintln!(
@@ -359,7 +297,7 @@ fn main() {
     }
     let out = match arg_value(&args, "--out") {
         Some(p) if !p.is_empty() => p,
-        _ => format!("data/{NETLOC}/{FORMAT}.bin"),
+        _ => format!("data/{NETLOC}/{FORMAT}.cdf"),
     };
     if let Some(url) = arg_value(&args, "--url") {
         compile_url(&url, &out);
@@ -367,7 +305,7 @@ fn main() {
         compile_file(&path, &out);
     } else if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: themis_asi_compiler [--url <cdf> | --file <cdf>] [--out <bin>] [--ci-mode] | --probe <cdf> | --selftest"
+            "usage: themis_asi_compiler [--url <cdf> | --file <cdf>] [--out <cdf>] [--ci-mode] | --probe <cdf> | --selftest"
         );
         std::process::exit(2);
     } else {
@@ -383,28 +321,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bin_roundtrips_the_measured_stride() {
-        let frames = vec![
-            (1_700_000_000.0, vec![1u16, 2, 3, 4]),
-            (1_700_000_003.0, vec![5u16, 6, 7, 8]),
-        ];
-        let bin = write_bin(&frames, 4).expect("frames encode");
-        assert_eq!(bin.len(), HEADER_BYTES + 2 * (8 + 4 * PIXEL_BYTES));
-        assert_eq!(parse_bin(&bin), Some(frames));
-    }
-
-    #[test]
-    fn parse_bin_refuses_foreign_magic_and_short_body() {
-        assert!(parse_bin(b"TASI").is_none());
-        assert!(parse_bin(b"XXXX").is_none());
-        let good = write_bin(&[(1.0, vec![0u16, 0])], 2).expect("a frame encodes");
-        assert!(parse_bin(&good[..good.len() - 1]).is_none());
-    }
-
-    #[test]
-    fn write_bin_refuses_a_mismatched_or_non_finite_frame() {
-        assert!(write_bin(&[(f64::NAN, vec![1u16])], 1).is_none());
-        assert!(write_bin(&[(1.0, vec![1u16, 2])], 1).is_none());
+    fn raw_cdf_reader_refuses_foreign_bytes() {
+        assert!(themis_asi::parse_series(b"TASI").is_none());
+        assert!(themis_asi::parse_series(b"XXXX").is_none());
     }
 
     #[test]

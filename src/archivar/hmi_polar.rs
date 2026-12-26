@@ -1,37 +1,40 @@
-pub const MAGIC: [u8; 4] = *b"HMP1";
+pub const HEADER: &str = "car_rot\tpolar_north\tpolar_south\tpolar_avg";
 
-pub fn write_bin(records: &[(i64, f64, f64, f64)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(8 + records.len() * 32);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (d, north, south, avg) in records {
-        buf.extend_from_slice(&d.to_le_bytes());
-        buf.extend_from_slice(&north.to_le_bytes());
-        buf.extend_from_slice(&south.to_le_bytes());
-        buf.extend_from_slice(&avg.to_le_bytes());
+pub fn write_tsv(records: &[(i64, f64, f64, f64)]) -> Option<String> {
+    let mut out = String::from(HEADER);
+    out.push('\n');
+    for &(d, north, south, avg) in records {
+        if !north.is_finite() || !south.is_finite() || !avg.is_finite() {
+            return None;
+        }
+        out.push_str(&format!("{d}\t{north}\t{south}\t{avg}\n"));
     }
-    buf
+    Some(out)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(i64, f64, f64, f64)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<(i64, f64, f64, f64)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if header.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * 32 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let d = i64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let north = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let south = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let avg = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 4 {
+            return None;
+        }
+        let d = cols[0].trim().parse::<i64>().ok()?;
+        let north = cols[1].trim().parse::<f64>().ok()?;
+        let south = cols[2].trim().parse::<f64>().ok()?;
+        let avg = cols[3].trim().parse::<f64>().ok()?;
+        if !north.is_finite() || !south.is_finite() || !avg.is_finite() {
+            return None;
+        }
         out.push((d, north, south, avg));
     }
     Some(out)
@@ -47,14 +50,14 @@ mod tests {
             (14661, 2.3e-4, -1.1e-4, 1.7e-4),
             (14689, 1.9e-4, -1.4e-4, 1.65e-4),
         ];
-        let bytes = write_bin(&records);
-        assert_eq!(parse_bin(&bytes).unwrap(), records);
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()).unwrap(), records);
     }
 
     #[test]
-    fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"").is_none());
-        assert!(parse_bin(b"HMP1\x02\x00\x00\x00\x00").is_none());
-        assert!(parse_bin(b"WSP1abcdefgh").is_none());
+    fn rejects_foreign_text() {
+        assert!(parse_tsv(b"").is_none());
+        assert!(parse_tsv(b"HMP1\t2\t0").is_none());
+        assert!(parse_tsv(b"WSP1abcdefgh").is_none());
     }
 }

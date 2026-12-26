@@ -2,9 +2,7 @@ use crate::archivar::json::{JsonVal, parse_json};
 use crate::lsk::{LeapSeconds, days_from_civil};
 use std::collections::HashMap;
 
-pub const MAGIC: [u8; 4] = *b"HCV1";
-pub const HEADER_BYTES: usize = 12;
-pub const RECORD_BYTES: usize = 20;
+use crate::archivar::series_tsv;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HapiParam {
@@ -14,43 +12,16 @@ pub struct HapiParam {
     pub positive: bool,
 }
 
-pub fn write_bin(nchan: u32, records: &[(f64, f64, u32)]) -> Vec<u8> {
-    let mut buf = Vec::with_capacity(HEADER_BYTES + records.len() * RECORD_BYTES);
-    buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&nchan.to_le_bytes());
-    buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-    for (t, val, comp) in records {
-        buf.extend_from_slice(&t.to_le_bytes());
-        buf.extend_from_slice(&val.to_le_bytes());
-        buf.extend_from_slice(&comp.to_le_bytes());
-    }
-    buf
+pub fn write_tsv(records: &[(f64, f64, u32)]) -> Option<String> {
+    series_tsv::write_triples(records)
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+pub fn parse_tsv(text: &str) -> Option<Vec<(f64, f64, u32)>> {
+    let rows = series_tsv::parse_triples(text)?;
+    if rows.iter().any(|(_, _, comp)| *comp == 0) {
         return None;
     }
-    let nchan = u32::from_le_bytes(bytes[4..8].try_into().ok()?);
-    let n = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    if nchan == 0 || n > (bytes.len() - HEADER_BYTES) / RECORD_BYTES {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    let mut off = HEADER_BYTES;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let comp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if comp == 0 || comp > nchan {
-            return None;
-        }
-        out.push((t, val, comp));
-    }
-    Some(out)
+    Some(rows)
 }
 
 pub fn parse_info(text: &str) -> Option<Vec<HapiParam>> {
@@ -251,20 +222,19 @@ mod tests {
             (-946684800.0, 344.2, 2),
             (-946684740.0, 452.3, 1),
         ];
-        let bytes = write_bin(4, &records);
-        assert_eq!(parse_bin(&bytes), Some(records));
+        let text = write_tsv(&records).unwrap();
+        assert_eq!(parse_tsv(&text), Some(records));
     }
 
     #[test]
     fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"HCV1abc").is_none());
+        assert!(parse_tsv("X").is_none());
+        assert!(parse_tsv("HCV1abc").is_none());
     }
 
     #[test]
-    fn rejects_component_past_channel_count() {
-        assert!(parse_bin(&write_bin(2, &[(1.0, 1.0, 3)])).is_none());
-        assert!(parse_bin(&write_bin(2, &[(1.0, 1.0, 0)])).is_none());
+    fn rejects_zero_component() {
+        assert!(parse_tsv(&write_tsv(&[(1.0, 1.0, 0)]).unwrap()).is_none());
     }
 
     #[test]

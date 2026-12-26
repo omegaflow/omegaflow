@@ -1,4 +1,4 @@
-use omegaflow::atdf::parse_bin;
+use omegaflow::atdf::parse_skyfreq_csv as parse_bin;
 
 const DAY_S: f64 = 86400.0;
 const BAND_LO: f64 = 0.044;
@@ -248,7 +248,7 @@ fn gather(
 }
 
 fn main() {
-    let Some(pasf) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq_6file.bin")
+    let Some(pasf) = std::fs::read("sources/spdf.gsfc.nasa.gov/pioneer10_skyfreq_6file.csv")
         .ok()
         .and_then(|b| parse_bin(&b))
     else {

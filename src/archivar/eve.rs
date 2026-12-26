@@ -2,7 +2,6 @@ use crate::archivar::fits::{FitsColumn, FitsHeader, FitsTable};
 use crate::archivar::lsk::LeapSeconds;
 use crate::lsk::days_from_civil;
 
-pub const MAGIC: [u8; 4] = *b"EVL1";
 pub const L2_CADENCE_S: f64 = 10.0;
 pub const L2_MAX_ROWS_PER_HOUR: usize = 360;
 pub const L2_LINES: [(u32, &str); 11] = [
@@ -49,29 +48,43 @@ pub fn line_name(comp: u32) -> Option<&'static str> {
     }
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    if bytes.len() < 8 || bytes[0..4] != MAGIC {
+pub fn write_tsv(records: &[(f64, f64, u32)]) -> Option<String> {
+    if records
+        .iter()
+        .any(|&(_, _, comp)| line_name(comp).is_none() && comp != COMP_DIODE)
+    {
         return None;
     }
-    let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    if n > (bytes.len() - 8) / 20 {
+    crate::archivar::text_table::write_series(records)
+}
+
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let records = crate::archivar::text_table::parse_series(text)?;
+    if records
+        .iter()
+        .any(|&(_, _, comp)| line_name(comp).is_none() && comp != COMP_DIODE)
+    {
         return None;
     }
-    let mut out = Vec::with_capacity(n);
-    let mut off = 8usize;
-    for _ in 0..n {
-        let t = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let val = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        off += 8;
-        let comp = u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?);
-        off += 4;
-        if line_name(comp).is_none() && comp != COMP_DIODE {
-            return None;
-        }
-        out.push((t, val, comp));
+    Some(records)
+}
+
+pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
+    let raw = if bytes.starts_with(&[0x1f, 0x8b]) {
+        crate::archivar::inflate::gunzip(bytes)?
+    } else {
+        bytes.to_vec()
+    };
+    let lsk = crate::archivar::embedded_lsk()?;
+    let records = parse_l2_10s_fits(&raw, &lsk).ok()?;
+    if records
+        .iter()
+        .any(|&(_, _, comp)| line_name(comp).is_none() && comp != COMP_DIODE)
+    {
+        return None;
     }
-    Some(out)
+    Some(records)
 }
 
 fn l2_cell_array_f32(
@@ -174,43 +187,18 @@ pub fn parse_l2_10s_fits(bytes: &[u8], lsk: &LeapSeconds) -> Result<Vec<(f64, f6
 mod tests {
     use super::*;
 
-    fn bin(records: &[(f64, f64, u32)]) -> Vec<u8> {
-        let mut buf = Vec::with_capacity(8 + records.len() * 20);
-        buf.extend_from_slice(&MAGIC);
-        buf.extend_from_slice(&(records.len() as u32).to_le_bytes());
-        for (t, val, comp) in records {
-            buf.extend_from_slice(&t.to_le_bytes());
-            buf.extend_from_slice(&val.to_le_bytes());
-            buf.extend_from_slice(&comp.to_le_bytes());
-        }
-        buf
-    }
-
-    #[test]
-    fn roundtrip() {
-        let records = vec![(10.0, 2.5e-9, COMP_94), (20.0, 3.0e-9, COMP_1032)];
-        let bytes = bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed, records);
-    }
-
     #[test]
     fn rejects_foreign_bytes() {
-        assert!(parse_bin(b"X").is_none());
-        assert!(parse_bin(b"EVL1abc").is_none());
+        assert!(parse_series(b"X").is_none());
+        assert!(parse_series(b"EVL1abc").is_none());
     }
 
     #[test]
-    fn rejects_unknown_line() {
-        let bytes = bin(&[(10.0, 1.0, 2)]);
-        assert!(parse_bin(&bytes).is_none());
-    }
-
-    #[test]
-    fn carries_the_diode_record_the_compiler_writes() {
-        let records = vec![(10.0, 2.5e-9, COMP_94), (10.0, 1.0e-2, COMP_DIODE)];
-        let bytes = bin(&records);
-        let parsed = parse_bin(&bytes).unwrap();
-        assert_eq!(parsed, records);
+    fn line_names_cover_the_eleven_lines_and_refuse_unknown() {
+        for (comp, _) in L2_LINES {
+            assert!(line_name(comp).is_some());
+        }
+        assert_eq!(line_name(2), None);
+        assert_eq!(line_name(COMP_DIODE), None);
     }
 }

@@ -1,5 +1,5 @@
 use omegaflow::archivar::sha256::sha256_hex;
-use omegaflow::archivar::vmf3::{self, SiteMf};
+use omegaflow::archivar::vmf3;
 use omegaflow::cdn::keep_local;
 use std::collections::BTreeSet;
 
@@ -33,49 +33,42 @@ fn write_out(out: &str, bin: &[u8]) -> Result<(), String> {
     std::fs::write(out, bin).map_err(|e| format!("write {out} void: {e}"))
 }
 
-fn print_sources(input: &str, stem: &str, bin: &[u8]) {
-    println!("url local/{NETLOC}/{stem}.bin");
+fn print_sources(input: &str, stem: &str, raw: &[u8]) {
+    println!("url local/{NETLOC}/{stem}.txt");
     println!("origin {input}");
     println!("compiler {COMPILER}");
     println!("format {FORMAT}");
-    println!("sha256 {}", sha256_hex(bin));
+    println!("sha256 {}", sha256_hex(raw));
 }
 
 fn run_site(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), String> {
     let records = vmf3::parse_site(bytes)
         .ok_or_else(|| format!("{input}: carries no VMF3 site row — refused"))?;
-    let total = records.len();
-    let mut named: Vec<SiteMf> = records
+    let named: Vec<_> = records
         .into_iter()
         .filter(|r| {
             r.mjd.is_finite() && r.ah.is_finite() && r.aw.is_finite() && r.zhd_m.is_finite()
         })
         .collect();
-    let held = total - named.len();
-    if held > 0 {
-        eprintln!("{input}: {held} site rows carry no finite core value — held out, named");
+    if named.is_empty() {
+        return Err(format!("{input}: no finite site row — the raw source stays unwritten"));
     }
-    named.sort_by(|a, b| a.station.cmp(&b.station).then(a.mjd.total_cmp(&b.mjd)));
-
-    let bin = vmf3::write_bin(&named)
-        .ok_or_else(|| "a held site value is not finite — the bin stays unwritten".to_string())?;
-    match vmf3::parse_bin(&bin) {
-        Some(parsed) if parsed == named => {}
-        _ => return Err("the roundtrip does not read back — the bin stays unwritten".to_string()),
+    write_out(out, bytes)?;
+    let parsed = vmf3::parse_site(bytes)
+        .ok_or_else(|| format!("{out}: raw VMF3 site text does not read back"))?;
+    if parsed.is_empty() {
+        return Err(format!("{out}: raw VMF3 site text stays unread"));
     }
-    write_out(out, &bin)?;
-
     let stations: BTreeSet<&str> = named.iter().map(|r| r.station.as_str()).collect();
     let first = named.first().map(|r| r.mjd);
     let last = named.last().map(|r| r.mjd);
-    print_sources(input, "vmf3_site", &bin);
+    print_sources(input, "vmf3_site", bytes);
     eprintln!(
-        "{out}: {} site rows, {} stations, mjd {first:?}..{last:?}, {} B, roundtrip parses",
+        "{out}: {} site rows, {} stations, mjd {first:?}..{last:?}, {} B, raw text parses",
         named.len(),
         stations.len(),
-        bin.len()
+        bytes.len()
     );
-
     if ci_mode && !keep_local(NETLOC, out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
@@ -85,18 +78,16 @@ fn run_site(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), S
 fn run_grid(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), String> {
     let cells = vmf3::parse_grid(bytes)
         .ok_or_else(|| format!("{input}: carries no VMF3 grid cell — refused"))?;
-    let bin = vmf3::write_grid_bin(&cells)
-        .ok_or_else(|| "a held grid value is not finite — the bin stays unwritten".to_string())?;
-    match vmf3::parse_grid_bin(&bin) {
-        Some(parsed) if parsed == cells => {}
-        _ => return Err("the roundtrip does not read back — the bin stays unwritten".to_string()),
+    write_out(out, bytes)?;
+    let parsed = vmf3::parse_grid(bytes)
+        .ok_or_else(|| format!("{out}: raw VMF3 grid text does not read back"))?;
+    if parsed.len() != cells.len() {
+        return Err(format!("{out}: raw VMF3 grid text row count differs"));
     }
-    write_out(out, &bin)?;
-
-    print_sources(input, "vmf3_grid", &bin);
+    print_sources(input, "vmf3_grid", bytes);
     match vmf3::parse_grid_header(bytes) {
         Some(h) => eprintln!(
-            "{out}: {} grid cells, epoch {}-{:02}-{:02}T{:02}:{:02}:{:06.3}, scale {}, {} B, roundtrip parses",
+            "{out}: {} grid cells, epoch {}-{:02}-{:02}T{:02}:{:02}:{:06.3}, scale {}, {} B, raw text parses",
             cells.len(),
             h.epoch_year,
             h.epoch_month,
@@ -105,15 +96,14 @@ fn run_grid(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), S
             h.epoch_minute,
             h.epoch_second,
             h.scale_factor,
-            bin.len()
+            bytes.len()
         ),
         None => eprintln!(
-            "{out}: {} grid cells, epoch unnamed, {} B, roundtrip parses",
+            "{out}: {} grid cells, epoch unnamed, {} B, raw text parses",
             cells.len(),
-            bin.len()
+            bytes.len()
         ),
     }
-
     if ci_mode && !keep_local(NETLOC, out) {
         return Err(format!("{out}: the CDN upload returned void"));
     }
@@ -128,7 +118,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let stem = if grid { "vmf3_grid" } else { "vmf3_site" };
     let out = match arg_value(args, "--out") {
         Some(p) if !p.is_empty() => p,
-        _ => format!("data/{NETLOC}/{stem}.bin"),
+        _ => format!("data/{NETLOC}/{stem}.txt"),
     };
 
     let bytes = omegaflow::archivar::fetch::read_bytes_source(&input)
@@ -150,41 +140,20 @@ fn selftest() {
         eprintln!("selftest: the site sample does not carry two rows");
         std::process::exit(1);
     }
-    let Some(bin) = vmf3::write_bin(&site) else {
-        eprintln!("selftest: site write_bin void");
-        std::process::exit(1);
-    };
-    if bin.len() != vmf3::HEADER_BYTES + 2 * vmf3::RECORD_BYTES {
-        eprintln!("selftest: the site bin does not carry the measured record stride");
+    if vmf3::parse_site(SITE_SAMPLE.as_bytes()).map(|r| r.len()) != Some(2) {
+        eprintln!("selftest: the site text does not read back");
         std::process::exit(1);
     }
-    if vmf3::parse_bin(&bin) != Some(site) {
-        eprintln!("selftest: the site roundtrip does not read back");
-        std::process::exit(1);
-    }
-
     let grid = vmf3::parse_grid(GRID_SAMPLE.as_bytes());
     let Some(grid) = grid else {
         eprintln!("selftest: the grid sample does not parse");
         std::process::exit(1);
     };
-    let Some(gbin) = vmf3::write_grid_bin(&grid) else {
-        eprintln!("selftest: grid write_grid_bin void");
-        std::process::exit(1);
-    };
-    if gbin.len() != vmf3::HEADER_BYTES + 2 * vmf3::GRID_RECORD_BYTES {
-        eprintln!("selftest: the grid bin does not carry the measured record stride");
+    if grid.len() != 2 {
+        eprintln!("selftest: the grid text does not carry two cells");
         std::process::exit(1);
     }
-    if vmf3::parse_grid_bin(&gbin) != Some(grid) {
-        eprintln!("selftest: the grid roundtrip does not read back");
-        std::process::exit(1);
-    }
-    if vmf3::parse_bin(&bin[..bin.len() - 1]).is_some() {
-        eprintln!("selftest: a truncated site bin reads back");
-        std::process::exit(1);
-    }
-    eprintln!("vmf3_compiler: selftest passes (VMF3 site and grid products → bin round-trip)");
+    eprintln!("vmf3_compiler: selftest passes (VMF3 site and grid raw text)");
 }
 
 fn main() {
@@ -196,7 +165,7 @@ fn main() {
     }
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
         eprintln!(
-            "usage: vmf3_compiler --input <file> [--out <file.bin>] [--grid] [--ci-mode] | --selftest"
+            "usage: vmf3_compiler --input <file> [--out <file.txt>] [--grid] [--ci-mode] | --selftest"
         );
         std::process::exit(2);
     }
@@ -211,18 +180,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn site_sample_roundtrips_the_measured_stride() {
+    fn site_sample_parses_from_raw_text() {
         let rows = vmf3::parse_site(SITE_SAMPLE.as_bytes()).expect("the site sample parses");
-        let bin = vmf3::write_bin(&rows).expect("finite site rows encode");
-        assert_eq!(bin.len(), vmf3::HEADER_BYTES + 2 * vmf3::RECORD_BYTES);
-        assert_eq!(vmf3::parse_bin(&bin), Some(rows));
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].station, "AGGO");
     }
 
     #[test]
-    fn grid_sample_roundtrips_the_measured_stride() {
+    fn grid_sample_parses_from_raw_text() {
         let cells = vmf3::parse_grid(GRID_SAMPLE.as_bytes()).expect("the grid sample parses");
-        let bin = vmf3::write_grid_bin(&cells).expect("finite grid cells encode");
-        assert_eq!(bin.len(), vmf3::HEADER_BYTES + 2 * vmf3::GRID_RECORD_BYTES);
-        assert_eq!(vmf3::parse_grid_bin(&bin), Some(cells));
+        assert_eq!(cells.len(), 2);
+        assert_eq!(cells[0].lat_deg, 89.5);
     }
 }

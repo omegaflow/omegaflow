@@ -1,8 +1,6 @@
-pub const MAGIC: [u8; 4] = *b"EBH1";
+use super::text_table;
+
 pub const N_CHANNELS: usize = 945;
-pub const HEADER_BYTES: usize = 8;
-pub const MASK_BYTES: usize = N_CHANNELS.div_ceil(8);
-pub const SERIES_FIXED_BYTES: usize = 24 + MASK_BYTES;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EbhisSeries {
@@ -12,47 +10,70 @@ pub struct EbhisSeries {
     pub channels: Vec<Option<f64>>,
 }
 
-pub fn parse_bin(bytes: &[u8]) -> Option<Vec<EbhisSeries>> {
-    if bytes.len() < HEADER_BYTES || bytes[0..4] != MAGIC {
+fn channel_names() -> Vec<String> {
+    let mut names = Vec::with_capacity(3 + N_CHANNELS);
+    names.push("hpx_index".to_string());
+    names.push("glon".to_string());
+    names.push("glat".to_string());
+    for c in 0..N_CHANNELS {
+        names.push(format!("ch{c:03}"));
+    }
+    names
+}
+
+pub fn write_tsv(series: &[EbhisSeries]) -> Option<String> {
+    let names = channel_names();
+    let mut rows = Vec::with_capacity(series.len());
+    for s in series {
+        if s.channels.len() != N_CHANNELS
+            || !s.glon.is_finite()
+            || !s.glat.is_finite()
+            || s.channels.iter().flatten().any(|v| !v.is_finite())
+        {
+            return None;
+        }
+        let mut row = Vec::with_capacity(3 + N_CHANNELS);
+        row.push(Some(s.hpx_index as f64));
+        row.push(Some(s.glon));
+        row.push(Some(s.glat));
+        row.extend(s.channels.iter().copied());
+        rows.push(row);
+    }
+    text_table::write_table(&names, &rows)
+}
+
+pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<EbhisSeries>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let (names, rows) = text_table::parse_table(text)?;
+    if names != channel_names() {
         return None;
     }
-    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
-    let mut off = HEADER_BYTES;
-    let mut out = Vec::with_capacity(count);
-    for _ in 0..count {
-        let hpx_index = u64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-        let glon = f64::from_le_bytes(bytes.get(off + 8..off + 16)?.try_into().ok()?);
-        let glat = f64::from_le_bytes(bytes.get(off + 16..off + 24)?.try_into().ok()?);
-        off += 24;
-        let mask = bytes.get(off..off + MASK_BYTES)?;
-        off += MASK_BYTES;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        if row.len() != 3 + N_CHANNELS {
+            return None;
+        }
+        let hpx = row[0]?;
+        if !hpx.is_finite() || hpx < 0.0 || hpx.fract() != 0.0 {
+            return None;
+        }
+        let glon = row[1]?;
+        let glat = row[2]?;
         if !glon.is_finite() || !glat.is_finite() {
             return None;
         }
-        let mut channels = Vec::with_capacity(N_CHANNELS);
-        for c in 0..N_CHANNELS {
-            if (mask[c / 8] >> (c % 8)) & 1 == 1 {
-                let v = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
-                if !v.is_finite() {
-                    return None;
-                }
-                off += 8;
-                channels.push(Some(v));
-            } else {
-                channels.push(None);
-            }
-        }
         out.push(EbhisSeries {
-            hpx_index,
+            hpx_index: hpx as u64,
             glon,
             glat,
-            channels,
+            channels: row[3..].to_vec(),
         });
     }
-    if off != bytes.len() {
-        return None;
-    }
     Some(out)
+}
+
+pub fn parse_bin(bytes: &[u8]) -> Option<Vec<EbhisSeries>> {
+    parse_tsv(bytes)
 }
 
 pub fn component_name(comp: u32) -> String {
@@ -66,28 +87,6 @@ pub fn component_value(rec: &EbhisSeries, comp: u32) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn write_bin(series: &[EbhisSeries]) -> Vec<u8> {
-        let mut out = Vec::new();
-        out.extend_from_slice(&MAGIC);
-        out.extend_from_slice(&(series.len() as u32).to_le_bytes());
-        for s in series {
-            out.extend_from_slice(&s.hpx_index.to_le_bytes());
-            out.extend_from_slice(&s.glon.to_le_bytes());
-            out.extend_from_slice(&s.glat.to_le_bytes());
-            let mut mask = [0u8; MASK_BYTES];
-            for (c, ch) in s.channels.iter().enumerate() {
-                if ch.is_some() {
-                    mask[c / 8] |= 1 << (c % 8);
-                }
-            }
-            out.extend_from_slice(&mask);
-            for v in s.channels.iter().flatten() {
-                out.extend_from_slice(&v.to_le_bytes());
-            }
-        }
-        out
-    }
 
     fn sample_channels() -> Vec<Option<f64>> {
         (0..N_CHANNELS)
@@ -117,8 +116,8 @@ mod tests {
                 channels: (0..N_CHANNELS).map(|_| None).collect(),
             },
         ];
-        let bin = write_bin(&series);
-        assert_eq!(parse_bin(&bin), Some(series));
+        let text = write_tsv(&series).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()), Some(series));
     }
 
     #[test]
@@ -132,39 +131,31 @@ mod tests {
             glat: 0.0,
             channels,
         }];
-        let bin = write_bin(&series);
-        assert_eq!(bin.len(), HEADER_BYTES + SERIES_FIXED_BYTES + 2 * 8);
-        assert_eq!(parse_bin(&bin), Some(series));
+        let text = write_tsv(&series).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()), Some(series));
     }
 
     #[test]
-    fn an_empty_bin_roundtrips_to_no_records() {
-        assert_eq!(parse_bin(&write_bin(&[])), Some(Vec::new()));
+    fn an_empty_series_roundtrips_to_no_records() {
+        let text = write_tsv(&[]).unwrap();
+        assert_eq!(parse_tsv(text.as_bytes()), Some(Vec::new()));
     }
 
     #[test]
-    fn a_truncated_bin_is_refused() {
+    fn a_truncated_tsv_is_refused() {
         let series = vec![EbhisSeries {
             hpx_index: 3,
             glon: 1.0,
             glat: 2.0,
             channels: sample_channels(),
         }];
-        let bin = write_bin(&series);
-        assert!(parse_bin(&bin[..bin.len() - 1]).is_none());
+        let text = write_tsv(&series).unwrap();
+        assert!(parse_tsv(&text.as_bytes()[..text.len() - 1]).is_none());
     }
 
     #[test]
-    fn a_foreign_magic_is_refused() {
-        let series = vec![EbhisSeries {
-            hpx_index: 3,
-            glon: 1.0,
-            glat: 2.0,
-            channels: sample_channels(),
-        }];
-        let mut bin = write_bin(&series);
-        bin[0] = b'X';
-        assert!(parse_bin(&bin).is_none());
+    fn a_foreign_header_is_refused() {
+        assert!(parse_tsv(b"XXXX").is_none());
     }
 
     #[test]

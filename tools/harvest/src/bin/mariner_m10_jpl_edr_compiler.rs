@@ -18,6 +18,8 @@ const LINES: usize = 700;
 const PIXELS: usize = 832;
 const IMAGE_BYTES: usize = 726 * REC;
 const EPOCH_BYTES: usize = 8;
+const HEADER_BYTES: usize = 0;
+const PIXEL_BYTES: usize = 2;
 
 const SHARD_BUDGET: usize = 1 << 30;
 const SHARD_LIMIT: usize = 1 << 31;
@@ -148,7 +150,7 @@ fn enumerate(base: &str) -> Result<Vec<String>, String> {
 }
 
 fn packed_size(count: usize, pixel_bytes: usize) -> usize {
-    mariner_m10_edr::HEADER_BYTES + count * EPOCH_BYTES + pixel_bytes
+    HEADER_BYTES + count * EPOCH_BYTES + pixel_bytes
 }
 
 fn shard_ranges(image_pixel_bytes: &[usize], budget: usize) -> Vec<(usize, usize)> {
@@ -170,13 +172,13 @@ fn shard_ranges(image_pixel_bytes: &[usize], budget: usize) -> Vec<(usize, usize
 }
 
 fn shard_name(prefix: &str, ord: usize) -> String {
-    format!("{prefix}_s{ord}.bin")
+    format!("{prefix}_s{ord}.tsv")
 }
 
-fn pack_and_verify(images: &[(f64, Vec<u16>)], out: &str) -> Result<Vec<u8>, String> {
+fn pack_and_verify(images: &[(f64, Vec<u16>)], out: &str) -> Result<String, String> {
     let bin =
-        mariner_m10_edr::write_bin(images).ok_or_else(|| format!("{out}: bin does not encode"))?;
-    let Some(parsed) = mariner_m10_edr::parse_bin(&bin) else {
+        mariner_m10_edr::write_tsv(images).ok_or_else(|| format!("{out}: TSV does not encode"))?;
+    let Some(parsed) = mariner_m10_edr::parse_tsv(bin.as_bytes()) else {
         return Err(format!("{out}: roundtrip parse void"));
     };
     let expected: usize = images.iter().map(|(_, v)| v.len()).sum();
@@ -197,7 +199,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let ci_mode = args.iter().any(|a| a == "--ci-mode");
     let out = match arg_value(args, "--out-bin") {
         Some(v) => v,
-        None => "mariner_m10_jpl_edr.bin".to_string(),
+        None => "mariner_m10_jpl_edr.tsv".to_string(),
     };
     let base = match arg_value(args, "--base") {
         Some(v) => v,
@@ -232,7 +234,7 @@ fn run(args: &[String]) -> Result<(), String> {
         images.push((epoch, column_means(&data)));
     }
 
-    let pixel_per_image = PIXELS * mariner_m10_edr::PIXEL_BYTES;
+    let pixel_per_image = PIXELS * PIXEL_BYTES;
     let ranges = shard_ranges(&vec![pixel_per_image; images.len()], SHARD_BUDGET);
     if ranges.len() <= 1 {
         let bin = pack_and_verify(&images, &out)?;
@@ -240,7 +242,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: {} image(s) x {PIXELS} cols ({} B), format mariner_m10_edr, sha256 {}",
             images.len(),
             bin.len(),
-            sha256_hex(&bin)
+            sha256_hex(bin.as_bytes())
         );
         if ci_mode && !keep_local(NETLOC, &out) {
             return Err(format!("{out}: CDN upload returned void"));
@@ -332,22 +334,22 @@ mod tests {
 
     #[test]
     fn shard_ranges_holds_one_shard_below_budget_and_splits_above() {
-        let per = PIXELS * mariner_m10_edr::PIXEL_BYTES;
+        let per = PIXELS * PIXEL_BYTES;
         assert!(shard_ranges(&[], SHARD_BUDGET).is_empty());
         assert_eq!(shard_ranges(&[per; 4], SHARD_BUDGET), vec![(0, 4)]);
         assert_eq!(
             shard_ranges(&[per; 3], 2 * per),
             vec![(0, 1), (1, 2), (2, 3)]
         );
-        assert_eq!(shard_name(SHARD_PREFIX, 0), "mariner_m10_jpl_edr_s0.bin");
+        assert_eq!(shard_name(SHARD_PREFIX, 0), "mariner_m10_jpl_edr_s0.tsv");
     }
 
     #[test]
     fn packed_size_carries_the_header_and_one_epoch_per_image() {
-        let per = PIXELS * mariner_m10_edr::PIXEL_BYTES;
+        let per = PIXELS * PIXEL_BYTES;
         assert_eq!(
             packed_size(2, 2 * per),
-            mariner_m10_edr::HEADER_BYTES + 2 * EPOCH_BYTES + 2 * per
+            HEADER_BYTES + 2 * EPOCH_BYTES + 2 * per
         );
     }
 

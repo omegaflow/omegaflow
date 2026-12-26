@@ -5,7 +5,7 @@ use std::process::Command;
 const MAGIC: &[u8; 4] = b"CPCP";
 const FIELDS: usize = 3;
 const NETLOC: &str = "zenodo.org";
-const OUT_PATH: &str = "superdarn_cpcp.bin";
+const OUT_PATH: &str = "superdarn_cpcp.tsv";
 const DEFAULT_URL: &str =
     "https://zenodo.org/api/records/10374021/files/20160311.north.map2/content";
 const DMAP_CODE: u32 = 0x0001_0001;
@@ -350,34 +350,38 @@ fn dmap_parse(bytes: &[u8]) -> Vec<DmapRecord> {
     recs
 }
 
-fn write_bin(records: &[[f64; FIELDS]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + records.len() * FIELDS * 8);
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&(records.len() as u32).to_le_bytes());
+const HEADER: &str = "t_unix\tpot_drop_kv";
+
+fn write_bin(records: &[[f64; FIELDS]]) -> String {
+    let mut out = String::from(HEADER);
+    out.push('\n');
     for r in records {
-        for v in r {
-            out.extend_from_slice(&v.to_le_bytes());
-        }
+        out.push_str(&format!("{}\t{}\n", r[0], r[1]));
     }
     out
 }
 
 fn parse_bin(bytes: &[u8]) -> Option<Vec<[f64; FIELDS]>> {
-    if bytes.get(0..4)? != MAGIC {
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut lines = text.lines();
+    if lines.next()?.trim_end_matches('\r') != HEADER {
         return None;
     }
-    let n = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?) as usize;
-    if bytes.len() != 8 + n * FIELDS * 8 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let mut r = [0.0f64; FIELDS];
-        for (j, slot) in r.iter_mut().enumerate() {
-            let off = 8 + i * FIELDS * 8 + j * 8;
-            *slot = f64::from_le_bytes(bytes.get(off..off + 8)?.try_into().ok()?);
+    let mut out = Vec::new();
+    for line in lines {
+        if line.trim().is_empty() {
+            continue;
         }
-        out.push(r);
+        let cols: Vec<&str> = line.split('\t').collect();
+        if cols.len() != 2 {
+            return None;
+        }
+        let t = cols[0].trim().parse::<f64>().ok()?;
+        let p = cols[1].trim().parse::<f64>().ok()?;
+        if !t.is_finite() || !p.is_finite() {
+            return None;
+        }
+        out.push([t, p, 0.0]);
     }
     Some(out)
 }
@@ -400,7 +404,7 @@ fn emit(bytes: &[u8], out: &str, source: &str) {
         std::process::exit(1);
     }
     let bin = write_bin(&records);
-    if let Some(parsed) = parse_bin(&bin) {
+    if let Some(parsed) = parse_bin(bin.as_bytes()) {
         eprintln!(
             "{source}: {} dmap records, {} cpcp records, {} without a finite positive pot.drop, {} B, roundtrip parses",
             recs.len(),
@@ -564,11 +568,11 @@ mod tests {
     }
 
     #[test]
-    fn bin_roundtrip_preserves_records() {
-        let records = vec![[1_457_672_400.0, 42.5, 1.25], [1_457_675_800.0, 38.0, 2.0]];
-        let bytes = write_bin(&records);
-        assert_eq!(bytes.len(), 8 + records.len() * FIELDS * 8);
-        assert_eq!(parse_bin(&bytes).as_deref(), Some(records.as_slice()));
+    fn tsv_roundtrip_preserves_records() {
+        let records = vec![[1_457_672_400.0, 42.5, 0.0], [1_457_675_800.0, 38.0, 0.0]];
+        let text = write_bin(&records);
+        assert!(text.starts_with(HEADER));
+        assert_eq!(parse_bin(text.as_bytes()).as_deref(), Some(records.as_slice()));
     }
 
     #[test]

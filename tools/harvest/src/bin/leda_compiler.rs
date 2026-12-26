@@ -1,10 +1,10 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::cdn::keep_local;
 use omegaflow::hdf5::{Endian, Hdf5CompoundMember, Hdf5Datatype, Hdf5File, decode_f32, decode_f64};
-use omegaflow::spectral::{parse_spectral_bin, write_spectral_bin};
+use omegaflow::spectral::{parse_spectral_csv, write_spectral_csv};
 
 const NETLOC: &str = "zenodo.org";
-const DEFAULT_OUT: &str = "leda.bin";
+const DEFAULT_OUT: &str = "leda.csv";
 const DEFAULT_FIELD: &str = "ant252_x";
 const LEDA_FREQ_START_HZ: f64 = 30_000_000.0;
 const LEDA_CHANNEL_WIDTH_HZ: f64 = 24_000.0;
@@ -232,14 +232,15 @@ fn run(
         df,
         epoch_override,
     )?;
-    let out_bytes = write_spectral_bin(epoch, &bins);
-    std::fs::write(out, &out_bytes).map_err(|e| format!("write {out}: {e}"))?;
-    match parse_spectral_bin(&out_bytes) {
+    let text = write_spectral_csv(epoch, &bins)
+        .ok_or_else(|| format!("{out}: CSV write returned void"))?;
+    std::fs::write(out, &text).map_err(|e| format!("write {out}: {e}"))?;
+    match parse_spectral_csv(&text) {
         Some((parsed_epoch, parsed)) => {
             eprintln!(
                 "{out}: {} bins, epoch {parsed_epoch} — roundtrip parses ({} B)",
                 parsed.len(),
-                out_bytes.len()
+                text.len()
             );
         }
         None => return Err(format!("{out}: roundtrip parse void")),

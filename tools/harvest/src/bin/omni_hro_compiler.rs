@@ -1,7 +1,7 @@
 use omegaflow::archivar::json::{JsonVal, parse_json};
 use omegaflow::archivar::omni_hro::{
     COMP_IMF_BX_GSE, COMP_IMF_BY_GSM, COMP_IMF_BZ_GSM, COMP_IMF_F, COMP_SW_DENSITY,
-    COMP_SW_FLOW_SPEED, COMP_SW_PRESSURE, COMP_SW_TEMP, parse_bin, write_bin,
+    COMP_SW_FLOW_SPEED, COMP_SW_PRESSURE, COMP_SW_TEMP, parse_tsv, write_tsv,
 };
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::{days_from_civil, parse as parse_lsk};
@@ -332,7 +332,7 @@ fn main() {
     let out = match arg_value(&args, "--out") {
         Some(v) => v,
         None => omegaflow::archivar::cache_root()
-            .join("omni_hro_1min.bin")
+            .join("omni_hro_1min.tsv")
             .to_string_lossy()
             .into_owned(),
     };
@@ -504,20 +504,26 @@ fn main() {
         raw.len(),
         pre_lsk_skip
     );
-    let bytes = write_bin(&raw);
+    let text = match write_tsv(&raw) {
+        Some(t) => t,
+        None => {
+            eprintln!("{}: TSV write returned void — the asset stays unwritten", out);
+            std::process::exit(1);
+        }
+    };
     if let Some(parent) = std::path::Path::new(&out).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    if std::fs::write(&out, &bytes).is_err() {
+    if std::fs::write(&out, &text).is_err() {
         eprintln!("write {} returned void", out);
         std::process::exit(1);
     }
-    match parse_bin(&bytes) {
+    match parse_tsv(text.as_bytes()) {
         Some(parsed) => {
             eprintln!("{}: {} records, roundtrip parses", out, parsed.len());
         }
         None => {
-            eprintln!("{}: roundtrip parse void — the bin stays unverified", out);
+            eprintln!("{}: roundtrip parse void — the asset stays unverified", out);
             std::process::exit(1);
         }
     }
