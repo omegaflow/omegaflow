@@ -64,7 +64,7 @@ pub fn write(path: &str, content: &str) -> Result<String, String> {
             },
             match jstr(&proposal, "detail") {
                 Some(detail) => detail,
-                None => String::new(),
+                None => "no detail".to_string(),
             }
         ));
     }
@@ -84,7 +84,7 @@ pub fn write(path: &str, content: &str) -> Result<String, String> {
             },
             match jstr(&commit, "detail") {
                 Some(detail) => detail,
-                None => String::new(),
+                None => "no detail".to_string(),
             }
         ));
     }
