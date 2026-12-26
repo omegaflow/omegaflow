@@ -3,16 +3,15 @@ use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::gate::register_write::{
-    RegisterPolicy, RegisterProposal, RegisterWriteGate, WriteGateRefusal,
+    RegisterPolicy, RegisterProposal, RegisterValidator, RegisterWriteGate, WriteGateRefusal,
 };
 use omegaflow::json::{JsonVal, jstr, parse_json};
-
-type Validator = fn(&str, &str, &str) -> Result<(), Vec<String>>;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -63,16 +62,110 @@ fn field(value: &JsonVal, key: &str) -> Result<String, String> {
     jstr(value, key).ok_or_else(|| format!("request carries no {key} string"))
 }
 
-fn validator(_path: &str, _current: &str, proposed: &str) -> Result<(), Vec<String>> {
-    if proposed.trim().is_empty() {
-        return Err(vec!["the proposed register content is empty".to_string()]);
+struct Validator {
+    work_root: String,
+    release_root: String,
+}
+
+impl Validator {
+    fn temp_path(&self, tag: &str, name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "omegaflow-gate-{tag}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        let _ = fs::create_dir_all(&dir);
+        dir.join(name)
     }
-    if proposed.contains('\0') {
-        return Err(vec![
-            "the proposed register content carries NUL".to_string(),
-        ]);
+}
+
+impl RegisterValidator for Validator {
+    fn check(&self, path: &str, _current: &str, proposed: &str) -> Result<(), Vec<String>> {
+        let mut reasons: Vec<String> = Vec::new();
+        if proposed.trim().is_empty() {
+            reasons.push("the proposed register content is empty".to_string());
+        }
+        if proposed.contains('\0') {
+            reasons.push("the proposed register content carries NUL".to_string());
+        }
+        if !proposed.ends_with('\n') {
+            reasons.push("the proposed register content loses its final newline".to_string());
+        }
+        if !reasons.is_empty() {
+            return Err(reasons);
+        }
+        let name = Path::new(path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("register");
+        let tmp = self.temp_path("check", name);
+        if let Err(e) = fs::write(&tmp, proposed) {
+            return Err(vec![format!("cannot stage {path} for validation: {e}")]);
+        }
+        let mut commands: Vec<(&str, Vec<String>)> = Vec::new();
+        if path.ends_with(".tsv") {
+            commands.push((
+                "register_invariants",
+                vec![
+                    format!("{}/bin/register_invariants", self.work_root),
+                    tmp.to_string_lossy().into_owned(),
+                ],
+            ));
+        }
+        let check_token = name.trim_end_matches(".tsv").trim_end_matches(".φ");
+        let skip_schema =
+            path.ends_with(".φ") && matches!(check_token, "measurements" | "delivery");
+        if !skip_schema {
+            commands.push((
+                "schema_check",
+                vec![
+                    format!("{}/bin/schema_check", self.work_root),
+                    tmp.to_string_lossy().into_owned(),
+                ],
+            ));
+        }
+        for (label, args) in commands {
+            let mut cmd = Command::new("/usr/bin/node");
+            cmd.args(&args);
+            cmd.current_dir(if path.ends_with(".φ") {
+                &self.release_root
+            } else {
+                &self.work_root
+            });
+            if label == "schema_check" {
+                cmd.current_dir(&self.work_root);
+            }
+            match cmd.output() {
+                Ok(out) if out.status.success() => {}
+                Ok(out) => {
+                    let text = format!(
+                        "{}\n{}",
+                        String::from_utf8_lossy(&out.stdout),
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    let first: Vec<&str> = text
+                        .lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .take(4)
+                        .collect();
+                    reasons.push(format!("{label}: {}", first.join(" | ")));
+                }
+                Err(e) => reasons.push(format!("{label}: cannot execute: {e}")),
+            }
+        }
+        let _ = fs::remove_file(&tmp);
+        if let Some(dir) = tmp.parent() {
+            let _ = fs::remove_dir(dir);
+        }
+        if reasons.is_empty() {
+            Ok(())
+        } else {
+            Err(reasons)
+        }
     }
-    Ok(())
 }
 
 fn gate_for(
@@ -97,12 +190,18 @@ fn gate_for(
     let work_gate = RegisterWriteGate::new(
         RegisterPolicy::from_paths(work_paths),
         work_root,
-        validator as Validator,
+        Validator {
+            work_root: work_root.to_string(),
+            release_root: release_root.to_string(),
+        },
     );
     let release_gate = RegisterWriteGate::new(
         RegisterPolicy::from_paths(release_paths),
         release_root,
-        validator as Validator,
+        Validator {
+            work_root: work_root.to_string(),
+            release_root: release_root.to_string(),
+        },
     );
     Ok((work_gate, release_gate))
 }
