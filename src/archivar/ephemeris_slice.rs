@@ -579,17 +579,12 @@ fn crop_type2_or_3(slice: &Slice, start_et: f64, end_et: f64) -> Option<Slice> {
         words[len - 4] = first_mid - first_radius;
         words[len - 1] = new_count as f64;
     }
-    let first_mid = slice.words[first * record];
-    let first_radius = slice.words[first * record + 1];
-    let last_base = last * record;
-    let last_mid = slice.words[last_base];
-    let last_radius = slice.words[last_base + 1];
     Some(Slice {
         target: slice.target,
         center: slice.center,
         data_type: slice.data_type,
-        start_et: (first_mid - first_radius).max(slice.start_et),
-        end_et: (last_mid + last_radius).min(slice.end_et),
+        start_et: window_start,
+        end_et: window_end,
         words,
         degree: slice.degree,
         axes: slice.axes,
@@ -643,8 +638,8 @@ fn crop_type20(slice: &Slice, start_et: f64, end_et: f64) -> Option<Slice> {
         target: slice.target,
         center: slice.center,
         data_type: slice.data_type,
-        start_et: (epoch0 + first as f64 * record_secs).max(slice.start_et),
-        end_et: (epoch0 + (last + 1) as f64 * record_secs).min(slice.end_et),
+        start_et: window_start,
+        end_et: window_end,
         words,
         degree: slice.degree,
         axes: slice.axes,
@@ -954,8 +949,8 @@ mod tests {
         assert_eq!(cropped.words[6], 30.0);
         assert_eq!(cropped.words[7], 5.0);
         assert_eq!(cropped.words[8], 1.0);
-        assert_eq!(cropped.start_et, 30.0);
-        assert_eq!(cropped.end_et, 60.0);
+        assert_eq!(cropped.start_et, 35.0);
+        assert_eq!(cropped.end_et, 50.0);
         assert_eq!(cropped.state(40.0).unwrap()[0], 2.0);
         let all = crop_slice(&slice, -100.0, 100.0).expect("window covers every record");
         assert_eq!(all.words[all.words.len() - 1], 3.0);
@@ -990,8 +985,8 @@ mod tests {
         assert_eq!(cropped.words[cropped.words.len() - 5], 2451555.0);
         assert_eq!(cropped.words[cropped.words.len() - 4], 0.0);
         assert_eq!(cropped.words[cropped.words.len() - 1], 2.0);
-        assert_eq!(cropped.start_et, 10.0 * day);
-        assert_eq!(cropped.end_et, 30.0 * day);
+        assert_eq!(cropped.start_et, 15.0 * day);
+        assert_eq!(cropped.end_et, 25.0 * day);
         assert_eq!(cropped.state(15.0 * day).unwrap()[0], 2.0);
         assert_eq!(cropped.state(25.0 * day).unwrap()[0], 3.0);
     }
