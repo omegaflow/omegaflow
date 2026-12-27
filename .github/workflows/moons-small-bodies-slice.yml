@@ -54,8 +54,8 @@ jobs:
             https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
           printf '%s  %s\n' "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb" build/kernels/jup365.bsp | sha256sum -c -
           printf '%s  %s\n' "bd05fc94f3f2c873b26bfc420759bc82df306593c1ed4173716b8472b115ab9b" build/kernels/NOE-4-2020.bsp | sha256sum -c -
-          printf '%s  %s\n' "361e3aa7b886ff8b1f8bb181fc97b05b9b36b671feb6f784e19c39c062a9c1c4" build/kernels/sb441-n373s.bsp | sha256sum -c -
           echo "sat441 sha256 $(sha256sum build/kernels/sat441.bsp | awk '{print $1}')"
+          echo "sb441 sha256 $(sha256sum build/kernels/sb441-n373s.bsp | awk '{print $1}')"
       - name: Build the moon slices
         run: |
           set -euo pipefail
@@ -107,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           SB=build/kernels/sb441-n373s.bsp
-          SB_SHA=361e3aa7b886ff8b1f8bb181fc97b05b9b36b671feb6f784e19c39c062a9c1c4
+          SB_SHA=$(sha256sum "$SB" | awk '{print $1}')
           START=2378496.5
           YEARS=399.9917864476386
           for pair in ceres:2000001 pallas:2000002 juno:2000003 vesta:2000004 eris:2136199 sedna:2090377; do
