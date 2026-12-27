@@ -826,3 +826,362 @@ harvest .github/workflows/de441-raw-slice.yml
 sha256 62f74dece76aa5c0bf7d37859e4b88cde4ac576f273243a3560d9d8c532f5fe8
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body pluto_bary 9
+generation de440s
+coverage 2396752.5..2506352.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de440s_pluto_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 89be91c64bf2b59517c882b6a570a9e757c4376ca7de995a3139e5e2a29665f2
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body pluto_bary 9
+generation de442s
+coverage 2396752.5..2506352.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de442s_pluto_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 8f1aa6c0b7572f597752c33b5a04ffc35c88790e841abe23c26f4b1c83483a93
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body pluto_bary 9
+generation inpop19a
+coverage 2414105.0..2488985.0
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_inpop19a_pluto_bary.slice
+origin https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 6d8e823e51e84d05a53db10b5b9b003124d505d02effdab177dfa2e79698ddce
+ttl 86400
+terms etalab-2.0 https://seop.obspm.fr/en/terms/
+
+body pluto_bary 9
+generation epm2021
+coverage 2374000.5..2530000.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_epm2021_pluto_bary.slice
+origin https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 0037a6def1fed0f19247fb5bc9178572282b1f1d7cf50bd33691544b1d49ee65
+ttl 86400
+terms free-open https://iaaras.ru/en/usage/
+
+body pluto_bary 9
+generation petrel19
+coverage 2378416.5..2490384.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_petrel19_pluto_bary.slice
+origin https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de-ephemeris-slice.yml
+sha256 3786af0534b6d01a915a9c013261ce14daf4c5b39ebd37ecf976ba81c7295fde
+ttl 86400
+terms CC-BY-4.0 https://github.com/TIAN-we/petrel19/blob/main/LICENSE.md
+
+body pluto_bary 9
+generation de441
+coverage -3100015.5..8000016.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441_pluto_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 5ef410f2b0e3730c4cd8f632d4dffe4c1df91786fa9b088999dab33294cc9742
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body earth 399
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_earth.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 b5457593cd09b87f2cc6c1a3047781a281d4f48444dd6f6191e8baf405c2f9b6
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body jupiter_bary 5
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_jupiter_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 02a73d9c42ba7494b32246a5976c9e78f6433e793690ccd7285ca0a10416553e
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body mars_bary 4
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_mars_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 581a5575f13783d1f4f77b867ada2c0c2b1dec81286cf127a564aff2808d3b39
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body mercury 199
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_mercury.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 cccf36500824d9a47cf64b9d0ae12886a858ec2d165a99c19e58b3b8b7d7419f
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body moon 301
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_moon.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 948f5c122fde0f8f1358a9a878311f7584146cf8fc5c4fa47e1bc9c723179488
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body neptune_bary 8
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_neptune_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 716d7246a8e12b1c4e24e7dea42351a28cc44bee9901bf16ca3133bd953643de
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body pluto_bary 9
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_pluto_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 c4da822eef735192500010bf4e236a05c45b370d8d6a3cba6e85c31fb368ec33
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body saturn_bary 6
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_saturn_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 0c35864c2ce68af7cbf76563ec049dc45f87045268ac0505a359d60d03de549d
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body sun 10
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_sun.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 5abebce1b8988daeb5ae6e86c6eb0b62d7972b291f4a7a668d449788065dfc03
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body uranus_bary 7
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_uranus_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 dd9cb03b35f6e9e91d6de5a71a0fc356b9d6e54c2095a6f465faab02f5d287e4
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body venus 299
+generation de441-bronze
+coverage 1100498.5..1173913.75
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-bronze_venus.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 91fb403d870336e8be1cf77ca9b0da85cdf86401073d21d7af929fad73d583ae
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body earth 399
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_earth.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 d4163a876ac5c5468f48275703ec16f14447e641b77377827fe82f8e11aa0f33
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body jupiter_bary 5
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_jupiter_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 ae2ebe36ebb6ca5ce0b156d94b7d3f681a7b15dc0013e36f6dd34f9ddfd18f5e
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body mars_bary 4
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_mars_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 8c09da649100a0dcd4d8c38ffcb8dc1bbbf185a5473b2cf2a460a967ba773291
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body mercury 199
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_mercury.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 0abdbf5fa5fe8171324cb2f9fa8aa4243fdca1c5e1e5b32284a0ade46e135a79
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body moon 301
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_moon.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 2fe974a98d97de7cb776ce1ee94f410ce5fed856a97f04ce7208bef36121d349
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body neptune_bary 8
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_neptune_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 b98805de749d1df3fa6e9bef7c9f84998de97afc1c502c8fd4d7bcbbd089bcdf
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body pluto_bary 9
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_pluto_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 a0e519abc10f325192408e83dcd61b5315141b055b7519aa1791c3ffd5470cc5
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body saturn_bary 6
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_saturn_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 2158d3165d12685f8484765da4cb456d9fa52d98acb61c1a38a7b5717173c02d
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body sun 10
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_sun.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 4eaece921386ac2ee81ab8a55985ecd72fde4812772c5f224fa63d7ed1b23a85
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body uranus_bary 7
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_uranus_bary.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 da76c0734a6b821906e2361c4e3050aa952b02b3da8901302ec2b6126df016e2
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body venus 299
+generation de441-modern
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_de441-modern_venus.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-2.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/de441-raw-slice.yml
+sha256 f6353b5f13d551fff8f5c55da11c1c826329237a2ffcb4b01c7d5232518e8c62
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
