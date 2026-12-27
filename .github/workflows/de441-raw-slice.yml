@@ -8,13 +8,38 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
+      generation:
+        description: register generation and output prefix (de441, de441-modern, de441-bronze)
+        required: true
+        type: string
+        default: 'de441'
+      window_start:
+        description: chain selection start in JD
+        required: true
+        type: string
+        default: '-3100015.5'
+      window_years:
+        description: chain selection span in years
+        required: true
+        type: string
+        default: '30400'
+      crop:
+        description: crop each copied segment to the records overlapping the requested window
+        required: true
+        type: boolean
+        default: false
+      bodies:
+        description: space-separated body:target pairs
+        required: true
+        type: string
+        default: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8 pluto_bary:9'
       bootstrap:
-        description: build and print hashes before the de441 register blocks exist
+        description: build and print hashes before the register blocks exist
         required: true
         type: boolean
         default: false
       publish:
-        description: upload the ten de441 containers to the ssd.jpl.nasa.gov-de release
+        description: upload the containers to the ssd.jpl.nasa.gov-de release
         required: true
         type: boolean
         default: false
@@ -31,7 +56,8 @@ jobs:
     timeout-minutes: 350
     env:
       TAG: ssd.jpl.nasa.gov-de
-      BODIES: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+      GENERATION: ${{ inputs.generation }}
+      BODIES: ${{ inputs.bodies }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -40,7 +66,7 @@ jobs:
       - name: Fetch and verify the two raw DE441 kernels
         run: |
           set -euo pipefail
-          mkdir -p build/kernels build/de441
+          mkdir -p build/kernels "build/${GENERATION}"
           curl -sSfL --retry 5 --retry-all-errors --max-time 1200 \
             -o build/kernels/de441_part-1.bsp \
             https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de441_part-1.bsp &
@@ -53,7 +79,7 @@ jobs:
           wait "$pid2"
           printf '%s  %s\n' "13757827f5db41b835a24bbd637488636ce79a8ca754062fed17844f7d5b618e" build/kernels/de441_part-1.bsp | sha256sum -c -
           printf '%s  %s\n' "3abb17dae2d78dd34880377544aacb54892104a0d4462b322cb9f4454d4887f6" build/kernels/de441_part-2.bsp | sha256sum -c -
-      - name: Build the ten raw DE441 containers
+      - name: Build the raw DE441 containers
         run: |
           set -euo pipefail
           K1=build/kernels/de441_part-1.bsp
@@ -63,10 +89,13 @@ jobs:
           for pair in $BODIES; do
             body="${pair%%:*}"
             target="${pair##*:}"
-            out="build/de441/ephemeris_de441_${body}.slice"
-            args="--kernel $K1 --kernel $K2 --kernel-sha256 $H1 --kernel-sha256 $H2 --target $target --out $out --window-start -3100015.5 --window-years 30400"
+            out="build/${GENERATION}/ephemeris_${GENERATION}_${body}.slice"
+            args="--kernel $K1 --kernel $K2 --kernel-sha256 $H1 --kernel-sha256 $H2 --target $target --out $out --window-start ${{ inputs.window_start }} --window-years ${{ inputs.window_years }}"
+            if [ '${{ inputs.crop }}' = 'true' ]; then
+              args="$args --crop-window"
+            fi
             if [ '${{ inputs.bootstrap }}' != 'true' ]; then
-              expected=$(awk -v gen="de441" -v body="$body" '
+              expected=$(awk -v gen="$GENERATION" -v body="$body" '
                 BEGIN { RS = ""; FS = "\n" }
                 {
                   g = ""; b = ""; h = "";
@@ -81,20 +110,20 @@ jobs:
                 }
               ' phi/ephemerides.φ)
               if [ -z "$expected" ]; then
-                echo "de_slice: no register block for de441 ${body}" >&2
+                echo "de_slice: no register block for ${GENERATION} ${body}" >&2
                 exit 1
               fi
               args="$args --expect-sha256 $expected"
             fi
             ./target/release/de_slice_compiler $args
           done
-          sha256sum build/de441/*.slice | tee build/de441.sha256
+          sha256sum build/${GENERATION}/*.slice | tee build/${GENERATION}.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: ephemeris-slices-de441
+          name: ephemeris-slices-${{ inputs.generation }}
           path: |
-            build/de441/*.slice
-            build/de441.sha256
+            build/${{ inputs.generation }}/*.slice
+            build/${{ inputs.generation }}.sha256
           if-no-files-found: error
       - name: Publish to the GitHub release
         if: ${{ inputs.publish }}
@@ -105,4 +134,4 @@ jobs:
           tag="$TAG"
           gh release view "$tag" --repo omegaflow/omegaflow >/dev/null 2>&1 || \
             gh release create "$tag" --title "$tag" --generate-notes --repo omegaflow/omegaflow
-          gh release upload "$tag" build/de441/*.slice --clobber --repo omegaflow/omegaflow
+          gh release upload "$tag" build/${GENERATION}/*.slice --clobber --repo omegaflow/omegaflow

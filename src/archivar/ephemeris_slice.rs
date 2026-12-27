@@ -533,6 +533,142 @@ pub fn slice_spk_bytes_for_target_set(
     Ok((slices, unsupported))
 }
 
+fn crop_type2_or_3(slice: &Slice, start_et: f64, end_et: f64) -> Option<Slice> {
+    let record = slice.record_len();
+    if record == 0 || !matches!(slice.data_type, 2 | 3) {
+        return None;
+    }
+    let len = slice.words.len();
+    let has_trailer = len >= 4
+        && (len - 4).is_multiple_of(record)
+        && slice.words[len - 2] as usize == record
+        && slice.words[len - 1] as usize == (len - 4) / record;
+    let count = if has_trailer { (len - 4) / record } else { len / record };
+    if count == 0 || count * record > len {
+        return None;
+    }
+    let window_start = start_et.max(slice.start_et);
+    let window_end = end_et.min(slice.end_et);
+    if window_end < window_start {
+        return None;
+    }
+    let covers_window = |index: usize| {
+        let base = index * record;
+        let mid = slice.words[base];
+        let radius = slice.words[base + 1];
+        mid.is_finite()
+            && radius.is_finite()
+            && radius > 0.0
+            && mid + radius >= window_start
+            && mid - radius <= window_end
+    };
+    let first = (0..count).find(|&i| covers_window(i))?;
+    let last = (0..count).rev().find(|&i| covers_window(i))?;
+    if last < first {
+        return None;
+    }
+    let new_count = last - first + 1;
+    let mut words = Vec::with_capacity(new_count * record + if has_trailer { 4 } else { 0 });
+    words.extend_from_slice(&slice.words[first * record..(last + 1) * record]);
+    if has_trailer {
+        let trailer = &slice.words[count * record..count * record + 4];
+        words.extend_from_slice(trailer);
+        let first_mid = words[0];
+        let first_radius = words[1];
+        let len = words.len();
+        words[len - 4] = first_mid - first_radius;
+        words[len - 1] = new_count as f64;
+    }
+    let first_mid = slice.words[first * record];
+    let first_radius = slice.words[first * record + 1];
+    let last_base = last * record;
+    let last_mid = slice.words[last_base];
+    let last_radius = slice.words[last_base + 1];
+    Some(Slice {
+        target: slice.target,
+        center: slice.center,
+        data_type: slice.data_type,
+        start_et: (first_mid - first_radius).max(slice.start_et),
+        end_et: (last_mid + last_radius).min(slice.end_et),
+        words,
+        degree: slice.degree,
+        axes: slice.axes,
+    })
+}
+
+fn crop_type20(slice: &Slice, start_et: f64, end_et: f64) -> Option<Slice> {
+    let len = slice.words.len();
+    if len < 7 {
+        return None;
+    }
+    let dscale = slice.words[len - 7];
+    let tscale = slice.words[len - 6];
+    let initjd = slice.words[len - 5];
+    let initfr = slice.words[len - 4];
+    let intlen = slice.words[len - 3];
+    let rsize = type20_rsize(&slice.words)?;
+    let count = type20_count(&slice.words)?;
+    if dscale <= 0.0 || tscale <= 0.0 || intlen <= 0.0 || len < 7 + rsize * count {
+        return None;
+    }
+    let epoch0 = (initjd + initfr - crate::archivar::ephemeris::J2000_EPOCH) * 86_400.0;
+    let record_secs = intlen * 86_400.0;
+    let window_start = start_et.max(slice.start_et);
+    let window_end = end_et.min(slice.end_et);
+    if window_end < window_start {
+        return None;
+    }
+    let idx_at = |et: f64| -> usize {
+        ((et - epoch0) / record_secs)
+            .floor()
+            .clamp(0.0, (count - 1) as f64) as usize
+    };
+    let first = idx_at(window_start);
+    let last = idx_at(window_end);
+    if first > last {
+        return None;
+    }
+    let new_count = last - first + 1;
+    let mut words = Vec::with_capacity(new_count * rsize + 7);
+    words.extend_from_slice(&slice.words[first * rsize..(last + 1) * rsize]);
+    words.extend_from_slice(&slice.words[count * rsize..count * rsize + 7]);
+    let total_days = initjd + initfr + first as f64 * intlen;
+    let new_initjd = total_days.floor();
+    let new_initfr = total_days - new_initjd;
+    let new_len = words.len();
+    words[new_len - 5] = new_initjd;
+    words[new_len - 4] = new_initfr;
+    words[new_len - 1] = new_count as f64;
+    Some(Slice {
+        target: slice.target,
+        center: slice.center,
+        data_type: slice.data_type,
+        start_et: (epoch0 + first as f64 * record_secs).max(slice.start_et),
+        end_et: (epoch0 + (last + 1) as f64 * record_secs).min(slice.end_et),
+        words,
+        degree: slice.degree,
+        axes: slice.axes,
+    })
+}
+
+pub fn crop_slice(slice: &Slice, start_et: f64, end_et: f64) -> Option<Slice> {
+    if !start_et.is_finite() || !end_et.is_finite() || end_et < start_et {
+        return None;
+    }
+    match slice.data_type {
+        2 | 3 => crop_type2_or_3(slice, start_et, end_et),
+        20 => crop_type20(slice, start_et, end_et),
+        _ => None,
+    }
+}
+
+pub fn crop_slices(slices: &[Slice], start_et: f64, end_et: f64) -> Vec<Slice> {
+    slices
+        .iter()
+        .filter_map(|slice| crop_slice(slice, start_et, end_et))
+        .collect()
+}
+
 pub fn write_container(path: &str, slices: &[Slice]) -> std::io::Result<()> {
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
@@ -793,5 +929,70 @@ mod tests {
         assert_eq!(read.len(), 2);
         assert!(read[0].same_as(&slices[0]));
         assert!(read[1].same_as(&slices[1]));
+    }
+
+    #[test]
+    fn crop_type2_keeps_only_records_overlapping_the_window() {
+        let mut words = vec![
+            15.0, 15.0, 1.0, 0.0, 0.0, 45.0, 15.0, 2.0, 0.0, 0.0, 75.0, 15.0, 3.0, 0.0, 0.0,
+        ];
+        words.extend_from_slice(&[0.0, 30.0, 5.0, 3.0]);
+        let slice = Slice {
+            target: 9,
+            center: 0,
+            data_type: 2,
+            start_et: 0.0,
+            end_et: 90.0,
+            words,
+            degree: 0,
+            axes: 3,
+        };
+        let cropped = crop_slice(&slice, 35.0, 50.0).expect("the middle record covers the window");
+        assert_eq!(cropped.words.len(), 5 + 4);
+        assert_eq!(cropped.words[2], 2.0);
+        assert_eq!(cropped.words[5], 30.0);
+        assert_eq!(cropped.words[6], 30.0);
+        assert_eq!(cropped.words[7], 5.0);
+        assert_eq!(cropped.words[8], 1.0);
+        assert_eq!(cropped.start_et, 30.0);
+        assert_eq!(cropped.end_et, 60.0);
+        assert_eq!(cropped.state(40.0).unwrap()[0], 2.0);
+        let all = crop_slice(&slice, -100.0, 100.0).expect("window covers every record");
+        assert_eq!(all.words[all.words.len() - 1], 3.0);
+        assert_eq!(all.start_et, 0.0);
+        assert_eq!(all.end_et, 90.0);
+        assert!(crop_slice(&slice, 100.0, 120.0).is_none());
+    }
+
+    #[test]
+    fn crop_type20_shifts_the_initial_epoch_and_keeps_the_samples() {
+        let day = 86_400.0;
+        let mut words = vec![0.0; 3 * 6];
+        for (index, value) in [1.0, 2.0, 3.0].into_iter().enumerate() {
+            let base = index * 6;
+            words[base + 1] = value;
+        }
+        words.extend_from_slice(&[
+            1.0, 1.0, 2451545.0, 0.0, 10.0, 6.0, 3.0,
+        ]);
+        let slice = Slice {
+            target: 9,
+            center: 0,
+            data_type: 20,
+            start_et: 0.0,
+            end_et: 30.0 * day,
+            words,
+            degree: 0,
+            axes: 3,
+        };
+        let cropped = crop_slice(&slice, 15.0 * day, 25.0 * day).expect("two records overlap");
+        assert_eq!(cropped.words.len(), 2 * 6 + 7);
+        assert_eq!(cropped.words[cropped.words.len() - 5], 2451555.0);
+        assert_eq!(cropped.words[cropped.words.len() - 4], 0.0);
+        assert_eq!(cropped.words[cropped.words.len() - 1], 2.0);
+        assert_eq!(cropped.start_et, 10.0 * day);
+        assert_eq!(cropped.end_et, 30.0 * day);
+        assert_eq!(cropped.state(15.0 * day).unwrap()[0], 2.0);
+        assert_eq!(cropped.state(25.0 * day).unwrap()[0], 3.0);
     }
 }

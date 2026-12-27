@@ -1,6 +1,6 @@
 use std::env;
 
-use omegaflow::archivar::ephemeris_slice::{chain_pairs, slice_kernel, write_container};
+use omegaflow::archivar::ephemeris_slice::{chain_pairs, crop_slices, slice_kernel, write_container};
 use omegaflow::archivar::sha256::sha256_hex;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
@@ -37,10 +37,13 @@ fn main() {
         println!(
             "usage: de_slice_compiler --kernel <file.bsp> [--kernel <file.bsp> ...]\n\
              \x20 --target <id> --out <file.slice> --window-start <jd> --window-years <n>\n\
-             \x20 [--all-segments] [--kernel-sha256 <hex> ...] [--expect-sha256 <hex>]\n\
+             \x20 [--all-segments] [--crop-window] [--kernel-sha256 <hex> ...]\n\
+             \x20 [--expect-sha256 <hex>]\n\
              \n\
-             Copies the type 2/3 records of the target's chain into an EPHS container.\n\
+             Copies the type 2/3/20 records of the target's chain into an EPHS container.\n\
              Without --all-segments only the segments the chain needs are kept.\n\
+             With --crop-window each kept segment is reduced to the records that overlap\n\
+             the requested window; the copied SPK records themselves stay unchanged.\n\
              Each --kernel-sha256 checks the matching --kernel in order; --expect-sha256\n\
              checks the written container."
         );
@@ -60,6 +63,7 @@ fn main() {
     let start_jd: f64 = number(&args, "--window-start");
     let years: f64 = number(&args, "--window-years");
     let all = args.iter().any(|a| a == "--all-segments");
+    let crop_window = args.iter().any(|a| a == "--crop-window");
     let kernel_shas: Vec<String> = args
         .windows(2)
         .filter(|w| w[0] == "--kernel-sha256")
@@ -125,6 +129,23 @@ fn main() {
             slices.len(),
             before
         );
+    }
+
+    if crop_window {
+        let stop_jd = start_jd + years * 365.25;
+        let start_et = (start_jd - 2_451_545.0) * 86_400.0;
+        let stop_et = (stop_jd - 2_451_545.0) * 86_400.0;
+        let before = slices.len();
+        slices = crop_slices(&slices, start_et, stop_et);
+        println!(
+            "de_slice: window keeps {} of {} segments",
+            slices.len(),
+            before
+        );
+        if slices.is_empty() {
+            eprintln!("de_slice: no record overlaps the requested window");
+            std::process::exit(2);
+        }
     }
 
     if let Err(e) = write_container(&out, &slices) {

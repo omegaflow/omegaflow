@@ -23,8 +23,13 @@ on:
         required: true
         type: string
         default: '30'
+      bootstrap:
+        description: build new slices without a register hash check and print their hashes
+        required: true
+        type: boolean
+        default: false
       publish:
-        description: upload the 50 containers to the GitHub release
+        description: upload the 55 containers to the GitHub release
         required: true
         type: boolean
         default: true
@@ -50,7 +55,7 @@ jobs:
             kernel_file: de440s.bsp
             download_sha256: c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2
             kernel_sha256: c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2
-            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8 pluto_bary:9'
           - family: de442s
             kernel_url: https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de442s.bsp
             download_file: de442s.bsp
@@ -58,7 +63,7 @@ jobs:
             kernel_file: de442s.bsp
             download_sha256: 54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c
             kernel_sha256: 54d97562a5b094d298b1b8eafa5a2e17e3e010ce85e1a366d07f003ad159323c
-            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8 pluto_bary:9'
           - family: inpop19a
             kernel_url: https://ftp.imcce.fr/pub/ephem/planets/inpop19a/inpop19a_TDB_m100_p100_spice.tar.gz
             download_file: inpop19a_TDB_m100_p100_spice.tar.gz
@@ -66,7 +71,7 @@ jobs:
             kernel_file: inpop19a_TDB_m100_p100_spice.bsp
             download_sha256: f0eb14d46edbddd96fdb7647f9e54fd058b2abaafbb2e6284afa49e418f98b40
             kernel_sha256: 01f095b148ef1e5aad6f95213c188ca5b0d8a58901d19a95b0c11082b1d3a0c6
-            bodies: 'sun:10 moon:301 mercury_bary:1 venus_bary:2 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+            bodies: 'sun:10 moon:301 mercury_bary:1 venus_bary:2 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8 pluto_bary:9'
           - family: epm2021
             kernel_url: https://ftp.iaaras.ru/pub/epm/EPM2021/SPICE/epm2021.bsp
             download_file: epm2021.bsp
@@ -74,7 +79,7 @@ jobs:
             kernel_file: epm2021.bsp
             download_sha256: aa8489089577c301e7f46859f12e909b80f2ad2f5e1dbb55289fe4680bfd656b
             kernel_sha256: aa8489089577c301e7f46859f12e909b80f2ad2f5e1dbb55289fe4680bfd656b
-            bodies: 'sun:10 moon:301 mercury_bary:1 venus_bary:2 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+            bodies: 'sun:10 moon:301 mercury_bary:1 venus_bary:2 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8 pluto_bary:9'
           - family: petrel19
             kernel_url: https://raw.githubusercontent.com/TIAN-we/petrel19/main/fmt_spice/PETREL19_translation.bsp
             download_file: PETREL19_translation.bsp
@@ -82,7 +87,7 @@ jobs:
             kernel_file: PETREL19_translation.bsp
             download_sha256: 0fb34ddda8712342f2ea9d19d906b86d381c7f8173437725801d17861937724e
             kernel_sha256: 0fb34ddda8712342f2ea9d19d906b86d381c7f8173437725801d17861937724e
-            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8'
+            bodies: 'sun:10 moon:301 mercury:199 venus:299 earth:399 mars_bary:4 jupiter_bary:5 saturn_bary:6 uranus_bary:7 neptune_bary:8 pluto_bary:9'
     env:
       FAMILY: ${{ matrix.family }}
       KERNEL_URL: ${{ matrix.kernel_url }}
@@ -107,38 +112,36 @@ jobs:
           fi
           printf '%s  %s\n' "$KERNEL_SHA256" "build/kernels/${KERNEL_FILE}" | sha256sum -c -
           printf 'build/kernels/%s\n' "$KERNEL_FILE" > build/kernel_path
-      - name: Build the ten EPHS containers against the register
+      - name: Build the eleven EPHS containers against the register
         run: |
           set -euo pipefail
           KERNEL=$(cat build/kernel_path)
           for pair in $BODIES; do
             body="${pair%%:*}"
             target="${pair##*:}"
-            expected=$(awk -v gen="$FAMILY" -v body="$body" '
-              BEGIN { RS = ""; FS = "\n" }
-              {
-                g = ""; b = ""; h = "";
-                for (i = 1; i <= NF; i++) {
-                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
-                  if ($i ~ /^body /) {
-                    b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1]
+            args="--kernel $KERNEL --target $target --out build/${FAMILY}/ephemeris_${FAMILY}_${body}.slice --window-start ${{ inputs.window_start }} --window-years ${{ inputs.window_years }} --kernel-sha256 $KERNEL_SHA256"
+            if [ '${{ inputs.bootstrap }}' != 'true' ]; then
+              expected=$(awk -v gen="$FAMILY" -v body="$body" '
+                BEGIN { RS = ""; FS = "\n" }
+                {
+                  g = ""; b = ""; h = "";
+                  for (i = 1; i <= NF; i++) {
+                    if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                    if ($i ~ /^body /) {
+                      b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1]
+                    }
+                    if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
                   }
-                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                  if (g == gen && b == body) print h
                 }
-                if (g == gen && b == body) print h
-              }
-            ' phi/ephemerides.φ)
-            if [ -z "$expected" ]; then
-              echo "de_slice: no register block for ${FAMILY} ${body}" >&2
-              exit 1
+              ' phi/ephemerides.φ)
+              if [ -z "$expected" ]; then
+                echo "de_slice: no register block for ${FAMILY} ${body}" >&2
+                exit 1
+              fi
+              args="$args --expect-sha256 $expected"
             fi
-            cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- \
-              --kernel "$KERNEL" --target "$target" \
-              --out "build/${FAMILY}/ephemeris_${FAMILY}_${body}.slice" \
-              --window-start "${{ inputs.window_start }}" \
-              --window-years "${{ inputs.window_years }}" \
-              --kernel-sha256 "$KERNEL_SHA256" \
-              --expect-sha256 "$expected"
+            cargo run -q -p omegaflow-harvest --release --bin de_slice_compiler -- $args
           done
           sha256sum "build/${FAMILY}"/*.slice > "build/${FAMILY}.sha256"
           cat "build/${FAMILY}.sha256"
@@ -165,8 +168,8 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files < <(find build/slices -type f -name '*.slice' | sort)
-          if [ "${#files[@]}" -ne 50 ]; then
-            echo "de_slice: found ${#files[@]} containers, expected 50" >&2
+          if [ "${#files[@]}" -ne 55 ]; then
+            echo "de_slice: found ${#files[@]} containers, expected 55" >&2
             exit 1
           fi
           printf '%s\n' "${files[@]##*/}"
