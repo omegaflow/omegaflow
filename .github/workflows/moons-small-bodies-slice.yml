@@ -151,7 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           out=build/slices/ephemeris_horizons_chiron.slice
-          args="--csv build/chiron/chiron_1.csv --csv build/chiron/chiron_2.csv --csv build/chiron/chiron_3.csv --csv build/chiron/chiron_4.csv --out $out --target 20002060 --center 10 --interval-days 64 --degree 12"
+          args="--csv build/chiron/chiron_1.csv --csv build/chiron/chiron_2.csv --csv build/chiron/chiron_3.csv --csv build/chiron/chiron_4.csv --out $out --target 20002060 --center 10 --interval-days 32 --degree 12"
           if [ '${{ inputs.bootstrap }}' != 'true' ]; then
             expected=$(awk -v gen="horizons" -v body="chiron" '
               BEGIN { RS = ""; FS = "\n" }
