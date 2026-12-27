@@ -54,15 +54,15 @@ jobs:
             https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
           printf '%s  %s\n' "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb" build/kernels/jup365.bsp | sha256sum -c -
           printf '%s  %s\n' "bd05fc94f3f2c873b26bfc420759bc82df306593c1ed4173716b8472b115ab9b" build/kernels/NOE-4-2020.bsp | sha256sum -c -
-          echo "sat441 sha256 $(sha256sum build/kernels/sat441.bsp | awk '{print $1}')"
-          echo "sb441 sha256 $(sha256sum build/kernels/sb441-n373s.bsp | awk '{print $1}')"
+          printf '%s  %s\n' "d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5" build/kernels/sat441.bsp | sha256sum -c -
+          printf '%s  %s\n' "2143113282bfc2b2a0b0b4626125d4f84362339b5a8ae7eea40f4120ca8da10b" build/kernels/sb441-n373s.bsp | sha256sum -c -
       - name: Build the moon slices
         run: |
           set -euo pipefail
           JUP=build/kernels/jup365.bsp
           JUP_SHA=dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb
           SAT=build/kernels/sat441.bsp
-          SAT_SHA=$(sha256sum "$SAT" | awk '{print $1}')
+          SAT_SHA=d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5
           NOE=build/kernels/NOE-4-2020.bsp
           NOE_SHA=bd05fc94f3f2c873b26bfc420759bc82df306593c1ed4173716b8472b115ab9b
           START=2378496.5
@@ -107,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           SB=build/kernels/sb441-n373s.bsp
-          SB_SHA=$(sha256sum "$SB" | awk '{print $1}')
+          SB_SHA=2143113282bfc2b2a0b0b4626125d4f84362339b5a8ae7eea40f4120ca8da10b
           START=2378496.5
           YEARS=399.9917864476386
           for pair in ceres:2000001 pallas:2000002 juno:2000003 vesta:2000004 eris:2136199 sedna:2090377; do

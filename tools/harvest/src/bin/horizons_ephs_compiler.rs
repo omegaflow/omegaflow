@@ -208,8 +208,10 @@ fn main() {
         } else {
             start_jd + (index + 1) as f64 * step
         };
-        let mid_jd = (a + b) / 2.0;
-        let radius_jd = (b - a) / 2.0;
+        let a_et = (a - 2_451_545.0) * 86_400.0;
+        let b_et = (b - 2_451_545.0) * 86_400.0;
+        let mid_et = (a_et + b_et) / 2.0;
+        let radius_et = (b_et - a_et) / 2.0 + 1e-6;
         let inside: Vec<(f64, [f64; 6])> = samples
             .iter()
             .filter(|(jd, _)| *jd >= a - 1e-7 && *jd <= b + 1e-7)
@@ -225,7 +227,8 @@ fn main() {
         let mut normal = vec![vec![0.0_f64; width]; width];
         let mut rhs = vec![vec![0.0_f64; 6]; width];
         for (jd, state) in &inside {
-            let tau = (*jd - mid_jd) / radius_jd;
+            let et = (*jd - 2_451_545.0) * 86_400.0;
+            let tau = (et - mid_et) / radius_et;
             let basis = chebyshev_basis(tau, degree);
             for j in 0..width {
                 for k in 0..width {
@@ -241,8 +244,8 @@ fn main() {
             std::process::exit(2);
         };
         let mut record = Vec::with_capacity(record_size);
-        record.push((mid_jd - 2_451_545.0) * 86_400.0);
-        record.push(radius_jd * 86_400.0);
+        record.push(mid_et);
+        record.push(radius_et);
         for axis in 0..6 {
             for j in 0..width {
                 record.push(coeffs[j][axis]);
