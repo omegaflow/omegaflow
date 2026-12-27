@@ -104,6 +104,19 @@ jobs:
         if [ "${{ steps.changed.outputs.app }}" = "1" ]; then
           cargo build --release -p omegaflow-app --bin omegaflow --features browser_relay
         fi
+    - name: Install standalone archive_search release
+      env:
+        GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+      run: |
+        set -euo pipefail
+        tmp="$(mktemp -d)"
+        trap 'rm -rf "$tmp"' EXIT
+        gh release download v0.1.0 --repo omegaflow/archive-search \
+          --pattern 'archive_search-x86_64-unknown-linux-musl*' \
+          --dir "$tmp" --clobber
+        (cd "$tmp" && sha256sum -c archive_search-x86_64-unknown-linux-musl.sha256)
+        install -m 0755 "$tmp/archive_search-x86_64-unknown-linux-musl" target/release/archive_search
+        echo "archive_search: standalone v0.1.0 $(sha256sum target/release/archive_search | awk '{print $1}')"
     - name: Tool list
       run: |
         # The published set is derived from the built binaries, never a hand
