@@ -1,4 +1,3 @@
-use crate::archivar::text_table;
 use crate::archivar::FieldConfig;
 
 pub const HEADER: &str = "source_id\tra_deg\tdec_deg\tg_mag\tparallax_mas\tbp_rp";

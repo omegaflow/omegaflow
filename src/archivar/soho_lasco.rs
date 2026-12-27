@@ -28,19 +28,6 @@ pub struct CmeRecord {
     pub ke_erg: Option<f64>,
 }
 
-impl CmeRecord {
-    fn values(&self) -> [Option<f64>; 6] {
-        [
-            self.speed_kms,
-            self.width_deg,
-            self.pa_deg,
-            self.accel_m_s2,
-            self.mass_g,
-            self.ke_erg,
-        ]
-    }
-}
-
 fn parse_num(tok: &str) -> Option<f64> {
     let t = tok.trim_end_matches('*');
     if t.is_empty() {

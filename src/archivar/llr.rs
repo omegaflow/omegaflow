@@ -22,17 +22,6 @@ const MINI_RMS_SAT_PS: f64 = 99_900.0;
 const EPOCH_LO_UTC: f64 = -31_536_000.0;
 const EPOCH_HI_UTC: f64 = 4_133_980_800.0;
 
-const P_EPOCH: u32 = 1 << 0;
-const P_SEC: u32 = 1 << 1;
-const P_TOF: u32 = 1 << 2;
-const P_BIN_RMS: u32 = 1 << 3;
-const P_RETURN_RATE: u32 = 1 << 4;
-const P_SNR: u32 = 1 << 5;
-const P_WINDOW: u32 = 1 << 6;
-const P_NUM_RANGES: u32 = 1 << 7;
-const P_EPOCH_EVENT: u32 = 1 << 8;
-const P_DETECTOR: u32 = 1 << 9;
-
 const NA_VALUEF: f64 = -1.0e30;
 const NA_VALUE: i32 = -10_000_000;
 
