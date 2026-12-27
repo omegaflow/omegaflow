@@ -1185,3 +1185,192 @@ harvest .github/workflows/de441-raw-slice.yml
 sha256 f6353b5f13d551fff8f5c55da11c1c826329237a2ffcb4b01c7d5232518e8c62
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body io 501
+generation jup365
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_jup365_io.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 d7ff8ad72a19b77012987cccb81a2e8696b716181a43f4ff55d9f760cf388a94
+ttl 86400
+terms PD https://naif.jpl.nasa.gov/naif/rules.html
+
+body europa 502
+generation jup365
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_jup365_europa.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 3a6e5f163a9a6abf458a88b8e8f109591ca684b76dc5caa5eb2687b6644b3851
+ttl 86400
+terms PD https://naif.jpl.nasa.gov/naif/rules.html
+
+body ganymede 503
+generation jup365
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_jup365_ganymede.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 858af5a59d2d05747fca2b3d985008315663ca52f3ae8426638e1f35fb6ecbce
+ttl 86400
+terms PD https://naif.jpl.nasa.gov/naif/rules.html
+
+body callisto 504
+generation jup365
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_jup365_callisto.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 f8c9b75a67ba6af7c042cfccb41b5ffde0132207274f82030bc1a191c9af5b49
+ttl 86400
+terms PD https://naif.jpl.nasa.gov/naif/rules.html
+
+body titan 606
+generation sat441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sat441_titan.slice
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 a082b3172a61e3105bef29d807a463b2e9345953d490da6ca53a9643d8c50bd1
+ttl 86400
+terms PD https://naif.jpl.nasa.gov/naif/rules.html
+
+body phobos 401
+generation noe4-phobos
+coverage 2404062.5..2474887.43
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_noe4_phobos.slice
+origin https://ftp.imcce.fr/pub/ephem/satel/NOE/MARS/2020/NOE-4-2020.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 f24db75544af9ef42f5cc65d49d8b0ed9a606603777a0fc8a330ffc0f1bae31d
+ttl 86400
+terms etalab-2.0 https://seop.obspm.fr/en/terms/
+
+body deimos 402
+generation noe4-deimos
+coverage 2404062.5..2474959.37
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_noe4_deimos.slice
+origin https://ftp.imcce.fr/pub/ephem/satel/NOE/MARS/2020/NOE-4-2020.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 52213feb13e606a3524cf3b69eb02de8bda8c656f75315b8b0087327c87ad0ba
+ttl 86400
+terms etalab-2.0 https://seop.obspm.fr/en/terms/
+
+body ceres 2000001
+generation sb441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sb441_ceres.slice
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 2ba5c6e146a4ddd1b3e57cd4ae70529d481317ac83bc9dbad376c39390f5fb08
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body pallas 2000002
+generation sb441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sb441_pallas.slice
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 c0f5f37b214a2c36662eb2b27a6093dabc76e230d4b6087587b6ee6386b920e0
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body juno 2000003
+generation sb441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sb441_juno.slice
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 dcb43e23f24ec2fedaefcc227ac9a03785931859f9322b37c7a58f9696bab989
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body vesta 2000004
+generation sb441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sb441_vesta.slice
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 1fb7aea8edef98bd10f71d96375143b61966a9c80b73f77206e134b326a269aa
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body eris 2136199
+generation sb441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sb441_eris.slice
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 b642b3d1050fc79b37d3550bbd0c638249111270f875da0c45f13f9aeeeb9b69
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body sedna 2090377
+generation sb441
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_sb441_sedna.slice
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+compiler tools/harvest/src/bin/de_slice_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 3510c53d26414483a12671da76850130047ad78cb082c45391d1fa1e62b1e55c
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+body chiron 20002060
+generation horizons
+coverage 2378496.5..2524593.5
+format ephemeris_slice
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_horizons_chiron.slice
+origin https://ssd.jpl.nasa.gov/api/horizons.api
+compiler tools/harvest/src/bin/horizons_ephs_compiler.rs
+harvest .github/workflows/moons-small-bodies-slice.yml
+sha256 6943de029b94666e11a73be7e55c0db490739211540c33abf3ef367affb6e5b8
+ttl 86400
+terms PD-USGov https://ssd.jpl.nasa.gov/
+
+distribution https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp
+origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp
+sha256 d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5
+format spk
+terms PD https://naif.jpl.nasa.gov/naif/rules.html
+no-sampling
+
+distribution https://ftp.imcce.fr/pub/ephem/satel/NOE/MARS/2020/NOE-4-2020.bsp
+origin https://ftp.imcce.fr/pub/ephem/satel/NOE/MARS/2020/NOE-4-2020.bsp
+sha256 bd05fc94f3f2c873b26bfc420759bc82df306593c1ed4173716b8472b115ab9b
+format spk
+terms etalab-2.0 https://seop.obspm.fr/en/terms/
+no-sampling
+
+distribution https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+sha256 2143113282bfc2b2a0b0b4626125d4f84362339b5a8ae7eea40f4120ca8da10b
+format spk
+terms PD-USGov https://ssd.jpl.nasa.gov/
+no-sampling
