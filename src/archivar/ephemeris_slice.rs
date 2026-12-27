@@ -353,6 +353,23 @@ pub fn slice_kernel(kernel: &str) -> std::io::Result<(Vec<Slice>, usize)> {
             });
             continue;
         }
+        if seg.data_type == 21 {
+            if words.is_empty() {
+                unsupported += 1;
+                continue;
+            }
+            slices.push(Slice {
+                target: seg.target,
+                center: seg.center,
+                data_type: 21,
+                start_et: seg.start_et,
+                end_et: seg.end_et,
+                words,
+                degree: 0,
+                axes: 0,
+            });
+            continue;
+        }
         if !matches!(seg.data_type, 2 | 3) {
             unsupported += 1;
             continue;
@@ -477,7 +494,7 @@ pub fn slice_spk_bytes_for_target_set(
         if !reachable.contains(&seg.target) {
             continue;
         }
-        if !matches!(seg.data_type, 2 | 3 | 20) {
+        if !matches!(seg.data_type, 2 | 3 | 20 | 21) {
             unsupported += 1;
             continue;
         }
@@ -485,6 +502,23 @@ pub fn slice_spk_bytes_for_target_set(
             Ok(w) => w,
             Err(_) => continue,
         };
+        if seg.data_type == 21 {
+            if words.is_empty() {
+                unsupported += 1;
+                continue;
+            }
+            slices.push(Slice {
+                target: seg.target,
+                center: seg.center,
+                data_type: 21,
+                start_et: seg.start_et,
+                end_et: seg.end_et,
+                words,
+                degree: 0,
+                axes: 0,
+            });
+            continue;
+        }
         if seg.data_type == 20 {
             let Some(rsize) = type20_rsize(&words) else {
                 unsupported += 1;

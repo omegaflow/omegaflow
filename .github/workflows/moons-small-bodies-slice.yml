@@ -1,0 +1,186 @@
+name: moons-small-bodies-slice
+# auto-dispatch: manual — raw Jovian/Saturnian/Martian kernels and Horizons Chiron SPK
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      bootstrap:
+        description: build and print hashes before the register blocks exist
+        required: true
+        type: boolean
+        default: false
+      publish:
+        description: upload the slices to the ssd.jpl.nasa.gov-de release
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      TAG: ssd.jpl.nasa.gov-de
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Build the slice compilers
+        run: cargo build --release -p omegaflow-harvest --bin de_slice_compiler --bin horizons_ephs_compiler
+      - name: Fetch and verify the raw kernels
+        run: |
+          set -euo pipefail
+          mkdir -p build/kernels build/slices
+          curl -sSfL --retry 5 --retry-all-errors --max-time 1500 \
+            -o build/kernels/jup365.bsp \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/jup365.bsp
+          curl -sSfL --retry 5 --retry-all-errors --max-time 1500 \
+            -o build/kernels/sat441.bsp \
+            https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp
+          curl -sSfL --retry 5 --retry-all-errors --max-time 1500 \
+            -o build/kernels/NOE-4-2020.bsp \
+            https://ftp.imcce.fr/pub/ephem/satel/NOE/MARS/2020/NOE-4-2020.bsp
+          curl -sSfL --retry 5 --retry-all-errors --max-time 1500 \
+            -o build/kernels/sb441-n373s.bsp \
+            https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
+          printf '%s  %s\n' "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb" build/kernels/jup365.bsp | sha256sum -c -
+          printf '%s  %s\n' "bd05fc94f3f2c873b26bfc420759bc82df306593c1ed4173716b8472b115ab9b" build/kernels/NOE-4-2020.bsp | sha256sum -c -
+          printf '%s  %s\n' "361e3aa7b886ff8b1f8bb181fc97b05b9b36b671feb6f784e19c39c062a9c1c4" build/kernels/sb441-n373s.bsp | sha256sum -c -
+          echo "sat441 sha256 $(sha256sum build/kernels/sat441.bsp | awk '{print $1}')"
+      - name: Build the moon slices
+        run: |
+          set -euo pipefail
+          JUP=build/kernels/jup365.bsp
+          JUP_SHA=dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb
+          SAT=build/kernels/sat441.bsp
+          SAT_SHA=$(sha256sum "$SAT" | awk '{print $1}')
+          NOE=build/kernels/NOE-4-2020.bsp
+          NOE_SHA=bd05fc94f3f2c873b26bfc420759bc82df306593c1ed4173716b8472b115ab9b
+          START=2378496.5
+          YEARS=399.9917864476386
+          for spec in "jup365:io:501:5:$JUP:$JUP_SHA:ephemeris_jup365_io.slice" \
+            "jup365:europa:502:5:$JUP:$JUP_SHA:ephemeris_jup365_europa.slice" \
+            "jup365:ganymede:503:5:$JUP:$JUP_SHA:ephemeris_jup365_ganymede.slice" \
+            "jup365:callisto:504:5:$JUP:$JUP_SHA:ephemeris_jup365_callisto.slice" \
+            "sat441:titan:606:6:$SAT:$SAT_SHA:ephemeris_sat441_titan.slice" \
+            "noe4-phobos:phobos:401:4:$NOE:$NOE_SHA:ephemeris_noe4_phobos.slice" \
+            "noe4-deimos:deimos:402:4:$NOE:$NOE_SHA:ephemeris_noe4_deimos.slice"; do
+            gen="${spec%%:*}"; rest="${spec#*:}"
+            body="${rest%%:*}"; rest="${rest#*:}"
+            target="${rest%%:*}"; rest="${rest#*:}"
+            stop="${rest%%:*}"; rest="${rest#*:}"
+            kernel="${rest%%:*}"; rest="${rest#*:}"
+            kernel_sha="${rest%%:*}"; out="${rest#*:}"
+            out="build/slices/$out"
+            args="--kernel $kernel --kernel-sha256 $kernel_sha --target $target --out $out --window-start $START --window-years $YEARS --crop-window --stop-at $stop --with-parent-center"
+            if [ '${{ inputs.bootstrap }}' != 'true' ]; then
+              expected=$(awk -v gen="$gen" -v body="$body" '
+                BEGIN { RS = ""; FS = "\n" }
+                {
+                  g = ""; b = ""; h = "";
+                  for (i = 1; i <= NF; i++) {
+                    if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                    if ($i ~ /^body /) { b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1] }
+                    if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                  }
+                  if (g == gen && b == body) print h
+                }
+              ' phi/ephemerides.φ)
+              if [ -z "$expected" ]; then
+                echo "horizons_ephs: no register block for ${gen} ${body}" >&2
+                exit 1
+              fi
+              args="$args --expect-sha256 $expected"
+            fi
+            ./target/release/de_slice_compiler $args
+          done
+      - name: Build the small-body slices
+        run: |
+          set -euo pipefail
+          SB=build/kernels/sb441-n373s.bsp
+          SB_SHA=361e3aa7b886ff8b1f8bb181fc97b05b9b36b671feb6f784e19c39c062a9c1c4
+          START=2378496.5
+          YEARS=399.9917864476386
+          for pair in ceres:2000001 pallas:2000002 juno:2000003 vesta:2000004 eris:2136199 sedna:2090377; do
+            body="${pair%%:*}"; target="${pair##*:}"
+            out="build/slices/ephemeris_sb441_${body}.slice"
+            args="--kernel $SB --kernel-sha256 $SB_SHA --target $target --out $out --window-start $START --window-years $YEARS --crop-window --stop-at 10"
+            if [ '${{ inputs.bootstrap }}' != 'true' ]; then
+              expected=$(awk -v gen="sb441" -v body="$body" '
+                BEGIN { RS = ""; FS = "\n" }
+                {
+                  g = ""; b = ""; h = "";
+                  for (i = 1; i <= NF; i++) {
+                    if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                    if ($i ~ /^body /) { b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1] }
+                    if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                  }
+                  if (g == gen && b == body) print h
+                }
+              ' phi/ephemerides.φ)
+              if [ -z "$expected" ]; then
+                echo "horizons_ephs: no register block for sb441 ${body}" >&2
+                exit 1
+              fi
+              args="$args --expect-sha256 $expected"
+            fi
+            ./target/release/de_slice_compiler $args
+          done
+      - name: Fetch Horizons vectors for Chiron
+        run: |
+          set -euo pipefail
+          mkdir -p build/chiron
+          n=0
+          for pair in 1800-01-01:1900-01-01 1900-01-01:2000-01-01 2000-01-01:2100-01-01 2100-01-01:2200-01-01; do
+            a="${pair%%:*}"; b="${pair##*:}"
+            n=$((n + 1))
+            curl -sSfL --retry 5 --retry-all-errors --max-time 300 \
+              -o "build/chiron/chiron_${n}.csv" \
+              "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND='2060'&CENTER='500@10'&MAKE_EPHEM='YES'&EPHEM_TYPE='VECTORS'&START_TIME='${a}'&STOP_TIME='${b}'&STEP_SIZE='1d'&REF_PLANE='FRAME'&VEC_TABLE='2'&OUT_UNITS='KM-S'&CSV_FORMAT='YES'"
+          done
+      - name: Build the Horizons Chiron slice
+        run: |
+          set -euo pipefail
+          out=build/slices/ephemeris_horizons_chiron.slice
+          args="--csv build/chiron/chiron_1.csv --csv build/chiron/chiron_2.csv --csv build/chiron/chiron_3.csv --csv build/chiron/chiron_4.csv --out $out --target 20002060 --center 10 --interval-days 64 --degree 12"
+          if [ '${{ inputs.bootstrap }}' != 'true' ]; then
+            expected=$(awk -v gen="horizons" -v body="chiron" '
+              BEGIN { RS = ""; FS = "\n" }
+              {
+                g = ""; b = ""; h = "";
+                for (i = 1; i <= NF; i++) {
+                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
+                  if ($i ~ /^body /) { b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1] }
+                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
+                }
+                if (g == gen && b == body) print h
+              }
+            ' phi/ephemerides.φ)
+            if [ -z "$expected" ]; then
+              echo "horizons_ephs: no register block for horizons chiron" >&2
+              exit 1
+            fi
+            args="$args --expect-sha256 $expected"
+          fi
+          ./target/release/horizons_ephs_compiler $args
+      - name: Hash the slices
+        run: sha256sum build/slices/*.slice | tee build/slices.sha256
+      - name: Publish to the GitHub release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$TAG"
+          gh release view "$tag" --repo omegaflow/omegaflow >/dev/null 2>&1 || \
+            gh release create "$tag" --title "$tag" --generate-notes --repo omegaflow/omegaflow
+          gh release upload "$tag" build/slices/*.slice --clobber --repo omegaflow/omegaflow
