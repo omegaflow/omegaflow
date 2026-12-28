@@ -2,8 +2,19 @@
 # Ensures one release tool from the rolling tools-latest release; the build
 # belongs to CI (tools-build). Content-addressed by sha256, never mtime — a
 # stale or absent artifact reads pending, named, never a silent zero.
+#
+# archive_search is deliberately pinned by tools-build: an installed binary is
+# never switched to a different remote hash on a normal call. Roll out a new
+# hash explicitly with `bin/.tools_ensure --update archive_search` (or
+# OMEGAFLOW_TOOLS_UPDATE=archive_search); the old binary is kept as
+# target/release/archive_search.bak-<oldsha256> for rollback.
 set -u
 
+force_update=0
+if [ "${1:-}" = "--update" ]; then
+    force_update=1
+    shift
+fi
 tool="${1:-}"
 if [ -z "$tool" ]; then
     echo "tools_ensure: tool name required" >&2
@@ -82,6 +93,11 @@ if [ "$local_sha" = "$remote_sha" ]; then
     exit 0
 fi
 
+if [ "$tool" = "archive_search" ] && [ -n "$local_sha" ] && [ "$force_update" -ne 1 ] && [ "${OMEGAFLOW_TOOLS_UPDATE:-}" != "archive_search" ] && [ "${OMEGAFLOW_TOOLS_UPDATE:-}" != "1" ]; then
+    echo "tools: archive_search installed $local_sha — pinned update $remote_sha waits for 'bin/.tools_ensure --update archive_search'" >&2
+    exit 0
+fi
+
 tmp="$(mktemp "$rel/.$tool.download.XXXXXX")"
 
 curl -fsSL --max-time 120 "$base/$tool" -o "$tmp" 2>/dev/null
@@ -104,5 +120,12 @@ if [ "$got" != "$remote_sha" ]; then
 fi
 
 chmod +x "$tmp"
+if [ -n "$local_sha" ]; then
+    backup="$bin.bak-$local_sha"
+    if [ ! -e "$backup" ]; then
+        cp -p "$bin" "$backup"
+    fi
+    echo "tools: $tool backup $backup (rollback: install this file as $bin)" >&2
+fi
 mv -f "$tmp" "$bin"
 exit 0

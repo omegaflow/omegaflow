@@ -111,12 +111,15 @@ jobs:
         set -euo pipefail
         tmp="$(mktemp -d)"
         trap 'rm -rf "$tmp"' EXIT
-        gh release download v0.6.3 --repo omegaflow/archive-search \
+        gh release download v0.10.12 --repo omegaflow/archive-search \
           --pattern 'archive_search-x86_64-unknown-linux-musl*' \
           --dir "$tmp" --clobber
         (cd "$tmp" && sha256sum -c archive_search-x86_64-unknown-linux-musl.sha256)
+        printf '%s  %s\n' \
+          7a813a5e4cab13980cdf053e34887ee1c3603a6b714cd29464e6cdef4826d56f \
+          "$tmp/archive_search-x86_64-unknown-linux-musl" | sha256sum -c -
         install -m 0755 "$tmp/archive_search-x86_64-unknown-linux-musl" target/release/archive_search
-        echo "archive_search: standalone v0.6.3 $(sha256sum target/release/archive_search | awk '{print $1}')"
+        echo "archive_search: standalone v0.10.12 $(sha256sum target/release/archive_search | awk '{print $1}')"
     - name: Tool list
       run: |
         # The published set is derived from the built binaries, never a hand
