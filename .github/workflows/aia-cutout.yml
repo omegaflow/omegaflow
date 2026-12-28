@@ -37,6 +37,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         band: ['94', '131', '171', '193', '211', '304', '335']
     name: aia-cutout (${{ matrix.band }})
