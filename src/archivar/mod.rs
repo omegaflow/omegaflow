@@ -131,6 +131,7 @@ pub mod glm_l1b;
 pub mod goes;
 pub mod goes16_mag;
 pub mod goes_abi;
+pub mod goes_sem;
 pub mod gong;
 pub mod gong_series;
 pub mod gpkg;

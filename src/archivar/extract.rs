@@ -26,6 +26,7 @@ pub fn series_parse_bin(format: &str, bytes: &[u8]) -> Option<Vec<(f64, f64, u32
         "amanda_7yr" => amanda::parse_series(bytes),
         "sk_atm_bins" => sk_atm_bins::parse_series(bytes),
         "goes_xrs" => std::str::from_utf8(bytes).ok().and_then(goes::parse_tsv),
+        "goes_sem" => goes_sem::parse_tsv(bytes),
         "intermagnet_dbdt" => intermagnet::parse_bin(bytes),
         "fixed_19_hist" => fixed_19_hist::parse_series(bytes),
         "wdc_minute" => wdc_minute::parse_series(bytes),
@@ -590,6 +591,7 @@ pub fn series_declared_fields(format: &str, names: &[String], tau: f64) -> Vec<F
         "cdaweb_roti" => cdaweb_roti::declared_fields(tau),
         "impc_roti" => cdaweb_roti::impc_roti_declared_fields(tau),
         "goes16_mag" => goes16_mag::declared_fields(tau),
+        "goes_sem" => goes_sem::declared_fields(tau),
         "poes19_meped" => poes19_meped::declared_fields(tau),
         "themis_mag" => themis_mag::declared_fields(tau),
         "carisma_mag" => carisma_mag::declared_fields(tau),
@@ -654,6 +656,7 @@ pub fn series_component_name(format: &str, comp: u32) -> Option<&'static str> {
             goes::COMP_XRSB => Some("goes_xrs_xrsb"),
             _ => None,
         },
+        "goes_sem" => goes_sem::component_name(comp),
         "intermagnet_dbdt" => match comp {
             intermagnet::COMP_DBDT => Some("intermagnet_dbdt"),
             _ => None,
