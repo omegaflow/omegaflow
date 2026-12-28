@@ -1,5 +1,5 @@
 #![expect(mixed_script_confusables)]
-#![allow(
+#![expect(
     clippy::manual_unwrap_or_default,
     clippy::needless_range_loop,
     clippy::neg_cmp_op_on_partial_ord,

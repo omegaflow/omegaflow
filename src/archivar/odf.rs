@@ -4000,7 +4000,7 @@ mod tests {
         assert!((ramps[0].start_freq_hz - 7_167_991_440.0).abs() < 1.0e-6);
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments)]
     fn raw_orbit_words(
         t_since_1950: f64,
         observable_hz: f64,
