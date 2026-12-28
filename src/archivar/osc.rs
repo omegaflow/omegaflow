@@ -72,18 +72,51 @@ fn table_from_root(root: &JsonVal, rows: &mut Vec<Vec<Option<f64>>>) {
 
 pub fn parse_json(bytes: &[u8]) -> Option<Table> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let mut rows = Vec::new();
-    if let Some(root) = parse_json_value(text) {
-        table_from_root(&root, &mut rows);
-    } else {
-        for line in text.lines() {
-            let line = line.trim();
-            if line.is_empty() {
-                continue;
+    let mut frames: Vec<&str> = Vec::new();
+    let mut depth = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut start: Option<usize> = None;
+    for (i, ch) in text.char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                in_string = false;
             }
-            let root = parse_json_value(line)?;
-            table_from_root(&root, &mut rows);
+            continue;
         }
+        match ch {
+            '"' if depth > 0 => in_string = true,
+            '{' | '[' => {
+                if depth == 0 {
+                    start = Some(i);
+                }
+                depth += 1;
+            }
+            '}' | ']' => {
+                if depth == 0 {
+                    return None;
+                }
+                depth -= 1;
+                if depth == 0 {
+                    let s = start.take()?;
+                    frames.push(&text[s..=i]);
+                }
+            }
+            c if !c.is_whitespace() && depth == 0 => return None,
+            _ => {}
+        }
+    }
+    if depth != 0 || frames.is_empty() {
+        return None;
+    }
+    let mut rows = Vec::new();
+    for frame in frames {
+        let root = parse_json_value(frame)?;
+        table_from_root(&root, &mut rows);
     }
     if rows.is_empty() {
         return None;

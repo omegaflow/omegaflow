@@ -575,7 +575,10 @@ pub fn parse_skyfreq_csv(bytes: &[u8]) -> Option<Vec<[f64; 14]>> {
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
-    let rows = parse_skyfreq_csv(bytes)?;
+    let rows = match parse_bin(bytes) {
+        Some(rows) => rows,
+        None => parse_skyfreq_csv(bytes)?,
+    };
     let out: Vec<(f64, f64, u32)> = rows
         .into_iter()
         .filter(|r| r[0].is_finite() && r[1].is_finite() && r[1] > 0.0)

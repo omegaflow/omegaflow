@@ -34,6 +34,9 @@ pub fn write_tsv(records: &[LasSample]) -> Option<String> {
 }
 
 pub fn parse_tsv_samples(text: &str) -> Option<Vec<LasSample>> {
+    if !text.ends_with('\n') {
+        return None;
+    }
     let mut lines = text.lines();
     let header = lines.next()?;
     if header.trim_end_matches('\r') != TSV_HEADER {

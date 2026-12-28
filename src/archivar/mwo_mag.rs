@@ -149,8 +149,7 @@ pub fn parse_epoch(text: &str) -> Option<(i64, f64)> {
         return None;
     };
     let days = days_from_civil(year, month, day)?;
-    let seconds = {
-        let t = clock?;
+    let seconds = if let Some(t) = clock {
         let mut it = t.split(':');
         let hh: f64 = it.next()?.parse().ok()?;
         let mm: f64 = it.next()?.parse().ok()?;
@@ -162,6 +161,8 @@ pub fn parse_epoch(text: &str) -> Option<(i64, f64)> {
             return None;
         }
         hh * 3600.0 + mm * 60.0 + ss
+    } else {
+        0.0
     };
     Some((days, seconds))
 }
@@ -363,7 +364,7 @@ mod tests {
         out.push_str(&card("TAVG-UT", "22.8830"));
         out.push_str(&card("X0", "2.5"));
         out.push_str(&card("Y0", "2.5"));
-        out.push_str(&card("R0", "1.2"));
+        out.push_str(&card("R0", "2.5"));
         out.push_str(&card("B0", "-0.054857"));
         out.push_str(&card("CENLON", "314.4551"));
         out.push_str(&card("END", ""));

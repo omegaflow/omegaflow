@@ -456,6 +456,9 @@ pub fn write_series(samples: &[f64], epoch: f64, sample_rate: f64) -> Option<Str
 
 pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let text = std::str::from_utf8(data).ok()?;
+    if !text.ends_with('\n') {
+        return None;
+    }
     let mut lines = text.lines();
     let header = lines.next()?;
     if header.trim_end_matches('\r') != SERIES_HEADER {

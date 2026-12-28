@@ -81,21 +81,21 @@ fn ersst_iso_to_tdb(lsk: &crate::lsk::LeapSeconds, iso: &str) -> Option<f64> {
 
 pub fn parse_ersstv5_csv(text: &str, lsk: &crate::lsk::LeapSeconds) -> Vec<GeoRec> {
     let mut records = Vec::new();
-    for line in text.lines().skip(2) {
+    for line in text.lines() {
         let cols: Vec<&str> = line.split(',').collect();
-        if cols.len() < 5 {
+        if cols.len() < 4 {
             continue;
         }
         let Some(t) = ersst_iso_to_tdb(lsk, cols[0].trim()) else {
             continue;
         };
-        let Some(lat) = cols[2].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+        let Some(lat) = cols[1].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
             continue;
         };
-        let Some(lon) = cols[3].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+        let Some(lon) = cols[2].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
             continue;
         };
-        let Some(ssta) = cols[4].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
+        let Some(ssta) = cols[3].trim().parse::<f64>().ok().filter(|v| v.is_finite()) else {
             continue;
         };
         records.push(GeoRec {

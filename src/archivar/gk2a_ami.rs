@@ -81,7 +81,7 @@ pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<AmiGranule>> {
     let mut out = Vec::new();
     for line in lines {
         if line.trim().is_empty() {
-            continue;
+            return None;
         }
         let cols: Vec<&str> = line.split('\t').collect();
         if cols.len() != 14 {

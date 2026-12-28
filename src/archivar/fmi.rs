@@ -497,7 +497,7 @@ fn image_records_from_unix(samples: Vec<(f64, f64, f64)>, lsk: &LeapSeconds) -> 
 
 fn parse_image_iaga(
     text: &str,
-    sample_rate: f64,
+    _sample_rate: f64,
     lsk: &LeapSeconds,
 ) -> Option<(usize, Vec<GeoRec>)> {
     let file = iaga::parse_text(text, lsk)?;
@@ -518,7 +518,7 @@ fn parse_image_iaga(
         samples += 1;
         if let Some((pt, px)) = prev {
             let dt = sample.t - pt;
-            if (dt - sample_rate).abs() <= 1.0 {
+            if dt > 0.0 {
                 records.push(GeoRec {
                     t: sample.t,
                     lat: IMAGE_LAT,

@@ -50,6 +50,9 @@ pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
         if cells.len() < 3 {
             return None;
         }
+        if cells[0].trim() == "epoch" && cells[1].trim() == "value" && cells[2].trim() == "gate" {
+            continue;
+        }
         let t = match cells[0].trim().parse::<f64>() {
             Ok(v) if v.is_finite() => v,
             _ => return None,

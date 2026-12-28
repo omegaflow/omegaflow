@@ -21,7 +21,7 @@ pub fn parse_series(text: &str) -> Option<Vec<(f64, f64, u32)>> {
     let mut out = Vec::new();
     for line in lines {
         if line.trim().is_empty() {
-            continue;
+            return None;
         }
         let cols: Vec<&str> = line.split('\t').collect();
         if cols.len() != 3 {
@@ -69,6 +69,9 @@ pub fn write_table(names: &[String], rows: &[Vec<Option<f64>>]) -> Option<String
 }
 
 pub fn parse_table(text: &str) -> Option<(Vec<String>, Vec<Vec<Option<f64>>>)> {
+    if !text.ends_with('\n') {
+        return None;
+    }
     let mut lines = text.lines();
     let header = lines.next()?;
     let header = header.trim_end_matches('\r');

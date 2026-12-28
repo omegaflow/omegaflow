@@ -275,6 +275,9 @@ pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
 
 pub fn parse_text(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let text = std::str::from_utf8(bytes).ok()?;
+    if !text.ends_with('\n') {
+        return None;
+    }
     let mut out = Vec::new();
     for raw in text.lines() {
         let line = raw.trim();
@@ -346,9 +349,9 @@ pub fn parse_fodg_frames(text: &str) -> Option<(usize, usize, Vec<(f64, Vec<f32>
     let mut az_bins: Option<usize> = None;
     let mut el_bins: Option<usize> = None;
     let mut rows: Vec<(f64, u32, Option<f32>)> = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
+    for raw in text.lines() {
+        let line = raw.trim_end_matches('\r');
+        if line.trim().is_empty() {
             continue;
         }
         if let Some(rest) = line.strip_prefix("# az_bins ") {
@@ -359,7 +362,7 @@ pub fn parse_fodg_frames(text: &str) -> Option<(usize, usize, Vec<(f64, Vec<f32>
             el_bins = rest.trim().parse::<usize>().ok();
             continue;
         }
-        if line.starts_with('#') || line == FODG_TSV_HEADER {
+        if line.starts_with('#') || line.trim() == FODG_TSV_HEADER {
             continue;
         }
         let cells: Vec<&str> = line.split('\t').collect();

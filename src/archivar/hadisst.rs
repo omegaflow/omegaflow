@@ -423,7 +423,7 @@ mod tests {
         let mut body = Vec::new();
         for chunk in raw.chunks(65535) {
             let len = chunk.len() as u16;
-            body.push(0);
+            body.push(1);
             body.extend_from_slice(&len.to_le_bytes());
             body.extend_from_slice(&(!len).to_le_bytes());
             body.extend_from_slice(chunk);

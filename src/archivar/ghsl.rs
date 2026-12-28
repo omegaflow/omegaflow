@@ -685,7 +685,9 @@ mod tests {
     #[test]
     fn epoch_is_the_dataset_year() {
         let t = epoch_tdb().unwrap();
-        assert!(t > 1577836800.0);
-        assert!(t < 1577836800.0 + 86400.0);
+        let lsk: LeapSeconds = embedded_lsk().expect("embedded naif0012 parses");
+        let start = lsk.unix_to_tdb(1577836800.0).unwrap();
+        assert!(t >= start);
+        assert!(t < start + 86400.0);
     }
 }

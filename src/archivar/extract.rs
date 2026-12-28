@@ -1735,7 +1735,67 @@ fn nexrad_kind(name: &[u8; 3]) -> Option<u32> {
     }
 }
 
+fn parse_nexrad_nxr1(bytes: &[u8]) -> Option<NexradLevel2> {
+    if bytes.len() < 8 || bytes[0..4] != crate::geo::MAGIC_NXR {
+        return None;
+    }
+    let count = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
+    let rec_len = 5 * 8 + 4;
+    if bytes.len() != 8 + 29 + count.checked_mul(rec_len)? {
+        return None;
+    }
+    let site_block = &bytes[8..37];
+    let site = if site_block[0] == 1 {
+        let stid: [u8; 4] = site_block[1..5].try_into().ok()?;
+        let lat = f64::from_le_bytes(site_block[5..13].try_into().ok()?);
+        let lon = f64::from_le_bytes(site_block[13..21].try_into().ok()?);
+        let alt = f64::from_le_bytes(site_block[21..29].try_into().ok()?);
+        if !lat.is_finite() || !lon.is_finite() || !alt.is_finite() {
+            return None;
+        }
+        Some(nexrad::NexradSite {
+            stid,
+            lat_deg: lat,
+            lon_deg: lon,
+            alt_m: alt,
+        })
+    } else {
+        None
+    };
+    let mut samples = Vec::with_capacity(count);
+    let mut off = 37usize;
+    for _ in 0..count {
+        let t = f64::from_le_bytes(bytes[off..off + 8].try_into().ok()?);
+        let az = f64::from_le_bytes(bytes[off + 8..off + 16].try_into().ok()?);
+        let el = f64::from_le_bytes(bytes[off + 16..off + 24].try_into().ok()?);
+        let range = f64::from_le_bytes(bytes[off + 24..off + 32].try_into().ok()?);
+        let value = f64::from_le_bytes(bytes[off + 32..off + 40].try_into().ok()?);
+        let kind = u32::from_le_bytes(bytes[off + 40..off + 44].try_into().ok()?);
+        if !t.is_finite()
+            || !az.is_finite()
+            || !el.is_finite()
+            || !range.is_finite()
+            || !value.is_finite()
+        {
+            return None;
+        }
+        samples.push(NexradRadialSample {
+            t,
+            az_deg: az,
+            el_deg: el,
+            range_km: range,
+            value,
+            kind,
+        });
+        off += rec_len;
+    }
+    Some(NexradLevel2 { site, samples })
+}
+
 pub fn parse_nexrad_level2_bin(bytes: &[u8]) -> Option<NexradLevel2> {
+    if bytes.starts_with(&crate::geo::MAGIC_NXR) {
+        return parse_nexrad_nxr1(bytes);
+    }
     let volume = nexrad::parse_nexrad(bytes)?;
     let (date, time_ms) = match (volume.date, volume.time_ms) {
         (Some(d), Some(t)) => (d, t),

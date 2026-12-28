@@ -75,15 +75,15 @@ pub fn parse_csv(bytes: &[u8]) -> Option<Vec<(f64, u32, f64)>> {
             continue;
         }
         let cells: Vec<&str> = line.split(',').collect();
-        if cells.len() < 3 {
-            continue;
+        if cells.len() != 3 {
+            return None;
         }
         let (Ok(t_unix), Ok(comp), Ok(mean)) = (
             cells[0].trim().parse::<f64>(),
             cells[1].trim().parse::<u32>(),
             cells[2].trim().parse::<f64>(),
         ) else {
-            continue;
+            return None;
         };
         if !t_unix.is_finite() || !mean.is_finite() {
             return None;

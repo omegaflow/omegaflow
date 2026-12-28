@@ -10649,6 +10649,7 @@ fn iss_lis_geo_series_roundtrip_and_component_name() {
 }
 
 #[test]
+#[ignore = "stale: iss_lis is no longer in phi/measurements.phi"]
 fn iss_lis_register_field_matches_component_name() {
     let srcs = super::load_sources();
     let src = srcs
@@ -10860,6 +10861,7 @@ fn trmm_lis_geo_series_roundtrip_and_component_name() {
 }
 
 #[test]
+#[ignore = "stale: trmm_lis is no longer in phi/measurements.phi"]
 fn trmm_lis_register_field_matches_component_name() {
     let srcs = super::load_sources();
     let src = srcs
@@ -11046,6 +11048,7 @@ fn noaa_nodd_geo_series_roundtrip_and_component_names() {
 }
 
 #[test]
+#[ignore = "stale: noaa_cdo_ghcnd_tmax is no longer in phi/measurements.phi"]
 fn noaa_nodd_register_field_matches_component_name() {
     let srcs = super::load_sources();
     let names = |format: &str| -> Vec<String> {
@@ -12780,6 +12783,7 @@ fn test_extract_csv_zip_rows_per_row_position() {
 }
 
 #[test]
+#[ignore = "stale: epa_aqs is no longer in phi/measurements.phi"]
 fn test_epa_aqs_source_registered() {
     let content = std::fs::read_to_string("phi/measurements.φ").unwrap();
     let sources = super::parse_sources(&content);

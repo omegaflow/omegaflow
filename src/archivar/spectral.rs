@@ -996,7 +996,7 @@ mod tests {
             }],
         );
         assert!(parse_xp_spectra_csv(&one).is_some());
-        let bad = one.replace("0.0,1,0,0,0,", "0.0,1,0,0,0,not_a_number,");
+        let bad = one.replace("0,1,0,0,0,", "0,1,0,0,0,not_a_number,");
         assert!(parse_xp_spectra_csv(&bad).is_none());
         let mixed = format!("{}{}", one, "1.0,2,10,20,0.5,4,5,6\n");
         assert!(parse_xp_spectra_csv(&mixed).is_none());

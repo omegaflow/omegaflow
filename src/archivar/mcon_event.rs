@@ -245,8 +245,8 @@ fn parse_table(text: &str) -> Option<Vec<MconEvent>> {
     let mut out = Vec::new();
     let mut header_seen = false;
     for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() || line.trim_start().starts_with('#') {
             continue;
         }
         let cells: Vec<&str> = if line.contains('\t') {

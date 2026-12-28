@@ -144,8 +144,9 @@ pub fn parse_raw(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
                 .lines()
                 .next()
                 .is_some_and(|l| l.contains('\t') || l.contains(',')))
+        && let Some(rows) = parse_tsv(text)
     {
-        return parse_tsv(text);
+        return Some(rows);
     }
     let rows = parse_rows(bytes);
     if rows.is_empty() { None } else { Some(rows) }

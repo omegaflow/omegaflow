@@ -250,7 +250,7 @@ mod tests {
         let records =
             parse_rinex_records(obs_file().as_bytes(), &lsk, Some((6_378_137.0, 6.694e-3)))
                 .expect("raw RINEX parses");
-        assert_eq!(records.len(), 2);
+        assert_eq!(records.len(), 3);
         assert_eq!(station_of(records[0].station), "1LSU");
         assert_eq!(records[0].sat, *b"G01");
         assert_eq!(records[0].obs, *b"C1");

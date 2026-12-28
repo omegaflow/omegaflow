@@ -53,3 +53,4 @@ load_exact_ephemeris_paths	pending	raw SPK/EPHS multi-kernel chain tests only; n
 parse_exact_ephemeris_named	pending	raw SPK/EPHS container load tests only; no independent external vector yet
 parse_exact_ephemeris	pending	raw SPK/EPHS container load tests only; no independent external vector yet
 exact_ephemeris_coverage_jd	pending	raw SPK/EPHS segment span tests only; no independent external vector yet
+epoch_tdb	reference	ERFA eraDtdb at 2020-01-01 UTC (unix_to_tdb_and_tdb_to_unix_reproduce_the_erfa_dtdb_reference)

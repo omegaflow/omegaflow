@@ -14,11 +14,21 @@ pub struct PcnRecord {
 }
 
 fn header_kv(line: &str) -> Option<(&str, &str)> {
-    let s = line.trim_end_matches(['|', ' ', '\r']);
-    if s.len() < 24 {
-        return None;
+    let s = line.trim().trim_end_matches(['|', ' ', '\r']);
+    let bytes = s.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b' ' && bytes.get(i + 1) == Some(&b' ') {
+            let key = s.get(..i)?.trim();
+            let value = s.get(i..)?.trim();
+            if key.is_empty() || value.is_empty() {
+                return None;
+            }
+            return Some((key, value));
+        }
+        i += 1;
     }
-    Some((s.get(0..24)?.trim(), s.get(24..)?.trim()))
+    None
 }
 
 fn header_f64(value: &str) -> Option<f64> {
