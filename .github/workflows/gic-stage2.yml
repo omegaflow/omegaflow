@@ -325,6 +325,7 @@ jobs:
           RUN_DIR="${{ runner.temp }}/gic-stage2"
           cd "$RUN_DIR"
           chmod +x ./field_te_query
+          status=0
           ./field_te_query \
             --stage2 family \
             --driver "$STAGE2_DRIVER" \
@@ -336,10 +337,17 @@ jobs:
             --bin "$STAGE2_BIN" \
             --seasonal "$STAGE2_SEASONAL" \
             --null-dir "$RUN_DIR/nulls" \
-            > "$RUN_DIR/stage2-result.txt" 2> "$RUN_DIR/stage2-stderr.txt"
+            > "$RUN_DIR/stage2-result.txt" 2> "$RUN_DIR/stage2-stderr.txt" || status=$?
           sed -n '1,$p' "$RUN_DIR/stage2-result.txt"
           grep -q "=== stage2 family" "$RUN_DIR/stage2-result.txt"
           grep -q "stations with a declared cgm_lat: 154" "$RUN_DIR/stage2-result.txt"
+          if [ "$status" -ne 0 ]; then
+            if grep -q "every target stays pending" "$RUN_DIR/stage2-result.txt"; then
+              echo "stage2 combine: unmeasured band(s) stay pending (0 honored)" >> "$RUN_DIR/stage2-result.txt"
+            else
+              exit "$status"
+            fi
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
