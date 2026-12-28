@@ -1342,18 +1342,6 @@ sha256 3510c53d26414483a12671da76850130047ad78cb082c45391d1fa1e62b1e55c
 ttl 86400
 terms PD-USGov https://ssd.jpl.nasa.gov/
 
-body chiron 20002060
-generation horizons
-coverage 2378496.5..2524593.5
-format ephemeris_slice
-distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_horizons_chiron.slice
-origin https://ssd.jpl.nasa.gov/api/horizons.api
-compiler tools/harvest/src/bin/horizons_ephs_compiler.rs
-harvest .github/workflows/moons-small-bodies-slice.yml
-sha256 6943de029b94666e11a73be7e55c0db490739211540c33abf3ef367affb6e5b8
-ttl 86400
-terms PD-USGov https://ssd.jpl.nasa.gov/
-
 distribution https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp
 origin https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/sat441.bsp
 sha256 d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5
@@ -1371,6 +1359,14 @@ no-sampling
 distribution https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
 origin https://ssd.jpl.nasa.gov/ftp/eph/small_bodies/asteroids_de441/sb441-n373s.bsp
 sha256 2143113282bfc2b2a0b0b4626125d4f84362339b5a8ae7eea40f4120ca8da10b
+format spk
+terms PD-USGov https://ssd.jpl.nasa.gov/
+no-sampling
+
+
+distribution https://github.com/omegaflow/omegaflow/releases/download/ssd.jpl.nasa.gov-de/ephemeris_horizons_chiron.bsp
+origin https://ssd.jpl.nasa.gov/api/horizons.api
+sha256 f4f0c511a3de0c249a2cd1a7990cb497f9f4c9ea3a13b736e299c79cc0e1ef0f
 format spk
 terms PD-USGov https://ssd.jpl.nasa.gov/
 no-sampling

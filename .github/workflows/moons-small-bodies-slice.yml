@@ -1,5 +1,5 @@
 name: moons-small-bodies-slice
-# auto-dispatch: manual — raw Jovian/Saturnian/Martian kernels and Horizons Chiron SPK
+# auto-dispatch: manual — raw Jovian/Saturnian/Martian kernels
 
 concurrency:
   group: ${{ github.workflow }}
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Build the slice compilers
-        run: cargo build --release -p omegaflow-harvest --bin de_slice_compiler --bin horizons_ephs_compiler
+        run: cargo build --release -p omegaflow-harvest --bin de_slice_compiler
       - name: Fetch and verify the raw kernels
         run: |
           set -euo pipefail
@@ -135,43 +135,6 @@ jobs:
             fi
             ./target/release/de_slice_compiler $args
           done
-      - name: Fetch Horizons vectors for Chiron
-        run: |
-          set -euo pipefail
-          mkdir -p build/chiron
-          n=0
-          for pair in 1800-01-01:1900-01-01 1900-01-01:2000-01-01 2000-01-01:2100-01-01 2100-01-01:2200-01-01; do
-            a="${pair%%:*}"; b="${pair##*:}"
-            n=$((n + 1))
-            curl -sSfL --retry 5 --retry-all-errors --max-time 300 \
-              -o "build/chiron/chiron_${n}.csv" \
-              "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND='2060'&CENTER='500@10'&MAKE_EPHEM='YES'&EPHEM_TYPE='VECTORS'&START_TIME='${a}'&STOP_TIME='${b}'&STEP_SIZE='1d'&REF_PLANE='FRAME'&VEC_TABLE='2'&OUT_UNITS='KM-S'&CSV_FORMAT='YES'"
-          done
-      - name: Build the Horizons Chiron slice
-        run: |
-          set -euo pipefail
-          out=build/slices/ephemeris_horizons_chiron.slice
-          args="--csv build/chiron/chiron_1.csv --csv build/chiron/chiron_2.csv --csv build/chiron/chiron_3.csv --csv build/chiron/chiron_4.csv --out $out --target 20002060 --center 10 --interval-days 32 --degree 12"
-          if [ '${{ inputs.bootstrap }}' != 'true' ]; then
-            expected=$(awk -v gen="horizons" -v body="chiron" '
-              BEGIN { RS = ""; FS = "\n" }
-              {
-                g = ""; b = ""; h = "";
-                for (i = 1; i <= NF; i++) {
-                  if ($i ~ /^generation /) { g = $i; sub(/^generation /, "", g) }
-                  if ($i ~ /^body /) { b = $i; sub(/^body /, "", b); split(b, parts, " "); b = parts[1] }
-                  if ($i ~ /^sha256 /) { h = $i; sub(/^sha256 /, "", h) }
-                }
-                if (g == gen && b == body) print h
-              }
-            ' phi/ephemerides.φ)
-            if [ -z "$expected" ]; then
-              echo "horizons_ephs: no register block for horizons chiron" >&2
-              exit 1
-            fi
-            args="$args --expect-sha256 $expected"
-          fi
-          ./target/release/horizons_ephs_compiler $args
       - name: Hash the slices
         run: sha256sum build/slices/*.slice | tee build/slices.sha256
       - name: Publish to the GitHub release
