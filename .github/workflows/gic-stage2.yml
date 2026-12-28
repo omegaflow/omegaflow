@@ -1,5 +1,8 @@
 name: gic-stage2
 # auto-dispatch: manual — heavy 350 min stage-2 run; run explicitly, not on every compiler change
+# 2026-12-28: station pool expanded 12 -> 91 (22 auroral, 12 sub-auroral, 57 mid-latitude).
+# Every added code has verified 24/24 monthly HAPI availability for 2024-2025; the
+# original 12 remain, and coordinates/cgm_lat are checked against work phi/sources.tsv.
 
 concurrency:
   group: ${{ github.workflow }}
@@ -14,7 +17,7 @@ env:
 jobs:
   prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     env:
       # Documented measurement windows and stage-2 method parameters:
       # - Paper §2.1/2.2: hourly grain covers the full years 2024 and 2025;
@@ -27,9 +30,11 @@ jobs:
       # No parameter is defaulted inside field_te_query; every flag is passed here.
       STATION_START: "2024"
       STATION_END: "2025"
-      # Registered INTERMAGNET auroral/sub-auroral stations for the dB/dt pool.
+      # Registered INTERMAGNET auroral, sub-auroral and mid-latitude stations
+      # for the dB/dt pool. The 79 added codes carry verified 2024-2025
+      # monthly HAPI series (24/24 months); the original 12 are retained.
       # Coordinates and cgm_lat are read from the work register at run time.
-      STAGE2_STATIONS: "ABK SOD CSY LYC HLP UPS THL RES CBB HRN GDH BLC"
+      STAGE2_STATIONS: "ABK BLC BRW CBB CMO CSY FCC GDH HRN IQA JCO KIR LYC MAW MCQ NAQ RES SBA SOD THL VNA YKC AIA ARS BRD ESK EYR HLP LER NEW OTT SHU UPS VIC ABG ASC ASP BEL BFO BOU BSL CKI CLF CNB CTA DOU EBR FRD FUR GAN GCK GNG GUA HAD HBK HER HRB HUA HYB IRT IZN JAI KAK KDU KEP KMH KNY KOU LON LRM LVV MAB MMB NGK ORC PAG PIL PPT SBL SFS SJG SPT STT SUA THY TSU TTB TUC VSS WIC WNG"
       OMNI_START: "2024-01-01"
       OMNI_END: "2025-12-31"
       OMNI_DECIMATE_MIN: "60"
