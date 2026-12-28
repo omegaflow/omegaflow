@@ -4633,6 +4633,7 @@ struct RungMeasurement {
     tau_s: Vec<Option<f64>>,
     lag: Option<usize>,
     pass: bool,
+    surrogates: Option<Vec<f64>>,
 }
 
 fn measure_rung(
@@ -4653,6 +4654,7 @@ fn measure_rung(
         tau_s: required_native.to_vec(),
         lag: None,
         pass: false,
+        surrogates: None,
     };
     let Ok((cell_columns, _, _)) = align_many(req_arms, seasonal, Some(rung.delta_s)) else {
         return measurement;
@@ -4688,6 +4690,9 @@ fn measure_rung(
         measurement.te = Some(cell.te);
         measurement.lag = Some(cell.lag);
         measurement.p = surrogate_rank_p_value(cell.te, &cell.surrogates).unwrap_or(1.0);
+        if cell.surrogates.len() == surrogate && cell.surrogates.iter().all(|v| v.is_finite()) {
+            measurement.surrogates = Some(cell.surrogates);
+        }
     }
     measurement
 }
@@ -5777,6 +5782,7 @@ fn run_pair_matrix(
     witnesses: &[WitnessRecord],
     anchor: &QueryAnchor,
     matrix_out: Option<&str>,
+    surrogate_out: Option<&str>,
 ) -> i32 {
     let Some(spec) = &desc.matrix else {
         println!("matrix form: the descriptor carries no matrix spec");
@@ -6287,7 +6293,59 @@ fn run_pair_matrix(
             }
         }
     }
+    if let Some(path) = surrogate_out {
+        match write_cell_surrogates(path, &outcomes, desc.surrogate) {
+            Ok((cells, rows)) => println!(
+                "cell surrogate artifact (field-te-surrogates v1) written: {path} — {cells} cell(s), {rows} value(s)"
+            ),
+            Err(e) => {
+                eprintln!("field_te_query: surrogate artifact {path} write void: {e}");
+                return 2;
+            }
+        }
+    }
     0
+}
+
+fn write_cell_surrogates(
+    path: &str,
+    outcomes: &[MatrixCellOutcome],
+    expected_b: usize,
+) -> Result<(usize, usize), String> {
+    use std::io::{BufWriter, Write};
+    let file = std::fs::File::create(path).map_err(|e| format!("create {path}: {e}"))?;
+    let mut out = BufWriter::new(file);
+    writeln!(out, "# field-te-surrogates v1").map_err(|e| format!("write {path}: {e}"))?;
+    writeln!(out, "# driver\ttarget\trung\trung_s\tdraw\tvalue")
+        .map_err(|e| format!("write {path}: {e}"))?;
+    let mut cells = 0usize;
+    let mut rows = 0usize;
+    for o in outcomes {
+        let (driver, target) = o.id.split_once("->").unwrap_or((o.id.as_str(), ""));
+        for (rung, m) in o.ladder.iter().enumerate() {
+            if m.te.is_none() {
+                continue;
+            }
+            let Some(values) = m.surrogates.as_ref() else {
+                continue;
+            };
+            if values.len() != expected_b || values.iter().any(|v| !v.is_finite()) {
+                continue;
+            }
+            cells += 1;
+            for (draw, value) in values.iter().enumerate() {
+                writeln!(
+                    out,
+                    "{driver}\t{target}\t{rung}\t{:.6}\t{draw}\t{value:.17e}",
+                    m.delta_s
+                )
+                .map_err(|e| format!("write {path}: {e}"))?;
+                rows += 1;
+            }
+        }
+    }
+    out.flush().map_err(|e| format!("flush {path}: {e}"))?;
+    Ok((cells, rows))
 }
 
 fn matrix_tsv(outcomes: &[MatrixCellOutcome]) -> String {
@@ -6556,6 +6614,7 @@ mod summary_graph_tests {
             tau_s: Vec::new(),
             lag: Some(1),
             pass: p < 0.05,
+            surrogates: None,
         }
     }
 
@@ -6601,6 +6660,7 @@ mod pairwise_orientation_tests {
                 tau_s: Vec::new(),
                 lag: Some(1),
                 pass,
+                surrogates: None,
             })
             .collect();
         MatrixCellOutcome {
@@ -7104,8 +7164,14 @@ fn main() {
 
     if desc.matrix.is_some() {
         let matrix_out = arg_after(&args, "--matrix-out");
+        let surrogate_out = arg_after(&args, "--surrogate-out");
         exit(run_pair_matrix(
-            &desc, &sources, &witnesses, &anchor, matrix_out,
+            &desc,
+            &sources,
+            &witnesses,
+            &anchor,
+            matrix_out,
+            surrogate_out,
         ));
     }
 

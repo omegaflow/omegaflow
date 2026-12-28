@@ -181,6 +181,7 @@ jobs:
             ./vlies-bin/field_te_query \
               --descriptor "$descriptor" \
               --matrix-out "matrix-${driver}.tsv" \
+              --surrogate-out "surrogates-${driver}.tsv" \
             > "log-${driver}.txt" 2> "stderr-${driver}.txt" || status=$?
           printf '%s\n' "$status" > "exit-${driver}.txt"
           echo "chunk ${driver}: exit ${status}"
@@ -192,6 +193,7 @@ jobs:
           path: |
             log-${{ matrix.driver }}.txt
             matrix-${{ matrix.driver }}.tsv
+            surrogates-${{ matrix.driver }}.tsv
             time-${{ matrix.driver }}.txt
             stderr-${{ matrix.driver }}.txt
             exit-${{ matrix.driver }}.txt
@@ -261,6 +263,8 @@ jobs:
 
           const rungsByCell = new Map();
           const rowsByCell = new Map();
+          const surrogateRaw = new Map();
+          const surrogateErrors = [];
           for (const driver of manifest.drivers) {
             const exitPath = path.join('chunks', `exit-${driver}.txt`);
             if (!fs.existsSync(exitPath)) throw new Error(`${driver}: chunk exit marker is absent`);
@@ -293,11 +297,16 @@ jobs:
                 continue;
               }
               const rm = line.match(
-                /^\s+·\s+[\d.]+s\s+\|\s+n\s+(\d+)\s+\|\s+n_eff\s+(\S+)\s+\|\s+te\s+(\S+)\s+\|\s+p\s+([0-9.]+)\s+\|\s+(pass|silent)\s+\|/,
+                /^\s+·\s+([\d.]+)s\s+\|\s+n\s+(\d+)\s+\|\s+n_eff\s+(\S+)\s+\|\s+te\s+(\S+)\s+\|\s+p\s+([0-9.]+)\s+\|\s+(pass|silent)\s+\|/,
               );
               if (rm && current) {
-                const te = rm[3] === 'absent' ? null : Number(rm[3]);
-                rungsByCell.get(current).push({ n: Number(rm[1]), te, p: recoverP(rm[4]) });
+                const te = rm[4] === 'absent' ? null : Number(rm[4]);
+                rungsByCell.get(current).push({
+                  delta_s: Number(rm[1]),
+                  n: Number(rm[2]),
+                  te,
+                  p: recoverP(rm[5]),
+                });
               }
             }
 
@@ -311,6 +320,62 @@ jobs:
               if (f[0] !== driver) throw new Error(`${id}: chunk tsv carries a foreign driver`);
               if (rowsByCell.has(id)) throw new Error(`${id}: cell appears twice`);
               rowsByCell.set(id, { driver: f[0], target: f[1], state: f[2], pass: f[3], te: f[4], p: f[5] });
+            }
+
+            const surrogatePath = path.join('chunks', `surrogates-${driver}.tsv`);
+            if (!fs.existsSync(surrogatePath)) {
+              surrogateErrors.push(`${driver}: surrogate artifact is absent`);
+              continue;
+            }
+            const surrogateText = fs.readFileSync(surrogatePath, 'utf8').split('\n');
+            let surrogateHeader = false;
+            for (const raw of surrogateText) {
+              const line = raw.trim();
+              if (line === '') continue;
+              if (line.startsWith('#')) {
+                if (line === '# field-te-surrogates v1') surrogateHeader = true;
+                continue;
+              }
+              const f = line.split('\t');
+              if (f.length !== 6) {
+                surrogateErrors.push(`${driver}: surrogate line carries ${f.length} fields`);
+                continue;
+              }
+              if (f[0] !== driver) {
+                surrogateErrors.push(`${driver}: surrogate line carries foreign driver ${f[0]}`);
+                continue;
+              }
+              const id = `${f[0]}->${f[1]}`;
+              const rung = Number(f[2]);
+              const rungS = Number(f[3]);
+              const draw = Number(f[4]);
+              const value = Number(f[5]);
+              if (
+                !Number.isInteger(rung) || rung < 0 || !Number.isFinite(rungS) ||
+                !Number.isInteger(draw) || draw < 0 || draw >= b || !Number.isFinite(value)
+              ) {
+                surrogateErrors.push(`${id}: surrogate row carries an invalid rung/draw/value`);
+                continue;
+              }
+              const key = `${id}#${rung}`;
+              let entry = surrogateRaw.get(key);
+              if (!entry) {
+                entry = { rungS, values: new Array(b).fill(NaN), seen: new Uint8Array(b), count: 0 };
+                surrogateRaw.set(key, entry);
+              }
+              if (Math.abs(entry.rungS - rungS) > 1e-6) {
+                surrogateErrors.push(`${key}: surrogate rows disagree on rung_s`);
+              }
+              if (entry.seen[draw]) {
+                surrogateErrors.push(`${key}: draw ${draw} appears twice`);
+                continue;
+              }
+              entry.seen[draw] = 1;
+              entry.values[draw] = value;
+              entry.count++;
+            }
+            if (!surrogateHeader) {
+              surrogateErrors.push(`${driver}: surrogate artifact carries no field-te-surrogates v1 header`);
             }
           }
 
