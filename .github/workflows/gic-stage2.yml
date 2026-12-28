@@ -18,7 +18,7 @@ jobs:
     env:
       # Documented measurement windows and stage-2 method parameters:
       # - Paper §2.1/2.2: hourly grain covers the full years 2024 and 2025;
-      #   ABK/SOD dB/dt is the hourly maximum of the 1-minute |dB/dt|.
+      #   each station's dB/dt is the hourly maximum of the 1-minute |dB/dt|.
       # - Paper §3.2/§6: studentized Westfall-Young max-T, B = 9999,
       #   shared block resample with block = 24 h, alpha = 0.05 (and the
       #   conservative across-band Bonferroni alpha/3 is printed by the tool).
@@ -27,6 +27,9 @@ jobs:
       # No parameter is defaulted inside field_te_query; every flag is passed here.
       STATION_START: "2024"
       STATION_END: "2025"
+      # Registered INTERMAGNET auroral/sub-auroral stations for the dB/dt pool.
+      # Coordinates and cgm_lat are read from the work register at run time.
+      STAGE2_STATIONS: "ABK SOD CSY LYC HLP UPS"
       OMNI_START: "2024-01-01"
       OMNI_END: "2025-12-31"
       OMNI_DECIMATE_MIN: "60"
@@ -56,7 +59,7 @@ jobs:
           cargo build --release -p omegaflow-harvest \
             --bin intermagnet_dbdt_compiler --bin omni2_compiler
           cargo build --release -p omegaflow-measure --bin field_te_query
-      - name: Compile the three registered series from their public sources
+      - name: Compile the registered station and OMNI series from their public sources
         run: |
           set -euo pipefail
           RUN_DIR="${{ runner.temp }}/gic-stage2"
@@ -64,14 +67,13 @@ jobs:
           curl -sSfL --retry 3 --max-time 120 \
             -o "$RUN_DIR/data/naif0012.tls" \
             https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
-          ./target/release/intermagnet_dbdt_compiler \
-            --station ABK --grain hourly \
-            --start "$STATION_START" --end "$STATION_END" \
-            --out "$RUN_DIR/data/abk_dbdt_1h.bin"
-          ./target/release/intermagnet_dbdt_compiler \
-            --station SOD --grain hourly \
-            --start "$STATION_START" --end "$STATION_END" \
-            --out "$RUN_DIR/data/sod_dbdt_1h.bin"
+          for station in $STAGE2_STATIONS; do
+            lower="${station,,}"
+            ./target/release/intermagnet_dbdt_compiler \
+              --station "$station" --grain hourly \
+              --start "$STATION_START" --end "$STATION_END" \
+              --out "$RUN_DIR/data/${lower}_dbdt_1h.bin"
+          done
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk "$RUN_DIR/data/naif0012.tls" \
@@ -83,18 +85,19 @@ jobs:
           set -euo pipefail
           RUN_DIR="${{ runner.temp }}/gic-stage2"
           export RUN_DIR
-          ABK_SHA=$(sha256sum "$RUN_DIR/data/abk_dbdt_1h.bin" | cut -d' ' -f1)
-          SOD_SHA=$(sha256sum "$RUN_DIR/data/sod_dbdt_1h.bin" | cut -d' ' -f1)
           OMNI_SHA=$(sha256sum "$RUN_DIR/data/omni2_serie_1h.tsv" | cut -d' ' -f1)
           {
             echo "repo_sha $(git rev-parse HEAD)"
             echo "compiler_intermagnet_dbdt_compiler_sha256 $(sha256sum target/release/intermagnet_dbdt_compiler | cut -d' ' -f1)"
             echo "compiler_omni2_compiler_sha256 $(sha256sum target/release/omni2_compiler | cut -d' ' -f1)"
             echo "binary_field_te_query_sha256 $(sha256sum target/release/field_te_query | cut -d' ' -f1)"
-            echo "series_abk_dbdt_1h_sha256 $ABK_SHA"
-            echo "series_sod_dbdt_1h_sha256 $SOD_SHA"
+            for station in $STAGE2_STATIONS; do
+              lower="${station,,}"
+              sha=$(sha256sum "$RUN_DIR/data/${lower}_dbdt_1h.bin" | cut -d' ' -f1)
+              echo "series_${lower}_dbdt_1h_sha256 $sha"
+            done
             echo "series_omni2_serie_1h_sha256 $OMNI_SHA"
-            echo "window_abk_sod ${STATION_START}..${STATION_END}"
+            echo "window_stations ${STATION_START}..${STATION_END} code=${STAGE2_STATIONS}"
             echo "window_omni ${OMNI_START}..${OMNI_END} decimate_min=${OMNI_DECIMATE_MIN}"
             echo "stage2_driver ${STAGE2_DRIVER}"
             echo "stage2_lags ${STAGE2_LAGS}"
@@ -105,8 +108,9 @@ jobs:
             echo "stage2_bin ${STAGE2_BIN}"
             echo "stage2_seasonal ${STAGE2_SEASONAL}"
           } | tee "$RUN_DIR/input-hashes.txt"
-          ABK_SHA="$ABK_SHA" SOD_SHA="$SOD_SHA" OMNI_SHA="$OMNI_SHA" \
+          OMNI_SHA="$OMNI_SHA" \
           python3 - <<'PY'
+          import hashlib
           import os
           import re
           from pathlib import Path
@@ -130,14 +134,29 @@ jobs:
           # its station anchor; fail if a required anchor or row is absent.
           register_text = (repo / "work-register/phi/sources.tsv").read_text()
           register_cgm = {}
+          register_coord = {}
           for block in register_text.split("\n\n"):
               fm = re.search(r"^featureOfInterest station iaga:(\w+)\b", block, re.M)
               cm = re.search(r"^cgm_lat\s+([^\s]+)", block, re.M)
               if fm and cm:
-                  register_cgm[fm.group(1)] = cm.group(1)
+                  register_cgm[fm.group(1).lower()] = cm.group(1)
+              wm = re.search(
+                  r"^featureOfInterest station iaga:(\w+) on earth ([-\d.]+) ([-\d.]+) ([-\d.]+)",
+                  block,
+                  re.M,
+              )
+              if wm:
+                  register_coord[wm.group(1).lower()] = " ".join(wm.group(2, 3, 4))
           for code in ("abk", "aae", "sod"):
               if code not in register_cgm:
                   raise SystemExit(f"cgm_lat measured row for {code} absent from work register")
+          station_codes = os.environ["STAGE2_STATIONS"].split()
+          for code in station_codes:
+              lower = code.lower()
+              if lower not in register_cgm:
+                  raise SystemExit(f"cgm_lat measured row for {lower} absent from work register")
+              if lower not in register_coord:
+                  raise SystemExit(f"coordinate row for {lower} absent from work register")
           for code, value in sorted(register_cgm.items()):
               pat = re.compile(
                   r"featureOfInterest station iaga:" + code + r"\b[^\n]*\n"
@@ -158,11 +177,11 @@ jobs:
               out.append(text[last:])
               text = "".join(out)
 
-          # Stage 2 must use the compiled ABK/SOD series. Removing the hapi_csv
-          # format from the overlay keeps the 154 station identities and cgm_lat
-          # rows while preventing a live weekly X/Y/Z fetch for the 152 stations
-          # without a measured dB/dt series: those stations stay pending and are
-          # named.
+          # Stage 2 must use the compiled station series in STAGE2_STATIONS.
+          # Removing the hapi_csv format from the overlay keeps the 154 station
+          # identities and cgm_lat rows while preventing a live weekly X/Y/Z
+          # fetch for the stations without a compiled dB/dt series: those
+          # stations stay pending and are named.
           text = re.sub(r"(?m)^format hapi_csv\n", "", text)
 
           omni_block = f"""observedProperty istp:bz_gsm omni_imf_bz_gsm_nt nT
@@ -195,9 +214,19 @@ jobs:
           temporalResolution 3600
           license CC-BY-NC-4.0 https://intermagnet.org/data_conditions.html"""
 
-          abk = station_block("ABK", "68.358 18.823 380", register_cgm["abk"], os.environ["ABK_SHA"])
-          sod = station_block("SOD", "67.37 26.63 178", register_cgm["sod"], os.environ["SOD_SHA"])
-          text = text.rstrip("\n") + "\n\n" + "\n\n".join([omni_block, abk, sod]) + "\n"
+          station_blocks = []
+          for station in station_codes:
+              lower = station.lower()
+              sha = hashlib.sha256((run / "data" / f"{lower}_dbdt_1h.bin").read_bytes()).hexdigest()
+              station_blocks.append(
+                  station_block(
+                      station,
+                      register_coord[lower],
+                      register_cgm[lower],
+                      sha,
+                  )
+              )
+          text = text.rstrip("\n") + "\n\n" + "\n\n".join([omni_block, *station_blocks]) + "\n"
           (run / "phi/sources.tsv").write_text(text)
           PY
           sha256sum "$RUN_DIR/phi/sources.tsv" | tee -a "$RUN_DIR/input-hashes.txt"
@@ -219,10 +248,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0,1,2,3,4,5,6,7,8,9,10,11]
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
     env:
       STAGE2_SHARD: ${{ matrix.shard }}
-      STAGE2_SHARDS: "12"
+      STAGE2_SHARDS: "24"
       STAGE2_DRIVER: "omni_imf_bz_gsm_nt"
       STAGE2_LAGS: "0,1"
       STAGE2_SURROGATE: "9999"
