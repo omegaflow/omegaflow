@@ -1,8 +1,9 @@
 name: gic-stage2
 # auto-dispatch: manual — heavy 350 min stage-2 run; run explicitly, not on every compiler change
-# 2026-12-28: station pool expanded 12 -> 91 (22 auroral, 12 sub-auroral, 57 mid-latitude).
-# Every added code has verified 24/24 monthly HAPI availability for 2024-2025; the
-# original 12 remain, and coordinates/cgm_lat are checked against work phi/sources.tsv.
+# 2026-12-28: station pool expanded 12 -> 122 (25 auroral, 17 sub-auroral, 80 mid-latitude).
+# 79 codes have 24/24 non-empty HAPI months in 2024-2025; 31 more have measured partial
+# series (2 to 24 non-empty months, compiler skips void months). Original 12 remain;
+# coordinates/cgm_lat are checked against work phi/sources.tsv. Prepare fetches 4 stations at a time.
 
 concurrency:
   group: ${{ github.workflow }}
@@ -31,10 +32,11 @@ jobs:
       STATION_START: "2024"
       STATION_END: "2025"
       # Registered INTERMAGNET auroral, sub-auroral and mid-latitude stations
-      # for the dB/dt pool. The 79 added codes carry verified 2024-2025
-      # monthly HAPI series (24/24 months); the original 12 are retained.
+      # for the dB/dt pool. 79 codes carry 24/24 non-empty 2024-2025 HAPI
+      # months; 31 added codes carry verified measured partial series (2-24
+      # non-empty months; compiler skips void months). Original 12 retained.
       # Coordinates and cgm_lat are read from the work register at run time.
-      STAGE2_STATIONS: "ABK BLC BRW CBB CMO CSY FCC GDH HRN IQA JCO KIR LYC MAW MCQ NAQ RES SBA SOD THL VNA YKC AIA ARS BRD ESK EYR HLP LER NEW OTT SHU UPS VIC ABG ASC ASP BEL BFO BOU BSL CKI CLF CNB CTA DOU EBR FRD FUR GAN GCK GNG GUA HAD HBK HER HRB HUA HYB IRT IZN JAI KAK KDU KEP KMH KNY KOU LON LRM LVV MAB MMB NGK ORC PAG PIL PPT SBL SFS SJG SPT STT SUA THY TSU TTB TUC VSS WIC WNG"
+      STAGE2_STATIONS: "ABK BLC BRW CBB CMO CSY DED FCC GDH HRN IQA JCO KIR LYC MAW MCQ MEA NAQ RES SBA SOD THL VNA VOS YKC AIA ARS BRD ESK EYR HLP LER NEW NUR NVS OTT PAF SHU SIT STJ UPS VIC ABG API ASC ASP BDV BEL BFO BMT BOU BSL CKI CLF CNB CPL CTA CYG DLT DOU DUR EBR FRD FRN FUR GAN GCK GNG GUA GUI HAD HBK HER HON HRB HUA HYB IPM IRT IZN JAI KAK KDU KEP KHB KIV KMH KNY KOU LON LRM LVV MAB MMB NCK NGK ORC PAG PEG PET PHU PIL PPT PST REU SBL SFS SHE SJG SPT STT SUA TAM TDC THY TSU TTB TUC VAL VSS WIC WNG"
       OMNI_START: "2024-01-01"
       OMNI_END: "2025-12-31"
       OMNI_DECIMATE_MIN: "60"
@@ -72,13 +74,17 @@ jobs:
           curl -sSfL --retry 3 --max-time 120 \
             -o "$RUN_DIR/data/naif0012.tls" \
             https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
-          for station in $STAGE2_STATIONS; do
+          # One compiler per station, each writing its own output file; bounded
+          # concurrency keeps the HAPI fetch light while the station pool grows.
+          export RUN_DIR STATION_START STATION_END
+          printf '%s\n' $STAGE2_STATIONS | xargs -P 4 -n 1 bash -c '
+            station="$1"
             lower="${station,,}"
             ./target/release/intermagnet_dbdt_compiler \
               --station "$station" --grain hourly \
               --start "$STATION_START" --end "$STATION_END" \
               --out "$RUN_DIR/data/${lower}_dbdt_1h.bin"
-          done
+          ' _
           ./target/release/omni2_compiler \
             --source low-res \
             --lsk "$RUN_DIR/data/naif0012.tls" \
