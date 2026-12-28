@@ -35,9 +35,11 @@ pub fn parse_text(text: &str) -> Option<Vec<(i64, f64, f64, f64)>> {
         let Ok(day) = cells[0].parse::<i64>() else {
             continue;
         };
-        let (Some(north), Some(south), Some(avg)) =
-            (parse_f64(cells[1]), parse_f64(cells[2]), parse_f64(cells[3]))
-        else {
+        let (Some(north), Some(south), Some(avg)) = (
+            parse_f64(cells[1]),
+            parse_f64(cells[2]),
+            parse_f64(cells[3]),
+        ) else {
             continue;
         };
         out.push((day, north, south, avg));

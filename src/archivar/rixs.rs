@@ -122,10 +122,7 @@ pub fn parse_spin_text(text: &str) -> Option<SpinBin> {
         ) else {
             continue;
         };
-        if !freq_hz.is_finite()
-            || !bin_width_hz.is_finite()
-            || !val.is_finite()
-            || !err.is_finite()
+        if !freq_hz.is_finite() || !bin_width_hz.is_finite() || !val.is_finite() || !err.is_finite()
         {
             return None;
         }
@@ -328,9 +325,7 @@ pub fn parse_rixc_tsv(text: &str) -> Option<ChargeBin> {
                 oscillators: Vec::new(),
             });
         }
-        if spectra[spectrum_index].momentum != momentum
-            || spectra[spectrum_index].axis != axis
-        {
+        if spectra[spectrum_index].momentum != momentum || spectra[spectrum_index].axis != axis {
             return None;
         }
         spectra[spectrum_index].oscillators.push(SpinOscillator {

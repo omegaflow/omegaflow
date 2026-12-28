@@ -440,7 +440,7 @@ pub(crate) fn classic_fixture() -> Vec<u8> {
         out.extend_from_slice(&v.to_be_bytes());
     }
     fn pad4(out: &mut Vec<u8>) {
-        while out.len() % 4 != 0 {
+        while !out.len().is_multiple_of(4) {
             out.push(0);
         }
     }
@@ -543,7 +543,7 @@ pub(crate) fn classic_fixture() -> Vec<u8> {
     }
     let header_len = out.len();
     let pad_to = |out: &mut Vec<u8>| {
-        while (header_len + out.len()) % 4 != 0 {
+        while !(header_len + out.len()).is_multiple_of(4) {
             out.push(0);
         }
     };

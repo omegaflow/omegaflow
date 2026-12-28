@@ -312,14 +312,12 @@ fn main() {
             println!("GIC: no bytes at {gic_arg} — the relation stays pending");
             std::process::exit(0);
         };
-        match fmi::parse_gic_raw(
-            &gic_bytes,
-            GicGrain::Minute.bucket_s(),
-            GicGrain::Minute,
-        ) {
+        match fmi::parse_gic_raw(&gic_bytes, GicGrain::Minute.bucket_s(), GicGrain::Minute) {
             Some((r, _)) => r,
             None => {
-                println!("GIC: raw bytes carry no measured GIC records — the relation stays pending");
+                println!(
+                    "GIC: raw bytes carry no measured GIC records — the relation stays pending"
+                );
                 std::process::exit(0);
             }
         }
@@ -327,7 +325,9 @@ fn main() {
         match fmi::parse_gic_grain_path(std::path::Path::new(gic_arg), GicGrain::Minute) {
             Some((r, _)) => r,
             None => {
-                println!("GIC: raw man_ascii data unreadable or void at {gic_arg} — the relation stays pending");
+                println!(
+                    "GIC: raw man_ascii data unreadable or void at {gic_arg} — the relation stays pending"
+                );
                 std::process::exit(0);
             }
         }

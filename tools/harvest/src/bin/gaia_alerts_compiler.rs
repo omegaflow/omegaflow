@@ -213,7 +213,9 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("gaia_alerts: the CSV roundtrip does not read back — the asset stays unwritten");
+            eprintln!(
+                "gaia_alerts: the CSV roundtrip does not read back — the asset stays unwritten"
+            );
             return;
         }
     }

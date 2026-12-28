@@ -34,7 +34,9 @@ pub fn declared_fields(names: &[String], tau: f64) -> Vec<FieldConfig> {
 
 fn words_of(payload: &[u8]) -> Vec<u64> {
     payload
-        .chunks_exact(6)
+        .as_chunks::<6>()
+        .0
+        .iter()
         .map(|c| {
             let mut w = 0u64;
             for &b in c {
@@ -137,7 +139,11 @@ fn parse_tsv(text: &str) -> Option<Vec<(f64, f64, u32)>> {
 
 pub fn parse_raw(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     if let Ok(text) = std::str::from_utf8(bytes)
-        && (text.starts_with('#') || text.lines().next().is_some_and(|l| l.contains('\t') || l.contains(',')))
+        && (text.starts_with('#')
+            || text
+                .lines()
+                .next()
+                .is_some_and(|l| l.contains('\t') || l.contains(',')))
     {
         return parse_tsv(text);
     }

@@ -188,8 +188,12 @@ mod tests {
     #[test]
     fn run_keeps_the_raw_ionex_bytes_and_parses_the_measured_tec() {
         let mut body = String::new();
-        body.push_str("     1                                                      START OF TEC MAP\n");
-        body.push_str("  2024     1     1     1     0     0                        EPOCH OF CURRENT MAP\n");
+        body.push_str(
+            "     1                                                      START OF TEC MAP\n",
+        );
+        body.push_str(
+            "  2024     1     1     1     0     0                        EPOCH OF CURRENT MAP\n",
+        );
         for lat in [87.5f64, 85.0] {
             body.push_str(&format!(
                 "  {lat:>6.1}{:>6.1}{:>6.1}{:>6.1}{:>6.1}                            LAT/LON1/LON2/DLON/H\n",
@@ -197,7 +201,9 @@ mod tests {
             ));
             body.push_str("   10   10\n");
         }
-        body.push_str("     1                                                      END OF TEC MAP\n");
+        body.push_str(
+            "     1                                                      END OF TEC MAP\n",
+        );
         let raw = body.into_bytes();
         let out = std::env::temp_dir().join(format!(
             "ionex_compiler_raw_test_{}.INX",

@@ -36,8 +36,9 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         None => fetch_raw(&url, None, &[]).ok_or_else(|| format!("{url}: fetch void"))?,
     };
-    let records = parse_opensensemap_text(&body, &lsk)
-        .ok_or_else(|| format!("{url}: no temperature measurement left the raw JSON (0 honored)"))?;
+    let records = parse_opensensemap_text(&body, &lsk).ok_or_else(|| {
+        format!("{url}: no temperature measurement left the raw JSON (0 honored)")
+    })?;
     if let Some(parent) = std::path::Path::new(&out).parent() {
         if !parent.as_os_str().is_empty() {
             let _ = std::fs::create_dir_all(parent);
@@ -106,8 +107,7 @@ mod tests {
         let records = parse_opensensemap_text(body, &lsk).expect("raw detail parses");
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].val, 16.20);
-        let expect =
-            omegaflow::archivar::parse_iso_tdb("2026-09-23T17:25:09.195Z", &lsk).unwrap();
+        let expect = omegaflow::archivar::parse_iso_tdb("2026-09-23T17:25:09.195Z", &lsk).unwrap();
         assert!((records[0].t - expect).abs() < 1e-9);
     }
 

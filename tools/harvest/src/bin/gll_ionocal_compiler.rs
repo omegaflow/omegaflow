@@ -123,7 +123,10 @@ fn main() {
         None => "sources/pds-rings.seti.org/galileo_ionocal".to_string(),
     };
     let dir = arg_value(&args, "--dir");
-    if std::path::Path::new(&out_dir).extension().is_some_and(|e| e == "bin") {
+    if std::path::Path::new(&out_dir)
+        .extension()
+        .is_some_and(|e| e == "bin")
+    {
         eprintln!("{out_dir}: a .bin package is refused; each raw IONCAL text file stays raw");
         std::process::exit(1);
     }

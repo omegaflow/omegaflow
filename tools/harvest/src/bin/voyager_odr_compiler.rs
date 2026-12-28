@@ -1,7 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::voyager_odr::{
-    RECORD_BYTES, parse_odr, parse_series_year, split_records,
-};
+use omegaflow::archivar::voyager_odr::{RECORD_BYTES, parse_odr, parse_series_year, split_records};
 use omegaflow::cdn::keep_local;
 
 const NETLOC: &str = "pds-ppi.igpp.ucla.edu";
@@ -131,7 +129,10 @@ fn run_index(args: &[String]) {
         };
         let (complete, trailing) = split_records(bytes.len());
         if complete == 0 {
-            eprintln!("{name}: {} byte(s) shorter than one ODR record", bytes.len());
+            eprintln!(
+                "{name}: {} byte(s) shorter than one ODR record",
+                bytes.len()
+            );
             std::process::exit(1);
         }
         trailing_total += trailing;

@@ -306,7 +306,8 @@ fn main() {
             plx_nonfinite += 1;
         } else if plx <= 0.0 {
             plx_nonpositive += 1;
-        } else if parse_star_tsv(format!("{header}\n{line}\n").as_bytes()).is_none_or(|v| v.is_empty())
+        } else if parse_star_tsv(format!("{header}\n{line}\n").as_bytes())
+            .is_none_or(|v| v.is_empty())
         {
             other_skip += 1;
         } else {

@@ -30,8 +30,7 @@ pub fn write_tsv(records: &[SsusiAuroraRecord]) -> Option<String> {
     let mut out = String::from(HEADER);
     out.push('\n');
     for r in records {
-        if !r.t_unix.is_finite() || !r.power_north_gw.is_finite() || !r.power_south_gw.is_finite()
-        {
+        if !r.t_unix.is_finite() || !r.power_north_gw.is_finite() || !r.power_south_gw.is_finite() {
             return None;
         }
         out.push_str(&format!(
@@ -124,7 +123,10 @@ mod tests {
 
     #[test]
     fn roundtrip_holds_for_the_compiler_layout() {
-        let records = vec![record(1_767_225_600.0, 12.5, 3.25), record(1_767_225_660.0, 14.0, 4.0)];
+        let records = vec![
+            record(1_767_225_600.0, 12.5, 3.25),
+            record(1_767_225_660.0, 14.0, 4.0),
+        ];
         let text = write_tsv(&records).unwrap();
         let parsed = parse_tsv(text.as_bytes()).expect("tsv parses");
         assert_eq!(parsed.len(), 2);

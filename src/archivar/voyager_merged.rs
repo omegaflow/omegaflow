@@ -173,10 +173,7 @@ mod tests {
         let lsk = crate::archivar::embedded_lsk().unwrap();
         let unix = (ymd_to_days(1990, 1, 1).unwrap() as f64) * 86400.0;
         let tdb = lsk.unix_to_tdb(unix).unwrap();
-        let speed = rows
-            .iter()
-            .find(|r| r.2 == COMP_SPEED_KM_S)
-            .expect("speed");
+        let speed = rows.iter().find(|r| r.2 == COMP_SPEED_KM_S).expect("speed");
         assert!((speed.0 - tdb).abs() < 1e-6);
         assert!((speed.1 - 386.5).abs() < 0.01);
         assert!(parse_series(b"XXXX").is_none());

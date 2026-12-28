@@ -233,7 +233,9 @@ fn main() {
         }
     };
     let Some(lsk) = embedded_lsk() else {
-        eprintln!("ztf_anomaly_probe: the embedded leap-second table is void — the scan stays void");
+        eprintln!(
+            "ztf_anomaly_probe: the embedded leap-second table is void — the scan stays void"
+        );
         return;
     };
     let curves = curves_from_csv(&text, &lsk);

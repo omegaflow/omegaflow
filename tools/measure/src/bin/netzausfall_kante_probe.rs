@@ -213,7 +213,9 @@ struct OutageStats {
 
 fn load_outages(path: &str) -> Option<(Vec<Event>, OutageStats)> {
     let bytes = std::fs::read(path).ok()?;
-    let recs = std::str::from_utf8(&bytes).ok().and_then(geo::parse_geo_records_tsv)?;
+    let recs = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(geo::parse_geo_records_tsv)?;
     let mut stats = OutageStats {
         records: recs.len(),
         duration_recs: 0,
@@ -283,16 +285,12 @@ fn geo_daily(recs: &[geo::GeoRec]) -> BTreeMap<i64, f64> {
 }
 
 fn load_image_daily(path: &str) -> Option<BTreeMap<i64, f64>> {
-    let (_, recs) = fmi::parse_image_path(
-        std::path::Path::new(path),
-        fmi::IMAGE_SAMPLE_RATE_S,
-    )?;
+    let (_, recs) = fmi::parse_image_path(std::path::Path::new(path), fmi::IMAGE_SAMPLE_RATE_S)?;
     Some(geo_daily(&recs))
 }
 
 fn load_gic_daily(path: &str) -> Option<BTreeMap<i64, f64>> {
-    let (recs, _) =
-        fmi::parse_gic_grain_path(std::path::Path::new(path), GicGrain::Hour)?;
+    let (recs, _) = fmi::parse_gic_grain_path(std::path::Path::new(path), GicGrain::Hour)?;
     Some(geo_daily(&recs))
 }
 
@@ -470,10 +468,7 @@ fn main() {
         arg_after(&args, "--nur"),
         "outage_kante/fmi_image_mag_nur.iaga",
     );
-    let fmi_path = omegaflow::or_temp(
-        arg_after(&args, "--fmi"),
-        "outage_kante/fmi_gic_man_ascii",
-    );
+    let fmi_path = omegaflow::or_temp(arg_after(&args, "--fmi"), "outage_kante/fmi_gic_man_ascii");
 
     let Some((events, stats)) = load_outages(&outage_path) else {
         eprintln!("{outage_path}: grid_outage_event bin reads void — the edge stays unmeasured");

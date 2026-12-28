@@ -412,11 +412,18 @@ fn write_asset(records: &[DrifterRecord], out_path: &str) -> Result<usize, Strin
             || !(-90.0..=90.0).contains(&r.lat)
             || !(-180.0..=180.0).contains(&r.lon)
         {
-            return Err("a record carries an implausible position or clock — the TSV stays unwritten".to_string());
+            return Err(
+                "a record carries an implausible position or clock — the TSV stays unwritten"
+                    .to_string(),
+            );
         }
         let sst = match r.sst {
             Some(v) if v.is_finite() && v > 0.0 => format!("{v:.17e}"),
-            Some(_) => return Err("a SST is not finite or not positive — the TSV stays unwritten".to_string()),
+            Some(_) => {
+                return Err(
+                    "a SST is not finite or not positive — the TSV stays unwritten".to_string(),
+                );
+            }
             None => String::new(),
         };
         out.push_str(&format!(

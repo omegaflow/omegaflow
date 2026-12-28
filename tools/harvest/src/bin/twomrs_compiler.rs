@@ -1,7 +1,7 @@
 use omegaflow::archivar::membrane::MAX_SAMPLES;
 use omegaflow::cdn::keep_local;
 use omegaflow::json::{JsonVal, parse_json};
-use omegaflow::twomrs::{record, TwomrsRow};
+use omegaflow::twomrs::{TwomrsRow, record};
 use std::process::Command;
 
 const ROOT: &str = "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync";

@@ -1,7 +1,5 @@
 use omegaflow::cdn::keep_local;
-use omegaflow::goes_abi::{
-    self, CALIB_GSICS_PENDING, calib_name, parse_granule, parse_gsics_txt,
-};
+use omegaflow::goes_abi::{self, CALIB_GSICS_PENDING, calib_name, parse_granule, parse_gsics_txt};
 use std::process::Command;
 
 const CDN_TAG: &str = "noaa-goes19.s3.amazonaws.com";

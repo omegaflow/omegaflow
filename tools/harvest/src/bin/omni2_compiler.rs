@@ -469,7 +469,10 @@ fn main() {
     let text = match write_tsv(&raw) {
         Some(t) => t,
         None => {
-            eprintln!("{}: TSV write returned void — the asset stays unwritten", out);
+            eprintln!(
+                "{}: TSV write returned void — the asset stays unwritten",
+                out
+            );
             std::process::exit(1);
         }
     };

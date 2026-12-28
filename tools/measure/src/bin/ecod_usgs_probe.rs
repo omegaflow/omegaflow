@@ -172,7 +172,9 @@ fn quantile(sorted: &[f64], p: f64) -> Option<f64> {
 
 fn load_events(path: &str, lsk: &omegaflow::archivar::lsk::LeapSeconds) -> Option<Vec<Event>> {
     let bytes = std::fs::read(path).ok()?;
-    let recs = std::str::from_utf8(&bytes).ok().and_then(geo::parse_geo_records_tsv)?;
+    let recs = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(geo::parse_geo_records_tsv)?;
     let mut groups: HashMap<(u64, u64, u64), (f64, f64, f64)> = HashMap::new();
     for r in &recs {
         let key = (r.t.to_bits(), r.lat.to_bits(), r.lon.to_bits());

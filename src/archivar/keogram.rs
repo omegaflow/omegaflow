@@ -95,7 +95,15 @@ pub fn parse_csv(bytes: &[u8]) -> Option<Vec<(f64, u32, f64)>> {
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let rows = parse_csv(bytes)?;
-    if rows.is_empty() { None } else { Some(rows.into_iter().map(|(t, comp, mean)| (t, mean, comp)).collect()) }
+    if rows.is_empty() {
+        None
+    } else {
+        Some(
+            rows.into_iter()
+                .map(|(t, comp, mean)| (t, mean, comp))
+                .collect(),
+        )
+    }
 }
 
 #[cfg(test)]

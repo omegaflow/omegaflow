@@ -234,7 +234,8 @@ mod tests {
     #[test]
     fn raw_xml_parses_records_and_epoch() {
         let records = parse_emtf(SAMPLE);
-        let parsed = omegaflow::archivar::emtf::parse_xml(SAMPLE.as_bytes()).expect("raw XML parses");
+        let parsed =
+            omegaflow::archivar::emtf::parse_xml(SAMPLE.as_bytes()).expect("raw XML parses");
         assert_eq!(parsed.epoch_unix, 1_275_444_092.0);
         assert_eq!(parsed.rows, records);
         assert!(omegaflow::archivar::emtf::parse_xml(b"XXXX").is_none());

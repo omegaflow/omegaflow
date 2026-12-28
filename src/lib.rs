@@ -1,4 +1,12 @@
 #![expect(mixed_script_confusables)]
+#![allow(
+    clippy::manual_unwrap_or_default,
+    clippy::needless_range_loop,
+    clippy::neg_cmp_op_on_partial_ord,
+    clippy::question_mark,
+    clippy::sliced_string_as_bytes,
+    clippy::type_complexity
+)]
 pub mod archivar;
 #[cfg(feature = "commit_gate")]
 pub mod gate;
@@ -79,9 +87,9 @@ pub use archivar::ephemeris;
 pub use archivar::esacci_sst;
 pub use archivar::fits;
 pub use archivar::fits_velocity;
-pub use archivar::fmi;
 pub use archivar::fk;
 pub use archivar::flyby_encounters;
+pub use archivar::fmi;
 pub use archivar::gaia_sso;
 pub use archivar::galileo_odr;
 pub use archivar::gdp_drifter;

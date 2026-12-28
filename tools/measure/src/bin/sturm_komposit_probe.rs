@@ -533,7 +533,10 @@ fn main() {
 
     let ecod_path = path("--ecod", ECOD_PATH);
     if let Some(bytes) = read(&ecod_path) {
-        if let Some(recs) = std::str::from_utf8(&bytes).ok().and_then(geo::parse_geo_records_tsv) {
+        if let Some(recs) = std::str::from_utf8(&bytes)
+            .ok()
+            .and_then(geo::parse_geo_records_tsv)
+        {
             let mut uniq: BTreeMap<(i64, i64, i64), [Option<f64>; 3]> = BTreeMap::new();
             for r in &recs {
                 let key = (

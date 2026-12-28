@@ -56,8 +56,7 @@ fn main() {
 
 fn run(spectra_path: &str, equilibrium_path: &str, out_path: &str) -> Result<(), String> {
     let sb = std::fs::read(spectra_path).map_err(|e| format!("spectra {spectra_path}: {e}"))?;
-    let spectra =
-        parse_jwst_source(&sb).ok_or("jwst_spectra: no CSV/FITS spectra contract")?;
+    let spectra = parse_jwst_source(&sb).ok_or("jwst_spectra: no CSV/FITS spectra contract")?;
     let eb = std::fs::read(equilibrium_path)
         .map_err(|e| format!("equilibrium {equilibrium_path}: {e}"))?;
     let equilibrium = parse_equilibrium_bin(&eb).ok_or("jwst_equilibrium.bin: no JWE1 contract")?;

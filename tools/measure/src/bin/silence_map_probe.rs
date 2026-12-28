@@ -162,7 +162,12 @@ fn bandwidths(points: &[[f64; 3]], cell: f64) -> Option<[f64; 3]> {
 fn load_catalog(bytes: &[u8]) -> Option<Catalog> {
     let parsed = parse_star_tsv(bytes)?;
     let records = std::str::from_utf8(bytes)
-        .map(|t| t.lines().filter(|l| !l.trim().is_empty()).count().saturating_sub(1))
+        .map(|t| {
+            t.lines()
+                .filter(|l| !l.trim().is_empty())
+                .count()
+                .saturating_sub(1)
+        })
         .unwrap_or(parsed.len());
     let points: Vec<[f64; 3]> = parsed
         .iter()

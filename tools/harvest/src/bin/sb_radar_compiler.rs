@@ -65,11 +65,7 @@ fn parse_epoch_utc(stamp: &str) -> Option<f64> {
     Some(days as f64 * 86400.0 + hour as f64 * 3600.0 + minute as f64 * 60.0 + second)
 }
 
-fn delay_record(
-    cells: &[JsonVal],
-    fields: &[String],
-    lsk: &LeapSeconds,
-) -> Option<(f64, f64)> {
+fn delay_record(cells: &[JsonVal], fields: &[String], lsk: &LeapSeconds) -> Option<(f64, f64)> {
     let units = cell_at(cells, fields, "units").and_then(scalar_text)?;
     if units != "us" {
         return None;
@@ -282,11 +278,13 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert!((rows[0].1 - 103.183685).abs() < 1e-9);
 
-        let absent = r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","","us"]]}"#;
+        let absent =
+            r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","","us"]]}"#;
         let (fields, cells) = first_row(absent);
         assert!(delay_record(&cells, &fields, &lsk).is_none());
 
-        let nonpositive = r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","-3.0","us"]]}"#;
+        let nonpositive =
+            r#"{"fields":["epoch","value","units"],"data":[["2003-05-27 09:18:00","-3.0","us"]]}"#;
         let (fields, cells) = first_row(nonpositive);
         assert!(delay_record(&cells, &fields, &lsk).is_none());
     }

@@ -58,7 +58,10 @@ mod tests {
     fn raw_csv_roundtrip() {
         let text = "tdb,value,component\n10,2.5e-9,0\n20,3.0e-9,2\n";
         let parsed = parse_csv(text.as_bytes()).expect("raw CSV parses");
-        assert_eq!(parsed, vec![(10.0, 2.5e-9, COMP_94), (20.0, 3.0e-9, COMP_171)]);
+        assert_eq!(
+            parsed,
+            vec![(10.0, 2.5e-9, COMP_94), (20.0, 3.0e-9, COMP_171)]
+        );
     }
 
     #[test]

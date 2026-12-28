@@ -149,7 +149,9 @@ fn to_records(file: &PcnFile) -> Vec<[f64; FIELDS]> {
 
 fn emit(text: &str, out: &str, source: &str) {
     let Some(file) = parse_pcn(text) else {
-        eprintln!("{source}: IAGA-2002 PCN text parses void — the raw file stays unwritten (0 honored)");
+        eprintln!(
+            "{source}: IAGA-2002 PCN text parses void — the raw file stays unwritten (0 honored)"
+        );
         std::process::exit(1);
     };
     let mut records = to_records(&file);
@@ -202,7 +204,10 @@ fn emit(text: &str, out: &str, source: &str) {
     );
     match omegaflow::archivar::pcn::parse_series(text) {
         Some(parsed) if parsed.len() == records.len() => {
-            eprintln!("  raw parse: {} records read, identical count", parsed.len());
+            eprintln!(
+                "  raw parse: {} records read, identical count",
+                parsed.len()
+            );
         }
         _ => {
             eprintln!("  raw parse void — the raw file stays unverified");

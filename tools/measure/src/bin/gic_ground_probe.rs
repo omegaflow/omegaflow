@@ -240,17 +240,18 @@ fn main() {
             .unwrap_or(1),
     };
 
-    let Some((_, nur_recs)) = fmi::parse_image_path(
-        std::path::Path::new(&nur_path),
-        fmi::IMAGE_SAMPLE_RATE_S,
-    ) else {
+    let Some((_, nur_recs)) =
+        fmi::parse_image_path(std::path::Path::new(&nur_path), fmi::IMAGE_SAMPLE_RATE_S)
+    else {
         eprintln!("NUR raw IMAGE data unreadable or parses void at {nur_path} — no measurement");
         std::process::exit(1);
     };
     let Some((gic_recs, _)) =
         fmi::parse_gic_grain_path(std::path::Path::new(&gic_path), GicGrain::Minute)
     else {
-        eprintln!("GIC raw man_ascii data unreadable or parses void at {gic_path} — no measurement");
+        eprintln!(
+            "GIC raw man_ascii data unreadable or parses void at {gic_path} — no measurement"
+        );
         std::process::exit(1);
     };
 

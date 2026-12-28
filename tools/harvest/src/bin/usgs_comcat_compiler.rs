@@ -166,7 +166,6 @@ fn harvest_window(start_day: i64, end_day: i64, results: &Mutex<Vec<(i64, i64, u
     }
 }
 
-
 fn main() {
     omegaflow::archivar::cdn::require_ci();
     let args: Vec<String> = std::env::args().skip(1).collect();

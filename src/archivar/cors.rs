@@ -179,7 +179,11 @@ pub fn parse_rinex_records(
         }
         RinexFileType::Unknown => return None,
     }
-    if records.is_empty() { None } else { Some(records) }
+    if records.is_empty() {
+        None
+    } else {
+        Some(records)
+    }
 }
 
 pub fn parse_series(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
@@ -267,7 +271,27 @@ mod tests {
 
     #[test]
     fn foreign_or_empty_rinex_is_void() {
-        assert!(parse_rinex_records(b"X", &crate::lsk::LeapSeconds { delta_t_a: 0.0, deltas: vec![] }, None).is_none());
-        assert!(parse_rinex_records(b"", &crate::lsk::LeapSeconds { delta_t_a: 0.0, deltas: vec![] }, None).is_none());
+        assert!(
+            parse_rinex_records(
+                b"X",
+                &crate::lsk::LeapSeconds {
+                    delta_t_a: 0.0,
+                    deltas: vec![]
+                },
+                None
+            )
+            .is_none()
+        );
+        assert!(
+            parse_rinex_records(
+                b"",
+                &crate::lsk::LeapSeconds {
+                    delta_t_a: 0.0,
+                    deltas: vec![]
+                },
+                None
+            )
+            .is_none()
+        );
     }
 }

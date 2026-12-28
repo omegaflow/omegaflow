@@ -861,7 +861,9 @@ pub fn run(key: &str, args: &[String], out_path: &str, netloc: &str, ci_mode: bo
         None => spec.cols.len() as u32,
     };
     let Some(text) = write_tsv(&recs) else {
-        eprintln!("hapi_emit: archive {key}: records carry no finite value — the TSV stays unwritten");
+        eprintln!(
+            "hapi_emit: archive {key}: records carry no finite value — the TSV stays unwritten"
+        );
         std::process::exit(1);
     };
     if let Err(e) = std::fs::write(out_path, &text) {

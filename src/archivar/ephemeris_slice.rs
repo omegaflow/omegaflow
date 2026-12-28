@@ -577,7 +577,11 @@ fn crop_type2_or_3(slice: &Slice, start_et: f64, end_et: f64) -> Option<Slice> {
         && (len - 4).is_multiple_of(record)
         && slice.words[len - 2] as usize == record
         && slice.words[len - 1] as usize == (len - 4) / record;
-    let count = if has_trailer { (len - 4) / record } else { len / record };
+    let count = if has_trailer {
+        (len - 4) / record
+    } else {
+        len / record
+    };
     if count == 0 || count * record > len {
         return None;
     }
@@ -1001,9 +1005,7 @@ mod tests {
             let base = index * 6;
             words[base + 1] = value;
         }
-        words.extend_from_slice(&[
-            1.0, 1.0, 2451545.0, 0.0, 10.0, 6.0, 3.0,
-        ]);
+        words.extend_from_slice(&[1.0, 1.0, 2451545.0, 0.0, 10.0, 6.0, 3.0]);
         let slice = Slice {
             target: 9,
             center: 0,

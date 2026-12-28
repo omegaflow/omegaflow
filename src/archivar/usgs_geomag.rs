@@ -109,10 +109,10 @@ pub fn parse_json_text(text: &str) -> Option<Vec<(f64, f64, u32)>> {
     let mut out = Vec::new();
     for (element, vals) in series {
         for (i, t) in times.iter().enumerate() {
-            if let Some(Some(v)) = vals.get(i) {
-                if v.is_finite() {
-                    out.push((*t, *v, element));
-                }
+            if let Some(Some(v)) = vals.get(i)
+                && v.is_finite()
+            {
+                out.push((*t, *v, element));
             }
         }
     }
@@ -143,7 +143,10 @@ mod tests {
     #[test]
     fn a_zero_is_a_real_measurement() {
         let text = r#"{"times":["2020-01-01T00:00:00Z"],"values":[{"metadata":{"element":"E-N"},"values":[0.0]}]}"#;
-        assert_eq!(parse_json_text(text), Some(vec![(1_577_836_800.0, 0.0, COMP_E_N)]));
+        assert_eq!(
+            parse_json_text(text),
+            Some(vec![(1_577_836_800.0, 0.0, COMP_E_N)])
+        );
     }
 
     #[test]

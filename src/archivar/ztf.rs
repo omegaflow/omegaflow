@@ -222,7 +222,11 @@ ZTF18aaaaaag,3,58001.5,58001.1,15.4,0.03,0,zr,210.5,30.25,1.0\n\
 ZTF18bbbbbbb,1,58000.5,58000.1,,0.03,0,zi,211.0,31.0,1.0\n";
         let lsk = lsk();
         let curves = curves_from_csv(text, &lsk);
-        assert_eq!(curves.len(), 2, "one g and one r curve; duplicate HJD collapses and missing mag is skipped");
+        assert_eq!(
+            curves.len(),
+            2,
+            "one g and one r curve; duplicate HJD collapses and missing mag is skipped"
+        );
         let (freq, width) = band_freq_width("zg").unwrap();
         let g = curves
             .iter()

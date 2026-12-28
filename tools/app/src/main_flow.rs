@@ -2823,8 +2823,8 @@ pub fn main_flow() {
                             || lower_url.ends_with(".2c")
                             || lower_url.ends_with(".2c/content"))
                     {
-                        let is_label = lower_url.ends_with(".2cl")
-                            || lower_url.ends_with(".2cl/content");
+                        let is_label =
+                            lower_url.ends_with(".2cl") || lower_url.ends_with(".2cl/content");
                         let marker = if is_label { ".2cl" } else { ".2c" };
                         let idx = match lower_url.find(marker) {
                             Some(i) => i,
@@ -2839,29 +2839,35 @@ pub fn main_flow() {
                             format!("{}.2CL{}", &url[..idx], &url[idx + 3..])
                         };
                         let (label_owned, dat_owned) = if is_label {
-                            (bytes.clone(), match fetch_raw_bytes(&pair_url) {
-                                Some(b) => b,
-                                None => {
-                                    eprintln!(
-                                        "{} {}: data fetch void ({}) — retry in ttl/PHI·2ⁿ",
-                                        fmt, url, pair_url
-                                    );
-                                    let _ = ftx.send(empty(false));
-                                    return;
-                                }
-                            })
+                            (
+                                bytes.clone(),
+                                match fetch_raw_bytes(&pair_url) {
+                                    Some(b) => b,
+                                    None => {
+                                        eprintln!(
+                                            "{} {}: data fetch void ({}) — retry in ttl/PHI·2ⁿ",
+                                            fmt, url, pair_url
+                                        );
+                                        let _ = ftx.send(empty(false));
+                                        return;
+                                    }
+                                },
+                            )
                         } else {
-                            (match fetch_raw_bytes(&pair_url) {
-                                Some(b) => b,
-                                None => {
-                                    eprintln!(
-                                        "{} {}: label fetch void ({}) — retry in ttl/PHI·2ⁿ",
-                                        fmt, url, pair_url
-                                    );
-                                    let _ = ftx.send(empty(false));
-                                    return;
-                                }
-                            }, bytes.clone())
+                            (
+                                match fetch_raw_bytes(&pair_url) {
+                                    Some(b) => b,
+                                    None => {
+                                        eprintln!(
+                                            "{} {}: label fetch void ({}) — retry in ttl/PHI·2ⁿ",
+                                            fmt, url, pair_url
+                                        );
+                                        let _ = ftx.send(empty(false));
+                                        return;
+                                    }
+                                },
+                                bytes.clone(),
+                            )
                         };
                         let label_text = match std::str::from_utf8(&label_owned) {
                             Ok(t) => t,
@@ -2874,11 +2880,7 @@ pub fn main_flow() {
                                 return;
                             }
                         };
-                        let data_url = if is_label {
-                            pair_url
-                        } else {
-                            url.clone()
-                        };
+                        let data_url = if is_label { pair_url } else { url.clone() };
                         let table = match omegaflow::archivar::pds4_binary::parse_raw(
                             &dat_owned, label_text,
                         ) {
@@ -2906,8 +2908,7 @@ pub fn main_flow() {
                                 return;
                             }
                         }
-                    } else if fmt == "pds3_ring_occ" && lower_url.ends_with(".dat")
-                    {
+                    } else if fmt == "pds3_ring_occ" && lower_url.ends_with(".dat") {
                         let label_url = format!("{}.LBL", &url[..url.len() - 4]);
                         let label_bytes = match fetch_raw_bytes(&label_url) {
                             Some(b) => b,
@@ -2931,8 +2932,9 @@ pub fn main_flow() {
                                 return;
                             }
                         };
-                        match omegaflow::archivar::pds3_ring_occ::parse_series_raw(&bytes, label_text)
-                        {
+                        match omegaflow::archivar::pds3_ring_occ::parse_series_raw(
+                            &bytes, label_text,
+                        ) {
                             Some(recs) => {
                                 let rows: Vec<omegaflow::archivar::extract::SeriesRow> = recs
                                     .into_iter()
@@ -2942,7 +2944,8 @@ pub fn main_flow() {
                                             value,
                                             comp,
                                             freq: omegaflow::archivar::spectral::SPECTRAL_NO_BAND,
-                                            bin_width: omegaflow::archivar::spectral::SPECTRAL_NO_BAND,
+                                            bin_width:
+                                                omegaflow::archivar::spectral::SPECTRAL_NO_BAND,
                                         }
                                     })
                                     .collect();

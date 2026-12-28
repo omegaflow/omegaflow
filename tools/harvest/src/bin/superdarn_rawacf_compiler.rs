@@ -108,13 +108,19 @@ fn main() {
     let bytes = match decompress_if_needed(&raw) {
         Some(b) => b,
         None => {
-            eprintln!("superdarn rawacf: {} carries no DMap body — pending", source);
+            eprintln!(
+                "superdarn rawacf: {} carries no DMap body — pending",
+                source
+            );
             std::process::exit(1);
         }
     };
     let blocks = parse_blocks(&bytes);
     if blocks.is_empty() {
-        eprintln!("superdarn rawacf: {} carries no DMap record — pending", source);
+        eprintln!(
+            "superdarn rawacf: {} carries no DMap record — pending",
+            source
+        );
         std::process::exit(1);
     }
     eprintln!(

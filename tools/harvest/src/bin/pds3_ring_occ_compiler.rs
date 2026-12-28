@@ -166,7 +166,9 @@ fn main() {
         eprintln!("no raw ring-occultation pair verified — nothing written (0 honored)");
         std::process::exit(1);
     }
-    eprintln!("{verified} raw PDS3 ring-occultation pair(s) verified — no compiled derivative written ({NETLOC})");
+    eprintln!(
+        "{verified} raw PDS3 ring-occultation pair(s) verified — no compiled derivative written ({NETLOC})"
+    );
 }
 
 #[cfg(test)]

@@ -166,9 +166,7 @@ fn main() {
         std::process::exit(1);
     }
     let Some(text) = write_tsv(&records) else {
-        eprintln!(
-            "agrav: a held record is not finite — the TSV stays unwritten"
-        );
+        eprintln!("agrav: a held record is not finite — the TSV stays unwritten");
         std::process::exit(1);
     };
     let Some(rows) = to_rows(&records) else {

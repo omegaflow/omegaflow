@@ -1139,7 +1139,9 @@ mod tests {
         assert!(parse_csv(b"X").is_none());
         assert!(parse_csv(b"GED1abc").is_none());
         assert!(parse_csv(b"NRS1").is_none());
-        assert!(parse_csv(b"delta_time,lat,lon,elev,rh98,beam,quality,anchor_tdb\n1,2\n").is_none());
+        assert!(
+            parse_csv(b"delta_time,lat,lon,elev,rh98,beam,quality,anchor_tdb\n1,2\n").is_none()
+        );
     }
 
     #[test]

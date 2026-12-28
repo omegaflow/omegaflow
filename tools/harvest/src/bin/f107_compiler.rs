@@ -1,4 +1,4 @@
-use omegaflow::archivar::f107::{parse_text, SFU_PER_WM2_HZ};
+use omegaflow::archivar::f107::{SFU_PER_WM2_HZ, parse_text};
 use omegaflow::archivar::fetch_raw;
 use omegaflow::cdn::keep_local;
 use omegaflow::lsk::days_from_civil;

@@ -70,11 +70,9 @@ fn build_present_standins(bytes: &[u8], refused: &mut usize) -> Vec<u8> {
     out.push('\n');
     for line in lines {
         let cells: Vec<&str> = line.split(delim).map(str::trim).collect();
-        let cell_f64 = |i: usize| -> Option<f64> {
-            cells.get(i).and_then(|s| s.parse::<f64>().ok())
-        };
-        let (Some(ra), Some(dec), Some(plx)) =
-            (cell_f64(i_ra), cell_f64(i_dec), cell_f64(i_plx))
+        let cell_f64 =
+            |i: usize| -> Option<f64> { cells.get(i).and_then(|s| s.parse::<f64>().ok()) };
+        let (Some(ra), Some(dec), Some(plx)) = (cell_f64(i_ra), cell_f64(i_dec), cell_f64(i_plx))
         else {
             *refused += 1;
             continue;

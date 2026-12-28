@@ -51,7 +51,9 @@ fn run_site(input: &str, out: &str, bytes: &[u8], ci_mode: bool) -> Result<(), S
         })
         .collect();
     if named.is_empty() {
-        return Err(format!("{input}: no finite site row — the raw source stays unwritten"));
+        return Err(format!(
+            "{input}: no finite site row — the raw source stays unwritten"
+        ));
     }
     write_out(out, bytes)?;
     let parsed = vmf3::parse_site(bytes)

@@ -90,8 +90,7 @@ fn run(args: &[String]) -> Result<(), String> {
             "{out}: no records from {files} file(s) — the bin stays unwritten (0 honored)"
         ));
     }
-    let buf = write_tsv(&records)
-        .ok_or_else(|| format!("{out}: TSV write returned void"))?;
+    let buf = write_tsv(&records).ok_or_else(|| format!("{out}: TSV write returned void"))?;
     std::fs::write(&out, &buf).map_err(|e| format!("write {out}: {e}"))?;
     let read = std::fs::read(&out).map_err(|e| format!("read {out}: {e}"))?;
     if read != buf.as_bytes() {

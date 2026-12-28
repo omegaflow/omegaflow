@@ -559,7 +559,10 @@ fn parse_optional_sigma(cell: Option<&str>) -> Option<Option<f64>> {
 
 pub fn parse_star_tsv(bytes: &[u8]) -> Option<Vec<StarRec>> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
     let header = lines.next()?;
     let delim = if header.contains('\t') { '\t' } else { ',' };
     let cols: Vec<&str> = header.split(delim).map(str::trim).collect();
@@ -601,7 +604,16 @@ pub fn parse_star_tsv(bytes: &[u8]) -> Option<Vec<StarRec>> {
             Some(v) => v,
             None => continue,
         };
-        let (Some(ra), Some(dec), Some(pm_ra), Some(pm_de), Some(plx), Some(mag), Some(color), Some(rv)) = (
+        let (
+            Some(ra),
+            Some(dec),
+            Some(pm_ra),
+            Some(pm_de),
+            Some(plx),
+            Some(mag),
+            Some(color),
+            Some(rv),
+        ) = (
             num(i_ra),
             num(i_dec),
             num(i_pm_ra),
@@ -610,7 +622,8 @@ pub fn parse_star_tsv(bytes: &[u8]) -> Option<Vec<StarRec>> {
             num(i_mag),
             num(i_color),
             num(i_rv),
-        ) else {
+        )
+        else {
             continue;
         };
         if plx <= 0.0 {
@@ -1174,9 +1187,10 @@ fn parse_lightcurve_csv(text: &str) -> Vec<CurveStar> {
         {
             continue;
         }
-        let group = match groups.iter_mut().find(|g| {
-            g.ra_deg == ra && g.dec_deg == dec && g.plx_mas == plx
-        }) {
+        let group = match groups
+            .iter_mut()
+            .find(|g| g.ra_deg == ra && g.dec_deg == dec && g.plx_mas == plx)
+        {
             Some(g) => g,
             None => {
                 groups.push(Group {
@@ -1199,13 +1213,7 @@ fn parse_lightcurve_csv(text: &str) -> Vec<CurveStar> {
         let samples = g.samples;
         let mut stars = Vec::new();
         push_curve_star(
-            &mut stars,
-            g.ra_deg,
-            g.dec_deg,
-            g.plx_mas,
-            0.0,
-            0.0,
-            samples,
+            &mut stars, g.ra_deg, g.dec_deg, g.plx_mas, 0.0, 0.0, samples,
         );
         out.append(&mut stars);
     }

@@ -115,10 +115,7 @@ fn main() {
                 i += 1;
             }
             "--radius" => {
-                radius = args
-                    .get(i + 1)
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(0.02);
+                radius = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(0.02);
                 i += 1;
             }
             "--catalog" => {
@@ -139,10 +136,7 @@ fn main() {
                 i += 1;
             }
             "--sleep-ms" => {
-                sleep_ms = args
-                    .get(i + 1)
-                    .and_then(|s| s.parse().ok())
-                    .unwrap_or(250);
+                sleep_ms = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(250);
                 i += 1;
             }
             _ => {
@@ -222,7 +216,9 @@ fn main() {
     let combined = format!("{header}\n{raw_rows}");
     let curves = curves_from_csv(&combined, &lsk);
     if curves.is_empty() {
-        eprintln!("raw CSV carries no measurable ZTF curve — the asset stays unwritten (0 honored)");
+        eprintln!(
+            "raw CSV carries no measurable ZTF curve — the asset stays unwritten (0 honored)"
+        );
         return;
     }
     let total_samples: usize = curves.iter().map(|c| c.samples.len()).sum();
@@ -263,10 +259,8 @@ ZTF18aaaaaag,2,58001.5,58001.1,15.4,0.03,0,zr,210.5,30.25,1.0\n";
 
     #[test]
     fn catalog_positions_read_measured_star_tsv() {
-        let path = std::env::temp_dir().join(format!(
-            "omegaflow_ztf_catalog_{}.tsv",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("omegaflow_ztf_catalog_{}.tsv", std::process::id()));
         let tsv = "ra_deg\tdec_deg\tpm_ra_masyr\tpm_de_masyr\tplx_mas\tmag\tflux\tcolor_index\trv_m_s\tsigma_plx_mas\tsigma_pm_ra_masyr\tsigma_pm_de_masyr\n\
 266.4051\t-28.9362\t0\t0\t1.0\t12.0\t1.0\t0.8\t0\t\t\t\n";
         std::fs::write(&path, tsv).unwrap();

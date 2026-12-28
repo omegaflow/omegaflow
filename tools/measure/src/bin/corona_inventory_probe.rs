@@ -130,7 +130,10 @@ fn main() {
             continue;
         };
         let records = if magic == b"EVL1" {
-            match std::fs::read(&path).ok().and_then(|b| omegaflow::archivar::eve::parse_tsv(&b)) {
+            match std::fs::read(&path)
+                .ok()
+                .and_then(|b| omegaflow::archivar::eve::parse_tsv(&b))
+            {
                 Some(r) => r,
                 None => Vec::new(),
             }

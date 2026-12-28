@@ -41,10 +41,7 @@ pub fn write_tsv(records: &[RrlRecord]) -> Option<String> {
         if !record_valid(r) {
             return None;
         }
-        out.push_str(&format!(
-            "{}\t{}\t{}",
-            r.source_id, r.ra_deg, r.dec_deg
-        ));
+        out.push_str(&format!("{}\t{}\t{}", r.source_id, r.ra_deg, r.dec_deg));
         for v in [r.g_mag, r.parallax_mas, r.bp_rp] {
             match v {
                 Some(x) => out.push_str(&format!("\t{x}")),

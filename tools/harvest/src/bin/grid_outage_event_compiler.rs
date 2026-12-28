@@ -325,8 +325,8 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     records.sort_by(|a, b| a.t.total_cmp(&b.t));
 
-    let text = write_geo_records_tsv(&records)
-        .ok_or_else(|| format!("{out}: TSV write returned void"))?;
+    let text =
+        write_geo_records_tsv(&records).ok_or_else(|| format!("{out}: TSV write returned void"))?;
     if let Some(parent) = Path::new(&out).parent()
         && !parent.as_os_str().is_empty()
     {

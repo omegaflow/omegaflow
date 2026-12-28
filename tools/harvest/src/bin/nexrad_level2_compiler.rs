@@ -263,7 +263,8 @@ fn main() {
 
     let write_result = (|| -> Result<(), String> {
         if let Some(parent) = std::path::Path::new(&out_path).parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("create {} void: {e}", parent.display()))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("create {} void: {e}", parent.display()))?;
         }
         std::fs::write(&out_path, &bytes).map_err(|e| format!("write {out_path}: {e}"))
     })();

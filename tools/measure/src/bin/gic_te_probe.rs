@@ -251,9 +251,7 @@ fn main() {
             }
         }
     }
-    let Some((gic_recs, gic_stats)) =
-        fmi::parse_gic_grain_path(gic_source, GicGrain::Hour)
-    else {
+    let Some((gic_recs, gic_stats)) = fmi::parse_gic_grain_path(gic_source, GicGrain::Hour) else {
         eprintln!("{gic_path}: raw GIC parses void — no measurement");
         std::process::exit(1);
     };

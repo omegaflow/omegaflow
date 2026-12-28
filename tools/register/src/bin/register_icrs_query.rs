@@ -158,10 +158,8 @@ const SWPC_KP_URL: &str = "https://services.swpc.noaa.gov/products/noaa-planetar
 const MOLA_MEGDR_URL: &str = "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img";
 const PLANETARY_SURFACE_NAIF_ID: i32 = 4;
 const EGM96_URL: &str = "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc";
-const EGM96_SHA256: &str =
-    "5247a9e9c316dd2c8f8fd491d53be0e163cb5cb3676b021754240cc9e44cb43b";
-const MOLA_MEGDR_SHA256: &str =
-    "25f16fb7aaf857898dcf98bc4f841341a24f8b9f7e98453ca083bc45d897ca2c";
+const EGM96_SHA256: &str = "5247a9e9c316dd2c8f8fd491d53be0e163cb5cb3676b021754240cc9e44cb43b";
+const MOLA_MEGDR_SHA256: &str = "25f16fb7aaf857898dcf98bc4f841341a24f8b9f7e98453ca083bc45d897ca2c";
 
 fn parse_worldline(
     root: &Map<String, Value>,

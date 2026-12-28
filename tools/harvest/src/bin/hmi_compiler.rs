@@ -194,7 +194,9 @@ fn write_hmi(
     }
     let text = write_tsv(records).ok_or("TSV write returned void")?;
     if parse_tsv(text.as_bytes()).as_deref() != Some(records.as_slice()) {
-        return Err(format!("{out_path}: roundtrip differs — the asset stays unwritten"));
+        return Err(format!(
+            "{out_path}: roundtrip differs — the asset stays unwritten"
+        ));
     }
     std::fs::write(out_path, &text).map_err(|e| format!("write {out_path} returned void: {e}"))?;
     eprintln!(

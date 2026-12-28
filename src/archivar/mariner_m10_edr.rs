@@ -1,5 +1,5 @@
-use crate::archivar::text_table;
 use crate::archivar::FieldConfig;
+use crate::archivar::text_table;
 
 pub const UNIT: &str = "relative";
 

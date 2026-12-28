@@ -124,7 +124,9 @@ mod tests {
     #[test]
     fn a_foreign_or_truncated_table_is_void() {
         assert!(parse_series(b"XXXX").is_none());
-        assert!(parse_series(b"epoch_tdb\tjaxa_gpm_ku_echo_power_w\n1400\tnot_a_number\n").is_none());
+        assert!(
+            parse_series(b"epoch_tdb\tjaxa_gpm_ku_echo_power_w\n1400\tnot_a_number\n").is_none()
+        );
     }
 
     #[test]

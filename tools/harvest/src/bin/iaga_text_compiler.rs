@@ -1,6 +1,4 @@
-use omegaflow::archivar::geo::{
-    GeoRec, parse_geo_records_tsv, write_geo_records_tsv,
-};
+use omegaflow::archivar::geo::{GeoRec, parse_geo_records_tsv, write_geo_records_tsv};
 use omegaflow::archivar::iaga::{parse_text, to_geo_rows};
 use omegaflow::archivar::membrane::embedded_lsk;
 use omegaflow::archivar::quaoar_occlt::{zip_entries, zip_extract};

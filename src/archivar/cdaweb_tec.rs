@@ -133,13 +133,15 @@ mod tests {
 
     #[test]
     fn an_absent_value_is_never_a_fabricated_zero() {
-        assert!(write_tsv(&[CdawebTecRecord {
-            lat: f64::NAN,
-            lon: 1.0,
-            tec_tecu: 1.0,
-            t_unix: 100.0,
-        }])
-        .is_none());
+        assert!(
+            write_tsv(&[CdawebTecRecord {
+                lat: f64::NAN,
+                lon: 1.0,
+                tec_tecu: 1.0,
+                t_unix: 100.0,
+            }])
+            .is_none()
+        );
     }
 
     #[test]

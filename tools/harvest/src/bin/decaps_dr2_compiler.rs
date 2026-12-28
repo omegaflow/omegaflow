@@ -707,7 +707,7 @@ fn compile(args: &[String]) -> Result<(), String> {
         None => {
             return Err(format!(
                 "{out_path}: the standard table stays unparsed — the asset stays unwritten"
-            ))
+            ));
         }
     };
     if parsed_rows.len() as u64 != census.rows {

@@ -46,7 +46,9 @@ fn main() {
         std::process::exit(1);
     };
     let Some(records) = parse_zip_with(&archive, &lsk) else {
-        eprintln!("kyoto pressure: raw zip carries no readable data/*.txt pressure rows (0 honored)");
+        eprintln!(
+            "kyoto pressure: raw zip carries no readable data/*.txt pressure rows (0 honored)"
+        );
         std::process::exit(1);
     };
     if let Some(parent) = std::path::Path::new(&out).parent() {

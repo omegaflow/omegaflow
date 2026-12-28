@@ -1,7 +1,7 @@
 use omegaflow::archivar::asset_path::compiled;
 use omegaflow::archivar::embedded_lsk;
-use omegaflow::archivar::sorce_ascii;
 use omegaflow::archivar::series_tsv;
+use omegaflow::archivar::sorce_ascii;
 use omegaflow::inflate::inflate_stream;
 use std::env;
 use std::fs::File;
@@ -397,10 +397,14 @@ fn run(args: &[String]) -> Result<(), String> {
         ));
     }
     let Some(text) = series_tsv::write_triples(&records) else {
-        return Err(format!("{out}: a record is not finite — the TSV stays unwritten"));
+        return Err(format!(
+            "{out}: a record is not finite — the TSV stays unwritten"
+        ));
     };
     if sorce_ascii::parse_series(&text).as_deref() != Some(records.as_slice()) {
-        return Err(format!("{out}: roundtrip parse void — the TSV stays unverified"));
+        return Err(format!(
+            "{out}: roundtrip parse void — the TSV stays unverified"
+        ));
     }
     std::fs::write(&out, &text).map_err(|e| format!("{out}: write void ({e})"))?;
     eprintln!(

@@ -108,7 +108,8 @@ fn collect_inputs(args: &[String]) -> Result<Vec<(Catalog, String)>, String> {
             "--stars" => {
                 let Some(path) = args.get(i + 1) else {
                     return Err(
-                        "--stars <dr3_stars.tsv>: the star table path is never silent — refused".into(),
+                        "--stars <dr3_stars.tsv>: the star table path is never silent — refused"
+                            .into(),
                     );
                 };
                 inputs.push((Catalog::Stars, path.clone()));

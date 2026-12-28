@@ -168,7 +168,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let sp = args.iter().any(|a| a == "--sp");
     let out = match arg_value(args, "--out").or_else(|| arg_value(args, "--out-bin")) {
         Some(v) if v.ends_with(".bin") => {
-            return Err(format!("{v}: a .bin derivative is refused; keep the raw tar"))
+            return Err(format!(
+                "{v}: a .bin derivative is refused; keep the raw tar"
+            ));
         }
         Some(v) => v,
         None => "mariner_rst.tar".to_string(),

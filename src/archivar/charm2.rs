@@ -111,10 +111,7 @@ pub fn parse_crossmatch_tsv(body: &str) -> Option<Vec<Charm2Gaia>> {
                 continue;
             }
             let dist = chord2(cand.cra, cand.cdec, cand.gra, cand.gdec);
-            let mag = match cand.gmag {
-                Some(v) => v,
-                None => f64::INFINITY,
-            };
+            let mag = cand.gmag.unwrap_or(f64::INFINITY);
             let better = match best {
                 None => true,
                 Some((bd, bm, _)) => dist < bd || (dist == bd && mag < bm),

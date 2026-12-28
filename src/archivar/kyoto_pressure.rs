@@ -100,10 +100,7 @@ pub fn parse_pressure(text: &str) -> Vec<(f64, f64)> {
     samples
 }
 
-pub fn parse_zip_with(
-    archive: &[u8],
-    lsk: &crate::lsk::LeapSeconds,
-) -> Option<Vec<GeoRec>> {
+pub fn parse_zip_with(archive: &[u8], lsk: &crate::lsk::LeapSeconds) -> Option<Vec<GeoRec>> {
     let entries = zip_entries(archive)?;
     let members: Vec<&ZipEntry> = entries
         .iter()

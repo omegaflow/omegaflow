@@ -170,9 +170,7 @@ pub fn parse_raw_with_stride(bytes: &[u8], stride: usize) -> Result<HadisstScan,
         && matches!(dim_names[1].as_str(), "lat" | "latitude")
         && matches!(dim_names[2].as_str(), "lon" | "longitude");
     if !matched {
-        return Err(format!(
-            "sst dims {dim_names:?} are not {expected:?}"
-        ));
+        return Err(format!("sst dims {dim_names:?} are not {expected:?}"));
     }
     let (nt, nlat, nlon) = (shape[0], shape[1], shape[2]);
     let time_var = file
@@ -285,7 +283,7 @@ pub(crate) fn classic_fixture() -> Vec<u8> {
         out.extend_from_slice(&v.to_be_bytes());
     }
     fn pad4(out: &mut Vec<u8>) {
-        while out.len() % 4 != 0 {
+        while !out.len().is_multiple_of(4) {
             out.push(0);
         }
     }
@@ -318,8 +316,14 @@ pub(crate) fn classic_fixture() -> Vec<u8> {
     }
 
     let time_data: Vec<u8> = [0.0f64].iter().flat_map(|v| v.to_be_bytes()).collect();
-    let lat_data: Vec<u8> = [10.0f64, 20.0].iter().flat_map(|v| v.to_be_bytes()).collect();
-    let lon_data: Vec<u8> = [30.0f64, 40.0].iter().flat_map(|v| v.to_be_bytes()).collect();
+    let lat_data: Vec<u8> = [10.0f64, 20.0]
+        .iter()
+        .flat_map(|v| v.to_be_bytes())
+        .collect();
+    let lon_data: Vec<u8> = [30.0f64, 40.0]
+        .iter()
+        .flat_map(|v| v.to_be_bytes())
+        .collect();
     let sst_data: Vec<u8> = [28.4f32, -1e30f32, -1.8f32, 99.0f32]
         .iter()
         .flat_map(|v| v.to_be_bytes())
@@ -376,7 +380,7 @@ pub(crate) fn classic_fixture() -> Vec<u8> {
     }
     let header_len = out.len();
     let pad_to = |out: &mut Vec<u8>| {
-        while (header_len + out.len()) % 4 != 0 {
+        while !(header_len + out.len()).is_multiple_of(4) {
             out.push(0);
         }
     };
@@ -405,7 +409,10 @@ mod tests {
         assert_eq!(recs[1].lon, 30.0);
         assert!((recs[1].val - (-1.8)).abs() < 1e-4);
         assert_eq!(recs[0].comp, COMP_HADISST);
-        assert_eq!(recs[0].t, days_from_civil(1870, 1, 1).unwrap() as f64 * 86400.0);
+        assert_eq!(
+            recs[0].t,
+            days_from_civil(1870, 1, 1).unwrap() as f64 * 86400.0
+        );
         assert!(parse_raw(b"ESS1\0\0\0\0").is_none());
     }
 

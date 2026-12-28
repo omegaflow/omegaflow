@@ -1,7 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::geo::{
-    COMP_HFR_U, GeoRec, parse_geo_records_tsv, write_geo_records_tsv,
-};
+use omegaflow::archivar::geo::{COMP_HFR_U, GeoRec, parse_geo_records_tsv, write_geo_records_tsv};
 use omegaflow::archivar::{embedded_lsk, emodnet_hfr};
 use omegaflow::cdn::keep_local;
 

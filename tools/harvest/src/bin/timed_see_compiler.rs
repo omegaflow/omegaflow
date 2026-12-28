@@ -49,8 +49,11 @@ fn read_source(source: &str) -> Result<Vec<u8>, String> {
 }
 
 fn source_version(text: &str) -> Option<String> {
-    text.lines()
-        .find_map(|line| line.trim().strip_prefix("; Version:").map(|v| v.trim().to_string()))
+    text.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("; Version:")
+            .map(|v| v.trim().to_string())
+    })
 }
 
 fn run(args: &[String]) -> Result<(), String> {
@@ -86,7 +89,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let bytes = read_source(&source)?;
     let text = String::from_utf8_lossy(&bytes);
     let Some(records) = timed_see::parse_series(&text) else {
-        return Err(format!("{source}: no records — the raw file stays unwritten"));
+        return Err(format!(
+            "{source}: no records — the raw file stays unwritten"
+        ));
     };
     let rows = text
         .lines()

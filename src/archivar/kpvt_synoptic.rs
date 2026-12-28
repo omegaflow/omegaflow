@@ -57,21 +57,19 @@ pub fn parse_epoch(text: &str) -> Option<(i64, f64)> {
         return None;
     }
     let days = days_from_civil(year, month, day)?;
-    let seconds = match clock {
-        Some(t) => {
-            let mut it = t.split(':');
-            let hh: f64 = it.next()?.parse().ok()?;
-            let mm: f64 = it.next()?.parse().ok()?;
-            let ss: f64 = it.next()?.parse().ok()?;
-            if !(0.0..24.0).contains(&hh) || !(0.0..60.0).contains(&mm) {
-                return None;
-            }
-            if !(0.0..=60.0).contains(&ss) {
-                return None;
-            }
-            hh * 3600.0 + mm * 60.0 + ss
+    let seconds = {
+        let t = clock?;
+        let mut it = t.split(':');
+        let hh: f64 = it.next()?.parse().ok()?;
+        let mm: f64 = it.next()?.parse().ok()?;
+        let ss: f64 = it.next()?.parse().ok()?;
+        if !(0.0..24.0).contains(&hh) || !(0.0..60.0).contains(&mm) {
+            return None;
         }
-        None => return None,
+        if !(0.0..=60.0).contains(&ss) {
+            return None;
+        }
+        hh * 3600.0 + mm * 60.0 + ss
     };
     Some((days, seconds))
 }
@@ -102,17 +100,15 @@ pub fn parse_raw_with(
     lsk: &LeapSeconds,
     epoch: Option<(i64, f64)>,
 ) -> Result<KpvtScan, String> {
-    let (header, _) = FitsHeader::parse(bytes, 0).ok_or_else(|| "FITS header parses void".to_string())?;
+    let (header, _) =
+        FitsHeader::parse(bytes, 0).ok_or_else(|| "FITS header parses void".to_string())?;
     let (img, _) = FitsImage::parse(bytes, 0)
         .ok_or_else(|| "FITS image parses void (truncated or unsupported BITPIX)".to_string())?;
     let (cols, rows) = (img.dims[0], img.dims[1]);
     if img.bitpix != 16 {
         return Err(format!("BITPIX {}, expected 16", img.bitpix));
     }
-    let bscale = match header.f64("BSCALE") {
-        Some(v) => v,
-        None => 1.0,
-    };
+    let bscale = header.f64("BSCALE").unwrap_or(1.0);
     let bzero = header
         .f64("BZERO")
         .ok_or_else(|| "BZERO absent — the KPVT map carries BSCALE/BZERO".to_string())?;
@@ -121,9 +117,7 @@ pub fn parse_raw_with(
         .map(|b| b as f64 * bscale + bzero)
         .filter(|b| b.is_finite());
     let Some((day, day_seconds)) = map_day(&header, epoch) else {
-        return Err(
-            "header carries neither DATE nor T_OBS — pass --epoch YYYY-MM-DD".to_string(),
-        );
+        return Err("header carries neither DATE nor T_OBS — pass --epoch YYYY-MM-DD".to_string());
     };
     let unix = day as f64 * SECONDS_PER_DAY + day_seconds;
     let tdb = lsk
@@ -207,7 +201,7 @@ mod tests {
             out.push_str(&card("DATE", &format!("'{d}'")));
         }
         out.push_str(&card("END", ""));
-        while out.len() % 2880 != 0 {
+        while !out.len().is_multiple_of(2880) {
             out.push(' ');
         }
         let mut bytes = out.into_bytes();
@@ -225,7 +219,10 @@ mod tests {
         );
         assert_eq!(
             parse_epoch("1966-05-19T07:49:49"),
-            Some((days_from_civil(1966, 5, 19).unwrap(), 7.0 * 3600.0 + 49.0 * 60.0 + 49.0))
+            Some((
+                days_from_civil(1966, 5, 19).unwrap(),
+                7.0 * 3600.0 + 49.0 * 60.0 + 49.0
+            ))
         );
         assert_eq!(parse_epoch("nonsense"), None);
     }

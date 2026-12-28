@@ -232,10 +232,7 @@ fn parse_frames(
 }
 
 fn write_fodg(frames: &[Binned], az_bins: usize, el_bins: usize) -> Option<String> {
-    let raw: Vec<(f64, Vec<f32>)> = frames
-        .iter()
-        .map(|f| (f.epoch, f.cells.clone()))
-        .collect();
+    let raw: Vec<(f64, Vec<f32>)> = frames.iter().map(|f| (f.epoch, f.cells.clone())).collect();
     omegaflow::archivar::themis_asi::write_fodg_tsv(az_bins, el_bins, &raw)
 }
 

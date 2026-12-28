@@ -68,7 +68,11 @@ fn main() {
     println!("compiler {COMPILER}");
     println!("sha256 {}", omegaflow::archivar::sha256::sha256_hex(&bytes));
     println!("format {FORMAT}");
-    eprintln!("{out}: {} rows, raw tar.gz ({} B)", table.rows.len(), bytes.len());
+    eprintln!(
+        "{out}: {} rows, raw tar.gz ({} B)",
+        table.rows.len(),
+        bytes.len()
+    );
     if has_flag(&args, "--ci-mode") && !omegaflow::cdn::keep_local(NETLOC, &out) {
         std::process::exit(1);
     }

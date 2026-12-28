@@ -345,7 +345,10 @@ fn main() {
         );
         return;
     };
-    let goes_records = match std::str::from_utf8(&goes_bytes).ok().and_then(goes::parse_tsv) {
+    let goes_records = match std::str::from_utf8(&goes_bytes)
+        .ok()
+        .and_then(goes::parse_tsv)
+    {
         Some(r) => r,
         None => {
             println!("goes_xrs.tsv carries no GXS1 contract — the channel stays unmeasured");

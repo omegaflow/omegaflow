@@ -31,7 +31,9 @@ fn run(
     let mut gaia_color = Vec::new();
     let sb = std::fs::read(stars_path).map_err(|e| format!("stars {stars_path}: {e}"))?;
     let Some(records) = parse_star_tsv(&sb) else {
-        return Err(format!("stars {stars_path}: no measured star TSV header/columns"));
+        return Err(format!(
+            "stars {stars_path}: no measured star TSV header/columns"
+        ));
     };
     for rec in records {
         gaia_ra.push(rec.ra_deg);

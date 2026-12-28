@@ -93,7 +93,8 @@ mod tests {
 
     #[test]
     fn raw_amda_csv_carries_ey_and_ez() {
-        let text = "time,bi,ey,ez\n2020-06-15T00:00:00Z,0,2.5,-1.5\n2020-06-15T00:00:10Z,0,-1e31,-3.0\n";
+        let text =
+            "time,bi,ey,ez\n2020-06-15T00:00:00Z,0,2.5,-1.5\n2020-06-15T00:00:10Z,0,-1e31,-3.0\n";
         let rows = parse_csv(text).expect("raw CSV parses");
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0].2, COMP_EY);

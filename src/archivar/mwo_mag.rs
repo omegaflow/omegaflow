@@ -1,6 +1,4 @@
-use crate::archivar::geo::{
-    COMP_MWO_DP_VLOS, COMP_MWO_MP_BLOS, GeoRec,
-};
+use crate::archivar::geo::{COMP_MWO_DP_VLOS, COMP_MWO_MP_BLOS, GeoRec};
 use crate::fits::{FitsHeader, FitsImage};
 use crate::lsk::{LeapSeconds, days_from_civil};
 
@@ -151,21 +149,19 @@ pub fn parse_epoch(text: &str) -> Option<(i64, f64)> {
         return None;
     };
     let days = days_from_civil(year, month, day)?;
-    let seconds = match clock {
-        Some(t) => {
-            let mut it = t.split(':');
-            let hh: f64 = it.next()?.parse().ok()?;
-            let mm: f64 = it.next()?.parse().ok()?;
-            let ss: f64 = it.next()?.parse().ok()?;
-            if !(0.0..24.0).contains(&hh) || !(0.0..60.0).contains(&mm) {
-                return None;
-            }
-            if !(0.0..=60.0).contains(&ss) {
-                return None;
-            }
-            hh * 3600.0 + mm * 60.0 + ss
+    let seconds = {
+        let t = clock?;
+        let mut it = t.split(':');
+        let hh: f64 = it.next()?.parse().ok()?;
+        let mm: f64 = it.next()?.parse().ok()?;
+        let ss: f64 = it.next()?.parse().ok()?;
+        if !(0.0..24.0).contains(&hh) || !(0.0..60.0).contains(&mm) {
+            return None;
         }
-        None => return None,
+        if !(0.0..=60.0).contains(&ss) {
+            return None;
+        }
+        hh * 3600.0 + mm * 60.0 + ss
     };
     Some((days, seconds))
 }
@@ -235,10 +231,7 @@ pub fn parse_raw_with(
             kind.default_bunit()
         ));
     };
-    let bscale = match header.f64("BSCALE") {
-        Some(v) => v,
-        None => 1.0,
-    };
+    let bscale = header.f64("BSCALE").unwrap_or(1.0);
     let bzero = header
         .f64("BZERO")
         .ok_or_else(|| "BZERO absent — the MWO magnetogram carries BSCALE/BZERO".to_string())?;
@@ -264,16 +257,19 @@ pub fn parse_raw_with(
         .ok_or_else(|| "B0 absent — the magnetogram needs the solar B angle".to_string())?;
     let cenlon = match header.f64("CENLON") {
         Some(v) => v,
-        None => match cenlon_override {
-            Some(v) => v,
-            None => {
-                return Err("CENLON absent — pass --cenlon <degrees>; the longitude frame stays undefined".to_string());
+        None => {
+            match cenlon_override {
+                Some(v) => v,
+                None => {
+                    return Err("CENLON absent — pass --cenlon <degrees>; the longitude frame stays undefined".to_string());
+                }
             }
-        },
+        }
     };
     let Some((day, day_seconds)) = map_time(&header, epoch) else {
         return Err(
-            "DATE-OBS/TAVG-UT absent or unreadable — pass --epoch YYYY-MM-DD[THH:MM:SS]".to_string(),
+            "DATE-OBS/TAVG-UT absent or unreadable — pass --epoch YYYY-MM-DD[THH:MM:SS]"
+                .to_string(),
         );
     };
     let unix = day as f64 * SECONDS_PER_DAY + day_seconds;
@@ -371,7 +367,7 @@ mod tests {
         out.push_str(&card("B0", "-0.054857"));
         out.push_str(&card("CENLON", "314.4551"));
         out.push_str(&card("END", ""));
-        while out.len() % 2880 != 0 {
+        while !out.len().is_multiple_of(2880) {
             out.push(' ');
         }
         let mut bytes = out.into_bytes();

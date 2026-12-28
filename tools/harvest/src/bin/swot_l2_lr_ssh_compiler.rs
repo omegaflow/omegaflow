@@ -845,10 +845,7 @@ fn harvest_granule(g: &Granule, lsk: &LeapSeconds) -> Vec<[f64; REC_FIELDS]> {
 fn encode_csv(recs: &[[f64; REC_FIELDS]]) -> Vec<u8> {
     let mut out = String::from("t,lat,lon,ssha,anchor_tdb\n");
     for r in recs {
-        out.push_str(&format!(
-            "{},{},{},{},{}\n",
-            r[0], r[1], r[2], r[3], r[4]
-        ));
+        out.push_str(&format!("{},{},{},{},{}\n", r[0], r[1], r[2], r[3], r[4]));
     }
     out.into_bytes()
 }

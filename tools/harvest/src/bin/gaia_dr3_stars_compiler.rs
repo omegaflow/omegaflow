@@ -432,10 +432,7 @@ fn encode_star(
     })
 }
 
-fn star_record_from_row(
-    cells: &[JsonVal],
-    columns: &[(String, usize)],
-) -> Option<StarRec> {
+fn star_record_from_row(cells: &[JsonVal], columns: &[(String, usize)]) -> Option<StarRec> {
     let get = |key: &str| -> Option<f64> {
         columns
             .iter()
@@ -845,7 +842,9 @@ fn main() {
     let rv_map = match crossmatch_rv(&tap, &hips, poll_timeout_s) {
         Some(m) => m,
         None => {
-            eprintln!("bright-star Gaia radial-velocity crossmatch returned void — no table written");
+            eprintln!(
+                "bright-star Gaia radial-velocity crossmatch returned void — no table written"
+            );
             std::process::exit(1);
         }
     };

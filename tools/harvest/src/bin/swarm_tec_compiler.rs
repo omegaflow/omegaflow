@@ -56,7 +56,9 @@ fn probe(path: &str) {
 
 fn emit(bytes: &[u8], label: &str) {
     let Some(records) = parse_raw(bytes) else {
-        eprintln!("{label}: raw source carries no measured TEC record — nothing written (0 honored)");
+        eprintln!(
+            "{label}: raw source carries no measured TEC record — nothing written (0 honored)"
+        );
         std::process::exit(1);
     };
     if records.is_empty() {

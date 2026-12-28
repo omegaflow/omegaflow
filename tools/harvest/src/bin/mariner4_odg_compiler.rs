@@ -172,7 +172,9 @@ fn run(args: &[String]) -> Result<(), String> {
         ));
     }
     let Some(text) = series_tsv::write_triples(&rows) else {
-        return Err(format!("{out}: a value is non-finite — the TSV stays unwritten"));
+        return Err(format!(
+            "{out}: a value is non-finite — the TSV stays unwritten"
+        ));
     };
     if mariner4_odg::parse_series(&text).as_deref() != Some(rows.as_slice()) {
         return Err(format!("{out}: roundtrip parse void"));

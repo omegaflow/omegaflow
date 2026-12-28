@@ -486,8 +486,7 @@ mod tests {
             profile: vec![7u16; FRAME_H],
         }];
         let text = write_csv(&frames);
-        let parsed =
-            omegaflow::themis_asi::parse_text(text.as_bytes()).expect("raw CSV parses");
+        let parsed = omegaflow::themis_asi::parse_text(text.as_bytes()).expect("raw CSV parses");
         assert_eq!(parsed.len(), FRAME_H);
         assert_eq!(parsed[0], (1715320800.0, 7.0, 0));
     }

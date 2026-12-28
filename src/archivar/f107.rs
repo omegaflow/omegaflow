@@ -59,7 +59,7 @@ pub fn parse_text(text: &str) -> Option<Vec<(i64, f64)>> {
         }
         out.push((day, sfu / SFU_PER_WM2_HZ));
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.sort_by_key(|a| a.0);
     out.dedup_by(|a, b| a.0 == b.0);
     if out.is_empty() { None } else { Some(out) }
 }

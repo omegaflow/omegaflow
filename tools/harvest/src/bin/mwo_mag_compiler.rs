@@ -113,7 +113,11 @@ fn main() {
         scan.blanked,
         scan.outside,
         scan.unreadable,
-        if scan.bunit_absent { ", BUNIT absent" } else { "" }
+        if scan.bunit_absent {
+            ", BUNIT absent"
+        } else {
+            ""
+        }
     );
     if ci_mode && !keep_local(NETLOC, &out) {
         std::process::exit(1);

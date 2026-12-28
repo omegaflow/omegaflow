@@ -631,9 +631,7 @@ pub fn parse_jades_fits(
     let mut line_row_of: HashMap<String, usize> = HashMap::new();
     for r in 0..line.n_rows {
         if let Some(uid) = line.cell_str(bytes, r, line_uid_c) {
-            line_row_of
-                .entry(jades_clean_id(uid))
-                .or_insert(r);
+            line_row_of.entry(jades_clean_id(uid)).or_insert(r);
         }
     }
     let mut seen: HashSet<String> = HashSet::new();
@@ -802,7 +800,9 @@ mod tests {
     fn jwst_csv_refuses_malformed_and_non_finite_rows() {
         assert!(parse_jwst_csv("").is_none());
         assert!(parse_jwst_csv("JWS2\n").is_none());
-        assert!(parse_jwst_csv(&format!("{JWST_CSV_HEADER}\nobs,host,1,2,3,4,5,1,6,7\n")).is_none());
+        assert!(
+            parse_jwst_csv(&format!("{JWST_CSV_HEADER}\nobs,host,1,2,3,4,5,1,6,7\n")).is_none()
+        );
         let mut s = spec("WASP-39", "obs");
         s.bins = vec![(2.5e14, 1.0e13, f64::NAN)];
         assert!(write_jwst_csv(&[s]).is_none());
@@ -849,7 +849,7 @@ mod tests {
     }
 
     fn pad_fits(mut bytes: Vec<u8>) -> Vec<u8> {
-        while bytes.len() % 2880 != 0 {
+        while !bytes.len().is_multiple_of(2880) {
             bytes.push(b' ');
         }
         bytes

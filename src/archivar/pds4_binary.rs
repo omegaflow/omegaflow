@@ -348,7 +348,9 @@ pub fn decode_rows(bytes: &[u8], meta: &Pds4BinaryMeta) -> Option<DecodeOutput> 
 }
 
 fn esc(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n")
+    s.replace('\\', "\\\\")
+        .replace('\t', "\\t")
+        .replace('\n', "\\n")
 }
 
 fn unesc(s: &str) -> String {
@@ -474,28 +476,13 @@ pub fn parse_table(bytes: &[u8]) -> Option<Pds4BinaryTable> {
                 name: unesc(cells[0]),
                 unit: parse_opt_str(cells[1]),
                 data_type: parse_opt_str(cells[2]),
-                missing_constant: match parse_opt_num(cells[3]) {
-                    Some(v) => v,
-                    None => return None,
-                },
+                missing_constant: parse_opt_num(cells[3])?,
                 sampling_name: unesc(cells[4]),
                 sampling_unit: unesc(cells[5]),
-                sampling_min: match parse_opt_num(cells[6]) {
-                    Some(v) => v,
-                    None => return None,
-                },
-                sampling_max: match parse_opt_num(cells[7]) {
-                    Some(v) => v,
-                    None => return None,
-                },
-                start_byte: match parse_opt_usize(cells[8]) {
-                    Some(v) => v,
-                    None => return None,
-                },
-                bytes: match parse_opt_usize(cells[9]) {
-                    Some(v) => v,
-                    None => return None,
-                },
+                sampling_min: parse_opt_num(cells[6])?,
+                sampling_max: parse_opt_num(cells[7])?,
+                start_byte: parse_opt_usize(cells[8])?,
+                bytes: parse_opt_usize(cells[9])?,
             });
             continue;
         }
@@ -503,10 +490,7 @@ pub fn parse_table(bytes: &[u8]) -> Option<Pds4BinaryTable> {
             continue;
         }
         if header.is_none() {
-            let names: Vec<String> = line
-                .split('\t')
-                .map(unesc)
-                .collect();
+            let names: Vec<String> = line.split('\t').map(unesc).collect();
             if columns.is_empty() {
                 columns = names
                     .iter()
@@ -580,14 +564,8 @@ fn raw_group(doc: &XElem) -> Option<RawGroup> {
     let length = local_text(g, "group_length")?.parse().ok()?;
     let mut fields = Vec::new();
     for f in local_children(g, "Field_Binary") {
-        let location = match local_text(f, "field_location").and_then(|s| s.parse().ok()) {
-            Some(v) => v,
-            None => return None,
-        };
-        let bytes = match local_text(f, "field_length").and_then(|s| s.parse().ok()) {
-            Some(v) => v,
-            None => return None,
-        };
+        let location = local_text(f, "field_location").and_then(|s| s.parse().ok())?;
+        let bytes = local_text(f, "field_length").and_then(|s| s.parse().ok())?;
         fields.push(RawGroupField { location, bytes });
     }
     if fields.len() < 2 {
@@ -647,19 +625,13 @@ pub fn parse_raw(data: &[u8], label: &str) -> Option<Pds4BinaryTable> {
             rows,
         });
     }
-    let group = match group {
-        Some(g) => g,
-        None => return None,
-    };
+    let group = group?;
     if group.length == 0 || group.repetitions == 0 || group.length % group.repetitions != 0 {
         return None;
     }
     let substride = group.length / group.repetitions;
     let record_length = meta.record_length?;
-    let records = match meta.rows.or(meta.file_records) {
-        Some(v) => v,
-        None => return None,
-    };
+    let records = meta.rows.or(meta.file_records)?;
     if record_length == 0 || records == 0 || data.len() < records * record_length {
         return None;
     }

@@ -148,8 +148,7 @@ fn compile(
         raster.bands, raster.lines, raster.samples, raster.band_names
     );
     let asset = asset_name(img_spec);
-    let text = pack(&raster)
-        .ok_or_else(|| format!("{asset}: pack returned void"))?;
+    let text = pack(&raster).ok_or_else(|| format!("{asset}: pack returned void"))?;
     match parse_image(text.as_bytes()) {
         Some(parsed) if parsed == raster => {}
         _ => {

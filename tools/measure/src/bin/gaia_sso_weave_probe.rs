@@ -93,7 +93,9 @@ fn main() {
         }
     };
     let Some(lsk) = embedded_lsk() else {
-        println!("gaia_sso weave: the embedded leap-second table is void — the transit epoch stays unread");
+        println!(
+            "gaia_sso weave: the embedded leap-second table is void — the transit epoch stays unread"
+        );
         return;
     };
     let gaia_bodies: Vec<GaiaBody> = match parse_observation_csv(&gaia_text, &lsk) {

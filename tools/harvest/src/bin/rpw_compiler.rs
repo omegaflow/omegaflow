@@ -341,7 +341,10 @@ fn main() {
                         records_tdb = merged;
                     }
                     None => {
-                        eprintln!("{}: existing CSV parses void — the CSV stays unwritten", out);
+                        eprintln!(
+                            "{}: existing CSV parses void — the CSV stays unwritten",
+                            out
+                        );
                         std::process::exit(1);
                     }
                 }

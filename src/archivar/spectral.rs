@@ -90,8 +90,7 @@ pub fn parse_spectral_csv(text: &str) -> Option<SpectralBin> {
     Some((epoch, bins))
 }
 
-pub const XP_CSV_HEADER: &str =
-    "epoch_tdb,source_id,ra,dec,plx_mas,freq_hz,bin_width_hz,flux";
+pub const XP_CSV_HEADER: &str = "epoch_tdb,source_id,ra,dec,plx_mas,freq_hz,bin_width_hz,flux";
 
 pub struct XpStar {
     pub source_id: u64,
@@ -197,34 +196,16 @@ pub fn parse_xp_spectra_csv(text: &str) -> Option<(f64, Vec<XpStar>)> {
             Some(_) => return None,
         }
         let source_id: u64 = cells[i_id].parse::<u64>().ok()?;
-        let ra: f64 = cells[i_ra]
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite())?;
-        let dec: f64 = cells[i_dec]
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite())?;
-        let plx_mas: f64 = cells[i_plx]
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite())?;
+        let ra: f64 = cells[i_ra].parse::<f64>().ok().filter(|v| v.is_finite())?;
+        let dec: f64 = cells[i_dec].parse::<f64>().ok().filter(|v| v.is_finite())?;
+        let plx_mas: f64 = cells[i_plx].parse::<f64>().ok().filter(|v| v.is_finite())?;
         let (freq_s, width_s, flux_s) = (cells[i_freq], cells[i_width], cells[i_flux]);
         let bin = if freq_s.is_empty() && width_s.is_empty() && flux_s.is_empty() {
             None
         } else {
-            let freq: f64 = freq_s
-                .parse::<f64>()
-                .ok()
-                .filter(|v| v.is_finite())?;
-            let width: f64 = width_s
-                .parse::<f64>()
-                .ok()
-                .filter(|v| v.is_finite())?;
-            let flux: f64 = flux_s
-                .parse::<f64>()
-                .ok()
-                .filter(|v| v.is_finite())?;
+            let freq: f64 = freq_s.parse::<f64>().ok().filter(|v| v.is_finite())?;
+            let width: f64 = width_s.parse::<f64>().ok().filter(|v| v.is_finite())?;
+            let flux: f64 = flux_s.parse::<f64>().ok().filter(|v| v.is_finite())?;
             Some((freq, width, flux))
         };
         saw_row = true;
@@ -1017,11 +998,7 @@ mod tests {
         assert!(parse_xp_spectra_csv(&one).is_some());
         let bad = one.replace("0.0,1,0,0,0,", "0.0,1,0,0,0,not_a_number,");
         assert!(parse_xp_spectra_csv(&bad).is_none());
-        let mixed = format!(
-            "{}{}",
-            one,
-            "1.0,2,10,20,0.5,4,5,6\n"
-        );
+        let mixed = format!("{}{}", one, "1.0,2,10,20,0.5,4,5,6\n");
         assert!(parse_xp_spectra_csv(&mixed).is_none());
     }
 

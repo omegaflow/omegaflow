@@ -120,17 +120,17 @@ const OOI_STATION_LON: f64 = -125.0;
 
 fn osm_coords(obj: &crate::archivar::json::JsonVal) -> Option<(f64, f64)> {
     use crate::archivar::json::{JsonVal, jpath_val, scalar_of};
-    if let (Some(lat_v), Some(lon_v)) = (jpath_val(obj, "lat"), jpath_val(obj, "lon")) {
-        if let (Some(lat), Some(lon)) = (scalar_of(lat_v), scalar_of(lon_v)) {
-            return Some((lat, lon));
-        }
+    if let (Some(lat_v), Some(lon_v)) = (jpath_val(obj, "lat"), jpath_val(obj, "lon"))
+        && let (Some(lat), Some(lon)) = (scalar_of(lat_v), scalar_of(lon_v))
+    {
+        return Some((lat, lon));
     }
-    if let Some(JsonVal::Arr(a)) = jpath_val(obj, "coordinates") {
-        if a.len() >= 2 {
-            let lon = scalar_of(&a[0])?;
-            let lat = scalar_of(&a[1])?;
-            return Some((lat, lon));
-        }
+    if let Some(JsonVal::Arr(a)) = jpath_val(obj, "coordinates")
+        && a.len() >= 2
+    {
+        let lon = scalar_of(&a[0])?;
+        let lat = scalar_of(&a[1])?;
+        return Some((lat, lon));
     }
     let lat = jpath_val(obj, "coordinates.latitude").and_then(scalar_of)?;
     let lon = jpath_val(obj, "coordinates.longitude").and_then(scalar_of)?;
@@ -148,7 +148,11 @@ fn osm_detail_record(
     };
     let lon = scalar_of(&coords[0])?;
     let lat = scalar_of(&coords[1])?;
-    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+    if !lat.is_finite()
+        || !lon.is_finite()
+        || !(-90.0..=90.0).contains(&lat)
+        || !(-180.0..=180.0).contains(&lon)
+    {
         return None;
     }
     let sensors = match jpath_val(detail, "sensors") {
@@ -191,22 +195,26 @@ fn osm_row_record(
     lsk: &crate::archivar::LeapSeconds,
 ) -> Option<GeoRec> {
     use crate::archivar::json::{jpath_val, jstr, scalar_of};
-    if let Some(phenomenon) = jstr(row, "phenomenon") {
-        if phenomenon != OSM_PHENOMENON {
-            return None;
-        }
+    if let Some(phenomenon) = jstr(row, "phenomenon")
+        && phenomenon != OSM_PHENOMENON
+    {
+        return None;
     }
-    if let Some(unit) = jstr(row, "unit") {
-        if unit != OSM_UNIT {
-            return None;
-        }
+    if let Some(unit) = jstr(row, "unit")
+        && unit != OSM_UNIT
+    {
+        return None;
     }
     let value = scalar_of(&jpath_val(row, "value")?.clone())?;
     if !value.is_finite() {
         return None;
     }
     let (lat, lon) = osm_coords(row)?;
-    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+    if !lat.is_finite()
+        || !lon.is_finite()
+        || !(-90.0..=90.0).contains(&lat)
+        || !(-180.0..=180.0).contains(&lon)
+    {
         return None;
     }
     let stamp = jstr(row, "createdAt").or_else(|| jstr(row, "timestamp"))?;
@@ -324,22 +332,21 @@ pub fn parse_ooi_pco2_csv(bytes: &[u8]) -> Option<Vec<GeoRec>> {
             comp: 0,
             station: 0,
         });
-        if let Some(si) = names.iter().position(|n| n == "sea_surface_temperature") {
-            if let Some(sst) = cols.get(si).and_then(|v| v.trim().parse::<f64>().ok()) {
-                if sst.is_finite() {
-                    out.push(GeoRec {
-                        t: time_s,
-                        lat: OOI_STATION_LAT,
-                        lon: OOI_STATION_LON,
-                        alt: 0.0,
-                        freq,
-                        bin_width: 3600.0,
-                        val: sst,
-                        comp: 1,
-                        station: 0,
-                    });
-                }
-            }
+        if let Some(si) = names.iter().position(|n| n == "sea_surface_temperature")
+            && let Some(sst) = cols.get(si).and_then(|v| v.trim().parse::<f64>().ok())
+            && sst.is_finite()
+        {
+            out.push(GeoRec {
+                t: time_s,
+                lat: OOI_STATION_LAT,
+                lon: OOI_STATION_LON,
+                alt: 0.0,
+                freq,
+                bin_width: 3600.0,
+                val: sst,
+                comp: 1,
+                station: 0,
+            });
         }
     }
     if out.is_empty() { None } else { Some(out) }
@@ -942,7 +949,8 @@ pub fn parse_bin(magic: [u8; 4], bytes: &[u8]) -> Option<Vec<GeoRec>> {
         return None;
     }
     if magic == MAGIC_GDP {
-        return None;    }
+        return None;
+    }
     let smg = magic == MAGIC_SMG || magic == MAGIC_IAGA;
     let rec = if smg { SMG_REC_BYTES } else { REC_BYTES };
     let n = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;

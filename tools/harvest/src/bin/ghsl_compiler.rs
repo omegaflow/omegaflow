@@ -104,7 +104,9 @@ fn run(args: &[String]) -> Result<(), String> {
         );
     }
     let inspect_mode = args.iter().any(|a| a == "--inspect");
-    let tiles_mode = args.iter().any(|a| a == "--tiles" || a == "--tile" || a == "--tile-list");
+    let tiles_mode = args
+        .iter()
+        .any(|a| a == "--tiles" || a == "--tile" || a == "--tile-list");
     let stride = parse_step(args, "--stride", 1)?;
     let limit = parse_step(args, "--limit", usize::MAX)?;
     let t = epoch_tdb()?;

@@ -94,7 +94,10 @@ mod tests {
         assert_eq!(rows.len(), 15);
         assert!(rows.iter().any(|r| r.2 == (2u32 << 8)));
         assert!(rows.iter().any(|r| r.2 == ((40u32 << 8) | 2)));
-        assert!(rows.iter().any(|r| r.0 == 668655362.0 && r.1 == 0.04883576 && r.2 == (2u32 << 8)));
+        assert!(
+            rows.iter()
+                .any(|r| r.0 == 668655362.0 && r.1 == 0.04883576 && r.2 == (2u32 << 8))
+        );
     }
 
     #[test]

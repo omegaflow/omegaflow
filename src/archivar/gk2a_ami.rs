@@ -1,5 +1,4 @@
-pub const HEADER: &str =
-    "t_tdb_s\tband_id\tcalib\tband_wavelength\tesun\tkappa0\tcenter_lat\tcenter_lon\trad_mean\trad_std\trad_min\trad_max\tvalid\ttotal";
+pub const HEADER: &str = "t_tdb_s\tband_id\tcalib\tband_wavelength\tesun\tkappa0\tcenter_lat\tcenter_lon\trad_mean\trad_std\trad_min\trad_max\tvalid\ttotal";
 
 pub const CALIB_L1B: u8 = 0;
 pub const CALIB_GSICS_PENDING: u8 = 1;

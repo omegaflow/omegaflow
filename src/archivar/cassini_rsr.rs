@@ -143,10 +143,7 @@ pub fn series(records: &[RsrRecord], lsk: &crate::lsk::LeapSeconds) -> Vec<(f64,
 }
 
 pub fn write_series(rows: &[(f64, f64, u32)]) -> Option<String> {
-    if rows
-        .iter()
-        .any(|&(_, _, c)| !matches!(c, COMP_I | COMP_Q))
-    {
+    if rows.iter().any(|&(_, _, c)| !matches!(c, COMP_I | COMP_Q)) {
         return None;
     }
     text_table::write_series(rows)
@@ -155,10 +152,7 @@ pub fn write_series(rows: &[(f64, f64, u32)]) -> Option<String> {
 pub fn parse_series(data: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let text = std::str::from_utf8(data).ok()?;
     let rows = text_table::parse_series(text)?;
-    if rows
-        .iter()
-        .any(|&(_, _, c)| !matches!(c, COMP_I | COMP_Q))
-    {
+    if rows.iter().any(|&(_, _, c)| !matches!(c, COMP_I | COMP_Q)) {
         return None;
     }
     Some(rows)

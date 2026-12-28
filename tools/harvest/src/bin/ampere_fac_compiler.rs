@@ -224,7 +224,10 @@ fn write_bin(records: &[[f64; FIELDS]]) -> String {
     let mut out = String::from(HEADER);
     out.push('\n');
     for r in records {
-        out.push_str(&format!("{}\t{}\t{}\t{}\t{}\n", r[0], r[1], r[2], r[3], r[4]));
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\n",
+            r[0], r[1], r[2], r[3], r[4]
+        ));
     }
     out
 }
@@ -462,7 +465,10 @@ mod tests {
         ];
         let text = write_bin(&records);
         assert!(text.starts_with(HEADER));
-        assert_eq!(parse_bin(text.as_bytes()).as_deref(), Some(records.as_slice()));
+        assert_eq!(
+            parse_bin(text.as_bytes()).as_deref(),
+            Some(records.as_slice())
+        );
     }
 
     #[test]

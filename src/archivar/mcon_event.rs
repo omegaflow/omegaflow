@@ -192,11 +192,31 @@ pub fn write_events_table(events: &[MconEvent]) -> String {
         "jd_utc\tsml_nt\tamplitude_nt\tbay_decrease_nt\tbay_duration_min\tbay_width_min\n",
     );
     for e in events {
-        let sml = if e.present & PRES_SML != 0 { Some(e.sml) } else { None };
-        let amp = if e.present & PRES_AMPLITUDE != 0 { Some(e.amplitude) } else { None };
-        let dec = if e.present & PRES_BAY_DECREASE != 0 { Some(e.bay_decrease) } else { None };
-        let dur = if e.present & PRES_BAY_DURATION != 0 { Some(e.bay_duration) } else { None };
-        let wid = if e.present & PRES_BAY_WIDTH != 0 { Some(e.bay_width) } else { None };
+        let sml = if e.present & PRES_SML != 0 {
+            Some(e.sml)
+        } else {
+            None
+        };
+        let amp = if e.present & PRES_AMPLITUDE != 0 {
+            Some(e.amplitude)
+        } else {
+            None
+        };
+        let dec = if e.present & PRES_BAY_DECREASE != 0 {
+            Some(e.bay_decrease)
+        } else {
+            None
+        };
+        let dur = if e.present & PRES_BAY_DURATION != 0 {
+            Some(e.bay_duration)
+        } else {
+            None
+        };
+        let wid = if e.present & PRES_BAY_WIDTH != 0 {
+            Some(e.bay_width)
+        } else {
+            None
+        };
         out.push_str(&format!(
             "{}\t{}\t{}\t{}\t{}\t{}\n",
             e.jd_utc,
@@ -215,7 +235,10 @@ fn parse_float_cell(cell: &str) -> Option<f32> {
     if t.is_empty() {
         return None;
     }
-    t.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v as f32)
+    t.parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .map(|v| v as f32)
 }
 
 fn parse_table(text: &str) -> Option<Vec<MconEvent>> {
@@ -235,7 +258,10 @@ fn parse_table(text: &str) -> Option<Vec<MconEvent>> {
         };
         if !header_seen {
             header_seen = true;
-            if cells.first().is_some_and(|c| c.trim().eq_ignore_ascii_case("jd_utc")) {
+            if cells
+                .first()
+                .is_some_and(|c| c.trim().eq_ignore_ascii_case("jd_utc"))
+            {
                 continue;
             }
             return None;

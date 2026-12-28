@@ -265,7 +265,7 @@ impl Volume {
     pub fn parse_fits(bytes: &[u8]) -> Option<Volume> {
         let (image, _) = crate::archivar::fits::FitsImage::parse(bytes, 0)?;
         let (header, _) = crate::archivar::fits::FitsHeader::parse(bytes, 0)?;
-        if image.dims.iter().any(|d| *d == 0) {
+        if image.dims.contains(&0) {
             return None;
         }
         let axis_of = |n: usize| -> Option<Axis> {

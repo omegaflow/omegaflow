@@ -96,7 +96,12 @@ impl DmapBlock {
     }
 }
 
-fn scalar_value(bytes: &[u8], off: usize, kind: u8, end: usize) -> Option<(f64, Option<String>, usize)> {
+fn scalar_value(
+    bytes: &[u8],
+    off: usize,
+    kind: u8,
+    end: usize,
+) -> Option<(f64, Option<String>, usize)> {
     match kind {
         DATACHAR => Some((*bytes.get(off)? as i8 as f64, None, off + 1)),
         DATAUCHAR => Some((*bytes.get(off)? as f64, None, off + 1)),
@@ -307,11 +312,12 @@ pub fn hdw_site(text: &str, start_yyyymmdd: Option<&str>) -> Option<RadarSite> {
             boresight_deg: boresight,
         };
         last_site = Some(site);
-        if let Some(start) = start_yyyymmdd {
-            if date <= start && best_date.as_ref().is_none_or(|b| date > b.as_str()) {
-                best_date = Some(date.to_string());
-                best_site = Some(site);
-            }
+        if let Some(start) = start_yyyymmdd
+            && date <= start
+            && best_date.as_ref().is_none_or(|b| date > b.as_str())
+        {
+            best_date = Some(date.to_string());
+            best_site = Some(site);
         }
     }
     best_site.or(last_site)
@@ -389,7 +395,12 @@ fn civil_unix(yr: i64, mo: u32, dy: u32, hr: u32, mt: u32, sc: u32, us: u32) -> 
     )
 }
 
-pub fn gather(blocks: &[DmapBlock], site: &RadarSite, lsk: &LeapSeconds, re_km: f64) -> Vec<GeoRec> {
+pub fn gather(
+    blocks: &[DmapBlock],
+    site: &RadarSite,
+    lsk: &LeapSeconds,
+    re_km: f64,
+) -> Vec<GeoRec> {
     let mut out = Vec::new();
     let mut skipped = 0usize;
     for b in blocks {

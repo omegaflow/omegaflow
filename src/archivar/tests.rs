@@ -3022,11 +3022,13 @@ fn test_swarm_tec_reader_positions_and_values() {
             assert_eq!(first.value, 12.5);
             assert_eq!(
                 first.epoch,
-                lsk.unix_to_tdb(crate::lsk::days_from_civil(2023, 11, 14).unwrap() as f64 * 86400.0
-                    + 22.0 * 3600.0
-                    + 13.0 * 60.0
-                    + 20.0)
-                    .unwrap()
+                lsk.unix_to_tdb(
+                    crate::lsk::days_from_civil(2023, 11, 14).unwrap() as f64 * 86400.0
+                        + 22.0 * 3600.0
+                        + 13.0 * 60.0
+                        + 20.0
+                )
+                .unwrap()
             );
             let lat = 50.0_f64.to_radians();
             let lon = 10.0_f64.to_radians();
@@ -3220,7 +3222,10 @@ fn test_star_samples_build_tau() {
     );
     let short = b"ra_deg,dec_deg\n0,0\n";
     assert!(parse_star_tsv(short).is_none());
-    assert_eq!(build_star_samples(b"not a star table", Some(2000.0)).len(), 0);
+    assert_eq!(
+        build_star_samples(b"not a star table", Some(2000.0)).len(),
+        0
+    );
 }
 
 #[test]
@@ -4945,15 +4950,11 @@ fn test_wind_waves_loader_respects_load_gate() {
         body_name: "earth".into(),
         scale: 1.0,
     };
-    let wind_text = crate::wind::write_tsv(&[(
-        now,
-        1075.0e3,
-        3.0e3,
-        1.2e-4,
-        crate::wind::RECEIVER_RAD1,
-    )])
-    .expect("the wind_waves TSV writes");
-    let records = crate::wind::parse_tsv(wind_text.as_bytes()).expect("the wind_waves fixture carries one record");
+    let wind_text =
+        crate::wind::write_tsv(&[(now, 1075.0e3, 3.0e3, 1.2e-4, crate::wind::RECEIVER_RAD1)])
+            .expect("the wind_waves TSV writes");
+    let records = crate::wind::parse_tsv(wind_text.as_bytes())
+        .expect("the wind_waves fixture carries one record");
     let fc = FieldConfig {
         key: "wind_waves_rad1".into(),
         name: "wind_waves_rad1".into(),
@@ -11749,10 +11750,9 @@ fn gk2a_ami_series_roundtrip_and_component_name() {
         valid: 30_000_000,
         total: 30_250_000,
     };
-    let text =
-        crate::gk2a_ami::write_tsv(std::slice::from_ref(&granule)).expect("gk2a TSV writes");
-    let parsed = super::extract::series_parse_bin("gk2a_ami", text.as_bytes())
-        .expect("gk2a series parses");
+    let text = crate::gk2a_ami::write_tsv(std::slice::from_ref(&granule)).expect("gk2a TSV writes");
+    let parsed =
+        super::extract::series_parse_bin("gk2a_ami", text.as_bytes()).expect("gk2a series parses");
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].0, granule.t);
     assert_eq!(parsed[0].1, 5.56f32 as f64);
@@ -11782,8 +11782,8 @@ fn goes_abi_series_roundtrip_and_component_name() {
         valid: 30_000_000,
         total: 30_250_000,
     };
-    let text = crate::goes_abi::write_tsv(std::slice::from_ref(&granule))
-        .expect("goes_abi tsv writes");
+    let text =
+        crate::goes_abi::write_tsv(std::slice::from_ref(&granule)).expect("goes_abi tsv writes");
     let parsed = super::extract::series_parse_bin("goes_abi", text.as_bytes())
         .expect("goes_abi series parses");
     assert_eq!(parsed.len(), 1);
@@ -12317,8 +12317,8 @@ fn gdp_drifter_geo_series_roundtrip_and_component_name() {
         lat: 30.25,
         sst: Some(300.15),
     };
-    let text = crate::gdp_drifter::write_tsv(std::slice::from_ref(&rec))
-        .expect("gdp_drifter tsv writes");
+    let text =
+        crate::gdp_drifter::write_tsv(std::slice::from_ref(&rec)).expect("gdp_drifter tsv writes");
     let parsed = super::extract::geo_series_parse_bin("gdp_drifter", text.as_bytes())
         .expect("gdp_drifter tsv parses");
     assert_eq!(parsed.len(), 1);

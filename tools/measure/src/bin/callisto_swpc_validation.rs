@@ -97,7 +97,10 @@ fn main() {
         Some(v) => v,
         None => BAND_MIN,
     };
-    let Some(swpc_bytes) = std::fs::read_to_string(&swpc_path).ok().map(String::into_bytes) else {
+    let Some(swpc_bytes) = std::fs::read_to_string(&swpc_path)
+        .ok()
+        .map(String::into_bytes)
+    else {
         eprintln!("{swpc_path}: read void");
         std::process::exit(1);
     };

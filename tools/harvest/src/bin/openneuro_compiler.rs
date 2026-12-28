@@ -592,9 +592,8 @@ fn run(args: &[String]) -> Result<(), String> {
             std::fs::write(&raw_path, &bytes)
                 .map_err(|e| format!("write {raw_path} returned void: {e}"))?;
         }
-        let parsed = omegaflow::openneuro_eeg::parse_raw(&bytes).ok_or_else(|| {
-            format!("{raw_path}: raw parse void — the asset stays unverified")
-        })?;
+        let parsed = omegaflow::openneuro_eeg::parse_raw(&bytes)
+            .ok_or_else(|| format!("{raw_path}: raw parse void — the asset stays unverified"))?;
         let n_events = match &parsed.events {
             Some(Events::Normalized(evs)) => Some(evs.len()),
             Some(Events::Verbatim(_)) | None => None,

@@ -42,10 +42,11 @@ fn parse_counts(text: &str) -> Vec<f64> {
         let Some(token) = t.split_whitespace().next() else {
             continue;
         };
-        if let Ok(value) = token.parse::<f64>() {
-            if value.is_finite() && value >= 0.0 {
-                counts.push(value);
-            }
+        if let Ok(value) = token.parse::<f64>()
+            && value.is_finite()
+            && value >= 0.0
+        {
+            counts.push(value);
         }
     }
     counts

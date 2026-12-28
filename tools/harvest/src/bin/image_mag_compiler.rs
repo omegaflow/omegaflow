@@ -134,9 +134,7 @@ fn main() {
                 let url = format!(
                     "{IMAGE_BASE}?starttime={starttime}&length={length}&format={format}&stations={stations}&sample_rate={sample_rate}"
                 );
-                let name = format!(
-                    "fmi_image_mag_{stations}_{starttime}_{length}m.{extension}"
-                );
+                let name = format!("fmi_image_mag_{stations}_{starttime}_{length}m.{extension}");
                 out.push((url, name));
                 off += chunk_days;
             }

@@ -1200,7 +1200,9 @@ fn main() {
         let table = write_table(&rows);
         let out = match arg_value(&args, "--out").or_else(|| arg_value(&args, "--bin")) {
             Some(v) if v.ends_with(".bin") => {
-                eprintln!("jaxa_gpm_ku: {v}: a .bin derivative is refused; write the standard TSV table");
+                eprintln!(
+                    "jaxa_gpm_ku: {v}: a .bin derivative is refused; write the standard TSV table"
+                );
                 std::process::exit(1);
             }
             Some(v) => v,
@@ -1459,7 +1461,9 @@ fn main() {
                         std::process::exit(1);
                     }
                 }
-                if let Some(table_out) = arg_value(&args, "--out").or_else(|| arg_value(&args, "--bin")) {
+                if let Some(table_out) =
+                    arg_value(&args, "--out").or_else(|| arg_value(&args, "--bin"))
+                {
                     let exe = match std::env::current_exe() {
                         Ok(e) => e,
                         Err(e) => {
@@ -1468,7 +1472,11 @@ fn main() {
                         }
                     };
                     let mut child = Command::new(exe);
-                    child.arg("--granule").arg(&path).arg("--out").arg(&table_out);
+                    child
+                        .arg("--granule")
+                        .arg(&path)
+                        .arg("--out")
+                        .arg(&table_out);
                     if args.iter().any(|a| a == "--ci-mode") {
                         child.arg("--ci-mode");
                     }

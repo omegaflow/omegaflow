@@ -200,7 +200,10 @@ fn main() {
     let text = match write_spectral_csv(epoch_tdb, &bins) {
         Some(t) => t,
         None => {
-            eprintln!("{}: CSV write returned void — the asset stays unwritten", out);
+            eprintln!(
+                "{}: CSV write returned void — the asset stays unwritten",
+                out
+            );
             std::process::exit(1);
         }
     };

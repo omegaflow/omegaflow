@@ -14,7 +14,12 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
         .cloned()
 }
 
-fn emit_records(records: &[omegaflow::archivar::cdaweb_roti::CdawebRotiRecord], raw: &[u8], out: &str, origin: &str) {
+fn emit_records(
+    records: &[omegaflow::archivar::cdaweb_roti::CdawebRotiRecord],
+    raw: &[u8],
+    out: &str,
+    origin: &str,
+) {
     if records.is_empty() {
         eprintln!("no records — the JSON stays unwritten (0 honored)");
         std::process::exit(1);
@@ -23,7 +28,10 @@ fn emit_records(records: &[omegaflow::archivar::cdaweb_roti::CdawebRotiRecord], 
         eprintln!("write {out} returned void: {e}");
         std::process::exit(1);
     }
-    let t_min = records.iter().map(|r| r.t_unix).fold(f64::INFINITY, f64::min);
+    let t_min = records
+        .iter()
+        .map(|r| r.t_unix)
+        .fold(f64::INFINITY, f64::min);
     let t_max = records
         .iter()
         .map(|r| r.t_unix)
@@ -44,11 +52,7 @@ fn emit_records(records: &[omegaflow::archivar::cdaweb_roti::CdawebRotiRecord], 
         t_min,
         t_max
     );
-    eprintln!(
-        "  raw JSON {} bytes, sha256 {}",
-        raw.len(),
-        sha256_hex(raw)
-    );
+    eprintln!("  raw JSON {} bytes, sha256 {}", raw.len(), sha256_hex(raw));
     let out_name = match std::path::Path::new(out).file_name() {
         Some(n) => n.to_string_lossy().into_owned(),
         None => out.to_string(),

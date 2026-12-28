@@ -299,9 +299,7 @@ fn main() {
         std::process::exit(2);
     }
     let Some(text) = write_series(&rows) else {
-        eprintln!(
-            "venus_radar_compiler: a record is not finite — the TSV stays unwritten"
-        );
+        eprintln!("venus_radar_compiler: a record is not finite — the TSV stays unwritten");
         std::process::exit(1);
     };
     let Some(back) = vnrd::parse_series(&text) else {

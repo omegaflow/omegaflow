@@ -80,8 +80,7 @@ fn iso_to_unix(s: &str) -> Option<f64> {
     let minute: i64 = s.get(14..16)?.parse().ok()?;
     let second: i64 = s.get(17..19)?.parse().ok()?;
     let days = days_from_civil(year, month, day)?;
-    let mut t =
-        days as f64 * 86400.0 + hour as f64 * 3600.0 + minute as f64 * 60.0 + second as f64;
+    let mut t = days as f64 * 86400.0 + hour as f64 * 3600.0 + minute as f64 * 60.0 + second as f64;
     if b.get(19) == Some(&b'.') {
         let mut scale = 10.0;
         for &c in &b[20..] {

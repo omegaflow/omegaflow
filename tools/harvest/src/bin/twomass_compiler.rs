@@ -1,9 +1,7 @@
 use omegaflow::archivar::membrane::MAX_SAMPLES;
 use omegaflow::cdn::keep_local;
 use omegaflow::inflate::gunzip;
-use omegaflow::twomass::{
-    PscRow, Selection, file_list, parse_psc_row, parse_tsv, write_tsv,
-};
+use omegaflow::twomass::{PscRow, Selection, file_list, parse_psc_row, parse_tsv, write_tsv};
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 
@@ -272,8 +270,8 @@ fn harvest(reader: &mut dyn BufRead, selection: &Selection, rows_path: &str) -> 
 }
 
 fn finalize(rows_path: &str, out: &str, ci: bool) -> Result<(), String> {
-    let text = std::fs::read_to_string(rows_path)
-        .map_err(|_| format!("rows {rows_path}: read void"))?;
+    let text =
+        std::fs::read_to_string(rows_path).map_err(|_| format!("rows {rows_path}: read void"))?;
     let rows: Vec<PscRow> = if text.trim().is_empty() {
         Vec::new()
     } else {

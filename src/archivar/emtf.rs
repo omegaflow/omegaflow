@@ -118,7 +118,11 @@ pub fn parse_xml(bytes: &[u8]) -> Option<EmtfBin> {
     let epoch_unix = parse_epoch(body)?;
     let mut rows = parse_rows(body);
     rows.sort_by(|a, b| a[0].total_cmp(&b[0]));
-    if rows.is_empty() { None } else { Some(EmtfBin { epoch_unix, rows }) }
+    if rows.is_empty() {
+        None
+    } else {
+        Some(EmtfBin { epoch_unix, rows })
+    }
 }
 
 pub fn component_name(comp: u32) -> Option<&'static str> {
@@ -201,7 +205,17 @@ mod tests {
         let c = Z_MT_TO_SI;
         assert_eq!(
             bin.rows[0],
-            [10.0, c, 2.0 * c, 3.0 * c, 4.0 * c, 5.0 * c, 6.0 * c, 7.0 * c, 8.0 * c]
+            [
+                10.0,
+                c,
+                2.0 * c,
+                3.0 * c,
+                4.0 * c,
+                5.0 * c,
+                6.0 * c,
+                7.0 * c,
+                8.0 * c
+            ]
         );
     }
 

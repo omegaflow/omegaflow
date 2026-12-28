@@ -103,8 +103,9 @@ fn run(args: &[String]) -> Result<(), String> {
 
     let mut names: Option<Vec<String>> = None;
     for text in &texts {
-        let (n, _) = masie::parse_csv(text)
-            .ok_or_else(|| "no MASIE header line (yyyyddd…) found — the raw CSV stays unwritten".to_string())?;
+        let (n, _) = masie::parse_csv(text).ok_or_else(|| {
+            "no MASIE header line (yyyyddd…) found — the raw CSV stays unwritten".to_string()
+        })?;
         match &names {
             Some(existing) if *existing != n => {
                 return Err("masie: region header differs from the first file — the raw CSV stays unwritten".to_string());
@@ -118,8 +119,9 @@ fn run(args: &[String]) -> Result<(), String> {
         .ok_or_else(|| "no MASIE input — the raw CSV stays unwritten".to_string())?;
     let (_, rows) = masie::parse_csv(&combined)
         .ok_or_else(|| "MASIE CSV carries no measured row".to_string())?;
-    let series = masie::parse_series(&combined)
-        .ok_or_else(|| "no measured extent — the raw CSV stays unwritten (0 honored)".to_string())?;
+    let series = masie::parse_series(&combined).ok_or_else(|| {
+        "no measured extent — the raw CSV stays unwritten (0 honored)".to_string()
+    })?;
     let missing = names.len() * rows.len() - series.len().min(names.len() * rows.len());
 
     if let Some(parent) = Path::new(&out).parent() {

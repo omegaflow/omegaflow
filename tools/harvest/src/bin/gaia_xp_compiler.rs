@@ -394,11 +394,7 @@ fn main() {
                 out,
                 parsed.len(),
                 epoch,
-                if bins_match {
-                    "matches"
-                } else {
-                    "drifted"
-                },
+                if bins_match { "matches" } else { "drifted" },
                 csv.len()
             );
             if !bins_match || epoch != epoch_tdb {

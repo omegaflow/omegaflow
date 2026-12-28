@@ -179,10 +179,10 @@ struct FluxVar {
 
 fn find_flux_var(file: &Hdf5File, nlat: usize, nlon: usize) -> Result<(String, Vec<u64>), String> {
     for name in ["fluxes", "emissions", "emission"] {
-        if let Ok((_, ds, _)) = file.dataset(name) {
-            if ds.dims.len() == 2 || ds.dims.len() == 3 {
-                return Ok((name.to_string(), ds.dims.clone()));
-            }
+        if let Ok((_, ds, _)) = file.dataset(name)
+            && (ds.dims.len() == 2 || ds.dims.len() == 3)
+        {
+            return Ok((name.to_string(), ds.dims.clone()));
         }
     }
     let root = file
@@ -304,8 +304,7 @@ pub fn parse_raw(bytes: &[u8]) -> Result<Vec<GeoRec>, String> {
             bytes.len()
         ));
     };
-    let file = Hdf5File::parse(&nc)
-        .map_err(|e| format!("HDF5 parse void ({})", note_text(&e)))?;
+    let file = Hdf5File::parse(&nc).map_err(|e| format!("HDF5 parse void ({})", note_text(&e)))?;
     let lat_name = axis_var(&file, &|n, std| {
         n.eq_ignore_ascii_case("lat")
             || n.eq_ignore_ascii_case("latitude")

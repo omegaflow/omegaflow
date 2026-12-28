@@ -283,7 +283,10 @@ fn main() {
                 spec.epoch_tdb,
             )
         {
-            eprintln!("{}: sidecar/ledger write void — the record is lost (named)", spec.obs_id);
+            eprintln!(
+                "{}: sidecar/ledger write void — the record is lost (named)",
+                spec.obs_id
+            );
             named_skips += 1;
             continue;
         }

@@ -64,7 +64,8 @@ fn run(args: &[String]) -> Result<(), String> {
         .map_err(|e| format!("create {out_path} returned void: {e}"))?;
     file.write_all(bytes.as_bytes())
         .map_err(|e| format!("write {out_path} returned void: {e}"))?;
-    let parsed = parse_tsv(bytes.as_bytes()).ok_or("catalogue roundtrip parse void — table unverified")?;
+    let parsed =
+        parse_tsv(bytes.as_bytes()).ok_or("catalogue roundtrip parse void — table unverified")?;
     if parsed != sources {
         return Err("catalogue roundtrip differs from the written table — table unverified".into());
     }

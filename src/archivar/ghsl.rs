@@ -111,29 +111,29 @@ fn build_records(
         let mut col = 0usize;
         while col < width {
             let off = (row * width + col) * bytes_per_sample;
-            if let Some(val) = sample_at(&img.pixels, off, bits, little) {
-                if val != nodata {
-                    let lat = geo.y0 + (row as f64 + 0.5) * geo.dy;
-                    let lon = geo.x0 + (col as f64 + 0.5) * geo.dx;
-                    if lat.is_finite()
-                        && lon.is_finite()
-                        && (-90.0..=90.0).contains(&lat)
-                        && (-360.0..=360.0).contains(&lon)
-                    {
-                        records.push(GeoRec {
-                            t,
-                            lat,
-                            lon,
-                            alt: 0.0,
-                            freq: 0.0,
-                            bin_width: 0.0,
-                            val,
-                            comp: COMP_GHSL_BUILT,
-                            station: 0,
-                        });
-                        if records.len() >= limit {
-                            return Ok(records);
-                        }
+            if let Some(val) = sample_at(&img.pixels, off, bits, little)
+                && val != nodata
+            {
+                let lat = geo.y0 + (row as f64 + 0.5) * geo.dy;
+                let lon = geo.x0 + (col as f64 + 0.5) * geo.dx;
+                if lat.is_finite()
+                    && lon.is_finite()
+                    && (-90.0..=90.0).contains(&lat)
+                    && (-360.0..=360.0).contains(&lon)
+                {
+                    records.push(GeoRec {
+                        t,
+                        lat,
+                        lon,
+                        alt: 0.0,
+                        freq: 0.0,
+                        bin_width: 0.0,
+                        val,
+                        comp: COMP_GHSL_BUILT,
+                        station: 0,
+                    });
+                    if records.len() >= limit {
+                        return Ok(records);
                     }
                 }
             }
@@ -456,8 +456,8 @@ fn records_from_tile(
         .as_ref()
         .ok_or_else(|| format!("{source}: carries no geotransform — no cell centre"))?;
     let bps = (bt.bits / 8) as usize;
-    let across = (bt.width + bt.tile_w - 1) / bt.tile_w;
-    let down = (bt.height + bt.tile_h - 1) / bt.tile_h;
+    let across = bt.width.div_ceil(bt.tile_w);
+    let down = bt.height.div_ceil(bt.tile_h);
     let tiles = (across * down) as usize;
     if bt.tile_offsets.len() < tiles {
         return Err(format!(
@@ -553,12 +553,7 @@ pub fn tile_url_from_rc(spec: &str) -> Option<String> {
     }
 }
 
-pub fn parse_raw(
-    bytes: &[u8],
-    t: f64,
-    stride: usize,
-    limit: usize,
-) -> Result<Vec<GeoRec>, String> {
+pub fn parse_raw(bytes: &[u8], t: f64, stride: usize, limit: usize) -> Result<Vec<GeoRec>, String> {
     let (source, tif) = if bytes.starts_with(b"PK\x03\x04") {
         let mut found: Option<(String, Vec<u8>)> = None;
         let seen = crate::archivar::inflate::zip_members(bytes, |name, data| {

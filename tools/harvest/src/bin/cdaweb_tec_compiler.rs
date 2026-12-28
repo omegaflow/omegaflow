@@ -1,4 +1,4 @@
-use omegaflow::archivar::cdaweb_tec::{CdawebTecRecord, parse_tsv, parse_series, write_tsv};
+use omegaflow::archivar::cdaweb_tec::{CdawebTecRecord, parse_series, parse_tsv, write_tsv};
 use omegaflow::archivar::fetch_raw_bytes;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::cdf::{CdfFile, value_present};
@@ -242,7 +242,11 @@ fn finish(mut records: Vec<[f64; FIELDS]>, out: &str, origin: Option<&str>) {
     );
     match (parse_tsv(&text), parse_series(&text)) {
         (Some(parsed), Some(series)) if parsed == t_records && !series.is_empty() => {
-            eprintln!("  roundtrip: {} records parse, identical ({} series)", parsed.len(), series.len());
+            eprintln!(
+                "  roundtrip: {} records parse, identical ({} series)",
+                parsed.len(),
+                series.len()
+            );
         }
         _ => {
             eprintln!("  roundtrip parse void — the TSV stays unverified");

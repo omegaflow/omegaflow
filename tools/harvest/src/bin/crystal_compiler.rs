@@ -4,8 +4,8 @@ use omegaflow::eels::{EelsBin, EelsProfile, encode_eels_bin};
 use omegaflow::matfile::{MatData, parse_mat};
 use omegaflow::rixs::{
     ChargeBin, ChargeSpectrumBin, MEV_TO_HZ, SpinBin, SpinOscillator, SpinSpectrumBin,
-    charge_oscillators, encode_rixc_tsv, format_spin_text, parse_rixc_tsv, parse_rixs_mev, parse_sw_spin,
-    spin_oscillators,
+    charge_oscillators, encode_rixc_tsv, format_spin_text, parse_rixc_tsv, parse_rixs_mev,
+    parse_sw_spin, spin_oscillators,
 };
 use std::process::Command;
 
@@ -511,7 +511,9 @@ fn main() {
                 .collect(),
         };
         let Some(text) = encode_rixc_tsv(&bin) else {
-            eprintln!("crystal_compiler: charge spectra carry no finite value — TSV stays unwritten");
+            eprintln!(
+                "crystal_compiler: charge spectra carry no finite value — TSV stays unwritten"
+            );
             continue;
         };
         if parse_rixc_tsv(&text).is_none() {

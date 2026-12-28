@@ -217,7 +217,7 @@ fn bytes_of_hex(text: &str) -> Option<Vec<u8>> {
         return None;
     }
     let mut out = Vec::with_capacity(raw.len() / 2);
-    for pair in raw.chunks_exact(2) {
+    for pair in raw.as_chunks::<2>().0 {
         out.push(byte_of_hex(pair[0], pair[1])?);
     }
     Some(out)
@@ -234,7 +234,13 @@ pub fn pack_many(files: &[(&[u8], &str, u32)]) -> String {
         let sha = crate::archivar::sha256::sha256_hex(raw);
         let safe_name: String = name
             .chars()
-            .map(|c| if c == '\t' || c == '\n' || c == '\r' { '_' } else { c })
+            .map(|c| {
+                if c == '\t' || c == '\n' || c == '\r' {
+                    '_'
+                } else {
+                    c
+                }
+            })
             .collect();
         out.push_str(&format!("{safe_name}\t{year}\t{sha}\t{}\n", hex_of(raw)));
     }

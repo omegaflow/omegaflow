@@ -16,10 +16,9 @@ pub fn write_tsv(records: &[(f64, f64, u32)]) -> Option<String> {
 pub fn parse_tsv(bytes: &[u8]) -> Option<Vec<(f64, f64, u32)>> {
     let text = std::str::from_utf8(bytes).ok()?;
     let rows = text_table::parse_series(text)?;
-    if rows
-        .iter()
-        .any(|&(t, v, c)| !(COMP_FRONT..=COMP_COMBINED).contains(&c) || !t.is_finite() || !v.is_finite())
-    {
+    if rows.iter().any(|&(t, v, c)| {
+        !(COMP_FRONT..=COMP_COMBINED).contains(&c) || !t.is_finite() || !v.is_finite()
+    }) {
         return None;
     }
     Some(rows)

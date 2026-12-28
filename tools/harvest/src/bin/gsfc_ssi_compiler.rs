@@ -257,10 +257,14 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err(format!("{source}: no records — the TSV stays unwritten"));
     }
     let Some(text) = series_tsv::write_triples(&records) else {
-        return Err(format!("{out}: a record is not finite — the TSV stays unwritten"));
+        return Err(format!(
+            "{out}: a record is not finite — the TSV stays unwritten"
+        ));
     };
     if gsfc_ssi::parse_series(&text).is_none() {
-        return Err(format!("{out}: roundtrip parse void — the TSV stays unverified"));
+        return Err(format!(
+            "{out}: roundtrip parse void — the TSV stays unverified"
+        ));
     }
     fs::write(&out, &text).map_err(|e| format!("{out}: write void ({e})"))?;
     let (t0, _, _) = records[0];

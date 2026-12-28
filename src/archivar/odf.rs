@@ -553,10 +553,10 @@ fn load_odf_asset_sources(
         if local.is_empty() {
             let listing_url = format!("{}/", asset.base_url());
             let mut names = Vec::new();
-            if let Some(bytes) = fetch(&listing_url) {
-                if let Ok(text) = String::from_utf8(bytes) {
-                    names = odf_listing_names(&text);
-                }
+            if let Some(bytes) = fetch(&listing_url)
+                && let Ok(text) = String::from_utf8(bytes)
+            {
+                names = odf_listing_names(&text);
             }
             names
         } else {
@@ -4019,7 +4019,7 @@ mod tests {
         let ob_int = observable_hz.trunc();
         let ob_frac = ((observable_hz - ob_int) * 1.0e9).round() as i64;
         w[2] = ob_int as i64 as u32;
-        w[3] = ob_frac as i64 as u32;
+        w[3] = ob_frac as u32;
         set_bits(&mut w, 33, 64, t_frac);
         set_bits(&mut w, 129, 131, 1);
         set_bits(&mut w, 132, 138, 63);

@@ -493,24 +493,6 @@ h4  1 2006  4  7  6 24 27 2006  4  7  6 28 50  4 0 0 0 1 0 2 0\n\
 11 23190.0000000 2.6494326499837 std1 2  518.0     44      79.2      na      na       na    na 0   3.5\n\
 h8\n";
 
-    fn record() -> NormalPoint {
-        NormalPoint {
-            epoch_utc: Some(1_143_000_000.0),
-            sec_of_day: Some(23190.0),
-            time_of_flight: Some(2.6494326499837),
-            bin_rms_ps: Some(79.2),
-            return_rate: None,
-            signal_to_noise: Some(3.5),
-            np_window_length_ns: Some(518.0),
-            num_ranges: Some(44),
-            epoch_event: Some(2),
-            detector_channel: Some(0),
-            reflector: REFLECTOR_APOLLO15,
-            station: 7045,
-            flags: 0,
-        }
-    }
-
     #[test]
     fn parses_the_measured_normal_point() {
         let recs = parse_crd(SAMPLE.as_bytes()).expect("the sample parses");

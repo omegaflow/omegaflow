@@ -353,7 +353,11 @@ fn compile_url(url: &str, out: &str) {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    eprintln!("{out}: {} records, raw CDF {} B", records.len(), bytes.len());
+    eprintln!(
+        "{out}: {} records, raw CDF {} B",
+        records.len(),
+        bytes.len()
+    );
 }
 
 fn compile_file(path: &str, out: &str) {
@@ -374,7 +378,11 @@ fn compile_file(path: &str, out: &str) {
         eprintln!("write {out} returned void");
         std::process::exit(1);
     }
-    eprintln!("{out}: {} records, raw CDF {} B", records.len(), bytes.len());
+    eprintln!(
+        "{out}: {} records, raw CDF {} B",
+        records.len(),
+        bytes.len()
+    );
 }
 
 fn main() {

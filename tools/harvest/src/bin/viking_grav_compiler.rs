@@ -1,7 +1,5 @@
 use omegaflow::archivar::fetch_raw_bytes;
-use omegaflow::archivar::pds3_table::{
-    Pds3Table, TableColumn, TableRow, decode_rows, parse_label,
-};
+use omegaflow::archivar::pds3_table::{Pds3Table, TableColumn, TableRow, decode_rows, parse_label};
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::viking_grav;
 use omegaflow::cdn::keep_local;
@@ -122,11 +120,7 @@ fn main() {
         std::process::exit(1);
     }
     let columns: Vec<String> = table.columns.iter().map(|c| c.name.clone()).collect();
-    let rows: Vec<Vec<Option<f64>>> = table
-        .rows
-        .iter()
-        .map(|r| r.values.clone())
-        .collect();
+    let rows: Vec<Vec<Option<f64>>> = table.rows.iter().map(|r| r.values.clone()).collect();
     let Some(text) = viking_grav::write_tsv(&columns, &rows) else {
         eprintln!("viking_grav: TSV serialization void — the table stays unwritten (0 honored)");
         std::process::exit(1);

@@ -395,10 +395,7 @@ pub fn parse_fodg_frames(text: &str) -> Option<(usize, usize, Vec<(f64, Vec<f32>
             frames.push((epoch, vec![f32::NAN; cells]));
         }
         let frame = &mut frames.last_mut()?.1;
-        frame[cell as usize] = match value {
-            Some(v) => v,
-            None => f32::NAN,
-        };
+        frame[cell as usize] = value.unwrap_or(f32::NAN);
     }
     Some((az_bins, el_bins, frames))
 }

@@ -1,8 +1,8 @@
 use omegaflow::archivar::fetch_raw_bytes;
+use omegaflow::archivar::osc;
 use omegaflow::archivar::sha256::sha256_hex;
 use omegaflow::archivar::{JsonVal, jnum, parse_json};
 use omegaflow::cdn::keep_local;
-use omegaflow::archivar::osc;
 
 const NETLOC: &str = "sne.space";
 const API_BASE: &str = "https://sne.space/api/transients?format=json&limit=250&page=";
@@ -43,7 +43,9 @@ fn fetch_pages(base: &str, max_pages: usize) -> Option<Vec<String>> {
 
 fn emit(src: &str, out: &str, raw: &[u8]) {
     let Some(table) = osc::parse_json(raw) else {
-        eprintln!("{out}: the JSON carries no observable row — the JSON stays unwritten (0 honored)");
+        eprintln!(
+            "{out}: the JSON carries no observable row — the JSON stays unwritten (0 honored)"
+        );
         std::process::exit(1);
     };
     if let Some(parent) = std::path::Path::new(out).parent()

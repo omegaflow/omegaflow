@@ -1,7 +1,9 @@
 use std::env;
 
 use omegaflow::archivar::ephemeris::pck_id_of;
-use omegaflow::archivar::ephemeris_slice::{chain_pairs, crop_slices, slice_kernel, write_container};
+use omegaflow::archivar::ephemeris_slice::{
+    chain_pairs, crop_slices, slice_kernel, write_container,
+};
 use omegaflow::archivar::sha256::sha256_hex;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
@@ -153,7 +155,9 @@ fn main() {
                 if planet != target_id
                     && !pairs.contains(&(planet, center))
                     && !extras.contains(&(planet, center))
-                    && slices.iter().any(|s| s.target == planet && s.center == center)
+                    && slices
+                        .iter()
+                        .any(|s| s.target == planet && s.center == center)
                 {
                     extras.push((planet, center));
                 }

@@ -98,9 +98,7 @@ fn main() {
             );
         }
         None => {
-            eprintln!(
-                "drs_fits_compiler: {out}: raw parse void — the asset stays unverified"
-            );
+            eprintln!("drs_fits_compiler: {out}: raw parse void — the asset stays unverified");
             std::process::exit(1);
         }
     }

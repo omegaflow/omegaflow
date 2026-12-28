@@ -353,7 +353,7 @@ fn bytes_of_hex(text: &str) -> Option<Vec<u8>> {
         return None;
     }
     let mut out = Vec::with_capacity(raw.len() / 2);
-    for pair in raw.chunks_exact(2) {
+    for pair in raw.as_chunks::<2>().0 {
         out.push(byte_of_hex(pair[0], pair[1])?);
     }
     Some(out)
@@ -371,10 +371,14 @@ pub fn pack(table: &Pds3BinaryTable) -> Option<String> {
         if !safe_field(&c.name) {
             return None;
         }
-        if let Some(u) = &c.unit && !safe_field(u) {
+        if let Some(u) = &c.unit
+            && !safe_field(u)
+        {
             return None;
         }
-        if let Some(t) = &c.data_type && !safe_field(t) {
+        if let Some(t) = &c.data_type
+            && !safe_field(t)
+        {
             return None;
         }
         if c.missing_constant.is_some_and(|v| !v.is_finite()) {

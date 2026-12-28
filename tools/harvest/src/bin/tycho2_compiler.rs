@@ -405,14 +405,16 @@ fn bv_to_bp_rp(bv: f64) -> f64 {
 }
 
 fn sort_records_by_magnitude(records: &mut [StarRec]) {
-    records.sort_by(|a, b| match (
-        a.mag.is_finite().then_some(a.mag),
-        b.mag.is_finite().then_some(b.mag),
-    ) {
-        (Some(x), Some(y)) => x.total_cmp(&y),
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (None, None) => std::cmp::Ordering::Equal,
+    records.sort_by(|a, b| {
+        match (
+            a.mag.is_finite().then_some(a.mag),
+            b.mag.is_finite().then_some(b.mag),
+        ) {
+            (Some(x), Some(y)) => x.total_cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        }
     });
 }
 

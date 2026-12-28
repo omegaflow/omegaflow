@@ -42,8 +42,9 @@ fn run(args: &[String]) -> Result<(), String> {
         None => fetch_raw(URL, None, &[]).ok_or_else(|| format!("{URL}: fetch void"))?,
     };
 
-    let (epoch_unix, signals) = dsn::parse_xml(&body)
-        .ok_or_else(|| format!("{URL}: no dish/signal left the parse — the raw XML stays unwritten"))?;
+    let (epoch_unix, signals) = dsn::parse_xml(&body).ok_or_else(|| {
+        format!("{URL}: no dish/signal left the parse — the raw XML stays unwritten")
+    })?;
     let epoch_tdb = lsk
         .unix_to_tdb(epoch_unix)
         .ok_or_else(|| format!("{epoch_unix}: unix→TDB reads void"))?;

@@ -391,10 +391,7 @@ pub fn parse_gic_path(
     parse_gic_path_with_lsk(path, bucket_s, grain, &lsk)
 }
 
-pub fn parse_gic_grain_path(
-    path: &Path,
-    grain: GicGrain,
-) -> Option<(Vec<GeoRec>, GicCollect)> {
+pub fn parse_gic_grain_path(path: &Path, grain: GicGrain) -> Option<(Vec<GeoRec>, GicCollect)> {
     parse_gic_path(path, grain.bucket_s(), grain)
 }
 
@@ -445,10 +442,7 @@ pub fn collect_image_text(
         if !x.is_finite() {
             continue;
         }
-        let t = base_days as f64 * 86400.0
-            + hh as f64 * 3600.0
-            + mm as f64 * 60.0
-            + ss as f64;
+        let t = base_days as f64 * 86400.0 + hh as f64 * 3600.0 + mm as f64 * 60.0 + ss as f64;
         if let Some((pt, px)) = *prev {
             let dt = t - pt;
             if (dt - sample_rate).abs() <= 1.0 {
@@ -478,10 +472,7 @@ fn is_iaga_text(text: &str) -> bool {
     })
 }
 
-fn image_records_from_unix(
-    samples: Vec<(f64, f64, f64)>,
-    lsk: &LeapSeconds,
-) -> Vec<GeoRec> {
+fn image_records_from_unix(samples: Vec<(f64, f64, f64)>, lsk: &LeapSeconds) -> Vec<GeoRec> {
     let mut records: Vec<GeoRec> = Vec::with_capacity(samples.len());
     for (t, val, dt) in samples {
         let Some(tdb) = lsk.unix_to_tdb(t) else {
@@ -570,18 +561,12 @@ pub fn parse_image_raw_with_lsk(
     }
 }
 
-pub fn parse_image_raw(
-    bytes: &[u8],
-    sample_rate: f64,
-) -> Option<(usize, Vec<GeoRec>)> {
+pub fn parse_image_raw(bytes: &[u8], sample_rate: f64) -> Option<(usize, Vec<GeoRec>)> {
     let lsk = crate::archivar::embedded_lsk()?;
     parse_image_raw_with_lsk(bytes, sample_rate, &lsk)
 }
 
-pub fn parse_image_path(
-    path: &Path,
-    sample_rate: f64,
-) -> Option<(usize, Vec<GeoRec>)> {
+pub fn parse_image_path(path: &Path, sample_rate: f64) -> Option<(usize, Vec<GeoRec>)> {
     let lsk = crate::archivar::embedded_lsk()?;
     parse_image_path_with_lsk(path, sample_rate, &lsk)
 }
@@ -665,8 +650,7 @@ mod tests {
 
     #[test]
     fn gic_hour_bucket_keeps_signed_value_of_largest_magnitude() {
-        let (records, _) =
-            parse_gic_raw(GIC_DAY.as_bytes(), 3600.0, GicGrain::Hour).unwrap();
+        let (records, _) = parse_gic_raw(GIC_DAY.as_bytes(), 3600.0, GicGrain::Hour).unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].val, -4.25);
         assert_eq!(records[0].bin_width, 3600.0);
@@ -677,8 +661,7 @@ mod tests {
 
     #[test]
     fn gic_minute_bucket_keeps_the_peak_and_component() {
-        let (records, _) =
-            parse_gic_raw(GIC_DAY.as_bytes(), 60.0, GicGrain::Minute).unwrap();
+        let (records, _) = parse_gic_raw(GIC_DAY.as_bytes(), 60.0, GicGrain::Minute).unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].val, -4.25);
         assert_eq!(records[0].comp, COMP_GIC_1MIN_A);
@@ -698,8 +681,7 @@ mod tests {
     #[test]
     fn gic_zip_reads_stored_daily_members() {
         let zip = stored_zip("20231001.txt", GIC_DAY.as_bytes());
-        let (records, stats) =
-            parse_gic_raw(&zip, 3600.0, GicGrain::Hour).unwrap();
+        let (records, stats) = parse_gic_raw(&zip, 3600.0, GicGrain::Hour).unwrap();
         assert_eq!(stats.files, 1);
         assert_eq!(stats.days, 1);
         assert_eq!(stats.samples, 3);
@@ -716,8 +698,7 @@ mod tests {
 2023 10 29 00 01 00 50.0 0 0 0
 2023 10 29 00 01 10 52.5 0 0 0
 ";
-        let (samples, records) =
-            parse_image_raw_with_lsk(text.as_bytes(), 10.0, &lsk).unwrap();
+        let (samples, records) = parse_image_raw_with_lsk(text.as_bytes(), 10.0, &lsk).unwrap();
         assert_eq!(samples, 4);
         assert_eq!(records.len(), 2);
         assert_eq!(records[0].val, 10.0);
@@ -748,8 +729,7 @@ DATE       TIME         DOY     NURX
 2023-10-29 00:00:20.000 302     99999.00
 2023-10-29 00:00:30.000 302     82.5
 ";
-        let (samples, records) =
-            parse_image_raw_with_lsk(iaga.as_bytes(), 10.0, &lsk).unwrap();
+        let (samples, records) = parse_image_raw_with_lsk(iaga.as_bytes(), 10.0, &lsk).unwrap();
         assert_eq!(samples, 3);
         assert_eq!(records.len(), 2);
         assert_eq!(records[0].val, 10.0);
@@ -757,10 +737,9 @@ DATE       TIME         DOY     NURX
         assert_eq!(records[1].val, 7.5);
         assert_eq!(records[1].bin_width, 20.0);
         assert_eq!(records[0].comp, COMP_IMAGE_DXDT);
-        let t0 = lsk.unix_to_tdb(
-            days_from_civil(2023, 10, 29).unwrap() as f64 * 86400.0 + 10.0,
-        )
-        .unwrap();
+        let t0 = lsk
+            .unix_to_tdb(days_from_civil(2023, 10, 29).unwrap() as f64 * 86400.0 + 10.0)
+            .unwrap();
         assert!((records[0].t - t0).abs() < 1e-6);
     }
 

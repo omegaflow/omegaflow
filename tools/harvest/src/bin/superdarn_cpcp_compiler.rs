@@ -572,7 +572,10 @@ mod tests {
         let records = vec![[1_457_672_400.0, 42.5, 0.0], [1_457_675_800.0, 38.0, 0.0]];
         let text = write_bin(&records);
         assert!(text.starts_with(HEADER));
-        assert_eq!(parse_bin(text.as_bytes()).as_deref(), Some(records.as_slice()));
+        assert_eq!(
+            parse_bin(text.as_bytes()).as_deref(),
+            Some(records.as_slice())
+        );
     }
 
     #[test]

@@ -1403,7 +1403,8 @@ gfc      2     2    2.439370331756250E-06   -1.400307649958125E-06    8.11752994
         ])
         .expect("frames");
         let head = measured_model_head(2);
-        let coeffs = gate_delivery(Some(&head), bytes.as_bytes()).expect("the frame is within the head");
+        let coeffs =
+            gate_delivery(Some(&head), bytes.as_bytes()).expect("the frame is within the head");
         assert!(coeffs.iter().any(|k| k.n == 2 && k.m == 0));
     }
 
