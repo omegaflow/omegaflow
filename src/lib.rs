@@ -4,7 +4,6 @@
     clippy::needless_range_loop,
     clippy::neg_cmp_op_on_partial_ord,
     clippy::question_mark,
-    clippy::sliced_string_as_bytes,
     clippy::type_complexity
 )]
 pub mod archivar;
