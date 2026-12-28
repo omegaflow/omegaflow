@@ -211,7 +211,16 @@ fn load_entries(src: &str) -> Result<Vec<JsonVal>, String> {
 
 fn source_bytes(src: &str) -> Result<Vec<u8>, String> {
     if src.starts_with("http://") || src.starts_with("https://") {
-        fetch_raw_bytes(src).ok_or_else(|| format!("{src}: fetch returned void"))
+        if let Some(bytes) = fetch_raw_bytes(src) {
+            return Ok(bytes);
+        }
+        if let Some(rest) = src.strip_prefix("https://its-live-data.s3.amazonaws.com/") {
+            let regional = format!("https://its-live-data.s3.us-west-2.amazonaws.com/{rest}");
+            if let Some(bytes) = fetch_raw_bytes(&regional) {
+                return Ok(bytes);
+            }
+        }
+        Err(format!("{src}: fetch returned void"))
     } else {
         std::fs::read(src).map_err(|e| format!("read {src} returned void: {e}"))
     }
