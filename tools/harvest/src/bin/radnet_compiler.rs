@@ -8,6 +8,7 @@ use omegaflow::json::{JsonVal, parse_json};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::process::Command;
+use std::time::Duration;
 
 const EF_ROOT: &str = "https://data.epa.gov/efservice";
 const AGOL_URL: &str = "https://services.arcgis.com/XG15cJAlne2vxtgt/arcgis/rest/services/EPA_Radiation_Air_Monitors/FeatureServer/0/query?where=1%3D1&outFields=name,city,state,State_Abbr,type,url&returnGeometry=true&outSR=4326&f=json";
@@ -29,23 +30,39 @@ fn arg_value(args: &[String], name: &str) -> Option<String> {
 }
 
 fn curl_body(url: &str) -> Option<String> {
-    let out = Command::new("curl")
-        .arg("-sSf")
-        .arg("-m")
-        .arg("300")
-        .arg(url)
-        .output()
-        .ok()?;
-    if out.status.success() {
-        Some(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        eprintln!(
-            "radnet fetch http {}: {}",
-            out.status,
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-        None
+    for attempt in 0..5u32 {
+        let out = Command::new("curl")
+            .arg("-sS")
+            .arg("-m")
+            .arg("300")
+            .arg("-w")
+            .arg("\n%{http_code}")
+            .arg(url)
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        let Some((body, code)) = text.rsplit_once('\n') else {
+            if attempt == 4 {
+                return None;
+            }
+            std::thread::sleep(Duration::from_secs(15));
+            continue;
+        };
+        let code = code.trim();
+        if code.starts_with('2') {
+            return Some(body.to_string());
+        }
+        let retry = code == "429" || code.starts_with('5') || code == "408";
+        let err = String::from_utf8_lossy(&out.stderr);
+        eprintln!("radnet fetch {} HTTP {}: {}", url, code, err.trim());
+        if !retry || attempt == 4 {
+            return None;
+        }
+        let wait = 15u64 << attempt.min(3);
+        eprintln!("radnet fetch {} retry in {}s", url, wait);
+        std::thread::sleep(Duration::from_secs(wait));
     }
+    None
 }
 
 fn fetch_table(root: &str, table: &str, page_size: usize) -> Result<(Vec<JsonVal>, usize), String> {
