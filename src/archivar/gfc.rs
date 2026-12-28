@@ -106,7 +106,7 @@ pub fn write_tsv(records: &[[f64; 26]]) -> Option<String> {
 
 pub fn parse_records(bytes: &[u8]) -> Option<Vec<[f64; 26]>> {
     let text = std::str::from_utf8(bytes).ok()?;
-    if !text.ends_with('\n') {
+    if text != GFC_TSV_HEADER && !text.ends_with('\n') {
         return None;
     }
     let mut lines = text.lines();
