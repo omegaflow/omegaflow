@@ -385,10 +385,19 @@ jobs:
           file=build/legacy-stations/itslive_items.json
           curl -sSfL --retry 3 -m 180 -o "$file" "$url"
           report_source its_live stac_items "$url" "$file"
-          ./target/release/its_live_compiler --items "$file" --body earth \
-            --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
-            --pck build/legacy-stations/pck00011.tpc \
-            --out build/legacy-stations/its_live_velocity.tsv
+          compiled=0
+          for attempt in 1 2 3; do
+            if ./target/release/its_live_compiler --items "$file" --body earth \
+              --ephemeris build/legacy-stations/ephemeris_de440s_earth.slice \
+              --pck build/legacy-stations/pck00011.tpc \
+              --out build/legacy-stations/its_live_velocity.tsv; then
+              compiled=1
+              break
+            fi
+            echo "its_live: attempt ${attempt} returned void — retrying after S3 propagation"
+            sleep 60
+          done
+          [ "$compiled" -eq 1 ] || { echo "its_live: three attempts returned void"; exit 1; }
           report_note its_live_velocity "compiler emits its_live_velocity.tsv; old .bin target 82b894c695675ccdae87f55c12a0e8737a0c8db7a7966b8e7914007e0aef358a is retired"
       - name: Fetch the public MTG LI catalogue and the keyed BODY product when secrets are present
         run: |
