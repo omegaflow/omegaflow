@@ -1,0 +1,16 @@
+[Unit]
+Description=OmegaFlow register ICRS query service (127.0.0.1:8098)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/nebra
+ExecStart=/srv/nebra/bin/omegaflow-register-icrs-query --listen 127.0.0.1:8098 --station-weather-url http://127.0.0.1:8099/api/register/station-weather
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

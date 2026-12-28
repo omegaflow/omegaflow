@@ -17,9 +17,23 @@ jobs:
     - uses: actions-rust-lang/setup-rust-toolchain@v1
     - run: cargo build --release -p omegaflow-service
     - run: cargo build --release -p omegaflow-utils --bin ci_manage
+    - run: cargo build --release -p omegaflow-register --bin register_icrs_query --bin register_station_weather
     - uses: actions/upload-artifact@v4
       with:
         name: omegaflow-service-linux
         path: |
           target/release/job_monitor
           target/release/ci_manage
+    - name: Stage the register service bundle
+      run: |
+        set -euo pipefail
+        mkdir -p register-service
+        install -m 0755 target/release/register_icrs_query register-service/omegaflow-register-icrs-query
+        install -m 0755 target/release/register_station_weather register-service/omegaflow-register-station-weather
+        install -m 0644 bin/omegaflow-icrs-query.service register-service/omegaflow-icrs-query.service
+        install -m 0644 bin/omegaflow-station-weather.service register-service/omegaflow-station-weather.service
+        (cd register-service && sha256sum omegaflow-register-icrs-query omegaflow-register-station-weather omegaflow-icrs-query.service omegaflow-station-weather.service > SHA256SUMS)
+    - uses: actions/upload-artifact@v4
+      with:
+        name: omegaflow-register-services-linux
+        path: register-service/
