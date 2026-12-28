@@ -1,5 +1,5 @@
 use omegaflow::archivar::fmi::{self, GicGrain};
-use omegaflow::archivar::geo::{self, MAGIC_GOEV};
+use omegaflow::archivar::geo;
 use omegaflow::archivar::grid_outage;
 use omegaflow::archivar::intermagnet;
 use omegaflow::archivar::omni2;
