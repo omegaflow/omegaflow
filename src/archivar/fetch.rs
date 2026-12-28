@@ -223,6 +223,7 @@ pub fn fetch_raw_bytes_with(
     let mut cmd = curl_base(retry, transfer_bound_s, 0);
     if let Ok(token) = std::env::var("GH_TOKEN")
         && !token.is_empty()
+        && (url.starts_with("https://api.github.com/") || url.starts_with("https://github.com/"))
     {
         cmd.arg("-H").arg(format!("Authorization: Bearer {token}"));
     }
