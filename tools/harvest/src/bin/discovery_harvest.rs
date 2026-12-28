@@ -35,6 +35,60 @@ fn load_licences(path: Option<&str>) -> Result<HashMap<String, String>, String> 
     Ok(map)
 }
 
+fn strip_scheme(url: &str) -> &str {
+    for scheme in ["https://", "http://"] {
+        if let Some(head) = url.get(..scheme.len()) {
+            if head.eq_ignore_ascii_case(scheme) {
+                return &url[scheme.len()..];
+            }
+        }
+    }
+    url
+}
+
+fn normalize_url(raw: &str) -> String {
+    let bare = strip_scheme(raw.trim());
+    let mut out = bare.replace("/?", "?");
+    while out.ends_with('/') {
+        out.pop();
+    }
+    out
+}
+
+fn fold_placeholders(normalized: &str) -> String {
+    let mut out = String::with_capacity(normalized.len());
+    let mut rest = normalized;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        match rest[open + 1..].find('}') {
+            Some(close) => {
+                out.push('*');
+                rest = &rest[open + 1 + close + 1..];
+            }
+            None => {
+                out.push('{');
+                rest = &rest[open + 1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn catalog_variant_key(folded: &str) -> String {
+    match folded.find('?') {
+        Some(pos) => folded[..pos].to_string(),
+        None => match folded.rfind('/') {
+            Some(pos) => folded[..=pos].to_string(),
+            None => folded.to_string(),
+        },
+    }
+}
+
+fn fold_key(url: &str) -> String {
+    catalog_variant_key(&fold_placeholders(&normalize_url(url)))
+}
+
 fn register_urls() -> HashMap<String, String> {
     let mut known = HashMap::new();
     for path in [
@@ -58,9 +112,9 @@ fn register_urls() -> HashMap<String, String> {
             }
             for key in ["accessURL ", "url ", "distribution "] {
                 if let Some(rest) = line.strip_prefix(key) {
-                    let url = rest.split_whitespace().next().unwrap_or("").to_string();
+                    let url = rest.split_whitespace().next().unwrap_or("");
                     if !url.is_empty() {
-                        known.insert(url, title.clone());
+                        known.insert(fold_key(url), title.clone());
                     }
                 }
             }
@@ -85,7 +139,22 @@ fn text_of(v: Option<&JsonVal>) -> Option<String> {
 }
 
 fn licence_token(fields: &JsonVal) -> Option<String> {
-    let keys = ["license", "licence", "licence_token", "terms"];
+    let keys = [
+        "license",
+        "licence",
+        "licence_token",
+        "license_id",
+        "licence_id",
+        "terms",
+        "rights",
+        "accessRights",
+        "access_rights",
+        "copyright",
+        "license_url",
+        "licence_url",
+        "license_title",
+        "licence_title",
+    ];
     for key in keys {
         if let Some(v) = field(fields, key).and_then(|v| text_of(Some(v))) {
             return Some(
@@ -109,7 +178,13 @@ fn main() {
         println!(
             "usage: discovery_harvest [--in <jsonl>] [--out <tsv>] [--licences <tsv>]\n\
              \x20      [--archive-search <bin> -- <arm args...>]\n\
-             Input JSONL comes from `archive_search --<arm> ... --jsonl`."
+             Input JSONL comes from `archive_search --<arm> ... --jsonl`.\n\
+             Licences are read from fields license/licence/licence_token/license_id/\n\
+             licence_id/terms/rights/accessRights/copyright/license_url/license_title\n\
+             (root fallback) and mapped through src/archivar/licences.tsv.\n\
+             URLs are folded like tools/utils/src/discovery.rs: scheme and trailing\n\
+             slash stripped, {{placeholder}} folded, query dropped for the seen/known\n\
+             comparison, so trailing-slash and query variants do not duplicate."
         );
         return;
     }
@@ -187,10 +262,11 @@ fn main() {
         let Some(url) = text_of(field(&root, "url")) else {
             continue;
         };
-        if !seen.insert(url.clone()) {
+        let key = fold_key(&url);
+        if !seen.insert(key.clone()) {
             continue;
         }
-        if known.contains_key(&url) {
+        if known.contains_key(&key) {
             continue;
         }
         let empty = JsonVal::Obj(HashMap::new());
@@ -199,7 +275,7 @@ fn main() {
             Some(value) => value,
             None => "absent".to_string(),
         };
-        let token = licence_token(fields);
+        let token = licence_token(fields).or_else(|| licence_token(&root));
         let verdict = match token.as_deref().and_then(|t| licences.get(t).cloned()) {
             Some(value) => value,
             None => {
@@ -270,5 +346,33 @@ fn main() {
     };
     if !written {
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fold_key_normalizes_scheme_slash_query_and_placeholders() {
+        assert_eq!(fold_key("https://host/path/"), fold_key("http://host/path"));
+        assert_eq!(fold_key("https://host/path/?x=1"), "host/path");
+        assert_eq!(
+            fold_key("https://host/data?id={station}&start={week_ago}"),
+            fold_key("https://host/data?id=ABK&start=2026-01-01"),
+        );
+        assert_eq!(fold_key("https://host/catalog/gaia.csv"), "host/catalog/");
+    }
+
+    #[test]
+    fn licence_token_reads_archive_arm_fields() {
+        let openverse = parse_json(r#"{"license":"CC-BY-4.0","title":"x"}"#).unwrap();
+        assert_eq!(licence_token(&openverse).as_deref(), Some("cc-by-4.0"));
+        let europeana = parse_json(r#"{"rights":"CC-BY-SA-4.0"}"#).unwrap();
+        assert_eq!(licence_token(&europeana).as_deref(), Some("cc-by-sa-4.0"));
+        let ckan = parse_json(r#"{"license_id":"ODbL-1.0"}"#).unwrap();
+        assert_eq!(licence_token(&ckan).as_deref(), Some("odbl-1.0"));
+        let absent = parse_json(r#"{"title":"x"}"#).unwrap();
+        assert_eq!(licence_token(&absent), None);
     }
 }
