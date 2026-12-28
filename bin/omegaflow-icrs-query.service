@@ -5,9 +5,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/srv/nebra
+User=nebra
+Group=nebra
+WorkingDirectory=/srv/nebra/data/omegaflow-register
 ExecStart=/srv/nebra/bin/omegaflow-register-icrs-query --listen 127.0.0.1:8098 --station-weather-url http://127.0.0.1:8099/api/register/station-weather
-Restart=on-failure
+Restart=always
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true

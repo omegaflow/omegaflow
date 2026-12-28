@@ -5,9 +5,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+User=nebra
+Group=nebra
 WorkingDirectory=/srv/nebra/data/omegaflow-register
 ExecStart=/srv/nebra/bin/omegaflow-register-station-weather --listen 127.0.0.1:8099 --register /srv/nebra/data/omegaflow-register/sources.tsv --stations /srv/nebra/data/omegaflow-register/stations.tsv
-Restart=on-failure
+Restart=always
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
