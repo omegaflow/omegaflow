@@ -85,7 +85,7 @@ mod tests {
         assert!(parse_series(b"XXXX").is_none());
         assert!(parse_series(b"G2CB").is_none());
         let table = write_table(&[(1.0, 2.0, 0)]);
-        assert!(parse_series(table[..table.len() - 2].as_bytes()).is_none());
+        assert!(parse_series(&table.as_bytes()[..table.len() - 2]).is_none());
         assert!(parse_series(b"epoch\tvalue\tgate\nNaN\t2.0\t0\n").is_none());
         assert!(parse_series(b"epoch\tvalue\tgate\n1.0\tinf\t0\n").is_none());
     }
