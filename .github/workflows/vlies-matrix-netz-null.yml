@@ -378,6 +378,9 @@ jobs:
               surrogateErrors.push(`${driver}: surrogate artifact carries no field-te-surrogates v1 header`);
             }
           }
+          if (surrogateErrors.length > 0) {
+            throw new Error(`surrogate artifacts carry ${surrogateErrors.length} error(s): ${surrogateErrors.slice(0, 5).join('; ')}`);
+          }
 
           const ids = [...rowsByCell.keys()].sort();
           if (ids.length !== manifest.family) {
@@ -422,6 +425,142 @@ jobs:
             out += `${row.driver}\t${row.target}\t${row.state}\t${pass}\t${row.te}\t${row.p}\n`;
           }
           fs.writeFileSync('vlies-matrix.tsv', out);
+
+          function transitivityValue(edges) {
+            const outgoing = new Map();
+            const incoming = new Map();
+            const nodes = new Set();
+            for (const [a, b] of edges) {
+              if (a === b) continue;
+              nodes.add(a);
+              nodes.add(b);
+              if (!outgoing.has(a)) outgoing.set(a, new Set());
+              outgoing.get(a).add(b);
+              if (!incoming.has(b)) incoming.set(b, new Set());
+              incoming.get(b).add(a);
+            }
+            let closed = 0;
+            let connected = 0;
+            for (const j of nodes) {
+              const ins = incoming.get(j);
+              const outs = outgoing.get(j);
+              if (!ins || !outs) continue;
+              for (const i of ins) {
+                for (const k of outs) {
+                  if (i === k || i === j || k === j) continue;
+                  connected++;
+                  if (outgoing.get(i)?.has(k)) closed++;
+                }
+              }
+            }
+            return connected > 0 ? closed / connected : null;
+          }
+
+          const observedEdges = [];
+          for (const id of ids) {
+            const row = rowsByCell.get(id);
+            const pass = summaryPass.get(id) === true && row.state === 'measured';
+            if (!pass) continue;
+            observedEdges.push(id.split('->'));
+          }
+          const observedTransitivity = transitivityValue(observedEdges);
+
+          let networkNullReady = true;
+          let incompleteSurrogates = 0;
+          for (const id of ids) {
+            const row = rowsByCell.get(id);
+            if (row.state !== 'measured') continue;
+            const rungs = rungsByCell.get(id);
+            for (let r = 0; r < rungs.length; r++) {
+              if (rungs[r].te === null) continue;
+              const entry = surrogateRaw.get(`${id}#${r}`);
+              if (!entry || entry.count !== b) {
+                networkNullReady = false;
+                incompleteSurrogates++;
+              }
+            }
+          }
+          for (const entry of surrogateRaw.values()) {
+            if (entry.count !== b) {
+              networkNullReady = false;
+              incompleteSurrogates++;
+            }
+          }
+
+          let nullDrawsUsed = 0;
+          let nullDrawsSkipped = 0;
+          if (networkNullReady) {
+            const surrByRung = new Map();
+            for (const id of ids) {
+              const rungs = rungsByCell.get(id);
+              for (let r = 0; r < rungs.length; r++) {
+                if (rungs[r].te === null) continue;
+                const entry = surrogateRaw.get(`${id}#${r}`);
+                if (!entry) continue;
+                const list = surrByRung.get(r) ?? [];
+                const sorted = Float64Array.from(entry.values).sort();
+                list.push({ id, values: entry.values, sorted });
+                surrByRung.set(r, list);
+              }
+            }
+            const lowerBound = (arr, v) => {
+              let lo = 0;
+              let hi = arr.length;
+              while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (arr[mid] < v) lo = mid + 1;
+                else hi = mid;
+              }
+              return lo;
+            };
+            const denom = b + 1;
+            const rankP = (sorted, v) => (sorted.length - lowerBound(sorted, v) + 1) / denom;
+            const nullValues = [];
+            const rungKeys = [...surrByRung.keys()].sort((a, c) => a - c);
+            for (let draw = 0; draw < b; draw++) {
+              const passByRung = new Map();
+              const best = new Map();
+              for (const r of rungKeys) {
+                const list = surrByRung.get(r);
+                const pvals = list.map((entry) => rankP(entry.sorted, entry.values[draw]));
+                const order = pvals.map((p, i) => ({ i, p })).sort((a, c) => a.p - c.p);
+                let cutoff = 0;
+                for (let k = 0; k < order.length; k++) {
+                  if (order[k].p <= ((k + 1) / order.length) * q) cutoff = order[k].p;
+                }
+                const passes = new Set();
+                list.forEach((entry, i) => {
+                  if (pvals[i] <= cutoff) passes.add(entry.id);
+                  const cur = best.get(entry.id);
+                  if (!cur || pvals[i] < cur.p) best.set(entry.id, { r, p: pvals[i] });
+                });
+                passByRung.set(r, passes);
+              }
+              const edges = [];
+              for (const [id, choice] of best) {
+                if (!passByRung.get(choice.r)?.has(id)) continue;
+                edges.push(id.split('->'));
+              }
+              const value = transitivityValue(edges);
+              if (value === null) nullDrawsSkipped++;
+              else {
+                nullValues.push(value);
+                nullDrawsUsed++;
+              }
+            }
+            let nullOut = '# ozzy network null v1\n';
+            nullOut += '# statistic transitivity (descriptive network metric, not a causal rule)\n';
+            nullOut += `# draws_used ${nullDrawsUsed} draws_skipped ${nullDrawsSkipped}\n`;
+            for (const value of nullValues) nullOut += `${value.toPrecision(17)}\n`;
+            fs.writeFileSync('network-null.txt', nullOut);
+            if (observedTransitivity !== null) {
+              fs.writeFileSync('network-observed.txt', `${observedTransitivity.toPrecision(17)}\n`);
+            } else {
+              fs.writeFileSync('network-pending.txt', 'observed network carries no connected triple\n');
+            }
+          } else {
+            fs.writeFileSync('network-pending.txt', `surrogate ensemble incomplete: ${incompleteSurrogates} cell-rung entries\n`);
+          }
 
           const states = {};
           for (const id of ids) {
@@ -486,13 +625,30 @@ jobs:
           set -euo pipefail
           chmod +x vlies-bin/ozzy
           ./vlies-bin/ozzy --matrix vlies-matrix.tsv | tee ozzy-matrix.txt
+      - name: Run ozzy network null after the 210-cell merge
+        id: netnull
+        if: steps.merge.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x vlies-bin/ozzy
+          if [ -f network-observed.txt ] && [ -f network-null.txt ]; then
+            observed=$(sed -n '1p' network-observed.txt)
+            ./vlies-bin/ozzy --observed "$observed" --null network-null.txt --alpha 0.05 --family 210 | tee ozzy-network-null.txt
+          else
+            reason=$(sed -n '1p' network-pending.txt 2>/dev/null || echo "network ensemble absent")
+            echo "ozzy network null | pending — ${reason} (0 honored)" | tee ozzy-network-null.txt
+          fi
       - name: Hash merged artifacts and chunk evidence
-        if: steps.merge.outcome == 'success' && steps.ozzy.outcome == 'success'
+        if: steps.merge.outcome == 'success' && steps.ozzy.outcome == 'success' && steps.netnull.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           {
-            sha256sum vlies-matrix.tsv ozzy-matrix.txt merged-report.txt resources.txt vlies-manifest.json
+            sha256sum vlies-matrix.tsv ozzy-matrix.txt ozzy-network-null.txt merged-report.txt resources.txt vlies-manifest.json
+            for f in network-null.txt network-observed.txt network-pending.txt; do
+              if [ -f "$f" ]; then sha256sum "$f"; fi
+            done
             find descriptors -type f -name '*.te' -print0 | sort -z | xargs -0 sha256sum
             find chunks -type f -print0 | sort -z | xargs -0 sha256sum
           } > SHA256SUMS.txt
@@ -516,10 +672,12 @@ jobs:
             echo
             if [ -f ozzy-matrix.txt ]; then cat ozzy-matrix.txt; else echo "ozzy matrix output absent — no measurement"; fi
             echo
+            if [ -f ozzy-network-null.txt ]; then cat ozzy-network-null.txt; else echo "ozzy network null output absent — no claim"; fi
+            echo
             if [ -f SHA256SUMS.txt ]; then cat SHA256SUMS.txt; else echo "hashes absent"; fi
             echo
             echo "network null status: the cell-level surrogate floor B=4200 is met over 210 cells."
-            echo "The network-statistic null ensemble (ozzy --observed/--null) has no producer in this matrix run; no network-null p-value is claimed."
+            echo "The network statistic is descriptive transitivity, not a causal rule."
             echo "Pending state rows are not measurements; ozzy counts only state=measured and pass=true edges."
           } > result.txt
           cat result.txt
@@ -531,6 +689,10 @@ jobs:
             result.txt
             vlies-matrix.tsv
             ozzy-matrix.txt
+            ozzy-network-null.txt
+            network-null.txt
+            network-observed.txt
+            network-pending.txt
             merged-report.txt
             resources.txt
             SHA256SUMS.txt
