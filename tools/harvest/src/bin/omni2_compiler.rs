@@ -452,10 +452,10 @@ fn main() {
         );
         std::process::exit(1);
     }
-    let Some(text) = series_tsv::write_triples(&raw) else {
+    if series_tsv::write_triples(&raw).is_none() {
         eprintln!("{}: a record is not finite — the TSV stays unwritten", out);
         std::process::exit(1);
-    };
+    }
     eprintln!(
         "{}: {} years, {} rows, {} fill-skipped rows, {} records ({}), {} buckets pre-1972 stay unharvested (leap table void, 0 honored) — epoch TDB via LSK",
         DATASET,
