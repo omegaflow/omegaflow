@@ -106,7 +106,7 @@
   ],
   "provenance": {
     "accessURL": "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc",
-    "checksum": "sha256:6f941076e3cebc3cdab61f051eb06b89c6e75f9dd4be2a3db47c378c85683372",
+    "checksum": "sha256:5247a9e9c316dd2c8f8fd491d53be0e163cb5cb3676b021754240cc9e44cb43b",
     "publisher": "Omegaflow Register",
     "mediaType": "application/json",
     "retrievedAt": "2026-12-24T17:30:00Z",

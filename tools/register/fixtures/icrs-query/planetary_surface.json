@@ -41,8 +41,8 @@
       "samples": [
         {
           "t": "851405289.183722",
-          "value": 10746,
-          "raw": "10746",
+          "value": -1495,
+          "raw": "-1495",
           "quality": "published_grid",
           "t_utc": "2026-12-24T17:30:00Z"
         }
@@ -102,7 +102,7 @@
   ],
   "provenance": {
     "accessURL": "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
-    "checksum": "sha256:080ab693debe71cdbd6362f136417b9e2920482f66d6c15780cdaa2a6632d4f8",
+    "checksum": "sha256:25f16fb7aaf857898dcf98bc4f841341a24f8b9f7e98453ca083bc45d897ca2c",
     "publisher": "Omegaflow Register",
     "mediaType": "application/json",
     "retrievedAt": "2026-12-24T17:30:00Z",

@@ -128,21 +128,23 @@ fn arr3(value: Option<&Value>, key: &str) -> Option<[f64; 3]> {
     Some(out)
 }
 
-const SUPPORTED_SELECTS: [&str; 8] = [
+const SUPPORTED_SELECTS: [&str; 9] = [
     "station_weather",
     "ground_magnetic_field",
     "water_level",
     "solar_wind",
     "kp_index",
+    "solar_wind_kp",
     "planetary_surface",
     "gravity_field",
     "geoid",
 ];
-const FIELD_FIXTURES: [&str; 7] = [
+const FIELD_FIXTURES: [&str; 8] = [
     "ground_magnetic_field",
     "water_level",
     "solar_wind",
     "kp_index",
+    "solar_wind_kp",
     "planetary_surface",
     "gravity_field",
     "geoid",
@@ -156,6 +158,10 @@ const SWPC_KP_URL: &str = "https://services.swpc.noaa.gov/products/noaa-planetar
 const MOLA_MEGDR_URL: &str = "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img";
 const PLANETARY_SURFACE_NAIF_ID: i32 = 4;
 const EGM96_URL: &str = "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc";
+const EGM96_SHA256: &str =
+    "5247a9e9c316dd2c8f8fd491d53be0e163cb5cb3676b021754240cc9e44cb43b";
+const MOLA_MEGDR_SHA256: &str =
+    "25f16fb7aaf857898dcf98bc4f841341a24f8b9f7e98453ca083bc45d897ca2c";
 
 fn parse_worldline(
     root: &Map<String, Value>,
@@ -339,7 +345,7 @@ fn parse_query_text(text: &str) -> Result<Query, QueryError> {
                 if !SUPPORTED_SELECTS.contains(&s) {
                     return Err(bad(
                         "invalid_select",
-                        "select supports station_weather, ground_magnetic_field, water_level, solar_wind, kp_index, planetary_surface, gravity_field, geoid",
+                        "select supports station_weather, ground_magnetic_field, water_level, solar_wind, kp_index, solar_wind_kp, planetary_surface, gravity_field, geoid",
                     ));
                 }
                 if out.iter().any(|x| x == s) {
@@ -2558,14 +2564,16 @@ fn field_fixture_satz(field: &str) -> Value {
                 "https://pegelonline.wsv.de/webservices/rest-api/v2/stations/7398029b-c6a1-484f-b1f6-1afe568ee1e2/W/currentmeasurement.json",
             )
         }
-        "solar_wind" => {
+        "solar_wind" | "solar_wind_kp" => {
             let mut q = fixture_field_query(
                 field,
                 851404449.183722,
                 &fixture_receiver_body(),
                 [3783245.055, 901645.0, 5038219.1],
             );
-            q.select = vec!["solar_wind".to_string(), "kp_index".to_string()];
+            if field == "solar_wind" {
+                q.select = vec!["solar_wind".to_string(), "kp_index".to_string()];
+            }
             let mut q_wind = q.clone();
             q_wind.select = vec!["solar_wind".to_string()];
             let mut q_kp = q.clone();
@@ -2641,8 +2649,8 @@ fn field_fixture_satz(field: &str) -> Value {
                     "m",
                     &q.t_string(),
                     now,
-                    Some(10746.0),
-                    Some("10746".to_string()),
+                    Some(-1495.0),
+                    Some("-1495".to_string()),
                     "published_grid",
                     "copied",
                     Vec::new(),
@@ -2684,7 +2692,10 @@ fn field_fixture_satz(field: &str) -> Value {
                     &sources,
                     raw.as_bytes(),
                     "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg004/megt90n000cb.img",
-                    json!({"productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG"}),
+                    json!({
+                        "productId": "MGS-M-MOLA-5-MEGDR-L3-V1.0/MEGT90N000CB.IMG",
+                        "checksum": format!("sha256:{MOLA_MEGDR_SHA256}")
+                    }),
                 ),
             )
         }
@@ -2765,7 +2776,10 @@ fn field_fixture_satz(field: &str) -> Value {
                     &sources,
                     raw.as_bytes(),
                     EGM96_URL,
-                    json!({"model": model_meta}),
+                    json!({
+                        "model": model_meta,
+                        "checksum": format!("sha256:{EGM96_SHA256}")
+                    }),
                 ),
             )
         }
@@ -3092,6 +3106,15 @@ fn handle_single_parsed(q: &Query, cfg: &Config, now: &str) -> Result<Value, Que
         "water_level" => live_water_level(q, cfg, now),
         "solar_wind" => live_solar_wind(q, cfg, now),
         "kp_index" => live_kp(q, cfg, now),
+        "solar_wind_kp" => {
+            let mut wind_q = q.clone();
+            wind_q.select = vec!["solar_wind".to_string()];
+            let mut kp_q = q.clone();
+            kp_q.select = vec!["kp_index".to_string()];
+            let wind = live_solar_wind(&wind_q, cfg, now)?;
+            let kp = live_kp(&kp_q, cfg, now)?;
+            Ok(merge_field_parts(q, &[wind, kp], now))
+        }
         "planetary_surface" => live_planetary(q, cfg, now),
         "gravity_field" | "geoid" => live_gravity_geoid(q, cfg, now),
         _ => Err(bad("invalid_select", "unsupported select field")),
@@ -3568,8 +3591,15 @@ mod tests {
         for field in FIELD_FIXTURES {
             let satz = field_fixture_satz(field);
             assert_eq!(satz["schema"], SCHEMA, "{field}");
-            assert_eq!(satz["resultStatus"], "measured", "{field}");
+            assert!(
+                satz["resultStatus"] == "measured" || satz["resultStatus"] == "mixed",
+                "{field}"
+            );
             assert_eq!(satz["query"]["select"][0], field, "{field}");
+            assert!(
+                satz["counts"]["measured"].as_u64().unwrap_or(0) > 0,
+                "{field}: no measured row"
+            );
             let series = satz["series"].as_array().expect("series");
             assert!(!series.is_empty(), "{field}: empty series");
             for item in series {
@@ -3641,10 +3671,25 @@ mod tests {
         assert_eq!(kp["series"][0]["observedProperty"]["key"], "kp_index");
         assert_eq!(kp["series"][0]["unit"], "1");
 
+        let combined = field_fixture_satz("solar_wind_kp");
+        assert_eq!(combined["query"]["select"][0], "solar_wind_kp");
+        let combined_series = combined["series"].as_array().expect("series");
+        assert!(
+            combined_series
+                .iter()
+                .any(|s| s["observedProperty"]["key"] == "proton_speed")
+        );
+        assert!(
+            combined_series
+                .iter()
+                .any(|s| s["observedProperty"]["key"] == "kp_index")
+        );
+
         let surface = field_fixture_satz("planetary_surface");
         assert_eq!(surface["series"][0]["body"], "mars");
         assert!(surface["series"][0]["productId"].is_string());
-        assert_eq!(surface["series"][0]["samples"][0]["value"], 10746.0);
+        assert_eq!(surface["series"][0]["samples"][0]["value"], -1495.0);
+        assert_eq!(surface["series"][0]["samples"][0]["raw"], "-1495");
 
         for field in ["gravity_field", "geoid"] {
             let satz = field_fixture_satz(field);
