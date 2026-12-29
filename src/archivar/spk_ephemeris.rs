@@ -1083,17 +1083,17 @@ FRAME_31008_CENTER            = 301\n";
             if f.len() >= 12 && f[1] == "7" && f[2] == "Horizons DE441" {
                 wanted = Some((
                     f[3].parse::<f64>().expect("jd"),
-                    [
-                        f[4].parse::<f64>().expect("x") * 1000.0,
-                        f5(&f),
-                        f6(&f),
-                    ],
+                    [f[4].parse::<f64>().expect("x") * 1000.0, f5(&f), f6(&f)],
                     f[10].parse::<f64>().expect("tol") * 1000.0,
                 ));
             }
         }
-        fn f5(f: &[&str]) -> f64 { f[5].parse::<f64>().expect("y") * 1000.0 }
-        fn f6(f: &[&str]) -> f64 { f[6].parse::<f64>().expect("z") * 1000.0 }
+        fn f5(f: &[&str]) -> f64 {
+            f[5].parse::<f64>().expect("y") * 1000.0
+        }
+        fn f6(f: &[&str]) -> f64 {
+            f[6].parse::<f64>().expect("z") * 1000.0
+        }
         let (jd, expected_m, tol_m) = wanted.expect("Uranus Horizons row");
         let et = (jd - J2000_EPOCH) * 86_400.0;
         let path = concat!(
@@ -1123,16 +1123,29 @@ FRAME_31008_CENTER            = 301\n";
                 + (got[1] - expected_m[1]).powi(2)
                 + (got[2] - expected_m[2]).powi(2))
             .sqrt();
-            assert!(sep <= tol_m, "Uranus Horizons separation {sep} m > {tol_m} m");
+            assert!(
+                sep <= tol_m,
+                "Uranus Horizons separation {sep} m > {tol_m} m"
+            );
             let _ = exact_ephemeris_coverage_jd(eph).expect("coverage");
         }
-        let point = exact_point_body(7, expected_m, et - 10.0 * 86_400.0, et + 10.0 * 86_400.0, None);
-        let got = point.exact.as_ref().expect("exact").state_ssb_m(et).expect("point state");
+        let point = exact_point_body(
+            7,
+            expected_m,
+            et - 10.0 * 86_400.0,
+            et + 10.0 * 86_400.0,
+            None,
+        );
+        let got = point
+            .exact
+            .as_ref()
+            .expect("exact")
+            .state_ssb_m(et)
+            .expect("point state");
         let sep = ((got[0] - expected_m[0]).powi(2)
             + (got[1] - expected_m[1]).powi(2)
             + (got[2] - expected_m[2]).powi(2))
         .sqrt();
         assert!(sep <= 1.0, "exact_point_body drift {sep} m");
     }
-
 }

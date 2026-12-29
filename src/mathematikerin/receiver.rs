@@ -296,7 +296,12 @@ fn itrf_to_cirs_at(
     sp_rad: f64,
     r_itrf_km: [f64; 3],
 ) -> Option<[f64; 3]> {
-    if !finite3(r_itrf_km) || !era_rad.is_finite() || !xp_rad.is_finite() || !yp_rad.is_finite() || !sp_rad.is_finite() {
+    if !finite3(r_itrf_km)
+        || !era_rad.is_finite()
+        || !xp_rad.is_finite()
+        || !yp_rad.is_finite()
+        || !sp_rad.is_finite()
+    {
         return None;
     }
     let (cx, sx) = (xp_rad.cos(), xp_rad.sin());
@@ -362,7 +367,9 @@ fn c2i_with_offsets(tdb_jd: f64, dx_arcsec: f64, dy_arcsec: f64) -> Option<Mat3>
     }
     let s = cio_locator_s06(tdb_jd, x, y)?;
     let m = c2ixys(x, y, s);
-    m.iter().all(|row| row.iter().all(|v| v.is_finite())).then_some(m)
+    m.iter()
+        .all(|row| row.iter().all(|v| v.is_finite()))
+        .then_some(m)
 }
 
 fn mat_mul(a: &Mat3, b: &Mat3) -> Mat3 {
@@ -2218,7 +2225,12 @@ fn cirs_to_itrf_at(
     sp_rad: f64,
     r_cirs_km: [f64; 3],
 ) -> Option<[f64; 3]> {
-    if !finite3(r_cirs_km) || !era_rad.is_finite() || !xp_rad.is_finite() || !yp_rad.is_finite() || !sp_rad.is_finite() {
+    if !finite3(r_cirs_km)
+        || !era_rad.is_finite()
+        || !xp_rad.is_finite()
+        || !yp_rad.is_finite()
+        || !sp_rad.is_finite()
+    {
         return None;
     }
     let (ce, se) = (era_rad.cos(), era_rad.sin());
@@ -2840,10 +2852,13 @@ mod tests {
         let r = [6378.137, 1000.0, -2000.0];
         let old = cirs_to_gcrs(r, jd).expect("equinox chain");
         let new = cirs_to_gcrs_with_offsets(r, jd, 0.0, 0.0).expect("CIO chain");
-        let diff = ((old[0]-new[0]).powi(2)+(old[1]-new[1]).powi(2)+(old[2]-new[2]).powi(2)).sqrt();
+        let diff =
+            ((old[0] - new[0]).powi(2) + (old[1] - new[1]).powi(2) + (old[2] - new[2]).powi(2))
+                .sqrt();
         assert!(diff < 1e-9, "CIO vs equinox chain differs by {diff} km");
         let back = gcrs_to_cirs_with_offsets(new, jd, 0.0, 0.0).expect("inverse");
-        let drift = ((back[0]-r[0]).powi(2)+(back[1]-r[1]).powi(2)+(back[2]-r[2]).powi(2)).sqrt();
+        let drift =
+            ((back[0] - r[0]).powi(2) + (back[1] - r[1]).powi(2) + (back[2] - r[2]).powi(2)).sqrt();
         assert!(drift < 1e-9, "CIO round trip drift {drift} km");
     }
 
@@ -2853,8 +2868,10 @@ mod tests {
         let r = [6378.137, 1000.0, -2000.0];
         let base = cirs_to_gcrs_with_offsets(r, jd, 0.0, 0.0).expect("base");
         let shifted = cirs_to_gcrs_with_offsets(r, jd, 0.001, -0.0005).expect("dX/dY");
-        let sep = ((base[0]-shifted[0]).powi(2)+(base[1]-shifted[1]).powi(2)+(base[2]-shifted[2]).powi(2)).sqrt();
+        let sep = ((base[0] - shifted[0]).powi(2)
+            + (base[1] - shifted[1]).powi(2)
+            + (base[2] - shifted[2]).powi(2))
+        .sqrt();
         assert!(sep > 1e-6 && sep < 1e-1, "dX/dY separation {sep} km");
     }
-
 }

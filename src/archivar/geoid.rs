@@ -522,7 +522,9 @@ mod tests {
             let grid = find(&rows, station, "PROJ EGM96 grid", "n");
             assert!(
                 (ours.value - grid.value).abs() <= 0.5,
-                "{station}: EGM96 synthesis {} vs official grid {} exceeds 50 cm", ours.value, grid.value
+                "{station}: EGM96 synthesis {} vs official grid {} exceeds 50 cm",
+                ours.value,
+                grid.value
             );
         }
         let ours_w = find(&rows, "Honolulu", "ours EGM96", "w");
@@ -539,5 +541,4 @@ mod tests {
             "Honolulu grid must stay the reference"
         );
     }
-
 }
