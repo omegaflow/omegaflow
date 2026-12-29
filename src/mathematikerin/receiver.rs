@@ -263,6 +263,8 @@ pub struct EopSample {
     pub ut1_utc_s: f64,
     pub pm_x_arcsec: f64,
     pub pm_y_arcsec: f64,
+    pub dx_arcsec: f64,
+    pub dy_arcsec: f64,
 }
 
 pub fn earth_rotation_angle_rad(ut1_jd: f64) -> Option<f64> {
@@ -278,13 +280,23 @@ pub fn earth_rotation_angle_rad(ut1_jd: f64) -> Option<f64> {
     Some(2.0 * std::f64::consts::PI * frac)
 }
 
+pub fn sp00_rad(jd_tt: f64) -> Option<f64> {
+    if !jd_tt.is_finite() {
+        return None;
+    }
+    let t = (jd_tt - 2451545.0) / 36525.0;
+    let sp = -47.0e-6 * t * ARCSEC_TO_RAD;
+    sp.is_finite().then_some(sp)
+}
+
 fn itrf_to_cirs_at(
     era_rad: f64,
     xp_rad: f64,
     yp_rad: f64,
+    sp_rad: f64,
     r_itrf_km: [f64; 3],
 ) -> Option<[f64; 3]> {
-    if !finite3(r_itrf_km) || !era_rad.is_finite() || !xp_rad.is_finite() || !yp_rad.is_finite() {
+    if !finite3(r_itrf_km) || !era_rad.is_finite() || !xp_rad.is_finite() || !yp_rad.is_finite() || !sp_rad.is_finite() {
         return None;
     }
     let (cx, sx) = (xp_rad.cos(), xp_rad.sin());
@@ -292,8 +304,11 @@ fn itrf_to_cirs_at(
     let t0 = cx * r_itrf_km[0] + sx * sy * r_itrf_km[1] - sx * cy * r_itrf_km[2];
     let t1 = cy * r_itrf_km[1] + sy * r_itrf_km[2];
     let t2 = sx * r_itrf_km[0] - cx * sy * r_itrf_km[1] + cx * cy * r_itrf_km[2];
+    let (cs, ss) = (sp_rad.cos(), sp_rad.sin());
+    let w0 = cs * t0 + ss * t1;
+    let w1 = -ss * t0 + cs * t1;
     let (ce, se) = (era_rad.cos(), era_rad.sin());
-    let out = [ce * t0 - se * t1, se * t0 + ce * t1, t2];
+    let out = [ce * w0 - se * w1, se * w0 + ce * w1, t2];
     if finite3(out) { Some(out) } else { None }
 }
 
@@ -303,6 +318,7 @@ pub fn itrf_to_cirs(r_itrf_km: [f64; 3], ut1_jd: f64, eop: &EopSample) -> Option
         era,
         eop.pm_x_arcsec * ARCSEC_TO_RAD,
         eop.pm_y_arcsec * ARCSEC_TO_RAD,
+        sp00_rad(ut1_jd)?,
         r_itrf_km,
     )
 }
@@ -319,6 +335,34 @@ fn rx(phi: f64) -> Mat3 {
 fn rz(psi: f64) -> Mat3 {
     let (s, c) = (psi.sin(), psi.cos());
     [[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]]
+}
+
+fn ry(phi: f64) -> Mat3 {
+    let (s, c) = (phi.sin(), phi.cos());
+    [[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]]
+}
+
+fn c2ixys(x: f64, y: f64, s: f64) -> Mat3 {
+    let r2 = x * x + y * y;
+    let e = if r2 > 0.0 { y.atan2(x) } else { 0.0 };
+    let d = (r2 / (1.0 - r2)).sqrt().atan();
+    mat_mul(&rz(-(e + s)), &mat_mul(&ry(d), &rz(e)))
+}
+
+fn c2i_with_offsets(tdb_jd: f64, dx_arcsec: f64, dy_arcsec: f64) -> Option<Mat3> {
+    if !tdb_jd.is_finite() || !dx_arcsec.is_finite() || !dy_arcsec.is_finite() {
+        return None;
+    }
+    let p = bias_precession_nutation(tdb_jd)?;
+    let x = p[2][0] + dx_arcsec * ARCSEC_TO_RAD;
+    let y = p[2][1] + dy_arcsec * ARCSEC_TO_RAD;
+    let r2 = x * x + y * y;
+    if r2 >= 1.0 {
+        return None;
+    }
+    let s = cio_locator_s06(tdb_jd, x, y)?;
+    let m = c2ixys(x, y, s);
+    m.iter().all(|row| row.iter().all(|v| v.is_finite())).then_some(m)
 }
 
 fn mat_mul(a: &Mat3, b: &Mat3) -> Mat3 {
@@ -2120,6 +2164,7 @@ fn cio_locator_s06(jd_tt: f64, x: f64, y: f64) -> Option<f64> {
     if s.is_finite() { Some(s) } else { None }
 }
 
+#[cfg(test)]
 fn equation_of_origins(rnpb: &Mat3, jd_tt: f64) -> Option<f64> {
     let (x, y, z) = (rnpb[2][0], rnpb[2][1], rnpb[2][2]);
     let s = cio_locator_s06(jd_tt, x, y)?;
@@ -2137,14 +2182,22 @@ fn equation_of_origins(rnpb: &Mat3, jd_tt: f64) -> Option<f64> {
     if eo.is_finite() { Some(eo) } else { None }
 }
 
-pub fn cirs_to_gcrs(r_cirs_km: [f64; 3], tdb_jd: f64) -> Option<[f64; 3]> {
+pub fn cirs_to_gcrs_with_offsets(
+    r_cirs_km: [f64; 3],
+    tdb_jd: f64,
+    dx_arcsec: f64,
+    dy_arcsec: f64,
+) -> Option<[f64; 3]> {
     if !finite3(r_cirs_km) {
         return None;
     }
-    let p = bias_precession_nutation(tdb_jd)?;
-    let eo = equation_of_origins(&p, tdb_jd)?;
-    let out = mat_apply(&mat_transpose(&p), mat_apply(&rz(eo), r_cirs_km));
+    let c2i = c2i_with_offsets(tdb_jd, dx_arcsec, dy_arcsec)?;
+    let out = mat_apply(&mat_transpose(&c2i), r_cirs_km);
     if finite3(out) { Some(out) } else { None }
+}
+
+pub fn cirs_to_gcrs(r_cirs_km: [f64; 3], tdb_jd: f64) -> Option<[f64; 3]> {
+    cirs_to_gcrs_with_offsets(r_cirs_km, tdb_jd, 0.0, 0.0)
 }
 
 pub fn cirs_to_itrf(r_cirs_km: [f64; 3], ut1_jd: f64, eop: &EopSample) -> Option<[f64; 3]> {
@@ -2153,6 +2206,7 @@ pub fn cirs_to_itrf(r_cirs_km: [f64; 3], ut1_jd: f64, eop: &EopSample) -> Option
         era,
         eop.pm_x_arcsec * ARCSEC_TO_RAD,
         eop.pm_y_arcsec * ARCSEC_TO_RAD,
+        sp00_rad(ut1_jd)?,
         r_cirs_km,
     )
 }
@@ -2161,33 +2215,45 @@ fn cirs_to_itrf_at(
     era_rad: f64,
     xp_rad: f64,
     yp_rad: f64,
+    sp_rad: f64,
     r_cirs_km: [f64; 3],
 ) -> Option<[f64; 3]> {
-    if !finite3(r_cirs_km) || !era_rad.is_finite() || !xp_rad.is_finite() || !yp_rad.is_finite() {
+    if !finite3(r_cirs_km) || !era_rad.is_finite() || !xp_rad.is_finite() || !yp_rad.is_finite() || !sp_rad.is_finite() {
         return None;
     }
     let (ce, se) = (era_rad.cos(), era_rad.sin());
     let u0 = ce * r_cirs_km[0] + se * r_cirs_km[1];
     let u1 = -se * r_cirs_km[0] + ce * r_cirs_km[1];
     let u2 = r_cirs_km[2];
+    let (cs, ss) = (sp_rad.cos(), sp_rad.sin());
+    let v0 = cs * u0 - ss * u1;
+    let v1 = ss * u0 + cs * u1;
     let (cx, sx) = (xp_rad.cos(), xp_rad.sin());
     let (cy, sy) = (yp_rad.cos(), yp_rad.sin());
     let out = [
-        cx * u0 + sx * u2,
-        sx * sy * u0 + cy * u1 - cx * sy * u2,
-        -sx * cy * u0 + sy * u1 + cx * cy * u2,
+        cx * v0 + sx * u2,
+        sx * sy * v0 + cy * v1 - cx * sy * u2,
+        -sx * cy * v0 + sy * v1 + cx * cy * u2,
     ];
     if finite3(out) { Some(out) } else { None }
 }
 
-pub fn gcrs_to_cirs(r_gcrs_km: [f64; 3], tdb_jd: f64) -> Option<[f64; 3]> {
+pub fn gcrs_to_cirs_with_offsets(
+    r_gcrs_km: [f64; 3],
+    tdb_jd: f64,
+    dx_arcsec: f64,
+    dy_arcsec: f64,
+) -> Option<[f64; 3]> {
     if !finite3(r_gcrs_km) {
         return None;
     }
-    let p = bias_precession_nutation(tdb_jd)?;
-    let eo = equation_of_origins(&p, tdb_jd)?;
-    let out = mat_apply(&rz(-eo), mat_apply(&p, r_gcrs_km));
+    let c2i = c2i_with_offsets(tdb_jd, dx_arcsec, dy_arcsec)?;
+    let out = mat_apply(&c2i, r_gcrs_km);
     if finite3(out) { Some(out) } else { None }
+}
+
+pub fn gcrs_to_cirs(r_gcrs_km: [f64; 3], tdb_jd: f64) -> Option<[f64; 3]> {
+    gcrs_to_cirs_with_offsets(r_gcrs_km, tdb_jd, 0.0, 0.0)
 }
 
 pub fn icrs_to_itrf(
@@ -2196,7 +2262,7 @@ pub fn icrs_to_itrf(
     tdb_jd: f64,
     eop: &EopSample,
 ) -> Option<[f64; 3]> {
-    let r_cirs = gcrs_to_cirs(r_icrs_km, tdb_jd)?;
+    let r_cirs = gcrs_to_cirs_with_offsets(r_icrs_km, tdb_jd, eop.dx_arcsec, eop.dy_arcsec)?;
     cirs_to_itrf(r_cirs, ut1_jd, eop)
 }
 
@@ -2209,7 +2275,7 @@ pub fn itrf_to_icrs(
     eop: &EopSample,
 ) -> Option<[f64; 3]> {
     let r_cirs = itrf_to_cirs(r_itrf_km, ut1_jd, eop)?;
-    cirs_to_gcrs(r_cirs, tdb_jd)
+    cirs_to_gcrs_with_offsets(r_cirs, tdb_jd, eop.dx_arcsec, eop.dy_arcsec)
 }
 
 #[cfg(test)]
@@ -2413,6 +2479,8 @@ mod tests {
             ut1_utc_s: 0.1,
             pm_x_arcsec: 0.2,
             pm_y_arcsec: -0.1,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         let out = itrf_to_cirs(station, 2451545.0 + 0.5, &eop).unwrap();
         let d = (norm(out) - norm(station)).abs();
@@ -2422,7 +2490,7 @@ mod tests {
     #[test]
     fn itrf_to_cirs_identity_at_zero_polar_motion_and_zero_era() {
         let station = [6378.137, 1000.0, -2000.0];
-        let out = itrf_to_cirs_at(0.0, 0.0, 0.0, station).unwrap();
+        let out = itrf_to_cirs_at(0.0, 0.0, 0.0, 0.0, station).unwrap();
         assert_eq!(out, station);
     }
 
@@ -2441,6 +2509,8 @@ mod tests {
             ut1_utc_s: 0.0,
             pm_x_arcsec: 0.0,
             pm_y_arcsec: 0.0,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         assert!(itrf_to_cirs(station, f64::NAN, &eop).is_none());
         assert!(earth_rotation_angle_rad(f64::INFINITY).is_none());
@@ -2448,6 +2518,8 @@ mod tests {
             ut1_utc_s: 0.0,
             pm_x_arcsec: f64::NAN,
             pm_y_arcsec: 0.0,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         assert!(itrf_to_cirs(station, 2451545.0, &bad).is_none());
         assert!(itrf_to_cirs([f64::NAN, 0.0, 0.0], 2451545.0, &eop).is_none());
@@ -2579,6 +2651,8 @@ mod tests {
             ut1_utc_s: 0.0,
             pm_x_arcsec: 2.55060238e-7 * ARCSEC_PER_RAD,
             pm_y_arcsec: 1.860359247e-6 * ARCSEC_PER_RAD,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         let rc2t = [
             [
@@ -2673,6 +2747,8 @@ mod tests {
             ut1_utc_s: 0.1,
             pm_x_arcsec: 0.2,
             pm_y_arcsec: -0.1,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         let out = itrf_to_icrs(station, 2451545.0 + 0.5, 2451545.0 + 0.5, &eop).unwrap();
         let d = (norm(out) - norm(station)).abs();
@@ -2696,6 +2772,8 @@ mod tests {
             ut1_utc_s: 0.3021,
             pm_x_arcsec: 0.045,
             pm_y_arcsec: 0.281,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         let ut1_jd = 2453434.5;
         let tdb_jd = 2453434.5008;
@@ -2721,6 +2799,8 @@ mod tests {
             ut1_utc_s: 0.0,
             pm_x_arcsec: 2.55060238e-7 * ARCSEC_PER_RAD,
             pm_y_arcsec: 1.860359247e-6 * ARCSEC_PER_RAD,
+            dx_arcsec: 0.0,
+            dy_arcsec: 0.0,
         };
         let rc2t = [
             [
@@ -2754,4 +2834,27 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn c2ixys_with_zero_offsets_matches_the_equinox_chain() {
+        let jd = 2460000.5;
+        let r = [6378.137, 1000.0, -2000.0];
+        let old = cirs_to_gcrs(r, jd).expect("equinox chain");
+        let new = cirs_to_gcrs_with_offsets(r, jd, 0.0, 0.0).expect("CIO chain");
+        let diff = ((old[0]-new[0]).powi(2)+(old[1]-new[1]).powi(2)+(old[2]-new[2]).powi(2)).sqrt();
+        assert!(diff < 1e-9, "CIO vs equinox chain differs by {diff} km");
+        let back = gcrs_to_cirs_with_offsets(new, jd, 0.0, 0.0).expect("inverse");
+        let drift = ((back[0]-r[0]).powi(2)+(back[1]-r[1]).powi(2)+(back[2]-r[2]).powi(2)).sqrt();
+        assert!(drift < 1e-9, "CIO round trip drift {drift} km");
+    }
+
+    #[test]
+    fn celestial_pole_offsets_move_the_frame_by_the_expected_small_angle() {
+        let jd = 2460000.5;
+        let r = [6378.137, 1000.0, -2000.0];
+        let base = cirs_to_gcrs_with_offsets(r, jd, 0.0, 0.0).expect("base");
+        let shifted = cirs_to_gcrs_with_offsets(r, jd, 0.001, -0.0005).expect("dX/dY");
+        let sep = ((base[0]-shifted[0]).powi(2)+(base[1]-shifted[1]).powi(2)+(base[2]-shifted[2]).powi(2)).sqrt();
+        assert!(sep > 1e-6 && sep < 1e-1, "dX/dY separation {sep} km");
+    }
+
 }

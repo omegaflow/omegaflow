@@ -1066,4 +1066,73 @@ FRAME_31008_CENTER            = 301\n";
             .clone();
         assert!((angles.1 - earth.pole_dec_at(0.0).unwrap()).abs() < 1e-12);
     }
+    #[test]
+    fn exact_ephemeris_matches_the_jpl_horizons_de441_uranus_vector() {
+        let tsv = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/archivar/fixtures/planet_positions.tsv"
+        ))
+        .expect("Horizons golden TSV");
+        let mut wanted = None;
+        for line in tsv.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let f: Vec<&str> = line.split('\t').collect();
+            if f.len() >= 12 && f[1] == "7" && f[2] == "Horizons DE441" {
+                wanted = Some((
+                    f[3].parse::<f64>().expect("jd"),
+                    [
+                        f[4].parse::<f64>().expect("x") * 1000.0,
+                        f5(&f),
+                        f6(&f),
+                    ],
+                    f[10].parse::<f64>().expect("tol") * 1000.0,
+                ));
+            }
+        }
+        fn f5(f: &[&str]) -> f64 { f[5].parse::<f64>().expect("y") * 1000.0 }
+        fn f6(f: &[&str]) -> f64 { f[6].parse::<f64>().expect("z") * 1000.0 }
+        let (jd, expected_m, tol_m) = wanted.expect("Uranus Horizons row");
+        let et = (jd - J2000_EPOCH) * 86_400.0;
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/archivar/fixtures/ephemeris_de440s_uranus_bary.slice"
+        );
+        let bytes = std::fs::read(path).expect("EPHS fixture slice");
+        let by_path = load_exact_ephemeris_path(path, "uranus_bary", &ExactKernelPaths::default())
+            .expect("load path");
+        let by_bytes = parse_exact_ephemeris_bytes(&bytes, "uranus_bary").expect("parse bytes");
+        let by_paths = load_exact_ephemeris_paths(
+            &[path.to_string()],
+            "uranus_bary",
+            &ExactKernelPaths::default(),
+        )
+        .expect("load paths");
+        let by_named = parse_exact_ephemeris_named(&bytes, "uranus_bary").expect("parse named");
+        let by_plain = parse_exact_ephemeris(&bytes).expect("parse unnamed");
+        for eph in [&by_path, &by_bytes, &by_paths, &by_named, &by_plain] {
+            let got = eph
+                .exact
+                .as_ref()
+                .expect("exact")
+                .state_ssb_m(et)
+                .expect("state in span");
+            let sep = ((got[0] - expected_m[0]).powi(2)
+                + (got[1] - expected_m[1]).powi(2)
+                + (got[2] - expected_m[2]).powi(2))
+            .sqrt();
+            assert!(sep <= tol_m, "Uranus Horizons separation {sep} m > {tol_m} m");
+            let _ = exact_ephemeris_coverage_jd(eph).expect("coverage");
+        }
+        let point = exact_point_body(7, expected_m, et - 10.0 * 86_400.0, et + 10.0 * 86_400.0, None);
+        let got = point.exact.as_ref().expect("exact").state_ssb_m(et).expect("point state");
+        let sep = ((got[0] - expected_m[0]).powi(2)
+            + (got[1] - expected_m[1]).powi(2)
+            + (got[2] - expected_m[2]).powi(2))
+        .sqrt();
+        assert!(sep <= 1.0, "exact_point_body drift {sep} m");
+    }
+
 }

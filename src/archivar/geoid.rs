@@ -513,4 +513,31 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn egm96_official_grid_is_the_reference_not_the_icgem_service_anomaly() {
+        let rows = fixture().expect("geoid fixture");
+        for station in ["Berlin", "Honolulu", "Cape Town"] {
+            let ours = find(&rows, station, "ours EGM96", "n");
+            let grid = find(&rows, station, "PROJ EGM96 grid", "n");
+            assert!(
+                (ours.value - grid.value).abs() <= 0.5,
+                "{station}: EGM96 synthesis {} vs official grid {} exceeds 50 cm", ours.value, grid.value
+            );
+        }
+        let ours_w = find(&rows, "Honolulu", "ours EGM96", "w");
+        let grid_n = find(&rows, "Honolulu", "PROJ EGM96 grid", "n");
+        let service_w = find(&rows, "Honolulu", "ICGEM EGM96", "w");
+        let gamma = 9.78;
+        let service_minus_grid_m = (service_w.value - ours_w.value).abs() / gamma;
+        assert!(
+            service_minus_grid_m > 2.0,
+            "the documented ICGEM EGM96 anomaly vanished: {service_minus_grid_m} m"
+        );
+        assert!(
+            (find(&rows, "Honolulu", "ours EGM96", "n").value - grid_n.value).abs() <= 0.5,
+            "Honolulu grid must stay the reference"
+        );
+    }
+
 }

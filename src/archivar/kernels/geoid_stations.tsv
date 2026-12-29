@@ -27,7 +27,8 @@
 # Gitter: EGM2008 grid = amtliches egm08_25.gtx (2.5', OSGeo/PROJ aus NGA), interpoliert;
 #   PROJ EGM96 grid = amtliches egm96_15.gtx (15', PROJ), interpoliert.
 #
-# Befund EGM96 (offen, siehe Notiz): die Dienstzeile liegt in Honolulu 34.43 ueber unserer,
+# Entscheidung EGM96 (2026-12-29): amtliches PROJ/NGA-EGM96-Gitter und die EGM96-Koeffizienten sind die Referenz;
+#   die ICGEM-calcpoints-EGM96-Dienstzeile ist eine dokumentierte Anomalie (Honolulu ~3,5 m) und wird nicht als Wahrheit genutzt.
 # in Berlin 2.14 und in Kapstadt 1.62 darunter; die Gitterzeilen ergeben dort eine Streuung
 # von 4.48 m2/s2. Bei EGM2008 betraegt dieselbe Streuung 0.14.
 Berlin	52.52	13.40	ours EGM96	360	n	39.561

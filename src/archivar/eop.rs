@@ -82,6 +82,8 @@ impl EopSeries {
             ut1_utc_s: ut1_utc_between(a, b, mjd, t)?,
             pm_x_arcsec: a.2 + (b.2 - a.2) * t,
             pm_y_arcsec: a.3 + (b.3 - a.3) * t,
+            dx_arcsec: a.5 + (b.5 - a.5) * t,
+            dy_arcsec: a.6 + (b.6 - a.6) * t,
         })
     }
 
@@ -106,6 +108,8 @@ fn sample(r: Row) -> EopSample {
         ut1_utc_s: r.1,
         pm_x_arcsec: r.2,
         pm_y_arcsec: r.3,
+        dx_arcsec: r.5,
+        dy_arcsec: r.6,
     }
 }
 
