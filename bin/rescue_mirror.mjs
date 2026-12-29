@@ -128,19 +128,20 @@ let totalBytes = 0;
 
 const groups = new Map();
 for (const f of files) {
-  const key = single ? '' : f.rel.split('/')[0];
+  const key = single ? '' : (f.rel.includes('/') ? f.rel.split('/')[0] : '');
   if (!groups.has(key)) groups.set(key, []);
   groups.get(key).push(f);
 }
 
 for (const [groupKey, groupFiles] of groups) {
-  const gdir = path.join(workDir, 'raw', groupKey || 'file');
+  const gname = single ? 'file' : (groupKey || 'flat');
+  const gdir = path.join(workDir, 'raw', gname);
   fs.mkdirSync(gdir, { recursive: true });
   let gi = 0;
   const groupWorker = async () => {
     while (gi < groupFiles.length) {
       const f = groupFiles[gi++];
-      const out = single ? path.join(gdir, f.rel) : path.join(gdir, f.rel.slice(groupKey.length + 1));
+      const out = (single || !groupKey) ? path.join(gdir, f.rel) : path.join(gdir, f.rel.slice(groupKey.length + 1));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       let last;
       for (let a = 0; a < 6; a++) {
@@ -157,12 +158,14 @@ for (const [groupKey, groupFiles] of groups) {
     }
   };
   await Promise.all(Array.from({ length: Math.min(64, groupFiles.length) }, groupWorker));
-  const base = single ? path.basename(files[0].rel).replace(/[^A-Za-z0-9._-]/g, '_') : groupKey.replace(/[^A-Za-z0-9._-]/g, '_');
+  const base = single ? path.basename(files[0].rel).replace(/[^A-Za-z0-9._-]/g, '_') : (groupKey || 'flat').replace(/[^A-Za-z0-9._-]/g, '_');
   const tarPath = path.join(workDir, `${ARCHIVE_NAME}__${base}.tar.gz`);
   if (single) {
     const fd = fs.openSync(tarPath, 'w');
     try { execFileSync('gzip', ['-c', path.join(gdir, files[0].rel)], { stdio: ['ignore', fd, 'inherit'] }); }
     finally { fs.closeSync(fd); }
+  } else if (!groupKey) {
+    execFileSync('tar', ['-czf', tarPath, '-C', gdir, '.']);
   } else {
     execFileSync('tar', ['-czf', tarPath, '-C', path.join(workDir, 'raw'), groupKey]);
   }
@@ -175,7 +178,7 @@ for (const [groupKey, groupFiles] of groups) {
     if (DRY_RUN) continue;
     if (!p.name.includes('.part-')) fs.rmSync(path.join(workDir, p.name), { force: true });
   }
-  if (!single) fs.rmSync(path.join(workDir, 'raw', groupKey), { recursive: true, force: true });
+  if (!single) fs.rmSync(gdir, { recursive: true, force: true });
   console.log('rescue_mirror: packed', groupKey || base, 'files', groupFiles.length, 'tar', tarPath);
 }
 
