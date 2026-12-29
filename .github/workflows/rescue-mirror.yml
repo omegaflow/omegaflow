@@ -1,0 +1,62 @@
+name: rescue-mirror
+# Öffentlicher Rettungsspiegel für öffentlich lizenzierte, unwiederbringliche
+# oder nur temporär gestagte Rohdaten (z. B. NSSDCA/CRUSO-Staging).
+# Manuell; der Runner lädt direkt aus der Quelle und veröffentlicht verlustfreie
+# Archive + SHA256SUMS im CDN-Repo omegaflow/sources. Keine Operator-Platte.
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "Staging-/Quell-URL (Verzeichnis mit Index oder einzelne Datei)"
+        required: true
+      release_tag:
+        description: "Release-Tag im CDN-Repo (z. B. nssdc-PSPA-00290)"
+        required: true
+      archive_name:
+        description: "Präfix für Spiegel-Dateien"
+        required: true
+      license:
+        description: "Offene Lizenz, z. B. CC0-1.0, PD-USGov, CC-BY-4.0"
+        required: true
+      request_id:
+        description: "CRUSO-/Request-ID oder Herkunft"
+        required: true
+      basic_user:
+        description: "HTTP-Basic-Benutzer (leer = keine Auth; anonymous ohne Passwort)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Nur laden/packen/hashen, nicht hochladen"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Mirror to public CDN release
+        run: node bin/rescue_mirror.mjs
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ARCHIVE_NAME: ${{ inputs.archive_name }}
+          LICENSE: ${{ inputs.license }}
+          REQUEST_ID: ${{ inputs.request_id }}
+          BASIC_USER: ${{ inputs.basic_user }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CDN_REPO: omegaflow/sources
+          GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
