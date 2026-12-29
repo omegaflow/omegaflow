@@ -63,7 +63,7 @@ jobs:
     # crate need not be rebuilt. The manifest doubles as the completeness guard.
     - name: Carry over the previous release
       env:
-        GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         mkdir -p target/release
         gh release download tools-latest --repo omegaflow/omegaflow --dir target/release --clobber 2>/dev/null || true
@@ -106,7 +106,7 @@ jobs:
         fi
     - name: Install standalone archive_search release
       env:
-        GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
         tmp="$(mktemp -d)"
