@@ -5,7 +5,7 @@ name: rescue-mirror
 # Archive + SHA256SUMS im CDN-Repo omegaflow/sources. Keine Operator-Platte.
 
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 on:
