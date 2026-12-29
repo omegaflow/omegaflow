@@ -64,24 +64,26 @@ async function crawl(base) {
     return { files: [{ url: base, rel: name }], single: true };
   }
   const seen = new Set([base]);
-  const queue = [base];
+  let frontier = [base];
   const files = [];
-  const dirs = [];
-  while (queue.length) {
-    const url = queue.shift();
-    const r = await fetchOk(url);
-    const html = await r.text();
-    const pre = (html.match(/<pre>([\s\S]*?)<\/pre>/i) || [])[1] || html;
-    const re = /<a href="([^"]+)">([^<]*)<\/a>/g;
-    let m;
-    while ((m = re.exec(pre))) {
-      const href = m[1];
-      if (!href || href === '../' || href.startsWith('?') || href.startsWith('/') || href.startsWith('http')) continue;
-      const child = new URL(href, url);
-      if (!child.href.startsWith(root) || seen.has(child.href) && href.endsWith('/')) continue;
-      if (href.endsWith('/')) { if (!seen.has(child.href)) { seen.add(child.href); queue.push(child.href); dirs.push(child.href); } }
-      else files.push({ url: child.href, rel: decodeURIComponent(child.href.slice(root.length)) });
+  while (frontier.length) {
+    const pages = await Promise.all(frontier.map(async (url) => ({ url, html: await (await fetchOk(url)).text() })));
+    const next = [];
+    for (const { url, html } of pages) {
+      const pre = (html.match(/<pre>([\s\S]*?)<\/pre>/i) || [])[1] || html;
+      const re = /<a href="([^"]+)">([^<]*)<\/a>/g;
+      let m;
+      while ((m = re.exec(pre))) {
+        const href = m[1];
+        if (!href || href === '../' || href.startsWith('?') || href.startsWith('/') || href.startsWith('http')) continue;
+        const child = new URL(href, url);
+        if (!child.href.startsWith(root)) continue;
+        if (href.endsWith('/')) {
+          if (!seen.has(child.href)) { seen.add(child.href); next.push(child.href); }
+        } else files.push({ url: child.href, rel: decodeURIComponent(child.href.slice(root.length)) });
+      }
     }
+    frontier = next;
   }
   return { files, single: false };
 }
@@ -134,22 +136,27 @@ for (const f of files) {
 for (const [groupKey, groupFiles] of groups) {
   const gdir = path.join(workDir, 'raw', groupKey || 'file');
   fs.mkdirSync(gdir, { recursive: true });
-  for (const f of groupFiles) {
-    const out = single ? path.join(gdir, f.rel) : path.join(gdir, f.rel.slice(groupKey.length + 1));
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    let last;
-    for (let a = 0; a < 6; a++) {
-      try {
-        const r = await fetchOk(f.url);
-        await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(out));
-        last = null; break;
-      } catch (e) { last = e; await new Promise((res) => setTimeout(res, 700 * (a + 1))); }
+  let gi = 0;
+  const groupWorker = async () => {
+    while (gi < groupFiles.length) {
+      const f = groupFiles[gi++];
+      const out = single ? path.join(gdir, f.rel) : path.join(gdir, f.rel.slice(groupKey.length + 1));
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      let last;
+      for (let a = 0; a < 6; a++) {
+        try {
+          const r = await fetchOk(f.url);
+          await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(out));
+          last = null; break;
+        } catch (e) { last = e; await new Promise((res) => setTimeout(res, 700 * (a + 1))); }
+      }
+      if (last) throw last;
+      const sha = await sha256File(out);
+      totalBytes += fs.statSync(out).size;
+      manifest.push(`${sha}  ${f.rel}`);
     }
-    if (last) throw last;
-    const sha = await sha256File(out);
-    totalBytes += fs.statSync(out).size;
-    manifest.push(`${sha}  ${f.rel}`);
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(64, groupFiles.length) }, groupWorker));
   const base = single ? path.basename(files[0].rel).replace(/[^A-Za-z0-9._-]/g, '_') : groupKey.replace(/[^A-Za-z0-9._-]/g, '_');
   const tarPath = path.join(workDir, `${ARCHIVE_NAME}__${base}.tar.gz`);
   if (single) {
