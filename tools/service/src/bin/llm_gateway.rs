@@ -1918,7 +1918,7 @@ fn probe_alive(
     };
     let url = format!("{}/chat/completions", base);
     let body = format!(
-        "{{\"model\":\"{provider_model}\",\"messages\":[{{\"role\":\"user\",\"content\":\"ok\"}}],\"max_tokens\":1}}"
+        "{{\"model\":\"{provider_model}\",\"messages\":[{{\"role\":\"user\",\"content\":\"ok\"}}],\"max_tokens\":16}}"
     );
     let out = Command::new("curl")
         .args(["-s", "-S", "--max-time", "8", "-X", "POST"])
@@ -1947,9 +1947,7 @@ fn probe_alive(
         return false;
     }
     let resp = &raw[..i];
-    resp.contains("\"content\"")
-        && !resp.contains("\"content\":null")
-        && !resp.contains("\"content\":\"\"")
+    resp.contains("\"choices\"") && !resp.contains("\"error\"")
 }
 
 fn health_check(
