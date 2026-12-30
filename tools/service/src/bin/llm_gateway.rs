@@ -1805,15 +1805,19 @@ fn models_tsv(models: &HashMap<String, ModelInfo>) -> String {
             Some(v) => v.to_string(),
             None => String::new(),
         };
-        let free = match (info.prompt, info.completion) {
-            (Some(p), Some(c)) => {
-                if p == 0.0 && c == 0.0 {
-                    "free"
-                } else {
-                    "paid"
+        let free = if free_allowed(id) {
+            "free"
+        } else {
+            match (info.prompt, info.completion) {
+                (Some(p), Some(c)) => {
+                    if p == 0.0 && c == 0.0 {
+                        "free"
+                    } else {
+                        "paid"
+                    }
                 }
+                _ => "",
             }
-            _ => "",
         };
         out.push_str(&format!(
             "{id}\t{provider}\t{prompt}\t{completion}\t{context}\t{free}\n"
@@ -1961,6 +1965,9 @@ fn health_check(
             if info.chat == Some(false) {
                 return false;
             }
+            if free_allowed(id) {
+                return true;
+            }
             match (info.prompt, info.completion) {
                 (Some(p), Some(c)) => p == 0.0 && c == 0.0,
                 _ => !is_paid_prefix(id.split('/').next().unwrap_or("")),
@@ -2043,7 +2050,35 @@ fn is_paid_prefix(prefix: &str) -> bool {
     )
 }
 
+fn free_allowed(model: &str) -> bool {
+    let hit = |list: &str| {
+        list.split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|t| !t.is_empty())
+            .any(|t| t == model)
+    };
+    if let Ok(v) = std::env::var("OMEGAFLOW_FREE_OPEN") {
+        if hit(v.trim()) {
+            return true;
+        }
+    }
+    if let Ok(s) = fs::read_to_string(format!("{}/gateway/free-open", state_root())) {
+        for line in s.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if hit(line) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn is_paid(model: &str) -> bool {
+    if free_allowed(model) {
+        return false;
+    }
     if let Some(models) = MODELS.get() {
         if let Some(info) = models.get(model) {
             if let (Some(p), Some(c)) = (info.prompt, info.completion) {
