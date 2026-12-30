@@ -2125,6 +2125,162 @@ fn paid_allowed(model: &str) -> bool {
     false
 }
 
+fn proxy_openai_endpoint(
+    body: &str,
+    endpoint: &str,
+    secrets: &HashMap<String, String>,
+    auth: &str,
+) -> (u16, String) {
+    let start = Instant::now();
+    let model = match json_string_field(body, "model") {
+        Some(m) => m,
+        None => {
+            return (
+                400,
+                "{\"error\":{\"message\":\"missing model\"}}".to_string(),
+            );
+        }
+    };
+    let disabled = disabled_set();
+    let mut attempted: Vec<String> = Vec::new();
+    let mut answered_provider: Option<String> = None;
+    let mut answered_model: Option<String> = None;
+    let mut last_code = 502u16;
+    let mut last_body = format!("{{\"error\":{{\"message\":\"no route for {model}\"}}}}");
+    let result: (u16, String) = 'chain: {
+        for cand in model.split('|') {
+            let cand = cand.trim();
+            if cand.is_empty() {
+                continue;
+            }
+            let route = match route_for(cand) {
+                Some(r) => r,
+                None => continue,
+            };
+            if is_paid(cand) && !paid_allowed(cand) {
+                last_code = 402;
+                last_body = format!(
+                    "{{\"error\":{{\"message\":\"{} is a billed model — the operator's word is required (name the model id in state/gateway/paid-open, or set OMEGAFLOW_PAID=<model-id>)\"}}}}",
+                    cand
+                );
+                continue;
+            }
+            let provider_model = &cand[route.prefix.len() + 1..];
+            if disabled.contains(&format!("{}/{}", route.prefix, provider_model)) {
+                last_code = 503;
+                last_body = format!(
+                    "{{\"error\":{{\"message\":\"{} {} disabled for this session\"}}}}",
+                    route.prefix, provider_model
+                );
+                continue;
+            }
+            attempted.push(format!("{}/{}", route.provider, provider_model));
+            let key = match key_for(route, secrets, auth) {
+                Some(k) => k,
+                None => {
+                    last_code = 502;
+                    last_body = format!(
+                        "{{\"error\":{{\"message\":\"key {} absent\"}}}}",
+                        route.key_env
+                    );
+                    continue;
+                }
+            };
+            let base = match effective_base(route, secrets) {
+                Some(b) => b,
+                None => {
+                    last_code = 502;
+                    last_body = format!(
+                        "{{\"error\":{{\"message\":\"base {} absent\"}}}}",
+                        route.prefix
+                    );
+                    continue;
+                }
+            };
+            let cf_image = route.prefix == "cf" && endpoint == "images/generations";
+            let (url, forward) = if cf_image {
+                let Some(prompt) = json_string_field(body, "prompt") else {
+                    last_code = 400;
+                    last_body =
+                        "{\"error\":{\"message\":\"missing prompt for images/generations\"}}"
+                            .to_string();
+                    continue;
+                };
+                (
+                    format!(
+                        "{}/{}/ai/run/{}",
+                        route.base_url,
+                        cf_account(secrets),
+                        provider_model
+                    ),
+                    format!("{{\"prompt\":{}}}", json_escape(&prompt)),
+                )
+            } else {
+                (
+                    format!("{}/{}", base, endpoint),
+                    body.replacen(&format!("\"{model}\""), &format!("\"{provider_model}\""), 1),
+                )
+            };
+            let mut attempt = 0;
+            loop {
+                let (status, headers, resp) = curl_post(&url, &key, &forward);
+                let Some(code) = status else {
+                    last_code = 502;
+                    last_body = format!(
+                        "{{\"error\":{{\"message\":\"{} {}: no http status\"}}}}",
+                        route.provider, provider_model
+                    );
+                    break;
+                };
+                if (200..300).contains(&code) {
+                    answered_provider = Some(route.provider.to_string());
+                    answered_model = Some(provider_model.to_string());
+                    let final_resp = if cf_image {
+                        let img = jq_one(&resp, ".result.image");
+                        if img.is_empty() {
+                            last_code = 502;
+                            last_body =
+                                "{\"error\":{\"message\":\"cloudflare image response without result.image\"}}"
+                                    .to_string();
+                            break;
+                        }
+                        format!("{{\"data\":[{{\"b64_json\":{}}}]}}", json_escape(&img))
+                    } else {
+                        resp
+                    };
+                    break 'chain (200, final_resp);
+                }
+                if code == 429 || (500..600).contains(&code) {
+                    last_code = code;
+                    last_body = resp;
+                    if attempt < 2 {
+                        let wait = match retry_after_secs(&headers) {
+                            Some(s) => s.min(30),
+                            None => 1u64 << attempt,
+                        };
+                        std::thread::sleep(std::time::Duration::from_secs(wait));
+                        attempt += 1;
+                        continue;
+                    }
+                    break;
+                }
+                break 'chain (code, resp);
+            }
+        }
+        (last_code, last_body)
+    };
+    emit_provenance(
+        &model,
+        &attempted,
+        start,
+        result.0,
+        answered_provider.as_deref(),
+        answered_model.as_deref(),
+        &result.1,
+    );
+    result
+}
+
 fn chat_completions(
     body: &str,
     secrets: &HashMap<String, String>,
@@ -2970,6 +3126,10 @@ fn handle(stream: &mut TcpStream, secrets: &HashMap<String, String>, auth: &str)
         ("GET", "/v1/balance") => (200, balance_json(secrets, auth)),
         ("GET", "/health") => (200, "{\"status\":\"ok\"}".to_string()),
         ("POST", "/v1/chat/completions") => chat_completions(&outgoing, secrets, auth, red),
+        ("POST", "/v1/embeddings") => proxy_openai_endpoint(&outgoing, "embeddings", secrets, auth),
+        ("POST", "/v1/images/generations") => {
+            proxy_openai_endpoint(&outgoing, "images/generations", secrets, auth)
+        }
         _ => (404, "{\"error\":{\"message\":\"not found\"}}".to_string()),
     };
     reply(stream, code, &out);
