@@ -1139,10 +1139,9 @@ fn parse_iso_offset_unix(s: &str) -> Option<i64> {
     let t = s.trim();
     let (main, off_secs) = if let Some(rest) = t.strip_suffix('Z').or_else(|| t.strip_suffix('z')) {
         (rest, 0i64)
-    } else if let Some(pos) = t.rfind(|c| c == '+' || c == '-') {
-        if pos < 10 {
-            return None;
-        }
+    } else if let Some(pos) = t.rfind(|c| c == '+' || c == '-')
+        && pos >= 10
+    {
         let off = &t[pos + 1..];
         let (oh, om) = off.split_once(':')?;
         let oh: i64 = oh.parse().ok()?;
@@ -1669,7 +1668,7 @@ fn nearest_swpc_row<'a>(
     let target = target?;
     let mut best: Option<(f64, i64, &Value)> = None;
     for row in arr {
-        if row.get("active").and_then(Value::as_bool) != Some(true) {
+        if row.get("active").and_then(Value::as_bool) == Some(false) {
             continue;
         }
         let Some(ts) = row.get("time_tag").and_then(Value::as_str) else {
