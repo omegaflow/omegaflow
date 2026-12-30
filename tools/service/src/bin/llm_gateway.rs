@@ -73,8 +73,8 @@ const ROUTES: &[Route] = &[
     },
     Route {
         prefix: "mistral",
-        provider: "Mistral (EU)",
-        base_url: "https://api.eu.mistral.ai/v1",
+        provider: "Mistral",
+        base_url: "https://api.mistral.ai/v1",
         key_env: "MISTRAL_API_KEY",
         auth_id: "mistral",
     },
@@ -1784,6 +1784,19 @@ fn refresh_catalog(secrets: &HashMap<String, String>, auth: &str) -> HashMap<Str
             models.insert(format!("{}/{}", r.prefix, id), info);
         }
     }
+    for id in free_open_ids() {
+        if !models.contains_key(&id) && route_for(&id).is_some() {
+            models.insert(
+                id,
+                ModelInfo {
+                    prompt: Some(0.0),
+                    completion: Some(0.0),
+                    context: None,
+                    chat: None,
+                },
+            );
+        }
+    }
     models
 }
 
@@ -2050,16 +2063,14 @@ fn is_paid_prefix(prefix: &str) -> bool {
     )
 }
 
-fn free_allowed(model: &str) -> bool {
-    let hit = |list: &str| {
-        list.split(|c: char| c == ',' || c.is_whitespace())
-            .filter(|t| !t.is_empty())
-            .any(|t| t == model)
-    };
+fn free_open_ids() -> Vec<String> {
+    let mut ids = Vec::new();
     if let Ok(v) = std::env::var("OMEGAFLOW_FREE_OPEN") {
-        if hit(v.trim()) {
-            return true;
-        }
+        ids.extend(
+            v.split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|t| !t.is_empty())
+                .map(|t| t.to_string()),
+        );
     }
     if let Ok(s) = fs::read_to_string(format!("{}/gateway/free-open", state_root())) {
         for line in s.lines() {
@@ -2067,12 +2078,14 @@ fn free_allowed(model: &str) -> bool {
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            if hit(line) {
-                return true;
-            }
+            ids.push(line.to_string());
         }
     }
-    false
+    ids
+}
+
+fn free_allowed(model: &str) -> bool {
+    free_open_ids().iter().any(|m| m == model)
 }
 
 fn is_paid(model: &str) -> bool {
