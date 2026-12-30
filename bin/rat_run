@@ -6,12 +6,16 @@
 # den Weg aus der Hand: es gibt nur den Gateway-Pfad, und es verweigert die
 # bezahlten Praefixe, auch wenn `paid-open` sie freigeben wuerde.
 #
+# Exakte Modell-IDs in `state/gateway/free-open` sind ohne Grant frei, auch wenn
+# ihr Provider-Prefix in PAID steht (z. B. google/models/gemini-3.1-flash-lite).
+#
 # Usage: rat_run <model-id> <prompt-datei> <out-datei>
 # Exit 0 nur, wenn das Gateway mit einem `choices`-Body antwortet.
 set -u
 
 PAID="mistral deepinfra deepseek zen nim openrouter unorouter orcarouter hf google sambanova inception"
 PORT="${OMEGAFLOW_GATEWAY_PORT:-1621}"
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
 model="${1:-}"
 prompt_file="${2:-}"
@@ -25,17 +29,42 @@ if [ ! -f "$prompt_file" ]; then
     exit 2
 fi
 
-prefix="${model%%/*}"
-for p in $PAID; do
-    if [ "$prefix" = "$p" ]; then
-        if ! "$(dirname "$0")/rat_guard" >/dev/null 2>&1; then
-            echo "rat_run: $model ist ein bezahlter Anbieter ($p) — der Rat faehrt nur frei" >&2
-            echo "rat_run: ein paid-Sitz verlangt das Operator-Wort: bin/rat_guard --grant" >&2
-            exit 3
+work="${OMEGAFLOW_WORK:-}"
+free_list=""
+if [ -n "$work" ] && [ -f "$work/state/gateway/free-open" ]; then
+    free_list="$work/state/gateway/free-open"
+elif [ -f "$root/../omegaflow-work/state/gateway/free-open" ]; then
+    free_list="$root/../omegaflow-work/state/gateway/free-open"
+elif [ -f "$root/state/state/gateway/free-open" ]; then
+    free_list="$root/state/state/gateway/free-open"
+fi
+is_free_open=0
+if [ -n "$free_list" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="$(printf '%s' "$line" | tr -d ' \t\r')"
+        case "$line" in
+            ''|'#'*) continue ;;
+        esac
+        if [ "$line" = "$model" ]; then
+            is_free_open=1
+            break
         fi
-        echo "rat_run: WARNUNG — $model ist bezahlt, gefahren wegen frischem Grant" >&2
-    fi
-done
+    done < "$free_list"
+fi
+
+if [ "$is_free_open" -eq 0 ]; then
+    prefix="${model%%/*}"
+    for p in $PAID; do
+        if [ "$prefix" = "$p" ]; then
+            if ! "$(dirname "$0")/rat_guard" >/dev/null 2>&1; then
+                echo "rat_run: $model ist ein bezahlter Anbieter ($p) — der Rat faehrt nur frei" >&2
+                echo "rat_run: ein paid-Sitz verlangt das Operator-Wort: bin/rat_guard --grant" >&2
+                exit 3
+            fi
+            echo "rat_run: WARNUNG — $model ist bezahlt, gefahren wegen frischem Grant" >&2
+        fi
+    done
+fi
 
 if ! command -v jq >/dev/null 2>&1; then
     echo "rat_run: jq fehlt — der Prompt kann nicht kodiert werden" >&2
@@ -61,7 +90,6 @@ fi
 
 jq -r '.choices[0].message.content' "$out_file"
 
-work="${OMEGAFLOW_WORK:-}"
 if [ -n "$work" ]; then
     ledger="$work/rat/_verbrauch.tsv"
     mkdir -p "$(dirname "$ledger")"
