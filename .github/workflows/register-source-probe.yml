@@ -1,0 +1,27 @@
+name: register-source-probe
+# Tägliche Probe der fünf offenen Registerquellen. Die Quellen bleiben pending;
+# die Probe meldet nur, wenn ein Host wieder antwortet, statt manuell zu suchen.
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Probe open register sources
+        run: node bin/register_probe.mjs
