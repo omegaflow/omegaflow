@@ -2341,11 +2341,28 @@ fn live_magnetic(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError
             "t is outside the embedded leap-second table",
         )
     })?;
-    let start = iso_from_unix(unix.floor() as i64 - 300)
-        .ok_or_else(|| unprocessable("time_outside_lsk", "start time outside UTC range"))?;
-    let stop = iso_from_unix(unix.ceil() as i64 + 300)
-        .ok_or_else(|| unprocessable("time_outside_lsk", "stop time outside UTC range"))?;
     let base = cfg.magnetic_url.as_deref().unwrap_or(INTERMAGNET_HAPI_BASE);
+    let info_url = match base.split_once("/hapi/data?id=") {
+        Some((host, id)) => format!("{host}/hapi/info?id={id}"),
+        None => base.replace("/hapi/data", "/hapi/info"),
+    };
+    let target_unix = unix.floor() as i64;
+    let mut window_end = target_unix;
+    if let Ok((info, _)) = fetch_json_url(&info_url, cfg.timeout_s) {
+        if let Some(stop_unix) = info
+            .get("stopDate")
+            .and_then(Value::as_str)
+            .and_then(parse_iso_offset_unix)
+            && target_unix > stop_unix
+        {
+            window_end = stop_unix;
+        }
+    }
+    let window_start = window_end - 600;
+    let start = iso_from_unix(window_start)
+        .ok_or_else(|| unprocessable("time_outside_lsk", "start time outside UTC range"))?;
+    let stop = iso_from_unix(window_end)
+        .ok_or_else(|| unprocessable("time_outside_lsk", "stop time outside UTC range"))?;
     let url = format!("{base}&start={start}&stop={stop}&format=json");
     let (payload, raw) = fetch_json_url(&url, cfg.timeout_s)?;
     Ok(magnetic_satz_from_hapi(q, &payload, &raw, now, &url))
