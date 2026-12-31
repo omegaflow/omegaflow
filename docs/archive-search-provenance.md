@@ -97,7 +97,7 @@ Quellbaums; bis dahin gilt die dokumentierte Ausnahme mit Hash-Pin.
   wird auch von anderen Workflows und `bin/secrets-sync.sh` verwendet. Ein
   Fine-grained Token mit `contents:read` nur für `omegaflow/archive-search`
   und `contents:write` für `omegaflow/omegaflow` wäre die engere Bindung;
-  die Trennung in eigene Secrets ist pending.
+  offen ist die Trennung in eigene Secrets.
 
 ## Reproduktion und Prüfung
 
