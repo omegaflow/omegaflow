@@ -23,7 +23,7 @@ GitHub → Settings → Secrets and variables → Actions → New repository sec
 | `EBIRD_API_KEY` | eBird API | https://ebird.org/api/keygen |
 | `OCEANNETWORKS_TOKEN` | ONC Oceans 3.0 API | https://data.oceannetworks.ca |
 | `OMEGAFLOW_SECRETS_FILE` | base64 mirror of the local secrets file for `bin/secrets-sync.sh` | local file |
-| `OMEGAFLOW_TOKEN` | classic PAT with `repo` scope for `bin/secrets-sync.sh --set` | GitHub → Settings → Developer settings |
+| `OMEGAFLOW_TOKEN` | classic PAT with `repo` scope for `bin/secrets-sync.sh --set` and the `tools-build` download of the private `omegaflow/archive-search` release (see `docs/archive-search-provenance.md`) | GitHub → Settings → Developer settings |
 
 ## The flow
 
