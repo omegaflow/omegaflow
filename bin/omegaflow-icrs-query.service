@@ -8,6 +8,7 @@ Type=simple
 User=nebra
 Group=nebra
 WorkingDirectory=@ROOT@/data/omegaflow-register
+Environment=OMEGAFLOW_GRAVITY_CACHE=@ROOT@/data/omegaflow-register/gravity-cache/EGM96.gfc
 ExecStart=@ROOT@/bin/omegaflow-register-icrs-query --listen 127.0.0.1:8098 --station-weather-url http://127.0.0.1:8099/api/register/station-weather
 Restart=always
 RestartSec=3

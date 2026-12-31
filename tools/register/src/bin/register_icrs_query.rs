@@ -1,9 +1,10 @@
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::path::Path;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use omegaflow::archivar::eop;
 use omegaflow::archivar::geoid::{GeoidModel, WGS84_OMEGA, exact_radius};
@@ -159,6 +160,9 @@ const MOLA_MEGDR_URL: &str = "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5
 const PLANETARY_SURFACE_NAIF_ID: i32 = 4;
 const EGM96_URL: &str = "https://icgem.gfz.de/getmodel/gfc/971b0a3b49a497910aad23cd85e066d4cd9af0aeafe7ce6301a696bed8570be3/EGM96.gfc";
 const EGM96_SHA256: &str = "5247a9e9c316dd2c8f8fd491d53be0e163cb5cb3676b021754240cc9e44cb43b";
+const GRAVITY_CACHE_TTL_DEFAULT_S: u64 = 30 * 24 * 60 * 60;
+const GRAVITY_FETCH_TIMEOUT_DEFAULT_S: u64 = 20;
+const GRAVITY_PREWARM_TIMEOUT_S: u64 = 300;
 const MOLA_MEGDR_SHA256: &str = "25f16fb7aaf857898dcf98bc4f841341a24f8b9f7e98453ca083bc45d897ca2c";
 
 fn parse_worldline(
@@ -2478,9 +2482,248 @@ fn live_planetary(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryErro
     Ok(planetary_satz_from_megdr(q, &raw, now, url))
 }
 
+fn gravity_now_unix() -> Option<f64> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs_f64())
+}
+
+fn gravity_cache_default_path() -> PathBuf {
+    omegaflow::archivar::cache_root()
+        .join("icgem.gfz.de")
+        .join("EGM96.gfc")
+}
+
+fn gravity_cache_path(cfg: &Config) -> PathBuf {
+    match &cfg.gravity_cache_path {
+        Some(path) => path.clone(),
+        None => gravity_cache_default_path(),
+    }
+}
+
+fn gravity_meta_path(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".meta");
+    PathBuf::from(name)
+}
+
+fn validate_gravity_model(url: &str, bytes: &[u8]) -> Result<(), String> {
+    if bytes.is_empty() {
+        return Err("gravity model is empty".to_string());
+    }
+    if url == EGM96_URL {
+        let actual = sha256_hex(bytes);
+        if actual != EGM96_SHA256 {
+            return Err(format!("EGM96 sha256 mismatch: {actual}"));
+        }
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(bytes);
+    if !text.contains("begin_of_head") || !text.contains("end_of_head") {
+        return Err("gravity model has no complete ICGEM gfc head".to_string());
+    }
+    Ok(())
+}
+
+fn atomic_write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    std::fs::create_dir_all(parent).map_err(|e| format!("create {}: {e}", parent.display()))?;
+    let name = match path.file_name().and_then(|n| n.to_str()) {
+        Some(name) => name,
+        None => {
+            return Err(format!(
+                "gravity model cache path has no name: {}",
+                path.display()
+            ));
+        }
+    };
+    let seq = GRAVITY_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = parent.join(format!(".{name}.tmp.{}.{seq}", std::process::id()));
+    std::fs::write(&tmp, bytes).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("rename {}: {e}", path.display()));
+    }
+    Ok(())
+}
+
+static GRAVITY_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn store_gravity_model_cache(
+    url: &str,
+    path: &Path,
+    bytes: &[u8],
+    fetched_at_unix: f64,
+) -> Result<(), String> {
+    let digest = sha256_hex(bytes);
+    atomic_write_bytes(path, bytes)?;
+    let meta = json!({
+        "url": url,
+        "sha256": digest,
+        "bytes": bytes.len(),
+        "fetched_at_unix": fetched_at_unix,
+    })
+    .to_string();
+    atomic_write_bytes(&gravity_meta_path(path), meta.as_bytes())
+}
+
+fn read_gravity_model_cache(
+    url: &str,
+    path: &Path,
+    ttl_s: u64,
+    now_unix: f64,
+) -> Option<(Vec<u8>, f64)> {
+    let meta_text = std::fs::read_to_string(gravity_meta_path(path)).ok()?;
+    let meta: Value = serde_json::from_str(&meta_text).ok()?;
+    let meta_url = meta.get("url")?.as_str()?;
+    if meta_url != url {
+        return None;
+    }
+    let expected_sha = meta.get("sha256")?.as_str()?;
+    let expected_bytes = meta.get("bytes")?.as_u64()?;
+    let fetched_at_unix = meta.get("fetched_at_unix")?.as_f64()?;
+    if ttl_s > 0 {
+        let age = now_unix - fetched_at_unix;
+        if !(0.0..ttl_s as f64).contains(&age) {
+            return None;
+        }
+    }
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() as u64 != expected_bytes {
+        return None;
+    }
+    if sha256_hex(&bytes) != expected_sha {
+        return None;
+    }
+    validate_gravity_model(url, &bytes).ok()?;
+    Some((bytes, fetched_at_unix))
+}
+
+struct GravityMemoryEntry {
+    fetched_at_unix: f64,
+    bytes: Arc<Vec<u8>>,
+}
+
+fn gravity_memory_cache() -> &'static Mutex<HashMap<String, GravityMemoryEntry>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, GravityMemoryEntry>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn gravity_memory_key(url: &str, path: &Path) -> String {
+    format!("{url}\n{}", path.display())
+}
+
+fn gravity_memory_get(key: &str, ttl_s: u64, now_unix: f64) -> Option<Vec<u8>> {
+    let mut cache = gravity_memory_cache().lock().ok()?;
+    let stale = match cache.get(key) {
+        Some(entry) if ttl_s > 0 => {
+            let age = now_unix - entry.fetched_at_unix;
+            !(0.0..ttl_s as f64).contains(&age)
+        }
+        Some(_) => false,
+        None => return None,
+    };
+    if stale {
+        cache.remove(key);
+        return None;
+    }
+    cache.get(key).map(|entry| (*entry.bytes).clone())
+}
+
+fn gravity_memory_put(key: String, fetched_at_unix: f64, bytes: Vec<u8>) {
+    if let Ok(mut cache) = gravity_memory_cache().lock() {
+        cache.insert(
+            key,
+            GravityMemoryEntry {
+                fetched_at_unix,
+                bytes: Arc::new(bytes),
+            },
+        );
+    }
+}
+
+fn load_gravity_model_with<F>(
+    url: &str,
+    cache_path: &Path,
+    ttl_s: u64,
+    now_unix: f64,
+    fetch: F,
+) -> Result<Vec<u8>, QueryError>
+where
+    F: FnOnce(&str) -> Result<Vec<u8>, QueryError>,
+{
+    let key = gravity_memory_key(url, cache_path);
+    if let Some(bytes) = gravity_memory_get(&key, ttl_s, now_unix) {
+        return Ok(bytes);
+    }
+    if let Some((bytes, fetched_at_unix)) =
+        read_gravity_model_cache(url, cache_path, ttl_s, now_unix)
+    {
+        gravity_memory_put(key, fetched_at_unix, bytes.clone());
+        return Ok(bytes);
+    }
+    let fetched = fetch(url)?;
+    validate_gravity_model(url, &fetched)
+        .map_err(|message| service("upstream_invalid", message))?;
+    if let Err(reason) = store_gravity_model_cache(url, cache_path, &fetched, now_unix) {
+        eprintln!(
+            "gravity model cache {} stays unwritten: {reason}",
+            cache_path.display()
+        );
+    }
+    gravity_memory_put(key, now_unix, fetched.clone());
+    Ok(fetched)
+}
+
+fn load_gravity_model(
+    url: &str,
+    cache_path: &Path,
+    ttl_s: u64,
+    timeout_s: u64,
+) -> Result<Vec<u8>, QueryError> {
+    let now_unix =
+        gravity_now_unix().ok_or_else(|| service("clock_absent", "system clock returned void"))?;
+    load_gravity_model_with(url, cache_path, ttl_s, now_unix, |url| {
+        fetch_bytes_url(url, timeout_s)
+    })
+}
+
+fn spawn_gravity_prewarm(cfg: &Config) {
+    let url = match &cfg.gravity_model_url {
+        Some(url) => url.clone(),
+        None => EGM96_URL.to_string(),
+    };
+    let path = gravity_cache_path(cfg);
+    let ttl_s = cfg.gravity_cache_ttl_s;
+    let timeout_s = cfg.gravity_fetch_timeout_s.max(GRAVITY_PREWARM_TIMEOUT_S);
+    std::thread::spawn(
+        move || match load_gravity_model(&url, &path, ttl_s, timeout_s) {
+            Ok(bytes) => eprintln!(
+                "gravity model ready: {} bytes at {}",
+                bytes.len(),
+                path.display()
+            ),
+            Err(reason) => eprintln!(
+                "gravity model prewarm pending: {} ({})",
+                reason.message,
+                path.display()
+            ),
+        },
+    );
+}
+
 fn live_gravity_geoid(q: &Query, cfg: &Config, now: &str) -> Result<Value, QueryError> {
     let url = cfg.gravity_model_url.as_deref().unwrap_or(EGM96_URL);
-    let raw = fetch_bytes_url(url, cfg.timeout_s.max(30))?;
+    let raw = load_gravity_model(
+        url,
+        &gravity_cache_path(cfg),
+        cfg.gravity_cache_ttl_s,
+        cfg.gravity_fetch_timeout_s,
+    )?;
     gravity_geoid_satz_from_egm96(q, &q.select[0], &raw, now, url)
 }
 
@@ -3096,6 +3339,9 @@ struct Config {
     kp_index_url: Option<String>,
     planetary_surface_url: Option<String>,
     gravity_model_url: Option<String>,
+    gravity_cache_path: Option<PathBuf>,
+    gravity_cache_ttl_s: u64,
+    gravity_fetch_timeout_s: u64,
     radius_km: f64,
     timeout_s: u64,
 }
@@ -3394,6 +3640,7 @@ fn serve(listen: &str, cfg: Config) -> Result<(), String> {
     let listener = TcpListener::bind(listen).map_err(|e| format!("bind {listen}: {e}"))?;
     eprintln!("register_icrs_query: listening on {listen}");
     let cfg = Arc::new(cfg);
+    spawn_gravity_prewarm(&cfg);
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
@@ -3414,7 +3661,7 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
 }
 
 fn usage() -> &'static str {
-    "usage: register_icrs_query --listen <addr> [--station-weather-url <url>] [--ground-magnetic-url <url>] [--water-level-url <url>] [--solar-wind-url <url>] [--solar-mag-url <url>] [--kp-index-url <url>] [--planetary-surface-url <url>] [--gravity-model-url <url>] [--radius-km <km>] [--timeout-s <s>]\n       register_icrs_query --write-fixtures <dir>"
+    "usage: register_icrs_query --listen <addr> [--station-weather-url <url>] [--ground-magnetic-url <url>] [--water-level-url <url>] [--solar-wind-url <url>] [--solar-mag-url <url>] [--kp-index-url <url>] [--planetary-surface-url <url>] [--gravity-model-url <url>] [--gravity-cache <path>] [--gravity-cache-ttl-s <s>] [--gravity-fetch-timeout-s <s>] [--radius-km <km>] [--timeout-s <s>]\n       register_icrs_query --write-fixtures <dir>"
 }
 
 fn main() {
@@ -3450,6 +3697,31 @@ fn main() {
         .and_then(|v| v.parse::<u64>().ok())
         .filter(|v| *v > 0)
         .unwrap_or(15);
+    let gravity_cache_path = arg_value(&args, "--gravity-cache")
+        .or_else(|| {
+            std::env::var("OMEGAFLOW_GRAVITY_CACHE")
+                .ok()
+                .filter(|v| !v.is_empty())
+        })
+        .map(PathBuf::from);
+    let gravity_cache_ttl_s = arg_value(&args, "--gravity-cache-ttl-s")
+        .and_then(|v| v.parse::<u64>().ok())
+        .or_else(|| {
+            std::env::var("OMEGAFLOW_GRAVITY_CACHE_TTL_S")
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+        })
+        .unwrap_or(GRAVITY_CACHE_TTL_DEFAULT_S);
+    let gravity_fetch_timeout_s = arg_value(&args, "--gravity-fetch-timeout-s")
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|v| *v > 0)
+        .or_else(|| {
+            std::env::var("OMEGAFLOW_GRAVITY_FETCH_TIMEOUT_S")
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+                .filter(|v| *v > 0)
+        })
+        .unwrap_or(GRAVITY_FETCH_TIMEOUT_DEFAULT_S);
     let cfg = Config {
         station_weather_url: arg_value(&args, "--station-weather-url"),
         magnetic_url: arg_value(&args, "--ground-magnetic-url"),
@@ -3459,6 +3731,9 @@ fn main() {
         kp_index_url: arg_value(&args, "--kp-index-url"),
         planetary_surface_url: arg_value(&args, "--planetary-surface-url"),
         gravity_model_url: arg_value(&args, "--gravity-model-url"),
+        gravity_cache_path,
+        gravity_cache_ttl_s,
+        gravity_fetch_timeout_s,
         radius_km,
         timeout_s,
     };
@@ -3737,5 +4012,119 @@ mod tests {
         let (lat, lon) = mars_body_fixed_lat_lon(&q).expect("mars lat lon");
         assert!(lat.abs() < 1e-12);
         assert!((lon - 90.0).abs() < 1e-12);
+    }
+
+    const TEST_GFC: &[u8] =
+        b"begin_of_head =====\nmodelname TEST\nend_of_head =====\ngfc 0 0 1.0 0.0\n";
+
+    fn temp_gravity_cache_path(name: &str) -> PathBuf {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "omegaflow-gravity-test-{}-{n}-{name}",
+            std::process::id()
+        ))
+    }
+
+    fn clear_gravity_memory(url: &str, path: &Path) {
+        if let Ok(mut cache) = gravity_memory_cache().lock() {
+            cache.remove(&gravity_memory_key(url, path));
+        }
+    }
+
+    #[test]
+    fn gravity_cache_miss_fetches_once_and_hit_skips_network() {
+        let path = temp_gravity_cache_path("hit");
+        let url = "https://example.test/gravity-hit.gfc";
+        let mut calls = 0;
+        let first = load_gravity_model_with(url, &path, 3600, 1000.0, |requested| {
+            calls += 1;
+            assert_eq!(requested, url);
+            Ok(TEST_GFC.to_vec())
+        })
+        .expect("first fetch");
+        assert_eq!(calls, 1);
+        assert_eq!(first, TEST_GFC);
+        assert!(path.is_file());
+        assert!(gravity_meta_path(&path).is_file());
+        clear_gravity_memory(url, &path);
+        let second = load_gravity_model_with(url, &path, 3600, 1001.0, |_| {
+            panic!("network accessed on cache hit")
+        })
+        .expect("cache hit");
+        assert_eq!(second, TEST_GFC);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn gravity_broken_cache_is_refetched_and_never_served() {
+        let path = temp_gravity_cache_path("broken");
+        let url = "https://example.test/gravity-broken.gfc";
+        let broken = TEST_GFC
+            .strip_suffix(b"end_of_head =====\ngfc 0 0 1.0 0.0\n")
+            .unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, broken).unwrap();
+        let meta = json!({
+            "url": url,
+            "sha256": sha256_hex(broken),
+            "bytes": broken.len(),
+            "fetched_at_unix": 1000.0,
+        })
+        .to_string();
+        std::fs::write(gravity_meta_path(&path), meta).unwrap();
+        let loaded = load_gravity_model_with(url, &path, 3600, 1000.0, |_| Ok(TEST_GFC.to_vec()))
+            .expect("broken cache must refetch");
+        assert_eq!(loaded, TEST_GFC);
+        clear_gravity_memory(url, &path);
+        let disk = load_gravity_model_with(url, &path, 3600, 1000.0, |_| {
+            panic!("network accessed after cache repair")
+        })
+        .expect("repaired disk cache");
+        assert_eq!(disk, TEST_GFC);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn gravity_failed_fetch_and_invalid_payload_leave_no_value() {
+        let path = temp_gravity_cache_path("error");
+        let url = "https://example.test/gravity-error.gfc";
+        let err = load_gravity_model_with(url, &path, 3600, 1000.0, |_| {
+            Err(service(
+                "upstream_unavailable",
+                "upstream returned no bytes",
+            ))
+        })
+        .expect_err("fetch failure returns no value");
+        assert_eq!(err.code, "upstream_unavailable");
+        assert!(!path.exists());
+        let err = load_gravity_model_with(url, &path, 3600, 1000.0, |_| {
+            Ok(b"not a gravity field model".to_vec())
+        })
+        .expect_err("invalid payload is rejected");
+        assert_eq!(err.code, "upstream_invalid");
+        assert!(!path.exists());
+        assert!(validate_gravity_model(EGM96_URL, TEST_GFC).is_err());
+        assert!(validate_gravity_model(EGM96_URL, b"").is_err());
+        assert!(validate_gravity_model(url, TEST_GFC).is_ok());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn gravity_stale_cache_refetches_after_ttl() {
+        let path = temp_gravity_cache_path("ttl");
+        let url = "https://example.test/gravity-ttl.gfc";
+        load_gravity_model_with(url, &path, 60, 1000.0, |_| Ok(TEST_GFC.to_vec()))
+            .expect("initial fetch");
+        clear_gravity_memory(url, &path);
+        let mut calls = 0;
+        let fresh = load_gravity_model_with(url, &path, 60, 2000.0, |_| {
+            calls += 1;
+            Ok(TEST_GFC.to_vec())
+        })
+        .expect("stale cache refetch");
+        assert_eq!(calls, 1);
+        assert_eq!(fresh, TEST_GFC);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }
