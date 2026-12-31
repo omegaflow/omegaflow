@@ -381,7 +381,7 @@ mod matrix_rebuild_tests {
                 value: val,
             },
             omegaflow::archivar::FieldConfig {
-                key: "wspd".to_string(),
+                key: "0.gsm_bx".to_string(),
                 name: name.to_string(),
                 band_id: None,
                 tau: 21600.0,

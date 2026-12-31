@@ -5353,7 +5353,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         )
         .unwrap();
         fs::write(
-            base.join("phi/sources.\u{3c6}"),
+            base.join("phi/sources.tsv"),
             "parser-def json\nurl https://example.org/held\nnote Argo BGC cores: unit absent\n\nparser-def json\nurl https://example.org/lost\nnote MIROVA: unit absent\n",
         )
         .unwrap();
@@ -5361,7 +5361,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert_eq!(orphan_total(&summary), 1, "{:?}", lines);
         assert_eq!(summary.get("mountain"), Some(&(0usize, 1usize)));
         assert!(lines.iter().any(|l| l.starts_with(
-            "ORPHAN_UNCOMMITTED\tphi/sources.\u{3c6}:5\t[mountain]\thttps://example.org/lost"
+            "ORPHAN_UNCOMMITTED\tphi/sources.tsv:5\t[mountain]\thttps://example.org/lost"
         )));
         assert!(
             lines
@@ -5378,7 +5378,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
-            base.join("phi/sources.\u{3c6}"),
+            base.join("phi/sources.tsv"),
             "blocked account\nurl https://moon.bao.ac.cn/\nnote Chang'e GRAS: Konto-gated\n",
         )
         .unwrap();
@@ -5386,7 +5386,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         let (lines, summary) = orphan_report_with(&base, &|_| None);
         assert!(
             lines.iter().any(|l| l.starts_with(
-                "UNVERIFIABLE_PRIVATE\tphi/sources.\u{3c6}:1\t[future]\thttps://moon.bao.ac.cn/"
+                "UNVERIFIABLE_PRIVATE\tphi/sources.tsv:1\t[future]\thttps://moon.bao.ac.cn/"
             )),
             "{:?}",
             lines
@@ -5403,7 +5403,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         fs::create_dir_all(base.join("handover")).unwrap();
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
-            base.join("phi/sources.\u{3c6}"),
+            base.join("phi/sources.tsv"),
             "parser-def json\nurl https://example.org/lost\nnote MIROVA: unit absent\n",
         )
         .unwrap();
@@ -5417,7 +5417,7 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert!(
             lines
                 .iter()
-                .any(|l| l.starts_with("ORPHAN_COMMITTED\tphi/sources.\u{3c6}:1\t[mountain]"))
+                .any(|l| l.starts_with("ORPHAN_COMMITTED\tphi/sources.tsv:1\t[mountain]"))
         );
         let _ = fs::remove_dir_all(&base);
     }
@@ -5594,11 +5594,11 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
             base.join("handover/handover-2026-09-25-mountain-folge150.md"),
-            "### Class carrier\n- **Braucht:** fix phi/sources.\u{3c6}::gap:unit-auto-detect \u{d7}2\n",
+            "### Class carrier\n- **Braucht:** fix phi/sources.tsv::gap:unit-auto-detect \u{d7}2\n",
         )
         .unwrap();
         fs::write(
-            base.join("phi/sources.\u{3c6}"),
+            base.join("phi/sources.tsv"),
             "parser-def json\ngap unit-auto-detect\nurl https://example.org/a\nnote Alpha: unit absent\n\nparser-def json\ngap unit-auto-detect\nurl https://example.org/b\nnote Beta: unit absent\n\nparser-def json\ngap force-undetermined\nurl https://example.org/c\nnote Gamma: force undetermined\n",
         )
         .unwrap();
@@ -5607,9 +5607,9 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         assert!(lines.iter().all(|l| !l.contains("https://example.org/a")));
         assert!(lines.iter().all(|l| !l.contains("https://example.org/b")));
         assert!(lines.iter().any(|l| l.contains("https://example.org/c")));
-        assert!(lines.iter().any(|l| l.starts_with(
-            "ORPHAN_CLASS\tphi/sources.\u{3c6}::gap:force-undetermined\t[mountain]\t1"
-        )));
+        assert!(lines.iter().any(|l| {
+            l.starts_with("ORPHAN_CLASS\tphi/sources.tsv::gap:force-undetermined\t[mountain]\t1")
+        }));
         assert!(
             lines.iter().all(|l| !l.starts_with("CARRIER_DRIFT")),
             "{:?}",
@@ -5626,18 +5626,18 @@ compiler tools/measure/src/bin/weberin_verdicts_compiler.rs
         fs::create_dir_all(base.join("phi")).unwrap();
         fs::write(
             base.join("handover/handover-2026-09-25-mountain-folge150.md"),
-            "phi/sources.\u{3c6}::gap:unit-auto-detect \u{d7}5\n",
+            "phi/sources.tsv::gap:unit-auto-detect \u{d7}5\n",
         )
         .unwrap();
         fs::write(
-            base.join("phi/sources.\u{3c6}"),
+            base.join("phi/sources.tsv"),
             "parser-def json\ngap unit-auto-detect\nurl https://example.org/a\nnote Alpha: unit absent\n",
         )
         .unwrap();
         let (lines, _) = orphan_report_with(&base, &|_| None);
         assert!(
             lines.iter().any(|l| l.starts_with(
-                "CARRIER_DRIFT\tphi/sources.\u{3c6}::gap:unit-auto-detect\tcarrier=5\tlive=1"
+                "CARRIER_DRIFT\tphi/sources.tsv::gap:unit-auto-detect\tcarrier=5\tlive=1"
             )),
             "{:?}",
             lines

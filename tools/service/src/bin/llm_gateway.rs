@@ -649,11 +649,7 @@ fn p_gh(ch: &[char], i: usize) -> Option<usize> {
         _ => return None,
     }
     let e = run_while(ch, i + 4, |c| c.is_ascii_alphanumeric());
-    if e >= i + 24 {
-        Some(e)
-    } else {
-        None
-    }
+    if e >= i + 24 { Some(e) } else { None }
 }
 
 fn p_akia(ch: &[char], i: usize) -> Option<usize> {
@@ -717,11 +713,7 @@ fn p_xox(ch: &[char], i: usize) -> Option<usize> {
         _ => return None,
     }
     let e = run_while(ch, i + 5, |c| c.is_ascii_alphanumeric() || c == '-');
-    if e >= i + 15 {
-        Some(e)
-    } else {
-        None
-    }
+    if e >= i + 15 { Some(e) } else { None }
 }
 
 fn p_hf(ch: &[char], i: usize) -> Option<usize> {
@@ -941,11 +933,7 @@ fn p_plz(ch: &[char], i: usize) -> Option<usize> {
     while j < ch.len() && c_de_lower(ch[j]) {
         j += 1;
     }
-    if j >= b + 2 {
-        Some(j)
-    } else {
-        None
-    }
+    if j >= b + 2 { Some(j) } else { None }
 }
 
 fn p_tel(ch: &[char], i: usize) -> Option<usize> {
@@ -2000,25 +1988,27 @@ fn health_check(
         let secrets = secrets.clone();
         let auth = auth.clone();
         let results = results.clone();
-        handles.push(std::thread::spawn(move || loop {
-            let i = idx.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if i >= ids.len() {
-                break;
-            }
-            let id = &ids[i];
-            let alive = match route_for(id) {
-                Some(route) => match key_for(route, secrets.as_ref(), auth.as_str()) {
-                    Some(key) => {
-                        let provider_model = &id[route.prefix.len() + 1..];
-                        probe_alive(route, &key, provider_model, secrets.as_ref())
-                    }
+        handles.push(std::thread::spawn(move || {
+            loop {
+                let i = idx.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                if i >= ids.len() {
+                    break;
+                }
+                let id = &ids[i];
+                let alive = match route_for(id) {
+                    Some(route) => match key_for(route, secrets.as_ref(), auth.as_str()) {
+                        Some(key) => {
+                            let provider_model = &id[route.prefix.len() + 1..];
+                            probe_alive(route, &key, provider_model, secrets.as_ref())
+                        }
+                        None => false,
+                    },
                     None => false,
-                },
-                None => false,
-            };
-            if alive {
-                if let Ok(mut r) = results.lock() {
-                    r.insert(id.clone());
+                };
+                if alive {
+                    if let Ok(mut r) = results.lock() {
+                        r.insert(id.clone());
+                    }
                 }
             }
         }));
