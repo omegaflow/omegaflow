@@ -1,0 +1,33 @@
+name: vnp46a3-real-granule
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vnp46a3-real-granule
+  cancel-in-progress: false
+jobs:
+  granule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+    - name: Run the VNP46A3 compiler against the registered granule
+      env:
+        EARTHDATA_EDL_TOKEN: ${{ secrets.EARTHDATA_EDL_TOKEN }}
+      run: |
+        if [ -z "${EARTHDATA_EDL_TOKEN:-}" ]; then
+          echo "vnp46a3: EARTHDATA_EDL_TOKEN is absent in CI secrets — granule stays pending" >&2
+          exit 1
+        fi
+        cargo run --release -p omegaflow-harvest --bin vnp46a3_compiler -- \
+          "https://data.laadsdaac.earthdatacloud.nasa.gov/prod-lads/VNP46A3/VNP46A3.A2026305.h18v07.002.2026317182650.h5" \
+          --label vnp46a3 --stride 8 --out vnp46a3_probe.bin
+        sha256sum vnp46a3_probe.bin
+        stat -c '%s %n' vnp46a3_probe.bin
+    - uses: actions/upload-artifact@v4
+      with:
+        name: vnp46a3-probe
+        path: vnp46a3_probe.bin
+        retention-days: 7
