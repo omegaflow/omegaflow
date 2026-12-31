@@ -146,7 +146,10 @@ mod tests {
             assert_eq!(cols.len(), 7, "provenance row has 7 columns: {line}");
             let status = cols[4];
             assert!(
-                matches!(status, "belegt" | "abgeleitet" | "proxy" | "modell"),
+                matches!(
+                    status,
+                    "belegt" | "abgeleitet" | "proxy" | "modell" | "LLM-vermittelt"
+                ),
                 "unknown status {status} in {line}"
             );
             assert!(!cols[5].trim().is_empty(), "missing source in {line}");
@@ -219,7 +222,11 @@ mod tests {
             }
             let cols: Vec<&str> = line.split('\t').collect();
             assert_eq!(cols.len(), 7, "provenance row has 7 columns: {line}");
-            if cols[5].starts_with("LLM-vermittelt:") {
+            assert!(
+                !cols[5].starts_with("LLM-vermittelt:"),
+                "LLM marker belongs in the status column, not the source: {line}"
+            );
+            if cols[4] == "LLM-vermittelt" {
                 marked.push(format!("{}.{}.{}.{}", cols[0], cols[1], cols[2], cols[3]));
             }
         }
