@@ -7,8 +7,10 @@ const HDF5_MAGIC: [u8; 8] = [0x89, b'H', b'D', b'F', 0x0d, 0x0a, 0x1a, 0x0a];
 const ATTRIBUTION: &str = "Source: MeteoSwiss";
 const LICENSE_URL: &str = "https://creativecommons.org/licenses/by/4.0/";
 const TERMS_URL: &str = "https://opendatadocs.meteoswiss.ch/general/terms-of-use";
-const DOC_URL: &str = "https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products";
-const STAC_URL: &str = "https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-radar-precip";
+const DOC_URL: &str =
+    "https://opendatadocs.meteoswiss.ch/d-radar-data/d1-precipitation-radar-products";
+const STAC_URL: &str =
+    "https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-radar-precip";
 
 fn arg_value(args: &[String], key: &str) -> Option<String> {
     args.iter()
@@ -51,11 +53,7 @@ fn attr_text(a: &Hdf5Attribute) -> Option<String> {
     if a.datatype.class != 3 {
         return None;
     }
-    let end = a
-        .data
-        .iter()
-        .position(|&b| b == 0)
-        .unwrap_or(a.data.len());
+    let end = a.data.iter().position(|&b| b == 0).unwrap_or(a.data.len());
     let text = std::str::from_utf8(a.data.get(..end)?).ok()?.trim();
     if text.is_empty() {
         None
@@ -199,8 +197,7 @@ fn ensure_parent(out: &str) -> Result<(), String> {
 fn run(args: &[String]) -> Result<(), String> {
     let source = arg_value(args, "--input")
         .ok_or_else(|| "--input <file.h5|url> is required".to_string())?;
-    let out = arg_value(args, "--out")
-        .ok_or_else(|| "--out <json> is required".to_string())?;
+    let out = arg_value(args, "--out").ok_or_else(|| "--out <json> is required".to_string())?;
     let grid_out = arg_value(args, "--grid-out");
     let bytes = read_source(&source)?;
     if bytes.len() < 8 || bytes[..8] != HDF5_MAGIC {
@@ -398,8 +395,14 @@ fn run(args: &[String]) -> Result<(), String> {
     std::fs::write(&out, json.as_bytes()).map_err(|e| format!("write {out} void: {e}"))?;
     println!(
         "meteoswiss_radar: {} cells {}x{} measured {} nodata {} undetect {} min {} max {} mm/h -> {out}",
-        stats.cells, ysize as u64, xsize as u64, stats.measured, stats.nodata, stats.undetect,
-        finite_num(stats.min), finite_num(stats.max)
+        stats.cells,
+        ysize as u64,
+        xsize as u64,
+        stats.measured,
+        stats.nodata,
+        stats.undetect,
+        finite_num(stats.min),
+        finite_num(stats.max)
     );
     Ok(())
 }
@@ -407,9 +410,13 @@ fn run(args: &[String]) -> Result<(), String> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
-        eprintln!("usage: meteoswiss_radar_compiler --input <file.h5|url> --out <json> [--grid-out <f32le.bin>]");
+        eprintln!(
+            "usage: meteoswiss_radar_compiler --input <file.h5|url> --out <json> [--grid-out <f32le.bin>]"
+        );
         eprintln!("  reads a MeteoSwiss OGD radar PRECIP RZC ODIM_H5 granule");
-        eprintln!("  source: https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-radar-precip");
+        eprintln!(
+            "  source: https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-radar-precip"
+        );
         eprintln!("  attribution: Source: MeteoSwiss; license: CC BY 4.0 (OGD)");
         std::process::exit(1);
     }
