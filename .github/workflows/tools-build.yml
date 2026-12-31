@@ -104,6 +104,8 @@ jobs:
         if [ "${{ steps.changed.outputs.app }}" = "1" ]; then
           cargo build --release -p omegaflow-app --bin omegaflow --features browser_relay
         fi
+    # archive_search is built in the private omegaflow/archive-search repo and
+    # pinned by tag and sha256; see docs/archive-search-provenance.md.
     - name: Install standalone archive_search release
       env:
         GH_TOKEN: ${{ secrets.OMEGAFLOW_TOKEN }}
