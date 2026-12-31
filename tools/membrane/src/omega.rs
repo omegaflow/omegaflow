@@ -2116,6 +2116,26 @@ pub struct LoopCtx {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn log_channel_medium_provenance(channels: &super::channel::ChannelRegistry) {
+    for descriptor in channels.descriptors() {
+        let Some(body) = descriptor.body.as_deref() else {
+            continue;
+        };
+        let Some(report) = descriptor.medium_provenance_report_for_body(body) else {
+            continue;
+        };
+        for line in report.lines() {
+            eprintln!(
+                "medium provenance {} ({}): {}",
+                descriptor.spec_token(),
+                body,
+                line
+            );
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_loop(
     rx: mpsc::Receiver<Arc<Buffer>>,
     req_tx: mpsc::SyncSender<SenseReq>,
@@ -2125,6 +2145,7 @@ pub fn run_loop(
     channels: super::channel::ChannelRegistry,
 ) {
     let mut loop_ = OmegaLoop::new(rx, req_tx, res_rx, shutdown.clone(), ctx);
+    log_channel_medium_provenance(&channels);
     loop_.channels = Some(channels);
     loop_.couplings = Some(omegaflow::archivar::parse::load_channel_coupling_layer());
     loop_.init_gpu();

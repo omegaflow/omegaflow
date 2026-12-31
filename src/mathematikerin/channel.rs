@@ -567,6 +567,16 @@ impl ChannelDescriptor {
         }
     }
 
+    pub fn medium_provenance_report_for_body(&self, body_name: &str) -> Option<String> {
+        let phase = match self.medium {
+            Medium::Vacuum => return None,
+            Medium::Fluid => super::media::MediumPhase::Fluid,
+            Medium::ElasticSolid => super::media::MediumPhase::Solid,
+            Medium::Plasma => super::media::MediumPhase::Plasma,
+        };
+        super::media::medium_provenance_report_for(body_name, phase).map(|(_, report)| report)
+    }
+
     pub fn mode_degeneracy(&self) -> Option<u32> {
         match (&self.domain, self.effective_boundary()) {
             (Domain::Sphere { l }, Boundary::Dirichlet) => Some(2 * *l + 1),
@@ -3518,6 +3528,30 @@ mod tests {
         let c = characteristic_speed(Medium::Fluid, params.as_ref()).expect("earth sound speed");
         assert!(k > 0.0);
         assert!((v_p - c).abs() < 1e-9, "v_p {v_p} vs c {c}");
+    }
+
+    #[test]
+    fn a_channel_report_carries_the_medium_layer_provenance() {
+        let d = ChannelDescriptor::new(
+            Quantity {
+                conserved: Conserved::Mass,
+                role: QuantityRole::Primary,
+            },
+            TransportOp::Flux(FluxKind::Fick),
+            PdeType::Parabolic,
+            Medium::Fluid,
+            Domain::Unspecified,
+            Boundary::None,
+            "kg/m^3",
+        )
+        .with_body(Some("earth".to_string()));
+        let report = d
+            .medium_provenance_report_for_body("earth")
+            .expect("earth air provenance report");
+        assert!(report.contains(
+            "earth.fluid.air.molecular_diffusivity_m2_s\tLLM-vermittelt\tMarrero & Mason 1972"
+        ));
+        assert!(d.medium_provenance_report_for_body("iss").is_none());
     }
 
     #[test]
