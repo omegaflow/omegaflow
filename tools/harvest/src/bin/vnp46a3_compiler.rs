@@ -1,4 +1,5 @@
 use omegaflow::archivar::LeapSeconds;
+use omegaflow::archivar::range::edl_secret;
 use omegaflow::archivar::embedded_lsk;
 use omegaflow::archivar::geo::{GeoRec, magic_of, parse_bin, write_bin};
 use omegaflow::archivar::sha256::sha256_hex;
@@ -22,26 +23,8 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
         .cloned()
 }
 
-fn parse_secret(text: &str, key: &str) -> Option<String> {
-    let mut found = None;
-    for line in text.lines() {
-        if let Some((k, v)) = line.split_once('=') {
-            if k.trim() == key && !v.trim().is_empty() {
-                found = Some(v.trim().to_string());
-            }
-        }
-    }
-    found
-}
-
 fn secret(name: &str) -> Option<String> {
-    if let Ok(v) = std::env::var(name) {
-        if !v.is_empty() {
-            return Some(v);
-        }
-    }
-    let body = std::fs::read_to_string(".secrets.local").ok()?;
-    parse_secret(&body, name)
+    edl_secret(name)
 }
 
 fn fetch(url: &str, token: Option<&str>) -> Option<Vec<u8>> {
@@ -811,7 +794,7 @@ fn main() {
             "  reads a NASA Black Marble VNP46A3 granule (HDF-EOS5/HDF5) through the archivar HDF5 arm"
         );
         eprintln!(
-            "  auth: EARTHDATA_EDL_TOKEN from the environment or .secrets.local (header Authorization)"
+            "  auth: EARTHDATA_EDL_TOKEN from the environment, .secrets.local or ~/.config/omegaflow/secrets.local (header Authorization)"
         );
         eprintln!("  --inspect prints the granule's datasets and attributes and stops");
         eprintln!("  --ci-mode uploads the verified asset to the <netloc> CDN release");
