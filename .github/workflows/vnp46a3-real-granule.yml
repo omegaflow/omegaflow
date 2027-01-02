@@ -1,6 +1,31 @@
 name: vnp46a3-real-granule
+# Compiles the registered NASA Black Marble VNP46A3 granule on CI.
+# The Earthdata token stays in repository secrets (never printed).
+# stride=1 yields the full 2400x2400 grid at 60 B per record (~350 MB);
+# stride=8 is the smoke default (659,176 records, 39,550,568 B).
 on:
   workflow_dispatch:
+    inputs:
+      stride:
+        description: 'Flattened raster sampling step (positive integer; 1 = full grid, 8 = smoke probe)'
+        required: true
+        type: string
+        default: '8'
+      label:
+        description: 'Product label passed to --label (names the lineage)'
+        required: true
+        type: string
+        default: 'vnp46a3'
+      out_name:
+        description: 'Output .bin filename inside the workspace'
+        required: true
+        type: string
+        default: 'vnp46a3_probe.bin'
+      artifact_name:
+        description: 'Uploaded GitHub Actions artifact name'
+        required: true
+        type: string
+        default: 'vnp46a3-probe'
 permissions:
   contents: read
 concurrency:
@@ -16,18 +41,53 @@ jobs:
     - name: Run the VNP46A3 compiler against the registered granule
       env:
         EARTHDATA_EDL_TOKEN: ${{ secrets.EARTHDATA_EDL_TOKEN }}
+        STRIDE: ${{ inputs.stride }}
+        LABEL: ${{ inputs.label }}
+        OUT_NAME: ${{ inputs.out_name }}
+        ARTIFACT_NAME: ${{ inputs.artifact_name }}
       run: |
         if [ -z "${EARTHDATA_EDL_TOKEN:-}" ]; then
           echo "vnp46a3: EARTHDATA_EDL_TOKEN is absent in CI secrets — granule stays pending" >&2
           exit 1
         fi
+        case "$STRIDE" in
+          ''|*[!0-9]*|0)
+            echo "vnp46a3: stride must be a positive integer" >&2
+            exit 1
+            ;;
+        esac
+        case "$LABEL" in
+          ''|*[!A-Za-z0-9._-]*)
+            echo "vnp46a3: label must match [A-Za-z0-9._-]+" >&2
+            exit 1
+            ;;
+        esac
+        case "$OUT_NAME" in
+          *.bin) ;;
+          *)
+            echo "vnp46a3: out_name must end in .bin" >&2
+            exit 1
+            ;;
+        esac
+        case "$OUT_NAME" in
+          ''|*/*|*[!A-Za-z0-9._-]*)
+            echo "vnp46a3: out_name must match [A-Za-z0-9._-]+.bin" >&2
+            exit 1
+            ;;
+        esac
+        case "$ARTIFACT_NAME" in
+          ''|*/*|*[!A-Za-z0-9._-]*)
+            echo "vnp46a3: artifact_name must match [A-Za-z0-9._-]+" >&2
+            exit 1
+            ;;
+        esac
         cargo run --release -p omegaflow-harvest --bin vnp46a3_compiler -- \
           "https://data.laadsdaac.earthdatacloud.nasa.gov/prod-lads/VNP46A3/VNP46A3.A2026305.h18v07.002.2026317182650.h5" \
-          --label vnp46a3 --stride 8 --out vnp46a3_probe.bin
-        sha256sum vnp46a3_probe.bin
-        stat -c '%s %n' vnp46a3_probe.bin
+          --label "$LABEL" --stride "$STRIDE" --out "$OUT_NAME"
+        sha256sum "$OUT_NAME"
+        stat -c '%s %n' "$OUT_NAME"
     - uses: actions/upload-artifact@v4
       with:
-        name: vnp46a3-probe
-        path: vnp46a3_probe.bin
+        name: ${{ inputs.artifact_name }}
+        path: ${{ inputs.out_name }}
         retention-days: 7
